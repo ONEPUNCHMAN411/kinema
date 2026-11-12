@@ -13,6 +13,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod video;
+
 type R = Result<Value, Value>;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -869,6 +871,9 @@ fn op_err(e: &serde_json::Error) -> Value {
 }
 
 fn cmd_render(argv: &[String]) -> R {
+    if video::wants_video(argv) {
+        return video::render_mp4(argv);
+    }
     if let Some(spec) = get(argv, "--frames") {
         return render_sequence(argv, spec);
     }
@@ -2132,6 +2137,10 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--beat-ms",
         "--colors",
         "--clusters",
+        "--mp4",
+        "--backend",
+        "--bitrate-kbps",
+        "--audio",
         "--from",
         "--id",
         "--instance",

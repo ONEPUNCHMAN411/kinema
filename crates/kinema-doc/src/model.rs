@@ -26,6 +26,9 @@ pub struct Doc {
     /// The project's own design system: one accent, one scale, one pairing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<Look>,
+    /// Which template each group of layers came from, so a library fix can find them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub instances: BTreeMap<String, crate::media::Instance>,
 }
 
 /// A look is the small set of decisions that make a project read as one design.
@@ -128,6 +131,8 @@ pub enum LayerKind {
     Text,
     Shape,
     Image,
+    Video,
+    Audio,
     Comp,
     Adjustment,
 }
@@ -139,6 +144,8 @@ impl LayerKind {
             LayerKind::Text => "text",
             LayerKind::Shape => "shape",
             LayerKind::Image => "image",
+            LayerKind::Video => "video",
+            LayerKind::Audio => "audio",
             LayerKind::Comp => "comp",
             LayerKind::Adjustment => "adjustment",
         }
@@ -194,6 +201,15 @@ pub struct Layer {
     pub modifiers: Vec<Modifier>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// Playback options for image and video layers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<crate::media::MediaOpts>,
+    /// The audio of an audio layer: its role in the mix, trim, fades and file offset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<crate::media::AudioClip>,
+    /// Shapes that cut this layer, combined in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masks: Vec<crate::media::Mask>,
 }
 
 fn default_layer_duration() -> f64 {
@@ -638,6 +654,7 @@ impl Doc {
             fps: Fps::new(30, 1),
             comps: BTreeMap::new(),
             assets: BTreeMap::new(),
+            instances: BTreeMap::new(),
             look: Some(Look {
                 accent: Rgba::opaque(0x4c, 0x8f, 0xff),
                 scheme: Scheme::Dark,
@@ -668,6 +685,9 @@ impl Doc {
                 mattes: None,
                 modifiers: vec![],
                 source: None,
+                media: None,
+                audio: None,
+                masks: Vec::new(),
             },
             Layer {
                 id: "accent".into(),
@@ -708,6 +728,9 @@ impl Doc {
                 mattes: None,
                 modifiers: vec![],
                 source: None,
+                media: None,
+                audio: None,
+                masks: Vec::new(),
             },
             Layer {
                 id: "title".into(),
@@ -760,6 +783,9 @@ impl Doc {
                 mattes: None,
                 modifiers: vec![],
                 source: None,
+                media: None,
+                audio: None,
+                masks: Vec::new(),
             },
         ];
         comps.insert(
@@ -867,8 +893,8 @@ impl Doc {
                     size = s.size;
                 }
             }
-            LayerKind::Solid | LayerKind::Adjustment => {
-                // Both cover the frame unless a transform says otherwise: an adjustment with
+            LayerKind::Solid | LayerKind::Adjustment | LayerKind::Image | LayerKind::Video => {
+                // These cover the frame unless a transform says otherwise: an adjustment with
                 // no size would grade nothing.
                 size = [c.size[0] as f64, c.size[1] as f64];
             }
@@ -969,6 +995,60 @@ impl Doc {
                         Some(_) => {}
                     }
                 }
+                if matches!(
+                    l.kind,
+                    LayerKind::Image | LayerKind::Video | LayerKind::Audio
+                ) {
+                    let want = match l.kind {
+                        LayerKind::Image => "image",
+                        LayerKind::Video => "video",
+                        _ => "audio",
+                    };
+                    match l.source.as_ref().map(|s| (s, self.assets.get(s))) {
+                        None => out.push(format!("{want} layer `{}` has no source asset", l.id)),
+                        Some((s, None)) => out.push(format!(
+                            "{want} layer `{}` points at `{s}`, which is not an asset",
+                            l.id
+                        )),
+                        Some((s, Some(a))) if a.kind != want => out.push(format!(
+                            "{want} layer `{}` points at `{s}`, which is a {} asset",
+                            l.id, a.kind
+                        )),
+                        Some(_) => {}
+                    }
+                }
+                if l.kind == LayerKind::Audio && l.audio.is_none() {
+                    out.push(format!(
+                        "audio layer `{}` has no audio block, so the mix does not know its role",
+                        l.id
+                    ));
+                }
+                if l.kind != LayerKind::Audio && l.audio.is_some() {
+                    out.push(format!(
+                        "layer `{}` has an audio block but is not an audio layer",
+                        l.id
+                    ));
+                }
+                if let Some(m) = &l.media {
+                    if !matches!(l.kind, LayerKind::Image | LayerKind::Video) {
+                        out.push(format!(
+                            "layer `{}` has media options but is not an image or video layer",
+                            l.id
+                        ));
+                    }
+                    if !m.speed.is_finite() || m.speed <= 0.0 {
+                        out.push(format!("layer `{}` media speed must be positive", l.id));
+                    }
+                }
+                let mut mask_ids = std::collections::BTreeSet::new();
+                for m in &l.masks {
+                    if !mask_ids.insert(m.id.clone()) {
+                        out.push(format!("layer `{}` has two masks named `{}`", l.id, m.id));
+                    }
+                    if let Some(why) = m.validate() {
+                        out.push(format!("layer `{}` mask `{}`: {why}", l.id, m.id));
+                    }
+                }
                 if let Some(g) = l.solid.as_ref().and_then(|s| s.gradient.as_ref()) {
                     if let Some(e) = g.validate() {
                         out.push(format!("layer `{}` solid gradient: {e}", l.id));
@@ -993,6 +1073,24 @@ impl Doc {
                             out.push(format!(
                                 "layer `{}` mattes `{src}`, which is not in comp `{id}`",
                                 l.id
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        for (iid, inst) in &self.instances {
+            match self.comps.get(&inst.comp) {
+                None => out.push(format!(
+                    "instance `{iid}` names comp `{}`, which does not exist",
+                    inst.comp
+                )),
+                Some(c) => {
+                    for lid in &inst.layers {
+                        if !c.layers.iter().any(|l| &l.id == lid) {
+                            out.push(format!(
+                                "instance `{iid}` says it made layer `{lid}`, which is no longer in comp `{}`",
+                                inst.comp
                             ));
                         }
                     }

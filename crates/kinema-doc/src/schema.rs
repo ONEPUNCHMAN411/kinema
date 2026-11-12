@@ -21,6 +21,7 @@ pub fn doc_schema() -> Value {
                 "description": "composition id to comp",
                 "additionalProperties": {"$ref": "#/$defs/comp"}
             },
+            "instances": {"type": "object", "description": "which template each group of layers came from", "additionalProperties": {"type": "object", "required": ["template", "version", "comp", "layers"], "properties": {"template": {"type": "string"}, "version": {"type": "string"}, "comp": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "overrides": {}}}},
             "assets": {
                 "type": "object",
                 "additionalProperties": {"$ref": "#/$defs/asset"}
@@ -103,7 +104,7 @@ pub fn doc_schema() -> Value {
                 "required": ["id", "kind"],
                 "properties": {
                     "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
-                    "kind": {"enum": ["solid", "text", "shape", "image", "comp", "adjustment"]},
+                    "kind": {"enum": ["solid", "text", "shape", "image", "video", "audio", "comp", "adjustment"]},
                     "start": {"type": "number", "description": "seconds"},
                     "duration": {"type": "number", "description": "seconds"},
                     "transform": {
@@ -161,7 +162,27 @@ pub fn doc_schema() -> Value {
                         "alpha": {"type": "string"}, "luma": {"type": "string"}}},
                     "modifiers": {"type": "array", "items": {"type": "object", "required": ["type"],
                         "properties": {"type": {"type": "string"}}}},
-                    "source": {"type": "string", "description": "asset id for image and comp layers"}
+                    "source": {"type": "string", "description": "asset id for image, video and audio layers; the comp id for comp layers"},
+                    "media": {"type": "object", "description": "playback options for image and video layers", "properties": {
+                        "offset": {"type": "number", "description": "seconds into the clip at the layer's first frame"},
+                        "fit": {"enum": ["contain", "cover", "fill", "none"]},
+                        "speed": {"type": "number", "exclusiveMinimum": 0},
+                        "loop": {"type": "boolean"}}},
+                    "audio": {"type": "object", "description": "the clip an audio layer plays", "properties": {
+                        "role": {"enum": ["dialogue", "bed", "sfx"]},
+                        "gain_db": {"type": "number"},
+                        "fade_in": {"type": "number", "minimum": 0},
+                        "fade_out": {"type": "number", "minimum": 0},
+                        "offset": {"type": "number", "description": "seconds into the file at the layer's start"}}},
+                    "masks": {"type": "array", "items": {"type": "object", "required": ["id", "shape"], "properties": {
+                        "id": {"type": "string"},
+                        "shape": {"type": "object", "required": ["type"], "properties": {"type": {"enum": ["rect", "ellipse", "path"]}}},
+                        "mode": {"enum": ["add", "subtract", "intersect", "difference"]},
+                        "position": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+                        "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+                        "feather": {"type": "number", "minimum": 0},
+                        "expansion": {"type": "number"},
+                        "invert": {"type": "boolean"}}}}
                 }
             },
             "asset": {

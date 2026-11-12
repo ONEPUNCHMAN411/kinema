@@ -90,6 +90,41 @@ pub enum Op {
         reason: String,
     },
     /// Point a layer at another as its alpha or luma matte, or clear it with `"mattes": null`.
+    /// Replace a layer's masks. Its inverse restores the old ones.
+    SetMasks {
+        comp: String,
+        layer: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        masks: Vec<crate::media::Mask>,
+        #[serde(default)]
+        reason: String,
+    },
+    /// Change how an image, video or audio layer plays: its options, its audio clip, or its
+    /// asset. A field left out is cleared, so the op states the whole media setup.
+    SetMedia {
+        comp: String,
+        layer: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        media: Option<crate::media::MediaOpts>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        audio: Option<crate::media::AudioClip>,
+        #[serde(default)]
+        reason: String,
+    },
+    /// Record that a group of layers came from a template. Its inverse restores or removes it.
+    SetInstance {
+        id: String,
+        instance: crate::media::Instance,
+        #[serde(default)]
+        reason: String,
+    },
+    RemoveInstance {
+        id: String,
+        #[serde(default)]
+        reason: String,
+    },
     SetMattes {
         comp: String,
         layer: String,
@@ -120,6 +155,10 @@ impl Op {
             | Op::RemoveAsset { reason, .. }
             | Op::SetLook { reason, .. }
             | Op::SetMattes { reason, .. }
+            | Op::SetMasks { reason, .. }
+            | Op::SetMedia { reason, .. }
+            | Op::SetInstance { reason, .. }
+            | Op::RemoveInstance { reason, .. }
             | Op::SetModifier { reason, .. }
             | Op::SetGradient { reason, .. } => reason,
         }
@@ -138,6 +177,10 @@ impl Op {
             Op::SetLook { .. } => "set-look",
             Op::SetGradient { .. } => "set-gradient",
             Op::SetMattes { .. } => "set-mattes",
+            Op::SetMasks { .. } => "set-masks",
+            Op::SetMedia { .. } => "set-media",
+            Op::SetInstance { .. } => "set-instance",
+            Op::RemoveInstance { .. } => "remove-instance",
             Op::SetModifier { .. } => "set-modifier",
         }
     }
@@ -346,6 +389,55 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
                 reason: format!("undo of: {reason}"),
             }))
         }
+        Op::SetMasks {
+            comp,
+            layer,
+            reason,
+            ..
+        } => {
+            let l = layer_of(before, comp, layer)?;
+            Ok(Some(Op::SetMasks {
+                comp: comp.clone(),
+                layer: layer.clone(),
+                masks: l.masks.clone(),
+                reason: format!("undo of: {reason}"),
+            }))
+        }
+        Op::SetMedia {
+            comp,
+            layer,
+            reason,
+            ..
+        } => {
+            let l = layer_of(before, comp, layer)?;
+            Ok(Some(Op::SetMedia {
+                comp: comp.clone(),
+                layer: layer.clone(),
+                source: l.source.clone(),
+                media: l.media.clone(),
+                audio: l.audio.clone(),
+                reason: format!("undo of: {reason}"),
+            }))
+        }
+        Op::SetInstance { id, reason, .. } => match before.instances.get(id) {
+            Some(old) => Ok(Some(Op::SetInstance {
+                id: id.clone(),
+                instance: old.clone(),
+                reason: format!("undo of: {reason}"),
+            })),
+            None => Ok(Some(Op::RemoveInstance {
+                id: id.clone(),
+                reason: format!("undo of: {reason}"),
+            })),
+        },
+        Op::RemoveInstance { id, reason } => match before.instances.get(id) {
+            Some(old) => Ok(Some(Op::SetInstance {
+                id: id.clone(),
+                instance: old.clone(),
+                reason: format!("undo of: {reason}"),
+            })),
+            None => Ok(None),
+        },
         Op::SetLook { reason, .. } => Ok(Some(Op::SetLook {
             look: before.look.clone(),
             reason: format!("undo of: {reason}"),
@@ -544,6 +636,85 @@ impl Doc {
                     })?;
                 l.mattes = mattes.clone();
             }
+            Op::SetMasks {
+                comp, layer, masks, ..
+            } => {
+                for m in masks {
+                    if let Some(why) = m.validate() {
+                        return Err(DocError::Invalid {
+                            code: "bad-mask",
+                            message: format!("mask `{}`: {why}", m.id),
+                            hint: "fix the mask and send the op again".to_string(),
+                        });
+                    }
+                }
+                let ids: std::collections::BTreeSet<_> = masks.iter().map(|m| &m.id).collect();
+                if ids.len() != masks.len() {
+                    return Err(DocError::Invalid {
+                        code: "bad-mask",
+                        message: "two masks share an id".to_string(),
+                        hint: "give each mask its own id".to_string(),
+                    });
+                }
+                layer_mut(self, comp, layer)?.masks = masks.clone();
+            }
+            Op::SetMedia {
+                comp,
+                layer,
+                source,
+                media,
+                audio,
+                ..
+            } => {
+                if let Some(src) = source {
+                    if !self.assets.contains_key(src) {
+                        return Err(DocError::NotFound {
+                            path: format!("asset:{src}"),
+                            hint: "record it first with `kin asset add`".to_string(),
+                        });
+                    }
+                }
+                if let Some(m) = media {
+                    if !m.speed.is_finite() || m.speed <= 0.0 || !m.offset.is_finite() {
+                        return Err(DocError::Invalid {
+                            code: "bad-media",
+                            message: "speed must be positive and offset finite".to_string(),
+                            hint: "use speed 1 for real time".to_string(),
+                        });
+                    }
+                }
+                if let Some(a) = audio {
+                    if a.fade_in < 0.0 || a.fade_out < 0.0 || !a.gain_db.is_finite() {
+                        return Err(DocError::Invalid {
+                            code: "bad-media",
+                            message: "fades cannot be negative and gain must be finite".to_string(),
+                            hint: "fades are seconds, gain is dB".to_string(),
+                        });
+                    }
+                }
+                let l = layer_mut(self, comp, layer)?;
+                l.source = source.clone();
+                l.media = media.clone();
+                l.audio = audio.clone();
+            }
+            Op::SetInstance { id, instance, .. } => {
+                if id.trim().is_empty() {
+                    return Err(DocError::Invalid {
+                        code: "bad-instance",
+                        message: "an instance needs an id".to_string(),
+                        hint: "name this use of the template".to_string(),
+                    });
+                }
+                self.instances.insert(id.clone(), instance.clone());
+            }
+            Op::RemoveInstance { id, .. } => {
+                if self.instances.remove(id).is_none() {
+                    return Err(DocError::NotFound {
+                        path: format!("instance:{id}"),
+                        hint: "instance ids are the keys of `instances` in doc.json".to_string(),
+                    });
+                }
+            }
             Op::SetGradient {
                 comp,
                 layer,
@@ -600,6 +771,39 @@ impl Doc {
     }
 }
 
+fn layer_of<'a>(
+    doc: &'a Doc,
+    comp: &str,
+    layer: &str,
+) -> Result<&'a crate::model::Layer, DocError> {
+    doc.comp(comp)?
+        .layers
+        .iter()
+        .find(|l| l.id == layer)
+        .ok_or_else(|| DocError::NotFound {
+            path: format!("comp:{comp}/layer:{layer}"),
+            hint: "check the layer id".to_string(),
+        })
+}
+
+fn layer_mut<'a>(
+    doc: &'a mut Doc,
+    comp: &str,
+    layer: &str,
+) -> Result<&'a mut crate::model::Layer, DocError> {
+    let c = doc.comps.get_mut(comp).ok_or_else(|| DocError::NotFound {
+        path: format!("comp:{comp}"),
+        hint: "check the comp id".to_string(),
+    })?;
+    c.layers
+        .iter_mut()
+        .find(|l| l.id == layer)
+        .ok_or_else(|| DocError::NotFound {
+            path: format!("comp:{comp}/layer:{layer}"),
+            hint: "check the layer id".to_string(),
+        })
+}
+
 /// The ops that `kin apply` accepts, for `capabilities`.
 pub fn op_schema() -> Value {
     serde_json::json!({
@@ -635,6 +839,16 @@ pub fn op_schema() -> Value {
             {"type": "object", "required": ["op", "comp"],
              "properties": {"op": {"const": "delete-comp"}, "comp": {"type": "string"}, "reason": {"type": "string"}},
              "examples": [{"op": "delete-comp", "comp": "lower-third", "reason": "the strap is gone from the cut"}]}
+            ,{"type": "object", "required": ["op", "comp", "layer"],
+             "properties": {"op": {"const": "set-masks"}, "comp": {"type": "string"}, "layer": {"type": "string"}, "masks": {"type": "array"}, "reason": {"type": "string"}},
+             "examples": [{"op": "set-masks", "comp": "main", "layer": "photo", "masks": [{"id": "round", "shape": {"type": "ellipse", "size": [600, 600]}, "feather": 4}], "reason": "crop the portrait to a circle"}]},
+            {"type": "object", "required": ["op", "comp", "layer"],
+             "properties": {"op": {"const": "set-media"}, "comp": {"type": "string"}, "layer": {"type": "string"}, "source": {"type": "string"}, "media": {"type": ["object", "null"]}, "audio": {"type": ["object", "null"]}, "reason": {"type": "string"}},
+             "examples": [{"op": "set-media", "comp": "main", "layer": "vo", "source": "voiceover", "audio": {"role": "dialogue", "gain_db": -2, "fade_out": 0.3}, "reason": "trim the narration and let it tail off"}]},
+            {"type": "object", "required": ["op", "id", "instance"],
+             "properties": {"op": {"const": "set-instance"}, "id": {"type": "string"}, "instance": {"type": "object"}, "reason": {"type": "string"}}},
+            {"type": "object", "required": ["op", "id"],
+             "properties": {"op": {"const": "remove-instance"}, "id": {"type": "string"}, "reason": {"type": "string"}}}
         ]
     })
 }

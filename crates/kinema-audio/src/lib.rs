@@ -18,6 +18,7 @@ pub mod fingerprint;
 pub mod hear;
 pub mod mix;
 pub mod synth;
+pub mod timeline;
 pub mod wavwrite;
 
 use serde_json::{json, Value};

@@ -6,6 +6,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bytemuck = "1.25.2"
 kinema-doc.workspace = true
 kinema-raster.workspace = true
+pollster = "1.0.1"
 serde_json.workspace = true
+wgpu = "30.0.1"

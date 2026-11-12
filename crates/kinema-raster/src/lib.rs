@@ -5,6 +5,8 @@
 //! stays deliberately small and obviously correct.
 
 pub use kinema_doc::{Blend, Doc, LayerKind, Rgba};
+mod mask;
+
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -679,6 +681,11 @@ fn draw_at(
         if !(t >= layer.start && t < layer.start + layer.duration) {
             continue;
         }
+        // A sound is not a picture: it has a place in the timeline and in the mix, and
+        // nothing to draw. It is not "skipped" either, because nothing went missing.
+        if layer.kind == LayerKind::Audio {
+            continue;
+        }
         if sources.contains(&layer.id) {
             continue;
         }
@@ -705,7 +712,7 @@ fn draw_at(
         }
 
         let matte = layer.mattes.as_ref();
-        let offscreen = matte.is_some() || !layer.modifiers.is_empty();
+        let offscreen = matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
 
         if !offscreen {
             if !draw_layer(
@@ -752,9 +759,21 @@ fn draw_at(
             continue;
         }
 
-        // Glow goes under the layer, onto the frame, so the layer itself stays sharp.
+        // Masks cut the layer before anything is made from its coverage, so a glow follows
+        // the cut shape rather than the uncut layer.
         let [bx, by, bw, bh] = ev.bbox;
         let bbox = [bx * scale, by * scale, bw * scale, bh * scale];
+        if !layer.masks.is_empty() {
+            mask::apply(
+                &mut own,
+                &layer.masks,
+                [ev.position[0] * scale, ev.position[1] * scale],
+                ev.scale,
+                scale,
+            );
+        }
+
+        // Glow goes under the layer, onto the frame, so the layer itself stays sharp.
         for m in &layer.modifiers {
             apply_modifier(&mut canvas, &mut own, layer, bbox, m, scale)?;
         }
@@ -1352,11 +1371,12 @@ fn average(acc: &[f32], width: u32, height: u32, samples: u32) -> Canvas {
 /// A comp with a shutter angle integrates the exposure: several subframes are drawn inside
 /// the shutter window and averaged. That is what stops fast moves from strobing, and it is
 /// the same number the `SHUTTER` detector measures in pixels per frame.
-pub fn render_frame(
+fn render_frame_inner(
     doc: &Doc,
     comp: &str,
     frame: u32,
     scale: f64,
+    with_png: bool,
 ) -> Result<RenderOutput, RenderError> {
     let c = doc
         .comp(comp)
@@ -1391,7 +1411,11 @@ pub fn render_frame(
         (cv, layers, skipped, 1)
     };
 
-    let png = canvas.to_png()?;
+    let png = if with_png {
+        canvas.to_png()?
+    } else {
+        Vec::new()
+    };
     Ok(RenderOutput {
         width,
         height,
@@ -1402,6 +1426,27 @@ pub fn render_frame(
         matte_sources: matte_sources(c).into_iter().collect(),
         samples,
     })
+}
+
+/// Draw one frame of one comp on the CPU, returning the pixels and a PNG of them.
+pub fn render_frame(
+    doc: &Doc,
+    comp: &str,
+    frame: u32,
+    scale: f64,
+) -> Result<RenderOutput, RenderError> {
+    render_frame_inner(doc, comp, frame, scale, true)
+}
+
+/// Like [`render_frame`] but skips the PNG (`png` comes back empty). A video encoder wants
+/// the pixels, and encoding a PNG per frame would be most of the cost.
+pub fn render_pixels(
+    doc: &Doc,
+    comp: &str,
+    frame: u32,
+    scale: f64,
+) -> Result<RenderOutput, RenderError> {
+    render_frame_inner(doc, comp, frame, scale, false)
 }
 
 #[cfg(test)]
@@ -1424,6 +1469,9 @@ mod tests {
             mattes: None,
             modifiers: vec![],
             source: None,
+            media: None,
+            audio: None,
+            masks: Vec::new(),
         }
     }
 
