@@ -5,6 +5,8 @@
 //! stretch of a clip plays, what role a sound has in the mix, how a layer is cut by shapes,
 //! and which template a group of layers came from.
 
+use crate::model::Doc;
+use crate::prop::{EvalError, Prop};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -158,42 +160,118 @@ fn yes() -> bool {
 }
 
 /// A shape that cuts its layer. Coordinates are in the layer's own box, in pixels, with
-/// the origin at the box centre; `position` moves the shape within it. Masks are static in
-/// this build: to animate a cut, animate the layer's transform or a matte layer.
+/// the origin at the box centre; `position` moves the shape within it.
+///
+/// `position`, `opacity`, `feather` and `expansion` are properties, so a mask can move,
+/// fade and bloom over time like anything else in the document. The shape itself is a
+/// literal: a path's points do not morph in this build.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Mask {
     pub id: String,
     pub shape: MaskShape,
     #[serde(default)]
     pub mode: MaskMode,
-    #[serde(default)]
-    pub position: [f64; 2],
+    #[serde(default = "still")]
+    pub position: Prop,
     /// 0 to 1: how strongly this mask applies.
-    #[serde(default = "one")]
-    pub opacity: f64,
+    #[serde(default = "full_opacity")]
+    pub opacity: Prop,
     /// Soft edge width in pixels, centred on the shape's outline.
-    #[serde(default)]
-    pub feather: f64,
+    #[serde(default = "none")]
+    pub feather: Prop,
     /// Grow (positive) or shrink (negative) the shape by this many pixels.
-    #[serde(default)]
-    pub expansion: f64,
+    #[serde(default = "none")]
+    pub expansion: Prop,
     /// Swap inside and outside.
     #[serde(default)]
     pub invert: bool,
 }
 
+fn still() -> Prop {
+    Prop::constant(serde_json::json!([0.0, 0.0]))
+}
+
+fn full_opacity() -> Prop {
+    Prop::number(1.0)
+}
+
+fn none() -> Prop {
+    Prop::number(0.0)
+}
+
+/// The value of a property that is a plain constant, or `None` when it is keyframed,
+/// expression-driven, linked or a graph, because then its value is not known yet.
+fn constant_value(p: &Prop) -> Option<&Value> {
+    let structured = p.kf.is_some() || p.expr.is_some() || p.link.is_some() || p.graph.is_some();
+    if structured {
+        None
+    } else {
+        p.value.as_ref()
+    }
+}
+
+/// A mask with its properties evaluated at one instant. The renderer reads this, never
+/// the document's [`Mask`], because a mask's numbers depend on the time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedMask {
+    pub id: String,
+    pub shape: MaskShape,
+    pub mode: MaskMode,
+    pub position: [f64; 2],
+    pub opacity: f64,
+    pub feather: f64,
+    pub expansion: f64,
+    pub invert: bool,
+}
+
 impl Mask {
+    /// The mask at one instant: properties resolved, opacity clamped to 0..1 and a
+    /// negative feather treated as none, so a keyframe cannot ask for something the
+    /// shape cannot draw.
+    pub fn resolve(&self, t: f64, doc: &Doc) -> Result<ResolvedMask, EvalError> {
+        Ok(ResolvedMask {
+            id: self.id.clone(),
+            shape: self.shape.clone(),
+            mode: self.mode,
+            position: self.position.eval_vec2(t, doc)?,
+            opacity: self.opacity.eval_f64(t, doc)?.clamp(0.0, 1.0),
+            feather: self.feather.eval_f64(t, doc)?.max(0.0),
+            expansion: self.expansion.eval_f64(t, doc)?,
+            invert: self.invert,
+        })
+    }
+
     /// A reason this mask cannot be drawn faithfully, if there is one.
+    ///
+    /// Only a constant can be checked before it is evaluated; a keyframed or linked
+    /// property is checked by `resolve`, which clamps what it can and fails on a value of
+    /// the wrong shape.
     pub fn validate(&self) -> Option<String> {
         let finite = |v: &[f64]| v.iter().all(|x| x.is_finite());
-        if !finite(&self.position) || !self.feather.is_finite() || !self.expansion.is_finite() {
-            return Some("position, feather and expansion must be finite numbers".into());
+        if let Some(v) = constant_value(&self.position) {
+            match serde_json::from_value::<[f64; 2]>(v.clone()) {
+                Ok(p) if p.iter().all(|x| x.is_finite()) => {}
+                _ => return Some("position must be a pair of finite numbers".into()),
+            }
         }
-        if !(0.0..=1.0).contains(&self.opacity) {
-            return Some(format!("opacity {} is outside 0 to 1", self.opacity));
+        if let Some(v) = constant_value(&self.feather) {
+            match v.as_f64() {
+                Some(f) if f.is_finite() && f >= 0.0 => {}
+                _ => return Some("feather must be a finite number and cannot be negative".into()),
+            }
         }
-        if self.feather < 0.0 {
-            return Some("feather cannot be negative".into());
+        if let Some(v) = constant_value(&self.expansion) {
+            match v.as_f64() {
+                Some(f) if f.is_finite() => {}
+                _ => return Some("expansion must be a finite number".into()),
+            }
+        }
+        if let Some(v) = constant_value(&self.opacity) {
+            match v.as_f64() {
+                Some(o) if (0.0..=1.0).contains(&o) => {}
+                Some(o) => return Some(format!("opacity {o} is outside 0 to 1")),
+                None => return Some("opacity must be a number between 0 and 1".into()),
+            }
         }
         match &self.shape {
             MaskShape::Rect { size, radius } => {

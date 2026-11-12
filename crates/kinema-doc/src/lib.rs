@@ -14,6 +14,7 @@ pub mod schema;
 pub use color::Rgba;
 pub use media::{
     AudioClip, AudioRole, Fit, Instance, Mask, MaskMode, MaskShape, MediaOpts, PathPoint,
+    ResolvedMask,
 };
 pub use model::{
     Align, AnimKind, AnimUnit, Asset, Blend, Comp, Doc, EvaluatedLayer, Gradient, GradientKind,

@@ -217,14 +217,14 @@ fn draw_into(
                     continue;
                 }
                 Some(mut canvas) => {
-                    kinema_raster::apply_layer_masks(&mut canvas, layer, &ev, scale);
+                    kinema_raster::apply_layer_masks(&mut canvas, layer, &ev, scale, t, doc)?;
                     gpu.frame_from(&canvas).map_err(gpu_err)?
                 }
             }
         };
         if layer.kind == LayerKind::Comp && !layer.masks.is_empty() {
             let mut canvas = own.read().map_err(gpu_err)?;
-            kinema_raster::apply_layer_masks(&mut canvas, layer, &ev, scale);
+            kinema_raster::apply_layer_masks(&mut canvas, layer, &ev, scale, t, doc)?;
             own = gpu.frame_from(&canvas).map_err(gpu_err)?;
         }
 

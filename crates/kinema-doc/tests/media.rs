@@ -1,8 +1,8 @@
 //! Media layers, masks and instances in the document model.
 
 use kinema_doc::{
-    Asset, AudioClip, AudioRole, Doc, Instance, LayerKind, Mask, MaskMode, MaskShape, MediaOpts,
-    Op, PathPoint,
+    Asset, AudioClip, AudioRole, Doc, Instance, Keyframe, LayerKind, Mask, MaskMode, MaskShape,
+    MediaOpts, Op, PathPoint, Prop,
 };
 use serde_json::json;
 
@@ -50,10 +50,10 @@ fn ellipse(id: &str) -> Mask {
             size: [400.0, 300.0],
         },
         mode: MaskMode::Add,
-        position: [0.0, 0.0],
-        opacity: 1.0,
-        feather: 6.0,
-        expansion: 0.0,
+        position: Prop::constant(json!([0.0, 0.0])),
+        opacity: Prop::number(1.0),
+        feather: Prop::number(6.0),
+        expansion: Prop::number(0.0),
         invert: false,
     }
 }
@@ -187,10 +187,10 @@ fn a_mask_that_cannot_be_drawn_is_refused_with_the_reason() {
     assert!(err.contains("open path"), "{err}");
 
     let mut faint = ellipse("faint");
-    faint.opacity = 1.5;
+    faint.opacity = Prop::number(1.5);
     assert!(doc.apply(&masks(vec![faint])).is_err());
     let mut nan = ellipse("nan");
-    nan.feather = f64::NAN;
+    nan.feather = Prop::number(f64::NAN);
     assert!(doc.apply(&masks(vec![nan])).is_err());
     let tiny = Mask {
         shape: MaskShape::Rect {
@@ -292,4 +292,91 @@ fn an_empty_instance_table_is_not_written_to_disk() {
         serde_json::to_value(&back).unwrap(),
         serde_json::to_value(&doc).unwrap()
     );
+}
+
+#[test]
+fn a_mask_can_move_and_fade_over_time() {
+    let mut doc = Doc::starter();
+    let layer = doc.comps["main"].layers[0].id.clone();
+    let mut moving = ellipse("moving");
+    moving.position = Prop::keyframed(
+        vec![
+            Keyframe {
+                t: 0.0,
+                v: json!([-200.0, 0.0]),
+            },
+            Keyframe {
+                t: 2.0,
+                v: json!([200.0, 40.0]),
+            },
+        ],
+        None,
+    );
+    moving.opacity = Prop::number(0.5);
+    doc.apply(&Op::SetMasks {
+        comp: "main".into(),
+        layer,
+        masks: vec![moving.clone()],
+        reason: "a cut that travels".into(),
+    })
+    .expect("a keyframed mask position is a valid mask");
+
+    let at0 = moving.resolve(0.0, &doc).unwrap();
+    let at1 = moving.resolve(1.0, &doc).unwrap();
+    assert_eq!(at0.position, [-200.0, 0.0], "first keyframe");
+    assert_eq!(at1.position, [0.0, 20.0], "halfway between the keyframes");
+    assert_eq!(at1.opacity, 0.5);
+    assert_eq!(at1.feather, 6.0, "an untouched property keeps its constant");
+
+    // The keyframes survive the wire, and a mask that states nothing animates defaults to
+    // the origin at full opacity rather than failing to resolve.
+    let wire = serde_json::to_value(&moving).unwrap();
+    assert!(wire["position"]["kf"].is_array(), "{wire}");
+    let back: Mask = serde_json::from_value(wire).unwrap();
+    assert_eq!(back, moving);
+    let bare: Mask = serde_json::from_value(
+        json!({"id": "p", "shape": {"type": "ellipse", "size": [10.0, 10.0]}}),
+    )
+    .unwrap();
+    let resolved = bare.resolve(9.0, &doc).unwrap();
+    assert_eq!(resolved.position, [0.0, 0.0]);
+    assert_eq!(resolved.opacity, 1.0);
+    assert_eq!(resolved.feather, 0.0);
+}
+
+#[test]
+fn a_constant_mask_value_is_checked_and_an_animated_one_is_clamped() {
+    let mut doc = Doc::starter();
+    let layer = doc.comps["main"].layers[0].id.clone();
+    let mut m = ellipse("fade");
+    m.opacity = Prop::number(1.7);
+    let op = |masks: Vec<Mask>| Op::SetMasks {
+        comp: "main".into(),
+        layer: layer.clone(),
+        masks,
+        reason: "t".into(),
+    };
+    assert!(
+        doc.apply(&op(vec![m.clone()])).is_err(),
+        "a constant above 1 is a document mistake, not something to clamp"
+    );
+
+    // A keyframe can overshoot the range while it travels; resolve clamps each instant so
+    // the mask never cuts with more than full coverage or less than none.
+    m.opacity = Prop::keyframed(
+        vec![
+            Keyframe {
+                t: 0.0,
+                v: json!(1.7),
+            },
+            Keyframe {
+                t: 1.0,
+                v: json!(-0.2),
+            },
+        ],
+        None,
+    );
+    doc.apply(&op(vec![m.clone()])).unwrap();
+    assert_eq!(m.resolve(0.0, &doc).unwrap().opacity, 1.0);
+    assert_eq!(m.resolve(1.0, &doc).unwrap().opacity, 0.0);
 }

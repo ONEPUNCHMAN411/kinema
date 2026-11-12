@@ -11,7 +11,7 @@
 //! before it has nothing to intersect, so it behaves as `add`).
 
 use crate::Canvas;
-use kinema_doc::{Mask, MaskMode, MaskShape, PathPoint};
+use kinema_doc::{Doc, EvalError, Mask, MaskMode, MaskShape, PathPoint, ResolvedMask};
 
 /// Line segments per bezier segment when a path is flattened. Fixed, so output is
 /// deterministic and the cost is predictable.
@@ -147,8 +147,14 @@ fn coverage(d: f64, feather: f64, aa: f64) -> f64 {
     }
 }
 
+/// Resolve every mask of a layer at one instant. A mask's numbers are properties, so the
+/// renderer never reads the document's `Mask` directly.
+pub(crate) fn resolve(masks: &[Mask], t: f64, doc: &Doc) -> Result<Vec<ResolvedMask>, EvalError> {
+    masks.iter().map(|m| m.resolve(t, doc)).collect()
+}
+
 /// The combined coverage of a layer's masks at one point, 0..1.
-fn combine(masks: &[(Mask, Field)], p: [f64; 2], aa: f64) -> f64 {
+fn combine(masks: &[(ResolvedMask, Field)], p: [f64; 2], aa: f64) -> f64 {
     let mut acc = match masks.first().map(|(m, _)| m.mode) {
         Some(MaskMode::Subtract) => 1.0,
         _ => 0.0,
@@ -179,7 +185,7 @@ fn combine(masks: &[(Mask, Field)], p: [f64; 2], aa: f64) -> f64 {
 /// scale (its sign mirrors the mask along with the picture) and `px_scale` the render scale.
 pub(crate) fn apply(
     canvas: &mut Canvas,
-    masks: &[Mask],
+    masks: &[ResolvedMask],
     centre: [f64; 2],
     layer_scale: [f64; 2],
     px_scale: f64,
@@ -187,7 +193,7 @@ pub(crate) fn apply(
     if masks.is_empty() {
         return;
     }
-    let fields: Vec<(Mask, Field)> = masks
+    let fields: Vec<(ResolvedMask, Field)> = masks
         .iter()
         .map(|m| (m.clone(), Field::new(&m.shape)))
         .collect();
@@ -230,8 +236,8 @@ mod tests {
         c.data[(y as usize * c.width as usize + x as usize) * 4 + 3]
     }
 
-    fn mask(id: &str, shape: MaskShape) -> Mask {
-        Mask {
+    fn mask(id: &str, shape: MaskShape) -> ResolvedMask {
+        ResolvedMask {
             id: id.into(),
             shape,
             mode: MaskMode::Add,
@@ -249,7 +255,7 @@ mod tests {
         }
     }
 
-    fn run(c: &mut Canvas, masks: &[Mask]) {
+    fn run(c: &mut Canvas, masks: &[ResolvedMask]) {
         let centre = [c.width as f64 / 2.0, c.height as f64 / 2.0];
         apply(c, masks, centre, [1.0, 1.0], 1.0);
     }

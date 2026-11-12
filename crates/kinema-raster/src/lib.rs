@@ -803,9 +803,11 @@ fn draw_at(
         let [bx, by, bw, bh] = ev.bbox;
         let bbox = [bx * scale, by * scale, bw * scale, bh * scale];
         if !layer.masks.is_empty() {
+            let masks =
+                mask::resolve(&layer.masks, t, doc).map_err(|e| RenderError::Doc(e.to_string()))?;
             mask::apply(
                 &mut own,
-                &layer.masks,
+                &masks,
                 [ev.position[0] * scale, ev.position[1] * scale],
                 ev.scale,
                 scale,
@@ -1631,22 +1633,30 @@ pub fn draw_layer_content(
 }
 
 /// Cut a layer's canvas by its masks, where `draw_at` cuts it: before its modifiers run.
+///
+/// The masks are resolved at `t`, so a mask whose position or feather is keyframed cuts
+/// differently on every subframe. A property that cannot be evaluated is an error, not a
+/// silently uncut layer.
 pub fn apply_layer_masks(
     canvas: &mut Canvas,
     layer: &kinema_doc::Layer,
     ev: &kinema_doc::EvaluatedLayer,
     scale: f64,
-) {
+    t: f64,
+    doc: &Doc,
+) -> Result<(), RenderError> {
     if layer.masks.is_empty() {
-        return;
+        return Ok(());
     }
+    let masks = mask::resolve(&layer.masks, t, doc).map_err(|e| RenderError::Doc(e.to_string()))?;
     mask::apply(
         canvas,
-        &layer.masks,
+        &masks,
         [ev.position[0] * scale, ev.position[1] * scale],
         ev.scale,
         scale,
     );
+    Ok(())
 }
 
 /// One modifier, read the way the CPU tier reads it: the type, the parameters with their
@@ -1877,6 +1887,45 @@ mod tests {
         assert!(px(185, 90) > 5, "the glow reaches past the bar");
         assert!(px(185, 90) < 250, "but it falls off");
         assert!(px(4, 4) < 5, "and it does not reach the corner");
+    }
+
+    #[test]
+    fn a_keyframed_mask_cuts_a_different_place_on_every_frame() {
+        let mut plate = solid("plate", Rgba::opaque(255, 255, 255));
+        plate.masks = vec![kinema_doc::Mask {
+            id: "slit".into(),
+            shape: kinema_doc::MaskShape::Ellipse {
+                size: [120.0, 120.0],
+            },
+            mode: kinema_doc::MaskMode::Add,
+            position: kinema_doc::Prop::keyframed(
+                vec![
+                    kinema_doc::Keyframe {
+                        t: 0.0,
+                        v: json!([-100.0, 0.0]),
+                    },
+                    kinema_doc::Keyframe {
+                        t: 2.0,
+                        v: json!([100.0, 0.0]),
+                    },
+                ],
+                None,
+            ),
+            opacity: kinema_doc::Prop::number(1.0),
+            feather: kinema_doc::Prop::number(0.0),
+            expansion: kinema_doc::Prop::number(0.0),
+            invert: false,
+        }];
+        let doc = comp_of(vec![plate]);
+        let alpha = |frame: u32, x: u32| {
+            let out = render_frame(&doc, "main", frame, 1.0).unwrap();
+            out.pixels[((90 * out.width + x) * 4 + 3) as usize]
+        };
+        // At rest the cut sits left of centre; two seconds later it has travelled right.
+        assert_eq!(alpha(0, 60), 255, "frame 0 keeps the left");
+        assert_eq!(alpha(0, 260), 0, "frame 0 drops the right");
+        assert_eq!(alpha(60, 60), 0, "frame 60 drops the left");
+        assert_eq!(alpha(60, 260), 255, "frame 60 keeps the right");
     }
 
     #[test]
