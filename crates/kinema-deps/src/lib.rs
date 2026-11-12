@@ -353,6 +353,7 @@ mod tests {
                     path: "assets/pic.png".into(),
                     digest: digest.into(),
                     licence: None,
+                    media: None,
                 },
             );
             let mut l = Doc::starter().comps["main"].layers[0].clone();

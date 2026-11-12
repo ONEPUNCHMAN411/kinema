@@ -472,6 +472,7 @@ mod tests {
                 path: wav.display().to_string(),
                 digest: String::new(),
                 licence: None,
+                media: None,
             },
         );
         doc.comps.insert(

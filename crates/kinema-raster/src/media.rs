@@ -538,6 +538,7 @@ mod layer_tests {
                 path: path.display().to_string(),
                 digest: digest.into(),
                 licence: None,
+                media: None,
             },
             reason: "t".into(),
         })

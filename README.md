@@ -159,8 +159,12 @@ expansion are properties, resolved on every subframe, so a cut can travel across
 fade in, or bloom open; a path's points are literal and do not morph yet. Rotation, which the CPU tier had quietly
 ignored, turns a layer about its centre after its masks, by resampling the drawn layer, so a
 turned layer is a little softer than an upright one. A path's points are the one part of a
-mask that cannot animate yet, and `kin asset add` does not yet read a media file's size or
-duration.
+mask that cannot animate yet.
+
+`kin asset add` reads the file it records instead of being told: width and height for a
+still, duration, sample rate and channels for sound, and duration, frame size and audio
+presence for video through Media Foundation. A format this build cannot read leaves those
+fields absent and the report says why, rather than recording zeroes as if they were facts.
 
 `kinema-gpu` is a wgpu compositor for blend modes, mattes, motion-blur accumulation, blur and
 grade, and `kin render --tier gpu` uses it: layer pixels are still drawn on the CPU, then

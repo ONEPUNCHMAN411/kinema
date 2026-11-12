@@ -74,7 +74,8 @@ time → expr → text → type → palette → doc → deps → raster → chec
 
 - Last session ended at `c0d7653`. The follow-up added `kinema-audio` (info, hear, fingerprint, compare, synth, mix), `palette from`, and `kinema-templates` with `kin template save/check/apply`; five of those modules were written by parallel subagents and then integrated, run end to end on real files, and corrected (see git log).
 - The GPU tier shipped as a render path (see below), masks and nested-comp audio closed their
-  gaps, and templates promote a constant position. **447 tests pass**, 0 fail,
+  gaps, templates promote a constant position, and assets carry their own metadata.
+  **448 tests pass**, 0 fail,
   `cargo clippy --all-targets -- -D warnings` is clean, and nothing is pushed.
 - A stopped subagent's worktree (`.claude/worktrees/agent-a51ae361e987eb0f8`) was the source of
   the GPU render work; it is now merged into `main` and the worktree can be removed with
@@ -125,6 +126,7 @@ then commit it.
 | this | masks animate | position, opacity, feather and expansion became properties, resolved on every subframe; the shape stays literal, so a path does not morph |
 | this | nested-comp audio is mixed | a precomp's sound lands where the comp layer sits and stops where it ends, and its role travels with it; a comp that contains itself is a `comp-cycle` error, not a recursion |
 | this | `point` params | a constant position is promoted and overridable, so two instances no longer overlap because both kept the source layer's position |
+| this | asset metadata | `kin asset add` records width, height, duration, sample rate, channels and audio presence, read from the file; a format it cannot read leaves them absent and the report says why |
 
 ### Dead ends, measured (so nobody repeats them)
 
@@ -216,7 +218,7 @@ before the next writes — that is what made the parallel tests flaky. A buffer 
 3. **Not verified:** MSRV is now 1.88 by declaration only; the whole GPU/AV1/MF stack was built on
    1.99 only. The loudness, true-peak and LRA figures have never been compared with a reference meter.
 4. **Gaps by design:** a mask's position, opacity, feather and expansion animate but a path's
-   points do not morph; `kin asset add` does not read media size or duration; a keyframed
+   points do not morph; a keyframed
    template position is copied rather than promoted; a saved template's licence is `unknown`;
    slots/presets/asserts are validated but not acted on.
 5. Still from the original plan: node graphs, EXR/OCIO, `LOUD`/`CUT-TIMING`/`JUMPCUT`, the taste

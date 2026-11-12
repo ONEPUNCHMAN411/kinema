@@ -18,8 +18,8 @@ pub use media::{
 };
 pub use model::{
     Align, AnimKind, AnimUnit, Asset, Blend, Comp, Doc, EvaluatedLayer, Gradient, GradientKind,
-    Layer, LayerKind, Licence, Look, Matte, Modifier, Projector, Scale, Scheme, Shape, ShapeKind,
-    Solid, Stop, Text, TextAnim, Transform,
+    Layer, LayerKind, Licence, Look, Matte, MediaInfo, Modifier, Projector, Scale, Scheme, Shape,
+    ShapeKind, Solid, Stop, Text, TextAnim, Transform,
 };
 pub use ops::{AppliedResult, Op};
 pub use prop::{Ease, EvalError, Keyframe, Prop};

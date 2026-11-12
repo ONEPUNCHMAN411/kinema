@@ -438,8 +438,14 @@ fn a_constant_position_is_promoted_and_an_override_moves_the_instance() {
     assert_eq!(pos.eval_vec2(0.0, &d).unwrap(), [640.0, 360.0]);
 
     // A point is two numbers, and a one-number array is refused by name.
-    let err =
-        instantiate(&t, "main", 0.0,         &json!({"accent.transform.position": [640.0]}), "bad").unwrap_err();
+    let err = instantiate(
+        &t,
+        "main",
+        0.0,
+        &json!({"accent.transform.position": [640.0]}),
+        "bad",
+    )
+    .unwrap_err();
     assert_eq!(err.code, code::BAD_OVERRIDE);
     assert!(
         err.message.contains("accent.transform.position"),

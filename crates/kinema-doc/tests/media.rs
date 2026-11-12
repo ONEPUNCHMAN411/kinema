@@ -13,6 +13,7 @@ fn asset(id: &str, kind: &str) -> Asset {
         path: format!("assets/{id}"),
         digest: String::new(),
         licence: None,
+        media: None,
     }
 }
 
@@ -277,6 +278,38 @@ fn instances_record_what_a_template_made_and_notice_when_it_is_damaged() {
         "{:?}",
         doc.validate()
     );
+}
+
+#[test]
+fn an_asset_records_what_the_file_is_and_an_old_asset_still_reads() {
+    let mut doc = Doc::starter();
+    let mut pic = asset("pic", "image");
+    pic.media = Some(kinema_doc::MediaInfo {
+        width: Some(1920),
+        height: Some(1080),
+        ..Default::default()
+    });
+    doc.apply(&Op::SetAsset {
+        asset: pic.clone(),
+        reason: "t".into(),
+    })
+    .unwrap();
+    assert!(doc.validate().is_empty());
+
+    let wire = serde_json::to_value(&doc).unwrap();
+    assert_eq!(wire["assets"]["pic"]["media"]["width"], json!(1920));
+    assert!(
+        wire["assets"]["pic"]["media"].get("duration_s").is_none(),
+        "a still has no duration, and an absent field is not written"
+    );
+    let back = Doc::parse(&serde_json::to_string(&doc).unwrap()).unwrap();
+    assert_eq!(back.assets["pic"], pic);
+
+    // An asset recorded before this existed reads as having no media info, not as zeroes.
+    let old: Asset =
+        serde_json::from_value(json!({"id": "x", "kind": "image", "path": "p.png", "digest": "d"}))
+            .unwrap();
+    assert!(old.media.is_none());
 }
 
 #[test]

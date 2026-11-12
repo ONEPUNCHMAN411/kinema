@@ -2059,6 +2059,58 @@ fn cmd_audio_mix(argv: &[String]) -> R {
     }))
 }
 
+/// Read what a file is, without pretending. A format this build cannot read gives `None`
+/// and the reason, so the asset is still recorded and the report says what is missing.
+fn probe_media(
+    kind: &str,
+    path: &Path,
+    bytes: &[u8],
+) -> (Option<kinema_doc::MediaInfo>, Option<String>) {
+    let info = |width, height, duration_s, sample_rate, channels| kinema_doc::MediaInfo {
+        width,
+        height,
+        duration_s,
+        sample_rate,
+        channels,
+    };
+    match kind {
+        "image" => match kinema_media::image::image_info(bytes) {
+            Ok((w, h, _format)) => (Some(info(Some(w), Some(h), None, None, None)), None),
+            Err(e) => (None, Some(e.message)),
+        },
+        "audio" => match kinema_media::audio::decode_audio(path) {
+            Ok(wav) => (
+                Some(info(
+                    None,
+                    None,
+                    Some(wav.duration()),
+                    Some(wav.sample_rate),
+                    Some(wav.channels),
+                )),
+                None,
+            ),
+            Err(e) => (None, Some(e.message)),
+        },
+        "video" => match kinema_media::video::VideoReader::open(path) {
+            Ok(reader) => {
+                let v = reader.info();
+                (
+                    Some(info(
+                        Some(v.width),
+                        Some(v.height),
+                        Some(v.duration_s),
+                        None,
+                        None,
+                    )),
+                    None,
+                )
+            }
+            Err(e) => (None, Some(e.message)),
+        },
+        _ => (None, None),
+    }
+}
+
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
@@ -2107,13 +2159,18 @@ fn cmd_asset(argv: &[String]) -> R {
             .unwrap_or("asset")
             .to_string()
     });
+    let kind = get(argv, "--kind")
+        .unwrap_or(kind_from_path(&path))
+        .to_string();
+    // Size and duration are read from the file, never asked of the caller. A format this
+    // build cannot read leaves them absent and says why, rather than inventing zeros.
+    let (media, probe_error) = probe_media(&kind, &path, &bytes);
     let asset = kinema_doc::Asset {
         id: id.clone(),
-        kind: get(argv, "--kind")
-            .unwrap_or(kind_from_path(&path))
-            .to_string(),
+        kind,
         path: file.to_string(),
         digest: deps::hash_bytes(&bytes),
+        media,
         licence: Some(kinema_doc::Licence {
             spdx: spdx.clone(),
             source_url,
@@ -2151,8 +2208,17 @@ fn cmd_asset(argv: &[String]) -> R {
             "kind": asset.kind,
             "bytes": bytes.len(),
             "digest": asset.digest,
+            "media": asset.media,
             "licence": asset.licence,
             "credit": credit,
+        },
+        "metadata": match (&asset.media, probe_error) {
+            (_, Some(why)) => json!({ "read": false, "why": why }),
+            (Some(_), None) => json!({ "read": true }),
+            (None, None) => json!({
+                "read": false,
+                "why": format!("a `{}` asset has no size or duration to read", asset.kind),
+            }),
         },
         "version": doc.version,
     }))

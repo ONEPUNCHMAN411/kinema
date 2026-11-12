@@ -590,6 +590,26 @@ pub struct Asset {
     pub digest: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub licence: Option<Licence>,
+    /// What the file is, read when the asset was recorded. Absent for an asset added by
+    /// an older build or a kind this build cannot read, so nothing has to pretend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaInfo>,
+}
+
+/// The facts about a media file that can be read without decoding it all.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MediaInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    /// Seconds. Present for audio and video, not for a still.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_rate: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u16>,
 }
 
 /// Licence is data, never a guess. `unknown` blocks a release render.
@@ -1300,6 +1320,7 @@ mod tests {
             path: "assets/whoosh.wav".into(),
             digest: "00".into(),
             licence: None,
+            media: None,
         };
         let lic = Licence {
             spdx: "CC0-1.0".into(),
