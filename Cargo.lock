@@ -231,6 +231,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinema-templates"
+version = "0.1.0"
+dependencies = [
+ "kinema-doc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinema-text"
 version = "0.1.0"
 dependencies = [

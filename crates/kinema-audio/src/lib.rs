@@ -13,6 +13,13 @@
 // `as_chunks` needs Rust 1.88; the workspace MSRV is 1.80.
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 
+pub mod dsp;
+pub mod fingerprint;
+pub mod hear;
+pub mod mix;
+pub mod synth;
+pub mod wavwrite;
+
 use serde_json::{json, Value};
 
 /// A failure to read audio, shaped like every other Kinema error.
