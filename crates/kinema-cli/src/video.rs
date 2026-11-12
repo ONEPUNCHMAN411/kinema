@@ -260,7 +260,12 @@ pub fn render_mp4(argv: &[String]) -> R {
     let render_started = Instant::now();
     let use_cache = !has(argv, "--no-cache");
     let tier = Tier::from_args(argv)?;
-    let mut cache = FrameCache::open(&project);
+    let max_cache_bytes = get(argv, "--cache-max-mb")
+        .map(|s| s.parse::<u64>())
+        .transpose()
+        .map_err(|_| usage("--cache-max-mb expects a whole number of megabytes"))?
+        .map(|mb| mb.saturating_mul(1024 * 1024));
+    let mut cache = FrameCache::open(&project, max_cache_bytes);
     for frame in start..=end {
         let key = deps::hash_frame(&doc, &comp, frame, &tier.variant(scale));
         let cached = if use_cache {

@@ -115,6 +115,28 @@ then commit it.
 | this one | `kin render --tier gpu` | the wgpu compositor was built and unplugged; now it draws frames, and a whole-frame parity test guards it |
 | same | `render.rs` parity test | only individual ops were tested before, so nothing would have caught the tier walking a comp differently |
 | next | `mf::usable()` probe and test guards | a Windows runner without the H.264 encoder would have failed CI for a reason that is not a bug |
+| this | `--cache-max-mb`, LRU prune | the cache had no size limit, so a long render could fill the disk; the frame being written always survives its own prune |
+
+### Dead ends, measured (so nobody repeats them)
+
+The GPU tier losing to the CPU on small frames is not allocation overhead. Three attempts,
+each measured on `target/matte`, 31 frames at 768x432, cache off:
+
+| Attempt | Result |
+| --- | --- |
+| reuse the pass parameter buffer and the readback staging buffer | 1348 → 1235 ms in a single run, but a controlled 5-run A/B says 1252 → 1231 ms mean. **1.7%, inside the noise. Reverted.** |
+| batch every pass of a frame into one submission | 1250 ms, no better than before; and it broke parity in about half of parallel test runs. **Reverted.** |
+| one command stream for the whole device, parameter slices per pass | fixed parity but made parallel tests flaky (10/12, different tests each run); serial runs passed. **Reverted.** |
+
+Where the time actually goes: per frame, every layer uploads its pixels and the frame reads
+back to the host, and each pass costs about 1.5 ms on this machine whatever its size
+(15 ms for eight full-HD layers). At 768x432 the uploads and readbacks dominate, so the GPU
+cannot win there. What would change it: keep a sequence on the device and encode from a GPU
+buffer instead of a host canvas, which is an encoder change, not a compositor one.
+
+Also learned: **do not share one uniform buffer across passes** even when each pass submits
+before the next writes — that is what made the parallel tests flaky. A buffer per pass, as
+`Gpu::run` does today, is the version that passes.
 
 ## Hard-won gotchas
 

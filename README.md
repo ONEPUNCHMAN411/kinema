@@ -145,7 +145,7 @@ Frames are cached by content hash under `.kinema/cache/frames`. The hash names e
 frame depends on, including nested comps and the media files behind image and video layers by
 digest. A fully warm render of the same 150 frames took 2.6 s instead of 11 s, a cold run paid
 about 5% for writing the cache, and recolouring one layer re-rendered only the 144 frames that
-show it. `--no-cache` skips it. The cache has no size limit yet.
+show it. `--no-cache` skips it. `--cache-max-mb <n>` gives the cache a budget and the oldest\nframes are dropped past it, so a long render cannot fill the disk; without the flag nothing\nis ever dropped, as before.
 
 Layers can now be `image`, `video` or `audio`, and any layer can carry masks and a rotation.
 Pictures are PNG, JPEG (EXIF orientation applied) or BMP, placed `contain`, `cover`, `fill` or
