@@ -18,3 +18,24 @@ fn quant(v: f32) -> f32 {
 fn pixel(p: vec4<f32>) -> vec2<i32> {
     return vec2<i32>(i32(floor(p.x)), i32(floor(p.y)));
 }
+
+// Encoded-value blend equations, as the CPU writes them (no linearisation). `mode` is the
+// blend index the Rust side packs: 0 normal, 1 screen, 2 multiply, 3 overlay, 4 add.
+fn blend_ch(mode: u32, d: f32, s: f32) -> f32 {
+    if (mode == 1u) {
+        return 1.0 - (1.0 - d) * (1.0 - s);
+    }
+    if (mode == 2u) {
+        return d * s;
+    }
+    if (mode == 3u) {
+        if (d <= 0.5) {
+            return 2.0 * d * s;
+        }
+        return 1.0 - 2.0 * (1.0 - d) * (1.0 - s);
+    }
+    if (mode == 4u) {
+        return min(d + s, 1.0);
+    }
+    return s;
+}

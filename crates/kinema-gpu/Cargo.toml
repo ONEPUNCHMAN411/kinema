@@ -12,3 +12,7 @@ kinema-raster.workspace = true
 pollster = "1.0.1"
 serde_json.workspace = true
 wgpu = "30.0.1"
+
+[dev-dependencies]
+blake3.workspace = true
+png.workspace = true

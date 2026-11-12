@@ -20,6 +20,82 @@ type R = Result<Value, Value>;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Which tier draws frames.
+///
+/// `strict` is the CPU reference: bit-identical anywhere, and what every check and manifest
+/// compares against. `gpu` draws the same layer pixels on the CPU but composites, mattes,
+/// blurs and grades them on wgpu; the two agree to within a few levels, never exactly, so a
+/// frame's cache key and every manifest name the tier it came from.
+enum Tier {
+    Strict,
+    /// Boxed: a device holds every pipeline and texture pool, far larger than anything else
+    /// in this enum.
+    Gpu(Box<kinema_gpu::Gpu>),
+}
+
+impl Tier {
+    /// Read `--tier`, creating the device once when the GPU tier is asked for.
+    fn from_args(argv: &[String]) -> Result<Tier, Value> {
+        match get(argv, "--tier").unwrap_or("strict") {
+            "strict" | "cpu" => Ok(Tier::Strict),
+            "gpu" => Tier::named("gpu"),
+            other => Err(usage(&format!("--tier is strict or gpu, not `{other}`"))),
+        }
+    }
+
+    /// A tier by name: what a manifest records, so verifying re-renders on the tier that
+    /// drew the sequence.
+    fn named(name: &str) -> Result<Tier, Value> {
+        match name {
+            "gpu" => kinema_gpu::Gpu::new()
+                .map(|g| Tier::Gpu(Box::new(g)))
+                .map_err(|e| json!({ "ok": false, "error": e.to_json() })),
+            _ => Ok(Tier::Strict),
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self {
+            Tier::Strict => "strict",
+            Tier::Gpu(_) => "gpu",
+        }
+    }
+
+    /// The cache-key variant. The tier is part of a frame's identity because the two tiers
+    /// agree only to within a few levels; a cached GPU frame must never answer a CPU render.
+    fn variant(&self, scale: f64) -> String {
+        format!("{}@{scale}", self.name())
+    }
+
+    fn frame(
+        &self,
+        doc: &Doc,
+        comp: &str,
+        frame: u32,
+        scale: f64,
+    ) -> Result<raster::RenderOutput, Value> {
+        let out = match self {
+            Tier::Strict => raster::render_frame(doc, comp, frame, scale),
+            Tier::Gpu(g) => kinema_gpu::render_frame(g, doc, comp, frame, scale),
+        };
+        out.map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+    }
+
+    fn pixels(
+        &self,
+        doc: &Doc,
+        comp: &str,
+        frame: u32,
+        scale: f64,
+    ) -> Result<raster::RenderOutput, Value> {
+        let out = match self {
+            Tier::Strict => raster::render_pixels(doc, comp, frame, scale),
+            Tier::Gpu(g) => kinema_gpu::render_pixels(g, doc, comp, frame, scale),
+        };
+        out.map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+    }
+}
+
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let pretty = has(&argv, "--pretty");
@@ -138,7 +214,7 @@ fn capabilities() -> Value {
         "schema": kinema_doc::model::SCHEMA_TAG,
         "tiers": {
             "strict": { "available": true, "engine": "cpu", "guarantee": "bit-identical across machines" },
-            "gpu": { "available": false, "compositor_built": true, "hint": "a wgpu compositor exists in kinema-gpu and matches the CPU tier to 1/255 on its operations; kin render does not use it yet" },
+            "gpu": { "available": true, "engine": "wgpu", "select": "kin render --tier gpu", "requires": "a wgpu adapter; without one the command fails with gpu-unavailable and the strict tier renders the same frame", "guarantee": "matches the strict tier to within a few 8-bit levels, not bit-identical", "cache": "gpu frames are cached separately from strict frames" },
             "fast": { "available": false, "hint": "needs the GPU tier first" }
         },
         "verbs": [
@@ -148,7 +224,7 @@ fn capabilities() -> Value {
             {"name": "probe", "summary": "resolved layers at a time", "args": ["--at <seconds>", "--comp <id>", "--layer <id>"]},
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
-            {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--no-cache"]},
+            {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache"]},
             {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "credits", "summary": "licence roll-up and release gate", "args": []},
             {"name": "asset add", "summary": "record an asset, its digest and its licence", "args": ["<file>", "--spdx <id>", "--source-url <url>", "--author <name>", "--kind <kind>", "--id <id>"]},
@@ -918,9 +994,9 @@ fn cmd_render(argv: &[String]) -> R {
         }));
     }
 
+    let tier = Tier::from_args(argv)?;
     let started = Instant::now();
-    let rendered = raster::render_frame(&doc, &comp, frame, scale)
-        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
+    let rendered = tier.frame(&doc, &comp, frame, scale)?;
     let path = PathBuf::from(&out);
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -940,7 +1016,8 @@ fn cmd_render(argv: &[String]) -> R {
         "size": [rendered.width, rendered.height],
         "scale": scale,
         "sha256": deps::hash_bytes(&rendered.png),
-        "frame_hash": deps::hash_frame(&doc, &comp, frame, "strict"),
+        "tier": tier.name(),
+        "frame_hash": deps::hash_frame(&doc, &comp, frame, tier.name()),
         "layers": rendered.layers.iter().map(|l| json!({"id": l.id, "kind": l.kind, "opacity": l.opacity, "matte": l.matte})).collect::<Vec<_>>(),
         "matte_sources": rendered.matte_sources,
         "samples": rendered.samples,
@@ -1007,7 +1084,8 @@ fn render_sequence(argv: &[String], spec: &str) -> R {
 
     // Incremental re-render: a frame is reusable when its identity is unchanged and the
     // file on disk is still the file we recorded. Anything else is drawn again.
-    let variant = format!("strict@{scale}");
+    let tier = Tier::from_args(argv)?;
+    let variant = tier.variant(scale);
     let mut previous: std::collections::BTreeMap<u32, Value> = std::collections::BTreeMap::new();
     if let Ok(src) = fs::read_to_string(dir.join("manifest.json")) {
         if let Some(frames) = serde_json::from_str::<Value>(&src)
@@ -1049,8 +1127,7 @@ fn render_sequence(argv: &[String], spec: &str) -> R {
                 }
             }
         }
-        let out = raster::render_frame(&doc, &comp, frame, scale)
-            .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
+        let out = tier.frame(&doc, &comp, frame, scale)?;
         let file = format!("frame_{frame:05}.png");
         fs::write(dir.join(&file), &out.png).map_err(|e| io_err(&dir.join(&file), &e))?;
         frames.push(json!({
@@ -1067,7 +1144,7 @@ fn render_sequence(argv: &[String], spec: &str) -> R {
     let manifest = json!({
         "schema": "kinema/sequence/1",
         "engine": VERSION,
-        "tier": "strict",
+        "tier": tier.name(),
         "comp": comp,
         "fps": [doc.fps.0.num, doc.fps.0.den],
         "size": size,
@@ -1277,6 +1354,9 @@ fn cmd_verify(argv: &[String]) -> R {
         return Err(usage("the manifest lists no frames"));
     }
     let re_render = has(argv, "--render");
+    // Re-render on the tier that drew the sequence, so a GPU sequence verifies against
+    // GPU pixels instead of failing every frame by a level or two.
+    let tier = Tier::named(manifest["tier"].as_str().unwrap_or("strict"))?;
     let doc_hash = deps::hash_doc(&doc);
     let doc_changed = manifest["doc_hash"].as_str() != Some(doc_hash.as_str());
     let dir = Path::new(manifest_path).parent().unwrap_or(Path::new("."));
@@ -1298,8 +1378,7 @@ fn cmd_verify(argv: &[String]) -> R {
             continue;
         }
         if re_render {
-            let out = raster::render_frame(&doc, &comp, frame, scale)
-                .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
+            let out = tier.frame(&doc, &comp, frame, scale)?;
             let actual = deps::hash_bytes(&out.pixels);
             if actual != entry["pixels"].as_str().unwrap_or_default() {
                 mismatched.push(json!({
@@ -2670,6 +2749,7 @@ mod tests {
         let verbs = c["verbs"].as_array().unwrap();
         assert!(verbs.iter().any(|v| v["name"] == "render"));
         assert_eq!(c["tiers"]["strict"]["available"], true);
-        assert_eq!(c["tiers"]["gpu"]["available"], false);
+        assert_eq!(c["tiers"]["gpu"]["select"], "kin render --tier gpu");
+        assert_eq!(c["tiers"]["fast"]["available"], false);
     }
 }

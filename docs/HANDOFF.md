@@ -73,8 +73,11 @@ time → expr → text → type → palette → doc → deps → raster → chec
 ## State at handoff
 
 - Last session ended at `c0d7653`. The follow-up added `kinema-audio` (info, hear, fingerprint, compare, synth, mix), `palette from`, and `kinema-templates` with `kin template save/check/apply`; five of those modules were written by parallel subagents and then integrated, run end to end on real files, and corrected (see git log).
-- **311 tests pass** at the end of the follow-up session, `cargo clippy --all-targets -- -D warnings` is clean, CI green on
-  every push made this session (latest run 1m17s).
+- The GPU tier shipped as a render path (see below). **437 tests pass**, 0 fail,
+  `cargo clippy --all-targets -- -D warnings` is clean, and nothing is pushed.
+- A stopped subagent's worktree (`.claude/worktrees/agent-a51ae361e987eb0f8`) was the source of
+  the GPU render work; it is now merged into `main` and the worktree can be removed with
+  `git worktree remove .claude/worktrees/agent-a51ae361e987eb0f8`.
 - Demo projects live under `target/` and are gitignored: `target/grad`, `target/band`,
   `target/matte`, `target/pre`, `target/glow`, `target/mod`, `target/shadow`, plus the
   older `target/perf`, `target/fonts`, `target/faces`.
@@ -104,6 +107,13 @@ then commit it.
 | `53ba532` | `MATTE-COVER`, `EMPTY-COMP` detectors | the two ways a composed frame silently comes out empty |
 | `f2905a3` | exposure / contrast / saturate + adjustment layers | grades in linear light; adjustment bbox bug fixed |
 | `de5b5b5` | `MODIFIER` detector | catches an unknown modifier before a render, ships the fix |
+
+## What shipped in the GPU-tier session
+
+| Commit | What | Why it mattered |
+| --- | --- | --- |
+| this one | `kin render --tier gpu` | the wgpu compositor was built and unplugged; now it draws frames, and a whole-frame parity test guards it |
+| same | `render.rs` parity test | only individual ops were tested before, so nothing would have caught the tier walking a comp differently |
 
 ## Hard-won gotchas
 
@@ -151,11 +161,18 @@ then commit it.
 
 ## Next steps after P1/P2 (written when the usage limit was reached)
 
-1. **GPU tier as the render path.** `kinema-gpu` composites on wgpu and matches the CPU tier,
-   but `kin render` does not use it. A subagent was started to build `kinema_gpu::render_frame`
-   plus a parity corpus and was stopped part-way; its worktree may still hold partial work under
-   `.claude/worktrees/` (check `git worktree list`). Raster would need additive `pub` access to
-   its per-layer drawing, and `kin render --tier gpu` still has to be wired in the CLI.
+1. **GPU tier is now the render path, opt-in — done.** `kin render --tier gpu` walks the comp
+   in `kinema-gpu/src/render.rs`: layer pixels are still drawn on the CPU through the public
+   functions raster exposes (`draw_layer_content`, `apply_layer_masks`, `own_modifier`,
+   `adjustment_modifier`, `resolve_matte`, `comp_source`, `canvas_size`, `check_nesting`), then
+   compositing, mattes, glow, drop-shadow, blur, grades, adjustment layers and motion-blur
+   accumulation happen on the GPU. It returns the CPU tier's layer list, skipped list and
+   errors. The tier is part of every cache key and every manifest.
+   What is left here: the tier is exact on the comps measured but not guaranteed to be, and it
+   is **slower than the CPU on small frames** (31 frames at 768×432: 1254 ms GPU, 613 ms CPU)
+   because each layer uploads and each frame reads back. Making it win means keeping the frame
+   on the device across a whole sequence instead of per frame, and reusing the device, which is
+   still created once per command. A tile path for canvases past the device limit is unbuilt.
 2. **Guard the Media Foundation tests for CI.** `kinema-encode/src/mf.rs` and
    `kinema-media/src/video.rs` tests call Media Foundation directly. A Windows runner without the
    H.264 encoder would fail them. Add a `mf_usable()` probe and skip with a printed reason. Linux

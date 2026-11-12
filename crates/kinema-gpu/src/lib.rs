@@ -22,6 +22,10 @@
 //! # Ok::<(), kinema_gpu::GpuError>(())
 //! ```
 
+pub mod render;
+
+pub use render::{render_frame, render_pixels};
+
 use kinema_raster::{Blend, Canvas, Rgba};
 use serde_json::{json, Value};
 use std::borrow::Cow;
@@ -47,6 +51,21 @@ const GRADE_SRC: &str = concat!(
     include_str!("shaders/common.wgsl"),
     include_str!("shaders/grade.wgsl")
 );
+const MODIFY_SRC: &str = concat!(
+    include_str!("shaders/common.wgsl"),
+    include_str!("shaders/modify.wgsl")
+);
+
+/// One grade step, as the CPU applies one of the adjustment modifiers.
+#[derive(Debug, Clone, Copy)]
+pub enum Grade {
+    /// Linear-light gain (`2^stops`).
+    Gain(f64),
+    /// Linear-light contrast about mid grey.
+    Contrast(f64),
+    /// Linear-light saturation towards luma.
+    Saturate(f64),
+}
 const OUTPUT_SRC: &str = concat!(
     include_str!("shaders/common.wgsl"),
     include_str!("shaders/output.wgsl")
@@ -129,6 +148,8 @@ struct Pipelines {
     vblur: wgpu::RenderPipeline,
     unpremul: wgpu::RenderPipeline,
     grade: wgpu::RenderPipeline,
+    shadow_src: wgpu::RenderPipeline,
+    shadow_comp: wgpu::RenderPipeline,
     out: wgpu::RenderPipeline,
     load: wgpu::RenderPipeline,
 }
@@ -284,6 +305,7 @@ impl Gpu {
         let m_acc = make_module(&device, "accumulate", ACCUMULATE_SRC);
         let m_blur = make_module(&device, "blur", BLUR_SRC);
         let m_grade = make_module(&device, "grade", GRADE_SRC);
+        let m_modify = make_module(&device, "modify", MODIFY_SRC);
         let m_out = make_module(&device, "output", OUTPUT_SRC);
         let pipes = Pipelines {
             composite: make_pipeline(&device, &layout, &m_comp, "fs_composite", float),
@@ -294,7 +316,9 @@ impl Gpu {
             hblur: make_pipeline(&device, &layout, &m_blur, "fs_hblur", float),
             vblur: make_pipeline(&device, &layout, &m_blur, "fs_vblur", float),
             unpremul: make_pipeline(&device, &layout, &m_blur, "fs_unpremul", float),
-            grade: make_pipeline(&device, &layout, &m_grade, "fs_grade", float),
+            grade: make_pipeline(&device, &layout, &m_grade, "fs_grade_step", float),
+            shadow_src: make_pipeline(&device, &layout, &m_modify, "fs_shadow_src", float),
+            shadow_comp: make_pipeline(&device, &layout, &m_modify, "fs_shadow_comp", float),
             out: make_pipeline(&device, &layout, &m_out, "fs_out", unorm),
             load: make_pipeline(&device, &layout, &m_out, "fs_out", float),
         };
@@ -688,6 +712,15 @@ impl Frame<'_> {
     /// with zero padding. The CPU only touches its layer box grown by `radius`; that box
     /// contains the whole blur support, so for a layer's own canvas the results agree.
     pub fn blur(&mut self, radius: f64) -> Result<(), GpuError> {
+        self.blur_rect([0, 0, self.width, self.height], radius)
+    }
+
+    /// The blur of [`Frame::blur`] limited to a rectangle `[x0, y0, x1, y1)`, as the CPU's
+    /// `blur_region`: pixels outside it are untouched, and it sees them as transparent.
+    pub fn blur_rect(&mut self, rect: [u32; 4], radius: f64) -> Result<(), GpuError> {
+        let Some([x0, y0, x1, y1]) = self.clip(rect) else {
+            return Ok(());
+        };
         let r = (radius.max(1.0) / 3.0).round().max(1.0) as i32;
         let (w, h) = (self.width, self.height);
         let p = &self.gpu.pipes;
@@ -696,33 +729,60 @@ impl Frame<'_> {
         let (va, vb) = (Self::view(&plane_a), Self::view(&plane_b));
         let cv = Self::view(self.cur());
         let dummy = &cv;
-        let hp = [pack_i(r), pack_i(w as i32), pack_i(h as i32), 0, 0, 0, 0, 0];
-        self.gpu.run(&p.premul, [0; 8], dummy, dummy, &va);
+        let hp = [
+            pack_i(r),
+            pack_i(w as i32),
+            pack_i(h as i32),
+            pack_i(x0),
+            pack_i(y0),
+            pack_i(x1),
+            pack_i(y1),
+            0,
+        ];
+        self.gpu.run(&p.premul, hp, dummy, dummy, &va);
         self.gpu.run(&p.hblur, hp, &va, dummy, &vb);
         self.gpu.run(&p.vblur, hp, &vb, dummy, &va);
         self.gpu.run(&p.hblur, hp, &va, dummy, &vb);
         self.gpu.run(&p.vblur, hp, &vb, dummy, &va);
         let next = self.gpu.take(w, h, Kind::Work);
         let nv = Self::view(&next);
-        self.gpu.run(&p.unpremul, [0; 8], &va, dummy, &nv);
+        self.gpu.run(&p.unpremul, hp, &va, dummy, &nv);
         self.gpu.give(w, h, Kind::Work, plane_a);
         self.gpu.give(w, h, Kind::Work, plane_b);
         self.swap_cur(next);
         Ok(())
     }
 
-    /// Exposure (in stops), contrast and saturation, applied in that order in linear light,
-    /// with the same per-step 8-bit rounding as the CPU grade modifiers.
-    pub fn grade(&mut self, exposure: f64, contrast: f64, saturate: f64) -> Result<(), GpuError> {
-        let gain = 2f64.powf(exposure) as f32;
+    /// Clip a rectangle to the frame; `None` when nothing is left.
+    fn clip(&self, rect: [u32; 4]) -> Option<[i32; 4]> {
+        let x0 = rect[0].min(self.width) as i32;
+        let y0 = rect[1].min(self.height) as i32;
+        let x1 = rect[2].min(self.width) as i32;
+        let y1 = rect[3].min(self.height) as i32;
+        if x1 <= x0 || y1 <= y0 {
+            return None;
+        }
+        Some([x0, y0, x1, y1])
+    }
+
+    /// One grade step over a rectangle, as one CPU grade modifier does over its box.
+    pub fn grade_rect(&mut self, rect: [u32; 4], step: Grade) -> Result<(), GpuError> {
+        let Some([x0, y0, x1, y1]) = self.clip(rect) else {
+            return Ok(());
+        };
+        let (kind, value) = match step {
+            Grade::Gain(g) => (0u32, g),
+            Grade::Contrast(k) => (1u32, k),
+            Grade::Saturate(a) => (2u32, a),
+        };
         let params = [
+            kind,
+            pack_f(value as f32),
+            pack_i(x0),
+            pack_i(y0),
+            pack_i(x1),
+            pack_i(y1),
             0,
-            0,
-            0,
-            0,
-            pack_f(gain),
-            pack_f(contrast as f32),
-            pack_f(saturate as f32),
             0,
         ];
         let next = self.gpu.take(self.width, self.height, Kind::Work);
@@ -733,6 +793,125 @@ impl Frame<'_> {
         }
         self.swap_cur(next);
         Ok(())
+    }
+
+    /// Composite another GPU frame of the same size, with its top-left at (`dx`, `dy`): the
+    /// GPU form of `Canvas::composite_at`, for a layer that was drawn on the GPU.
+    pub fn composite_frame(
+        &mut self,
+        src: &Frame<'_>,
+        dx: f64,
+        dy: f64,
+        alpha: f64,
+        mode: Blend,
+    ) -> Result<(), GpuError> {
+        let params = [
+            pack_i(dx.round() as i32),
+            pack_i(dy.round() as i32),
+            pack_i(src.width as i32),
+            pack_i(src.height as i32),
+            pack_f(alpha as f32),
+            blend_index(mode),
+            0,
+            0,
+        ];
+        let next = self.gpu.take(self.width, self.height, Kind::Work);
+        {
+            let (lv, cv, nv) = (
+                Self::view(src.cur()),
+                Self::view(self.cur()),
+                Self::view(&next),
+            );
+            self.gpu
+                .run(&self.gpu.pipes.composite, params, &cv, &lv, &nv);
+        }
+        self.swap_cur(next);
+        Ok(())
+    }
+
+    /// Glow and drop-shadow: lay a blurred copy of `src`'s coverage under this frame, as the
+    /// CPU's `silhouette_shadow`. Only `rect` is touched. `radius` is the blur radius and
+    /// `offset` the shift, both already in pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn silhouette_from(
+        &mut self,
+        src: &Frame<'_>,
+        rect: [u32; 4],
+        radius: f64,
+        strength: f64,
+        color: Rgba,
+        offset: [f64; 2],
+        mode: Blend,
+    ) -> Result<(), GpuError> {
+        if strength <= 0.0 {
+            return Ok(());
+        }
+        let Some([x0, y0, x1, y1]) = self.clip(rect) else {
+            return Ok(());
+        };
+        let (w, h) = (self.width, self.height);
+        let r = (radius.max(1.0) / 3.0).round().max(1.0) as i32;
+        let (dx, dy) = (offset[0].round() as i32, offset[1].round() as i32);
+        let p = &self.gpu.pipes;
+        let ta = self.gpu.take(w, h, Kind::Work);
+        let tb = self.gpu.take(w, h, Kind::Work);
+        let cv = Self::view(self.cur());
+        let (va, vb) = (Self::view(&ta), Self::view(&tb));
+        let sp = [
+            pack_i(dx),
+            pack_i(dy),
+            pack_i(x0),
+            pack_i(y0),
+            pack_i(x1),
+            pack_i(y1),
+            pack_i(src.width as i32),
+            pack_i(src.height as i32),
+        ];
+        let own = Self::view(src.cur());
+        self.gpu.run(&p.shadow_src, sp, &own, &cv, &va);
+        let hp = [
+            pack_i(r),
+            pack_i(w as i32),
+            pack_i(h as i32),
+            pack_i(x0),
+            pack_i(y0),
+            pack_i(x1),
+            pack_i(y1),
+            0,
+        ];
+        // Three box iterations, each H then V twice: as `silhouette_shadow`.
+        for _ in 0..3 {
+            self.gpu.run(&p.hblur, hp, &va, &cv, &vb);
+            self.gpu.run(&p.vblur, hp, &vb, &cv, &va);
+            self.gpu.run(&p.hblur, hp, &va, &cv, &vb);
+            self.gpu.run(&p.vblur, hp, &vb, &cv, &va);
+        }
+        let cp = [
+            pack_i(x0),
+            pack_i(y0),
+            pack_i(x1),
+            pack_i(y1),
+            ((color.r as u32) << 16) | ((color.g as u32) << 8) | color.b as u32,
+            pack_f(strength as f32),
+            blend_index(mode),
+            0,
+        ];
+        let next = self.gpu.take(w, h, Kind::Work);
+        let nv = Self::view(&next);
+        self.gpu.run(&p.shadow_comp, cp, &cv, &va, &nv);
+        self.gpu.give(w, h, Kind::Work, ta);
+        self.gpu.give(w, h, Kind::Work, tb);
+        self.swap_cur(next);
+        Ok(())
+    }
+
+    /// Exposure (in stops), contrast and saturation, applied in that order in linear light,
+    /// with the same per-step 8-bit rounding as the CPU grade modifiers.
+    pub fn grade(&mut self, exposure: f64, contrast: f64, saturate: f64) -> Result<(), GpuError> {
+        let full = [0, 0, self.width, self.height];
+        self.grade_rect(full, Grade::Gain(2f64.powf(exposure)))?;
+        self.grade_rect(full, Grade::Contrast(contrast))?;
+        self.grade_rect(full, Grade::Saturate(saturate))
     }
 
     /// Copy the frame back to the host as a straight RGBA8 `Canvas`.

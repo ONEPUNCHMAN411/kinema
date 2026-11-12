@@ -125,7 +125,8 @@ fix touches is possible through the frame cache but nothing yet walks the instan
 slots, presets, examples and asserts are validated but not yet acted on; and a saved template's
 licence is `unknown`.
 
-`kin render --frames all -o out.mp4` writes a video. Frames come from the CPU tier, the comp's
+`kin render --frames all -o out.mp4` writes a video. Frames come from the CPU tier by default, or
+the GPU tier with `--tier gpu`; the comp's
 audio layers are trimmed, faded, placed and mixed (`--audio mix` sets levels against the
 dialogue layer and a `--target` of youtube, podcast or broadcast; `raw` sums as authored;
 `none` drops them), and both go to the encoder: H.264 and AAC through Windows Media Foundation,
@@ -157,11 +158,20 @@ turned layer is a little softer than an upright one. Masks do not animate, neste
 is not mixed, and `kin asset add` does not yet read a media file's size or duration.
 
 `kinema-gpu` is a wgpu compositor for blend modes, mattes, motion-blur accumulation, blur and
-grade. It matches the CPU tier within one level in 255 on each operation, and in one run
-composited eight full-HD layers in 15 ms against 265 ms on the CPU. It is not the render path
-yet; `kin render` uses the CPU tier.
+grade, and `kin render --tier gpu` uses it: layer pixels are still drawn on the CPU, then
+composited, matted, blurred, graded and motion-blurred on the GPU and read back. Both tiers
+return the same layer list, the same skipped layers and the same errors, and on a demo with a
+luma matte, a glow, a blur, an adjustment layer and four motion-blur subframes the two frames
+are identical to the last bit (0 of 2073600 channels differ). The tiers are not guaranteed
+identical in general, so a frame's cache key carries its tier and GPU frames never answer a
+CPU render. Where it helps: eight full-HD layers composite in 15 ms on the GPU against 265 ms
+on the CPU. Where it does not, yet: each layer is uploaded and each frame read back, so on
+small frames the CPU wins — 31 frames at 768×432 took 1254 ms on the GPU and 613 ms on the
+CPU, and a single 960×540 frame 65 ms against 40 ms. A cached rerun of those 31 frames took
+287 ms. Without a usable adapter the command fails with `gpu-unavailable` and says so rather
+than silently rendering something else.
 
-Not built yet: the GPU tier as a render path, capture, MCP, node graphs, EXR and colour
+Not built yet: capture, MCP, node graphs, EXR and colour
 management, the `LOUD`, `CUT-TIMING` and `JUMPCUT` detectors, and the template library and judge
 layers. The workspace needs Rust 1.88 or newer because its dependencies do.
 

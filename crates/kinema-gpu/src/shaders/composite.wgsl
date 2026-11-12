@@ -16,26 +16,6 @@ struct Params {
 @group(0) @binding(1) var dst: texture_2d<f32>;
 @group(0) @binding(2) var src: texture_2d<f32>;
 
-// Encoded-value blend equations, as the CPU writes them (no linearisation).
-fn blend_ch(mode: u32, d: f32, s: f32) -> f32 {
-    if (mode == 1u) {
-        return 1.0 - (1.0 - d) * (1.0 - s);
-    }
-    if (mode == 2u) {
-        return d * s;
-    }
-    if (mode == 3u) {
-        if (d <= 0.5) {
-            return 2.0 * d * s;
-        }
-        return 1.0 - 2.0 * (1.0 - d) * (1.0 - s);
-    }
-    if (mode == 4u) {
-        return min(d + s, 1.0);
-    }
-    return s;
-}
-
 @fragment
 fn fs_composite(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let xy = pixel(pos);

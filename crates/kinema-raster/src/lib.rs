@@ -7,7 +7,6 @@
 pub use kinema_doc::{Blend, Doc, LayerKind, Rgba};
 mod mask;
 mod media;
-mod rotate;
 pub use media::set_root as set_media_root;
 
 use serde_json::{json, Value};
@@ -567,11 +566,29 @@ pub enum RenderError {
         layer: String,
         kind: String,
     },
+    /// The GPU tier could not finish the frame. Carries the GPU's own code, so the CLI
+    /// reports it the same way; the CPU tier renders the same frame.
+    Gpu {
+        code: &'static str,
+        message: String,
+        hint: &'static str,
+    },
 }
 
 impl RenderError {
     pub fn to_json(&self) -> Value {
         match self {
+            RenderError::Gpu {
+                code,
+                message,
+                hint,
+            } => json!({
+                "code": code,
+                "message": message,
+                "hint": hint,
+                "fix_op": null,
+                "doc": "docs/PLAN.md#build",
+            }),
             RenderError::Unsupported { kind, layer } => json!({
                 "code": "not-implemented",
                 "message": format!("the CPU tier cannot draw `{kind}` layers yet"),
@@ -734,9 +751,7 @@ fn draw_at(
         }
 
         let matte = layer.mattes.as_ref();
-        let turned = rotate::is_turned(ev.rotation);
-        let offscreen =
-            matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty() || turned;
+        let offscreen = matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
 
         if !offscreen {
             if !draw_layer(
@@ -786,12 +801,7 @@ fn draw_at(
         // Masks cut the layer before anything is made from its coverage, so a glow follows
         // the cut shape rather than the uncut layer.
         let [bx, by, bw, bh] = ev.bbox;
-        let bbox = rotate::turned_bounds(
-            [bx * scale, by * scale, bw * scale, bh * scale],
-            ev.rotation,
-            ev.position[0] * scale,
-            ev.position[1] * scale,
-        );
+        let bbox = [bx * scale, by * scale, bw * scale, bh * scale];
         if !layer.masks.is_empty() {
             mask::apply(
                 &mut own,
@@ -799,16 +809,6 @@ fn draw_at(
                 [ev.position[0] * scale, ev.position[1] * scale],
                 ev.scale,
                 scale,
-            );
-        }
-        // Turned after it is cut, so a mask turns with its layer, and before anything is made
-        // from its coverage, so a glow follows the turned shape.
-        if turned {
-            rotate::rotate(
-                &mut own,
-                ev.rotation,
-                ev.position[0] * scale,
-                ev.position[1] * scale,
             );
         }
 
@@ -857,15 +857,6 @@ fn draw_at(
                     stack,
                     depth,
                 )?;
-                // A matte is cut where its layer is, so a turned matte turns.
-                if rotate::is_turned(sev.rotation) {
-                    rotate::rotate(
-                        &mut mask,
-                        sev.rotation,
-                        sev.position[0] * scale,
-                        sev.position[1] * scale,
-                    );
-                }
             }
             own.mask_by(&mask, luma);
             matte_desc = Some(format!(
@@ -1254,7 +1245,7 @@ fn box_blur(src: &[f32], dst: &mut [f32], scratch: &mut [f32], w: usize, h: usiz
 }
 
 /// Every layer id that some layer in `c` uses as a matte.
-fn matte_sources(c: &kinema_doc::model::Comp) -> BTreeSet<String> {
+pub fn matte_sources(c: &kinema_doc::model::Comp) -> BTreeSet<String> {
     let mut set = BTreeSet::new();
     for layer in &c.layers {
         if let Some(m) = &layer.mattes {
@@ -1498,6 +1489,307 @@ pub fn render_pixels(
     scale: f64,
 ) -> Result<RenderOutput, RenderError> {
     render_frame_inner(doc, comp, frame, scale, false)
+}
+
+// ---------------------------------------------------------------------------------------
+// Public surface for the GPU tier.
+//
+// The GPU tier draws each layer's content with these functions, so the leaf pixels are the
+// CPU's pixels, and then composites, mattes, modifiers and accumulation on the GPU. Nothing
+// here changes what `render_frame` does: each function is one step of `draw_at`, exposed.
+
+/// The pixel size of one comp at a render scale, as `render_frame` sizes its canvases.
+pub fn canvas_size(doc: &Doc, comp: &str, scale: f64) -> Result<(u32, u32), RenderError> {
+    let c = doc
+        .comp(comp)
+        .map_err(|e| RenderError::Doc(e.to_string()))?;
+    Ok((
+        ((c.size[0] as f64) * scale).round().max(1.0) as u32,
+        ((c.size[1] as f64) * scale).round().max(1.0) as u32,
+    ))
+}
+
+/// The nesting guard `draw_at` applies before it draws a comp.
+pub fn check_nesting(comp: &str, depth: usize) -> Result<(), RenderError> {
+    if depth > 8 {
+        return Err(RenderError::Comp {
+            layer: String::new(),
+            source: comp.to_string(),
+            why: format!("comps nest more than 8 deep at `{comp}`"),
+            fix_op: None,
+        });
+    }
+    Ok(())
+}
+
+/// The comp a comp layer points at, checked the way `draw_layer` checks it.
+pub fn comp_source(
+    doc: &Doc,
+    parent: &str,
+    layer: &kinema_doc::Layer,
+    stack: &[String],
+) -> Result<String, RenderError> {
+    let Some(src) = &layer.source else {
+        return Err(RenderError::Comp {
+            layer: layer.id.clone(),
+            source: String::new(),
+            why: format!("layer `{}` is a comp layer with no source", layer.id),
+            fix_op: None,
+        });
+    };
+    if src == parent || stack.iter().any(|s| s == src) {
+        return Err(RenderError::Comp {
+            layer: layer.id.clone(),
+            source: src.clone(),
+            why: format!("comp `{src}` contains itself through layer `{}`", layer.id),
+            fix_op: Some(
+                json!({ "op": "delete-layer", "comp": parent, "layer": layer.id, "reason": "break the cycle" }),
+            ),
+        });
+    }
+    if !doc.comps.contains_key(src) {
+        return Err(RenderError::Comp {
+            layer: layer.id.clone(),
+            source: src.clone(),
+            why: format!(
+                "layer `{}` points at `{src}`, which is not a comp",
+                layer.id
+            ),
+            fix_op: Some(
+                json!({ "op": "delete-layer", "comp": parent, "layer": layer.id, "reason": "drop a comp layer with nowhere to point" }),
+            ),
+        });
+    }
+    Ok(src.clone())
+}
+
+/// The layer a matte names, and whether the matte is a luma one (`true`) or an alpha one.
+///
+/// The errors are the ones `render_frame` raises for the same document.
+pub fn resolve_matte<'a>(
+    c: &'a kinema_doc::model::Comp,
+    comp: &str,
+    layer: &kinema_doc::Layer,
+    matte: &kinema_doc::Matte,
+) -> Result<(&'a kinema_doc::Layer, bool), RenderError> {
+    let (source, luma) = match (&matte.luma, &matte.alpha) {
+        (Some(id), _) => (id, true),
+        (None, Some(id)) => (id, false),
+        (None, None) => {
+            return Err(RenderError::Matte {
+                layer: layer.id.clone(),
+                source: String::new(),
+                why: format!("layer `{}` declares a matte with no source", layer.id),
+            })
+        }
+    };
+    let Some(src) = c.layers.iter().find(|l| &l.id == source) else {
+        return Err(RenderError::Matte {
+            layer: layer.id.clone(),
+            source: source.clone(),
+            why: format!(
+                "layer `{}` mattes `{source}`, which is not in comp `{comp}`",
+                layer.id
+            ),
+        });
+    };
+    Ok((src, luma))
+}
+
+/// Draw one layer's own content onto a transparent canvas of the comp's size, in `Normal`
+/// blend, at its own opacity. Masks, mattes, modifiers and the layer's blend mode are the
+/// caller's steps, as in `draw_at`.
+///
+/// `None` means the layer had nothing to draw. A comp layer is drawn here on the CPU, which
+/// is how a matte source that is a comp is rendered; the GPU tier draws its own comp layers.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_layer_content(
+    doc: &Doc,
+    comp: &str,
+    layer: &kinema_doc::Layer,
+    ev: &kinema_doc::EvaluatedLayer,
+    t: f64,
+    scale: f64,
+    stack: &[String],
+    depth: usize,
+) -> Result<Option<Canvas>, RenderError> {
+    let (w, h) = canvas_size(doc, comp, scale)?;
+    let mut canvas = Canvas::new(w, h);
+    let drawn = draw_layer(
+        &mut canvas,
+        doc,
+        comp,
+        layer,
+        ev,
+        scale,
+        t,
+        Blend::Normal,
+        stack,
+        depth,
+    )?;
+    Ok(drawn.then_some(canvas))
+}
+
+/// Cut a layer's canvas by its masks, where `draw_at` cuts it: before its modifiers run.
+pub fn apply_layer_masks(
+    canvas: &mut Canvas,
+    layer: &kinema_doc::Layer,
+    ev: &kinema_doc::EvaluatedLayer,
+    scale: f64,
+) {
+    if layer.masks.is_empty() {
+        return;
+    }
+    mask::apply(
+        canvas,
+        &layer.masks,
+        [ev.position[0] * scale, ev.position[1] * scale],
+        ev.scale,
+        scale,
+    );
+}
+
+/// One modifier, read the way the CPU tier reads it: the type, the parameters with their
+/// defaults, and the scale applied. The GPU tier runs these on its own frames.
+#[derive(Debug, Clone, Copy)]
+pub enum ModifierOp {
+    /// `glow` (screen, no offset) and `drop-shadow` (normal, with an offset): a blurred copy
+    /// of the layer's coverage laid under the frame. `grow` is how far past the layer box it
+    /// can reach.
+    Silhouette {
+        radius: f64,
+        strength: f64,
+        color: Rgba,
+        offset: [f64; 2],
+        mode: Blend,
+        grow: f64,
+    },
+    /// Blur of the pixels inside the layer box grown by `radius`.
+    Blur { radius: f64 },
+    /// Linear-light gain, `2^stops`.
+    Exposure { gain: f64 },
+    /// Linear-light contrast about mid grey.
+    Contrast { amount: f64 },
+    /// Linear-light saturation towards Rec. 709 luma.
+    Saturate { amount: f64 },
+}
+
+impl ModifierOp {
+    /// How far past the layer box the modifier may change pixels (0 for the grades).
+    pub fn grow(&self) -> f64 {
+        match *self {
+            ModifierOp::Silhouette { grow, .. } => grow,
+            ModifierOp::Blur { radius } => radius,
+            _ => 0.0,
+        }
+    }
+}
+
+/// A modifier on a layer's own content: the path `draw_at` takes for a layer with modifiers.
+pub fn own_modifier(
+    layer: &kinema_doc::Layer,
+    m: &kinema_doc::Modifier,
+    scale: f64,
+) -> Result<ModifierOp, RenderError> {
+    modifier_op(layer, m, scale, false)
+}
+
+/// A modifier on an adjustment layer, which grades what is already drawn beneath it.
+pub fn adjustment_modifier(
+    layer: &kinema_doc::Layer,
+    m: &kinema_doc::Modifier,
+    scale: f64,
+) -> Result<ModifierOp, RenderError> {
+    modifier_op(layer, m, scale, true)
+}
+
+fn modifier_op(
+    layer: &kinema_doc::Layer,
+    m: &kinema_doc::Modifier,
+    scale: f64,
+    adjustment: bool,
+) -> Result<ModifierOp, RenderError> {
+    let num = |key: &str, default: f64| -> f64 {
+        m.params
+            .get(key)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(default)
+    };
+    let color = |default: Rgba| -> Rgba {
+        m.params
+            .get("color")
+            .and_then(|v| serde_json::from_value::<Rgba>(v.clone()).ok())
+            .unwrap_or(default)
+    };
+    match m.kind.as_str() {
+        "glow" if !adjustment => {
+            let radius = num("radius", 24.0) * scale;
+            Ok(ModifierOp::Silhouette {
+                radius,
+                strength: num("strength", 0.5),
+                color: color(Rgba::opaque(255, 255, 255)),
+                offset: [0.0, 0.0],
+                mode: Blend::Screen,
+                grow: radius,
+            })
+        }
+        "drop-shadow" if !adjustment => {
+            let offset: [f64; 2] = m
+                .params
+                .get("offset")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or([0.0, 6.0]);
+            let radius = num("radius", 18.0) * scale;
+            let shift = [offset[0] * scale, offset[1] * scale];
+            Ok(ModifierOp::Silhouette {
+                radius,
+                strength: num("strength", 0.6),
+                color: color(Rgba::BLACK),
+                offset: shift,
+                mode: Blend::Normal,
+                grow: radius + shift[0].abs().max(shift[1].abs()),
+            })
+        }
+        "blur" => Ok(ModifierOp::Blur {
+            radius: num("radius", 12.0) * scale,
+        }),
+        "exposure" => Ok(ModifierOp::Exposure {
+            gain: 2f64.powf(num("stops", 0.0)),
+        }),
+        "contrast" => Ok(ModifierOp::Contrast {
+            amount: num("amount", 1.0),
+        }),
+        "saturate" => Ok(ModifierOp::Saturate {
+            amount: num("amount", 1.0),
+        }),
+        other if adjustment => Err(RenderError::Modifier {
+            layer: layer.id.clone(),
+            kind: format!("{other} (an adjustment layer cannot use a silhouette modifier)"),
+        }),
+        other => Err(RenderError::Modifier {
+            layer: layer.id.clone(),
+            kind: other.to_string(),
+        }),
+    }
+}
+
+/// Read a canvas that was drawn straight onto transparent back as straight colour.
+///
+/// The CPU's `composite` onto a transparent pixel stores `colour * alpha`. A direct draw
+/// composes that pixel with its blend mode in one step, so for a layer drawn straight onto
+/// the frame the colour has to be divided back out: then `composite(dst, colour, alpha)`
+/// reproduces the direct draw to within one 8-bit level. An offscreen layer keeps the CPU's
+/// pixels as they are, because `render_frame` composes those pixels itself.
+pub fn straight_from_transparent(canvas: &mut Canvas) {
+    for px in canvas.data.as_chunks_mut::<4>().0 {
+        let a = px[3] as f64;
+        if a == 0.0 {
+            continue;
+        }
+        for c in px.iter_mut().take(3) {
+            *c = (*c as f64 * 255.0 / a).round().clamp(0.0, 255.0) as u8;
+        }
+    }
 }
 
 #[cfg(test)]

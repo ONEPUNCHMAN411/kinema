@@ -762,6 +762,7 @@ dependencies = [
  "kinema-doc",
  "kinema-encode",
  "kinema-expr",
+ "kinema-gpu",
  "kinema-media",
  "kinema-palette",
  "kinema-raster",
@@ -810,9 +811,11 @@ version = "0.1.0"
 name = "kinema-gpu"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "bytemuck",
  "kinema-doc",
  "kinema-raster",
+ "png",
  "pollster",
  "serde_json",
  "wgpu",

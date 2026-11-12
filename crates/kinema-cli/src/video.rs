@@ -259,9 +259,10 @@ pub fn render_mp4(argv: &[String]) -> R {
     let mut skipped: std::collections::BTreeSet<String> = Default::default();
     let render_started = Instant::now();
     let use_cache = !has(argv, "--no-cache");
+    let tier = Tier::from_args(argv)?;
     let mut cache = FrameCache::open(&project);
     for frame in start..=end {
-        let key = deps::hash_frame(&doc, &comp, frame, &format!("strict@{scale}"));
+        let key = deps::hash_frame(&doc, &comp, frame, &tier.variant(scale));
         let cached = if use_cache {
             cache.get(&key, width, height)
         } else {
@@ -273,11 +274,10 @@ pub fn render_mp4(argv: &[String]) -> R {
             // A miss renders with its PNG so it can be stored; with the cache off the PNG
             // is not made at all.
             let f = if use_cache {
-                raster::render_frame(&doc, &comp, frame, scale)
+                tier.frame(&doc, &comp, frame, scale)?
             } else {
-                raster::render_pixels(&doc, &comp, frame, scale)
-            }
-            .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
+                tier.pixels(&doc, &comp, frame, scale)?
+            };
             for l in &f.layers {
                 layers_seen.insert(l.id.clone());
             }
@@ -317,7 +317,7 @@ pub fn render_mp4(argv: &[String]) -> R {
         "skipped": skipped,
         "render_ms": render_ms,
         "total_ms": started.elapsed().as_millis(),
-        "tier": "strict",
+        "tier": tier.name(),
         "note": "alpha is composited over black; video is BT.709 limited range",
     }))
 }

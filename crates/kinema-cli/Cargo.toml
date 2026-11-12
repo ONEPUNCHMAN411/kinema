@@ -22,5 +22,6 @@ kinema-templates.workspace = true
 kinema-encode.workspace = true
 kinema-media.workspace = true
 kinema-raster.workspace = true
+kinema-gpu.workspace = true
 kinema-checks.workspace = true
 serde_json.workspace = true
