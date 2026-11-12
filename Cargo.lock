@@ -827,6 +827,7 @@ version = "0.1.0"
 dependencies = [
  "jpeg-encoder",
  "kinema-audio",
+ "kinema-encode",
  "png",
  "serde_json",
  "symphonia",

@@ -43,6 +43,42 @@ pub fn open(
     ))
 }
 
+/// Whether this machine can actually write H.264 through Media Foundation.
+///
+/// A Windows machine can have Media Foundation and still have no H.264 encoder MFT: a bare CI
+/// runner, a Server Core image, and an N edition without the Media Feature Pack are all cases
+/// where every encode here fails for a reason that is not a bug in this crate. The probe does
+/// the real thing — opens a writer, pushes one small frame and finalises — because enumerating
+/// an encoder is not the same as being able to use it.
+///
+/// Tests call this first and print the reason they skipped, so a skip is visible in CI output
+/// rather than looking like a pass.
+pub fn usable() -> Result<(), String> {
+    #[cfg(not(windows))]
+    {
+        Err("Media Foundation is only available on Windows".to_string())
+    }
+    #[cfg(windows)]
+    {
+        let path = std::env::temp_dir().join(format!("kinema-mf-probe-{}.mp4", std::process::id()));
+        let spec = VideoSpec {
+            width: 64,
+            height: 48,
+            fps: (30, 1),
+            bitrate_kbps: 0,
+        };
+        let attempt = (|| -> Result<(), String> {
+            let mut sink = open(&path, &spec, None).map_err(|e| e.message)?;
+            sink.video_frame(&vec![0u8; 64 * 48 * 4])
+                .map_err(|e| e.message)?;
+            sink.finish().map_err(|e| e.message)?;
+            Ok(())
+        })();
+        let _ = std::fs::remove_file(&path);
+        attempt
+    }
+}
+
 #[cfg(windows)]
 mod win {
     use crate::{AudioSpec, EncodeError, EncodeReport, Sink, VideoSpec};
@@ -987,8 +1023,27 @@ mod tests {
         }
     }
 
+    /// Skip with a printed reason when this machine cannot encode H.264 through Media
+    /// Foundation. A runner without the encoder must fail nothing, but the skip must be
+    /// visible in the log rather than looking like a test that passed.
+    macro_rules! require_mf {
+        () => {
+            match crate::mf::usable() {
+                Ok(()) => {}
+                Err(why) => {
+                    eprintln!(
+                        "skipped {}: Media Foundation cannot encode H.264 here ({why})",
+                        module_path!()
+                    );
+                    return;
+                }
+            }
+        };
+    }
+
     #[test]
     fn writes_h264_mp4_without_audio() {
+        require_mf!();
         let tmp = TempFile::new("video");
         let report = encode(
             &tmp.0,
@@ -1015,6 +1070,7 @@ mod tests {
 
     #[test]
     fn writes_aac_track_with_one_second_of_audio() {
+        require_mf!();
         let tmp = TempFile::new("audio");
         let audio = AudioSpec {
             sample_rate: 48_000,
@@ -1038,6 +1094,7 @@ mod tests {
 
     #[test]
     fn round_trip_decodes_frames_and_duration() {
+        require_mf!();
         let tmp = TempFile::new("roundtrip");
         encode(
             &tmp.0,
@@ -1071,6 +1128,7 @@ mod tests {
 
     #[test]
     fn colour_survives_the_round_trip() {
+        require_mf!();
         let tmp = TempFile::new("colour");
         let rgb = [200u8, 60, 40];
         encode(
@@ -1097,6 +1155,7 @@ mod tests {
 
     #[test]
     fn odd_dimensions_are_rejected_before_any_file_is_written() {
+        require_mf!();
         let tmp = TempFile::new("odd");
         let err = crate::open(&tmp.0, &spec(321, 180), None, Backend::MediaFoundation)
             .err()
@@ -1122,6 +1181,7 @@ mod tests {
 
     #[test]
     fn wrong_frame_size_is_rejected() {
+        require_mf!();
         let tmp = TempFile::new("badframe");
         let mut sink =
             crate::open(&tmp.0, &spec(320, 180), None, Backend::MediaFoundation).expect("open");
@@ -1133,6 +1193,7 @@ mod tests {
 
     #[test]
     fn unsupported_audio_rate_is_a_bad_spec_and_writes_nothing() {
+        require_mf!();
         let tmp = TempFile::new("badrate");
         let audio = AudioSpec {
             sample_rate: 32_000,
@@ -1156,6 +1217,7 @@ mod tests {
     /// Only 120 frames, so the GPU is not held under load for long.
     #[test]
     fn speed_1080p_120_frames() {
+        require_mf!();
         let tmp = TempFile::new("speed");
         let (w, h) = (1920usize, 1080usize);
         let started = Instant::now();

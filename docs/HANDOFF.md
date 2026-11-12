@@ -114,6 +114,7 @@ then commit it.
 | --- | --- | --- |
 | this one | `kin render --tier gpu` | the wgpu compositor was built and unplugged; now it draws frames, and a whole-frame parity test guards it |
 | same | `render.rs` parity test | only individual ops were tested before, so nothing would have caught the tier walking a comp differently |
+| next | `mf::usable()` probe and test guards | a Windows runner without the H.264 encoder would have failed CI for a reason that is not a bug |
 
 ## Hard-won gotchas
 
@@ -173,10 +174,14 @@ then commit it.
    because each layer uploads and each frame reads back. Making it win means keeping the frame
    on the device across a whole sequence instead of per frame, and reusing the device, which is
    still created once per command. A tile path for canvases past the device limit is unbuilt.
-2. **Guard the Media Foundation tests for CI.** `kinema-encode/src/mf.rs` and
-   `kinema-media/src/video.rs` tests call Media Foundation directly. A Windows runner without the
-   H.264 encoder would fail them. Add a `mf_usable()` probe and skip with a printed reason. Linux
-   clippy was checked with `--target x86_64-unknown-linux-gnu` and is clean; Linux tests were not run.
+2. **Media Foundation tests are guarded — done.** `kinema_encode::mf::usable()` opens a writer,
+   pushes one 64×48 frame and finalises, because enumerating an encoder is not the same as being
+   able to use one. Every MF test in `kinema-encode` calls it through a `require_mf!` macro and
+   every fixture-driven test in `kinema-media/src/video.rs` through `mf_ok()`; both print the
+   reason they skipped, so CI shows a skip rather than a silent pass. `kinema-media` takes
+   `kinema-encode` as a dev-dependency for the probe only. On this host the probe passes, so the
+   tests genuinely ran — checked with `--nocapture` and no skip line printed. The skip path
+   itself has not been exercised on a machine that lacks the encoder.
 3. **Not verified:** MSRV is now 1.88 by declaration only; the whole GPU/AV1/MF stack was built on
    1.99 only. The loudness, true-peak and LRA figures have never been compared with a reference meter.
 4. **Gaps by design:** masks do not animate; audio inside a nested comp is not mixed; the frame

@@ -1138,8 +1138,26 @@ mod win_tests {
         );
     }
 
+    /// Skip with a printed reason when this machine cannot write H.264, which the fixtures
+    /// need. A runner without the encoder must fail nothing, but the skip must be visible.
+    fn mf_ok() -> bool {
+        match kinema_encode::mf::usable() {
+            Ok(()) => true,
+            Err(why) => {
+                eprintln!(
+                    "skipped {}: Media Foundation cannot encode H.264 here ({why})",
+                    module_path!()
+                );
+                false
+            }
+        }
+    }
+
     #[test]
     fn info_reports_clip_properties() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("info");
         let reader = VideoReader::open(&path).expect("open");
         let info = reader.info();
@@ -1155,6 +1173,9 @@ mod win_tests {
 
     #[test]
     fn frame_at_targets_are_the_right_frames() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("targets");
         let mut reader = VideoReader::open(&path).expect("open");
         let first = reader.frame_at(0.0).expect("frame 0");
@@ -1166,6 +1187,9 @@ mod win_tests {
 
     #[test]
     fn sequential_reads_are_monotonic_and_match_index() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("sequential");
         let mut reader = VideoReader::open(&path).expect("open");
         let mut prev = -1i64;
@@ -1182,6 +1206,9 @@ mod win_tests {
 
     #[test]
     fn seeking_backwards_works() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("backwards");
         let mut reader = VideoReader::open(&path).expect("open");
         assert_index_near(&reader.frame_at(2.0).expect("t=2"), 60, "t=2.0");
@@ -1194,6 +1221,9 @@ mod win_tests {
 
     #[test]
     fn time_beyond_the_end_gives_the_last_frame() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("beyond");
         let mut reader = VideoReader::open(&path).expect("open");
         let last = reader.frame_at(100.0).expect("t=100 must not error");
@@ -1205,6 +1235,9 @@ mod win_tests {
 
     #[test]
     fn nan_and_negative_times_are_bad_time() {
+        if !mf_ok() {
+            return;
+        }
         let (_fx, path) = ramp_clip("badtime");
         let mut reader = VideoReader::open(&path).expect("open");
         for t in [f64::NAN, -1.0, -0.001] {
@@ -1215,6 +1248,9 @@ mod win_tests {
 
     #[test]
     fn flat_colour_decodes_with_correct_colour() {
+        if !mf_ok() {
+            return;
+        }
         let path = test_dir().join("flat.mp4");
         let _fx = Fixture { path: path.clone() };
         write_clip(&path, 10, |_| [200, 60, 40]);
@@ -1234,6 +1270,9 @@ mod win_tests {
 
     #[test]
     fn garbage_file_is_corrupt() {
+        if !mf_ok() {
+            return;
+        }
         let path = test_dir().join("garbage.mp4");
         let _fx = Fixture { path: path.clone() };
         std::fs::write(&path, b"this is not a video file ".repeat(64)).expect("write");

@@ -15,6 +15,8 @@ zune-jpeg = "0.5.15"
 [dev-dependencies]
 jpeg-encoder = "0.6"
 png = "0.17"
+# Only for the Media Foundation probe in the video tests; the crate itself does not use it.
+kinema-encode.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = ["Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
