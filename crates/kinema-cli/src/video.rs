@@ -63,8 +63,8 @@ fn asset_path(project: &Project, path: &str) -> PathBuf {
     }
 }
 
-/// The comp's audio layers as prepared clips. Only the comp being rendered is read; sound
-/// inside a nested comp is not mixed in this build, and the report says so when it matters.
+/// Every sound that plays while the comp being rendered plays: its own audio layers and
+/// the audio inside any comp it shows, however deeply nested.
 fn audio_tracks(
     project: &Project,
     doc: &Doc,
@@ -72,9 +72,85 @@ fn audio_tracks(
     first_s: f64,
     last_s: f64,
 ) -> Result<Vec<Track>, Value> {
-    let c = doc.comp(comp).map_err(|e| doc_err(&e))?;
     let mut tracks = Vec::new();
-    for layer in c.layers.iter().filter(|l| l.kind == LayerKind::Audio) {
+    let mut stack = vec![comp.to_string()];
+    collect_audio(
+        project,
+        doc,
+        comp,
+        0.0,
+        None,
+        0,
+        first_s,
+        last_s,
+        &mut stack,
+        &mut tracks,
+    )?;
+    Ok(tracks)
+}
+
+/// Walk one comp's layers, recursing into comp layers.
+///
+/// `offset` is where this comp's zero sits on the rendered timeline and `limit` is where
+/// it is cut off, so a sound inside a precomp lands where the precomp sits and stops where
+/// the comp layer ends. Roles travel with the clip, which is what lets the mixer treat
+/// dialogue inside a precomp as dialogue.
+#[allow(clippy::too_many_arguments)]
+fn collect_audio(
+    project: &Project,
+    doc: &Doc,
+    comp: &str,
+    offset: f64,
+    limit: Option<f64>,
+    depth: usize,
+    first_s: f64,
+    last_s: f64,
+    stack: &mut Vec<String>,
+    tracks: &mut Vec<Track>,
+) -> Result<(), Value> {
+    let c = doc.comp(comp).map_err(|e| doc_err(&e))?;
+    for layer in &c.layers {
+        let start = offset + layer.start;
+        let end = limit.map_or(start + layer.duration, |l| (start + layer.duration).min(l));
+        // A layer that does not overlap the rendered range contributes nothing.
+        if end <= first_s || start >= last_s {
+            continue;
+        }
+        if layer.kind == LayerKind::Comp {
+            let Some(src) = &layer.source else {
+                continue;
+            };
+            if stack.iter().any(|s| s == src) {
+                return Err(json!({
+                    "ok": false,
+                    "error": {
+                        "code": "comp-cycle",
+                        "message": format!("comp `{src}` contains itself, so its sound cannot be mixed"),
+                        "hint": "delete the comp layer that points back at a comp already open",
+                        "fix_op": null,
+                        "doc": "docs/PLAN.md#audio",
+                    }
+                }));
+            }
+            stack.push(src.clone());
+            collect_audio(
+                project,
+                doc,
+                src,
+                start,
+                Some(end),
+                depth + 1,
+                first_s,
+                last_s,
+                stack,
+                tracks,
+            )?;
+            stack.pop();
+            continue;
+        }
+        if layer.kind != LayerKind::Audio {
+            continue;
+        }
         let (Some(src), Some(clip)) = (&layer.source, &layer.audio) else {
             return Err(json!({
                 "ok": false,
@@ -99,10 +175,6 @@ fn audio_tracks(
                 }
             }));
         };
-        // A layer that does not overlap the rendered range contributes nothing.
-        if layer.start + layer.duration <= first_s || layer.start >= last_s {
-            continue;
-        }
         let path = asset_path(project, &asset.path);
         let wav = kinema_media::audio::decode_audio(&path)
             .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
@@ -110,7 +182,7 @@ fn audio_tracks(
             &wav,
             &ClipSpec {
                 offset: clip.offset,
-                duration: layer.duration,
+                duration: end - start,
                 gain_db: clip.gain_db,
                 fade_in: clip.fade_in,
                 fade_out: clip.fade_out,
@@ -118,17 +190,22 @@ fn audio_tracks(
         )
         .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
         tracks.push(Track {
-            name: layer.id.clone(),
+            // A nested clip names its comp, so two layers called `vo` do not look like one.
+            name: if depth == 0 {
+                layer.id.clone()
+            } else {
+                format!("{comp}/{}", layer.id)
+            },
             role: match clip.role {
                 AudioRole::Dialogue => TrackRole::Dialogue,
                 AudioRole::Bed => TrackRole::Bed,
                 AudioRole::Sfx => TrackRole::Sfx,
             },
             wav: prepared,
-            start: layer.start,
+            start,
         });
     }
-    Ok(tracks)
+    Ok(())
 }
 
 /// Straight RGBA over black, to the RGBA the encoder takes (alpha forced opaque).
@@ -325,4 +402,157 @@ pub fn render_mp4(argv: &[String]) -> R {
         "tier": tier.name(),
         "note": "alpha is composited over black; video is BT.709 limited range",
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kinema_doc::{Asset, AudioClip, Comp, Layer, Prop};
+    use std::path::{Path, PathBuf};
+
+    /// A 440 Hz mono tone, written as a real 16-bit WAV so the decoder is exercised too.
+    fn tone(path: &Path, seconds: f64) {
+        let rate = 8000u32;
+        let frames = (seconds * rate as f64).round() as usize;
+        let wav = kinema_audio::Wav {
+            sample_rate: rate,
+            channels: 1,
+            bits: 16,
+            format: kinema_audio::SampleFormat::Pcm,
+            samples: (0..frames)
+                .map(|i| {
+                    let t = i as f64 / rate as f64;
+                    (t * 440.0 * std::f64::consts::TAU).sin() as f32 * 0.25
+                })
+                .collect(),
+        };
+        let bytes = kinema_audio::wavwrite::write_wav(&wav, 16).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn layer(id: &str, kind: LayerKind) -> Layer {
+        let mut l = Doc::starter().comps["main"].layers[0].clone();
+        l.id = id.into();
+        l.kind = kind;
+        l.solid = None;
+        l.start = 0.0;
+        l.duration = 1.0;
+        l.source = None;
+        l.opacity = Prop::number(1.0);
+        l
+    }
+
+    fn sound(id: &str, start: f64, duration: f64, role: AudioRole) -> Layer {
+        let mut l = layer(id, LayerKind::Audio);
+        l.source = Some("v".into());
+        l.start = start;
+        l.duration = duration;
+        l.audio = Some(AudioClip {
+            role,
+            ..AudioClip::default()
+        });
+        l
+    }
+
+    /// A project directory holding one tone, and a document whose `pre` comp has a voice
+    /// one second into it, shown by `main` from two seconds in for three seconds.
+    fn nested_project(tag: &str) -> (Project, Doc, PathBuf) {
+        let dir =
+            std::env::temp_dir().join(format!("kinema-nested-audio-{}-{tag}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("tone.wav");
+        tone(&wav, 2.0);
+
+        let mut doc = Doc::starter();
+        doc.assets.insert(
+            "v".into(),
+            Asset {
+                id: "v".into(),
+                kind: "audio".into(),
+                path: wav.display().to_string(),
+                digest: String::new(),
+                licence: None,
+            },
+        );
+        doc.comps.insert(
+            "pre".into(),
+            Comp {
+                size: [320, 180],
+                duration: 4.0,
+                shutter: 0.0,
+                samples: 8,
+                layers: vec![sound("vo", 1.0, 1.0, AudioRole::Dialogue)],
+            },
+        );
+        let mut nested = layer("nested", LayerKind::Comp);
+        nested.source = Some("pre".into());
+        nested.start = 2.0;
+        nested.duration = 3.0;
+        let main = doc.comps.get_mut("main").unwrap();
+        main.duration = 6.0;
+        main.layers = vec![nested, sound("bed", 0.0, 2.0, AudioRole::Bed)];
+        (Project::at(dir.clone()), doc, dir)
+    }
+
+    #[test]
+    fn a_sound_inside_a_nested_comp_lands_where_the_comp_sits() {
+        let (project, doc, dir) = nested_project("lands");
+        let tracks = audio_tracks(&project, &doc, "main", 0.0, 6.0).unwrap();
+        assert_eq!(tracks.len(), 2, "the bed and the precomp's voice");
+        let voice = tracks
+            .iter()
+            .find(|t| t.name == "pre/vo")
+            .expect("the precomp's voice is mixed, and names its comp");
+        assert_eq!(
+            voice.start, 3.0,
+            "two seconds of comp layer plus one inside the precomp"
+        );
+        assert_eq!(
+            voice.role,
+            TrackRole::Dialogue,
+            "a role travels with the clip"
+        );
+        assert!(
+            (voice.wav.duration() - 1.0).abs() < 1e-3,
+            "the voice lasts one second, got {}",
+            voice.wav.duration()
+        );
+
+        // The comp layer cuts the sound: a precomp that ends half a second after the voice
+        // begins keeps only half a second of it, even though the file runs longer.
+        let mut short = doc.clone();
+        let nested = short
+            .comps
+            .get_mut("main")
+            .unwrap()
+            .layers
+            .iter_mut()
+            .find(|l| l.id == "nested")
+            .unwrap();
+        nested.duration = 1.5;
+        let cut = audio_tracks(&project, &short, "main", 0.0, 6.0).unwrap();
+        let voice = cut.iter().find(|t| t.name == "pre/vo").unwrap();
+        assert!(
+            (voice.wav.duration() - 0.5).abs() < 1e-3,
+            "got {}",
+            voice.wav.duration()
+        );
+
+        // Outside the range nothing is collected at all.
+        assert!(audio_tracks(&project, &doc, "main", 5.0, 6.0)
+            .unwrap()
+            .is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_comp_containing_itself_is_refused_rather_than_followed_forever() {
+        let (project, mut doc, dir) = nested_project("cycle");
+        let mut loopback = layer("again", LayerKind::Comp);
+        loopback.source = Some("pre".into());
+        doc.comps.get_mut("pre").unwrap().layers.push(loopback);
+        let err = audio_tracks(&project, &doc, "main", 0.0, 6.0).unwrap_err();
+        assert_eq!(err["error"]["code"], "comp-cycle");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
