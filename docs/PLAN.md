@@ -93,7 +93,7 @@ still waits for the media crate.
 
 ## Motion taste
 
-**Skills** — **built.** 18 skills in five packs, bundled as typed JSON in `kinema-taste`:
+**Skills** — **built.** 24 skills in six packs, bundled as typed JSON in `kinema-taste`:
 
 | Pack | Skills |
 | --- | --- |
@@ -102,6 +102,7 @@ still waits for the media crate.
 | `motion` | `motion-principles`, `kinetic-type`, `captions`, `lower-thirds`, `data-story`, `beat-sync` |
 | `stage` | `3d-stage`, `sound-design` |
 | `assets` | `asset-collection` |
+| `depth` | `agent-tells`, `taste-calibration`, `colour-pipeline`, `camera-language`, `3d-asset-craft`, `asset-legal` |
 
 Each follows HyperFrames' contract: trigger → procedure → exact tables → anti-patterns →
 example → `assert` gates. Content is written for Kinema against researched sources
@@ -111,6 +112,12 @@ look-dev, EBU R128), and every source is cited with an https URL. Asserts may on
 real detector, `rubric:<name>` or `manual:<name>`; unknown detectors fail vet. `kin skills
 list|show|vet|add` reads, renders, gates and installs them; a project pack overrides a
 bundled skill with the same id.
+
+The `depth` pack is the second layer, built from research rather than a restatement of the
+first: a diagnostic index of agent tells, a calibration method that defines the standard
+before work, the colour transform chain, camera direction, 3D asset validation and rights
+clearance. The evidence is collected in [`RESEARCH-TASTE.md`](RESEARCH-TASTE.md), with the
+boundary between each new skill and the existing one stated explicitly.
 
 **Corpus** — **built.** One JSON document in six sections (`motion`, `colour`, `type`,
 `camera`, `stage`, `sound`) carrying duration by distance, the easing family in Kinema's

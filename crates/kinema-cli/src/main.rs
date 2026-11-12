@@ -249,7 +249,7 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
-            {"name": "skills", "summary": "the craft layer as data: 18 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "skills", "summary": "the craft layer as data: 24 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
@@ -279,7 +279,7 @@ fn capabilities() -> Value {
         "checks_pending": ["CUT-TIMING", "JUMPCUT", "LOUD"],
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
-            "packs": ["craft", "design", "motion", "stage", "assets"],
+            "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
             "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
             "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]"],
             "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",

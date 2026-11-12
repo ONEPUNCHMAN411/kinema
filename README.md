@@ -29,11 +29,15 @@ one typed document, offers code frontends, and evaluates it in one deterministic
 
 The craft layer — type, colour, motion, audio and the detector suite — is what makes
 output look professional rather than generated. It is also shipped as data: `kinema-taste`
-carries five MIT skill packs (18 skills) and a numeric corpus, so an agent can read the
-rules, the anti-patterns and the exact values without a network round trip.
+carries six MIT skill packs (24 skills) and a numeric corpus, so an agent can read the
+rules, the anti-patterns and the exact values without a network round trip. The `depth`
+pack is the researched second layer: agent tells, taste calibration, colour pipeline,
+camera language, 3D asset craft and rights clearance. The evidence, and the boundary
+between each new skill and the first layer, is in
+[`docs/RESEARCH-TASTE.md`](docs/RESEARCH-TASTE.md).
 
 ```
-kin skills list                                    # the 18, with tags and asserts
+kin skills list                                    # the 24, with tags and asserts
 kin skills show motion-principles --markdown       # the full skill, renderable
 kin skills vet my-pack.json                        # the gate before anything installs
 kin skills add my-pack.json --project demo         # install into demo/.kinema/skills
@@ -79,7 +83,7 @@ Built:
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
 - `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
 - `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
-- `kinema-taste` — the craft layer as data: 18 skills in five bundled packs, a numeric corpus, vet and install.
+- `kinema-taste` — the craft layer as data: 24 skills in six bundled packs, a numeric corpus, vet and install.
 - `kinema-net` — a file-backed request governor shared by every agent process: token-bucket reservations, host cooldown, Retry-After-aware jittered backoff.
 - `kinema-encode` — MP4 out: H.264 and AAC through Media Foundation, AV1 through rav1e.
 - `kinema-media` — images, audio files and frame-accurate video in.

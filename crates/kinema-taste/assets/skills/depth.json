@@ -1,0 +1,969 @@
+[
+  {
+    "id": "agent-tells",
+    "title": "Agent tells",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["craft", "motion", "review", "diagnosis"],
+    "summary": "A diagnostic index for work that reads as generated: the specific motion and taste tells, the mechanism behind each, and the test that separates a defect from a style.",
+    "trigger": "Use when a piece passes the detectors but still feels AI-made, or before a revision that is about to add more polish. Not a scoring rubric; use critique for that.",
+    "procedure": [
+      "Watch once with the sound off. Write the first thing you noticed and the first thing you could not remember. Those are the hierarchy and memorability facts.",
+      "Freeze three frames: the first, the busiest and the last. If the still is weak, every motion tell downstream is decoration on a broken frame.",
+      "List every move and finish the sentence: it moves because ___. If the sentence does not name something the viewer learns, it is an unmotivated move.",
+      "Check contact and weight in the frames where objects meet. Look for a contact shadow, a settling edge and a frame where the mass arrives.",
+      "Check the camera separately from the subject. Ask what the move reveals, whether it is a rotation or a translation, and whether the subject stays anchored.",
+      "Lay adjacent shots side by side. Compare accent hue, type family, light direction, grain and lens. Style drift is a continuity failure, not a mood.",
+      "Count the decoration: accent hues, type sizes, simultaneous moves, glows, particles and speed ramps. More than one of any category needs a reason.",
+      "Name the single most generic choice in the piece and replace it with one specific decision that could only belong to this brief.",
+      "Subtract one element that carries no information. Re-watch; if nothing is lost, subtract another.",
+      "Record the tells you kept and why. A retained tell is a style decision; an unrecorded one is the thing the next reviewer will call slop."
+    ],
+    "tables": [
+      {
+        "title": "Motion tells",
+        "columns": ["Tell", "What it looks like", "Mechanism", "Test", "Fix"],
+        "rows": [
+          ["Everything eases the same", "every entrance uses one soft curve", "easing as decoration, not physics", "do moves with different jobs share one curve?", "choose the curve from the job: enter, exit, on-screen"],
+          ["The camera never rests", "a slow drift on every shot", "motion used to make a still feel finished", "what does the move reveal?", "lock the camera, or motivate the move"],
+          ["No dead frames", "something always moving", "effort is mistaken for value", "is there a 0.4 s hold after each entrance?", "hold; let the eye land"],
+          ["Weightless contact", "feet slide, objects meet with no shadow", "no simulated mass or contact", "is there a contact shadow and a settle?", "add contact, anticipation and follow-through"],
+          ["Uniform stagger", "every element enters 0.05 s after the last", "stagger applied as a preset", "which element leads, and why?", "stagger by role; hero last or first"],
+          ["Morphing instead of cutting", "one shape becomes another", "interpolation where an edit belongs", "does the transition carry a change of place or time?", "cut on the beat; morph only for transformation"],
+          ["Plastic motion", "no blur, or blur on everything", "shutter not set from speed", "does a fast pan strobe?", "match shutter to frame rate and speed"],
+          ["Default speed ramp", "every beat ramps in and out", "one trick repeated as rhythm", "how many ramps in the piece?", "one ramp, on the beat that earns it"],
+          ["Objects float", "products hover above the ground", "missing grounding cues", "where is the contact shadow?", "add one; check scale and light direction"],
+          ["One template move", "orbit, push, orbit, push", "the move is the idea", "could the same move serve any product?", "write a move only this subject allows"]
+        ]
+      },
+      {
+        "title": "Taste tells",
+        "columns": ["Tell", "Mechanism", "Test", "Fix"],
+        "rows": [
+          ["Purple-blue gradient ground", "the default of generated design tools", "is the ground a decision or a default?", "one hue, two stops, or flat"],
+          ["Everything centred", "composition as a template", "is there a focal point off centre for a reason?", "commit to a third or to symmetry"],
+          ["Three accent colours", "colour used to add energy", "how many chromatic ideas are there?", "one accent; value and weight for the rest"],
+          ["Generic metaphor", "gears, lightbulbs, arrows, nodes", "could this image illustrate any company?", "use the subject's actual objects"],
+          ["Style drift between shots", "each shot generated in isolation", "do adjacent shots share light, grain and lens?", "one look, one grade, one lens family"],
+          ["Over-rendered surfaces", "glow, grain, particles and vignette together", "what does each effect add?", "one finish, applied where it means something"],
+          ["No negative space", "every area filled", "where does the eye rest?", "remove one element per frame"],
+          ["Reference collage", "many styles quoted at once", "which single reference is being followed?", "extract one principle per reference"],
+          ["Display face at body size", "type chosen for the poster, used for the paragraph", "is the body face a body face?", "two families with distinct jobs"],
+          ["Cinematic as an adjective", "no stated lens, light or palette", "can you name the lens and key side?", "write the three choices down"]
+        ]
+      },
+      {
+        "title": "Mechanisms behind the tells",
+        "columns": ["Mechanism", "Why it shows up", "Countermeasure"],
+        "rows": [
+          ["Distributional average", "models reproduce the centre of their training imagery", "choose a specific reference and a constraint the average cannot satisfy"],
+          ["Aesthetic kitsch", "polish, saturation and symmetry are over-rewarded", "allow one rough or quiet surface"],
+          ["Prompt literalism", "the most obvious depiction of each noun wins", "replace the first idea with the second or third"],
+          ["No continuity memory", "each shot is made without the previous one", "write a look and a shot ladder before generating"],
+          ["No body or physics", "motion is approximated statistically", "check contact, weight and follow-through by eye"],
+          ["No stakes", "nothing is at risk in the frame or the brief", "name what the viewer loses if they look away"],
+          ["Effort bias", "more detail reads as more work", "subtract; finish one thing"],
+          ["No corrective feedback", "the model cannot see the result as a viewer does", "freeze frames and review them, do not trust the preview loop"],
+          ["Optimisation for plausibility", "plausible is the goal, specific is not", "add a fact only this brief knows"]
+        ]
+      },
+      {
+        "title": "Audit order",
+        "columns": ["Pass", "Question", "Evidence"],
+        "rows": [
+          ["Still", "does one frame work without motion?", "three frozen frames"],
+          ["Hierarchy", "what is first, second, third?", "opacity, size, contrast at the hero frame"],
+          ["Motion", "what is each move's job?", "one sentence per move"],
+          ["Physics", "does anything have weight?", "contact, settle, follow-through"],
+          ["Camera", "what does the move reveal?", "motivation, rotation vs translation"],
+          ["Continuity", "do adjacent shots belong together?", "side-by-side frames"],
+          ["Subtraction", "what can go?", "remove one, re-watch"],
+          ["Specificity", "what could only be this piece?", "the named decision"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Treating the AI look as a filter problem",
+        "why": "A grain overlay or a film LUT does not fix averaged composition, unmotivated motion or missing weight",
+        "instead": "Fix hierarchy, motivation and subtraction first; the finish is last"
+      },
+      {
+        "tell": "Swapping one cliché for another",
+        "why": "Replacing the purple gradient with an orange one leaves the same generic decision in place",
+        "instead": "Replace the choice with a fact from the brief"
+      },
+      {
+        "tell": "Adding detail to make a weak frame look finished",
+        "why": "Detail increases the area a viewer must scan without giving them a place to land",
+        "instead": "Remove one element and re-check the focal point"
+      },
+      {
+        "tell": "Asking for cinematic, premium or modern",
+        "why": "Those words name a feeling, not a lens, a light or a palette, so the average fills the gap",
+        "instead": "Specify the lens, key side, accent and one reference"
+      }
+    ],
+    "example": {
+      "brief": "An eight-second product teaser that passes kin check but still feels generated.",
+      "ops": [],
+      "expected": "A list of tells with evidence: the camera drifts in all three shots with nothing revealed, the product has no contact shadow, every element enters on one stagger, and the ground is the default blue-violet gradient. Fix: lock two shots, motivate one push, add a contact shadow, stagger by role, replace the gradient with the product's actual material colour. One specific decision: the product casts a hard sodium-coloured shadow because the story is a night market."
+    },
+    "asserts": [
+      {
+        "check": "rubric:agent-tell-audit",
+        "why": "the tell is perceptual; the audit is a review against evidence, not a pixel detector"
+      },
+      {
+        "check": "manual:contact-check",
+        "why": "contact shadows and weight cannot be measured from the document yet"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "constant motion is the one tell the engine can measure directly"
+      },
+      {
+        "check": "LOOK-DRIFT",
+        "why": "style drift shows up as hue drift between shots"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Appearance and Motion Realism in AI Video Generation (CHI 2026)",
+        "url": "https://dl.acm.org/doi/full/10.1145/3772363.3799321"
+      },
+      {
+        "title": "AI and Aesthetic Bias (Journal of Aesthetics and Art Criticism, 2026)",
+        "url": "https://academic.oup.com/jaac/article/84/2/218/8661496"
+      },
+      {
+        "title": "Autonomous image loops converge to generic visual motifs (2026)",
+        "url": "https://www.sciencedirect.com/science/article/pii/S2666389925002995"
+      },
+      {
+        "title": "NN/g: the core skill of design in the AI era is critique",
+        "url": "https://www.nngroup.com/articles/ai-era-critique"
+      }
+    ],
+    "notes": [
+      "The CHI study found viewers reported motion artifacts more often than appearance artifacts, and that retaining real motion while replacing appearance was often convincing. The lesson is not that generated imagery is unusable; it is that motion is where suspicion concentrates.",
+      "There is no single AI look. These are recurring defaults, not a style taxonomy, and a piece can use any of them deliberately."
+    ]
+  },
+  {
+    "id": "taste-calibration",
+    "title": "Taste calibration",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["craft", "taste", "review", "process"],
+    "summary": "Build the standard before making the work: extracted references, anti-references, binary tests, one risk, one restraint, and a decision log with predictions.",
+    "trigger": "Use at the start of a piece with a real audience or a brand, or when a team keeps disagreeing about whether a version is good. Not for a throwaway frame.",
+    "procedure": [
+      "Write the brief as audience, job, venue and constraint. If two of those are missing, the work will be calibrated to nothing.",
+      "Collect five to seven references. For each, write one sentence naming what to take and one naming what not to take. A reference without an extraction is a mood, not a standard.",
+      "Collect three anti-references: things that are popular but wrong for this brief. Say why each is wrong. This is the fastest way to make a standard explicit.",
+      "Turn the brief and the references into five binary tests. Each test must be answerable yes or no from a frame or a measurement, not from an adjective.",
+      "Choose one risk and one restraint. The risk is the decision a cautious average would not make; the restraint is what you will refuse to add.",
+      "Make three sketches that differ on one axis only. If they differ on everything, the comparison teaches nothing.",
+      "Compare blind, in pairs, against the binary tests. Record the winner and the reason before looking at the next pair.",
+      "Record the decision, the alternatives and a prediction: what you expect the audience to notice or do. A prediction makes taste falsifiable.",
+      "After delivery, compare the prediction with what happened. Keep the outcome in the calibration file; the next brief starts from evidence, not from memory."
+    ],
+    "tables": [
+      {
+        "title": "The calibration file",
+        "columns": ["Field", "Entry", "Why"],
+        "rows": [
+          ["Audience", "who, in one sentence", "taste is always for someone"],
+          ["Job", "what they should feel or do", "the criterion the work is judged against"],
+          ["Venue", "screen, size, sound, duration", "a phone loop and a cinema title have different standards"],
+          ["Constraints", "brand, licence, budget, deadline", "constraints are the raw material of style"],
+          ["References", "5-7, each with a take and a reject", "extraction prevents collage"],
+          ["Anti-references", "3, each with a reason", "makes the negative space explicit"],
+          ["Binary tests", "5 yes/no questions", "stops adjectives from deciding"],
+          ["Risk", "one decision the average would avoid", "specificity"],
+          ["Restraint", "one thing you will not add", "discipline"],
+          ["Prediction and outcome", "what should happen, then what did", "calibration"]
+        ]
+      },
+      {
+        "title": "Reference extraction",
+        "columns": ["Reference", "Take", "Do not take", "Why"],
+        "rows": [
+          ["A film still", "the key-side ratio and the muted ground", "the costume or the franchise", "lighting transfers; content does not"],
+          ["A poster", "the type scale and the two-colour limit", "the illustration style", "scale is a decision; style is a quote"],
+          ["A product film", "the contact shadow and the hold length", "the camera orbit", "the physics transfers; the template move does not"],
+          ["A title sequence", "the stagger and the cut rhythm", "the typeface", "timing is portable; the face may not be"],
+          ["A photograph", "the palette proportion", "the subject", "proportion is a system; the subject is a coincidence"]
+        ]
+      },
+      {
+        "title": "Binary tests",
+        "columns": ["Test", "Pass", "Fail"],
+        "rows": [
+          ["One hero per beat", "a viewer can name it", "two elements compete"],
+          ["Reads at delivery size", "4.5:1 and 24 px body", "only on the review screen"],
+          ["One accent", "one chromatic hue", "a second hue carries meaning"],
+          ["Every move has a job", "one sentence each", "it moves to fill time"],
+          ["Stillness exists", "a 0.4 s hold after each entrance", "nothing rests"],
+          ["Type ladder holds", "four sizes or fewer, on scale", "a new size per layout"],
+          ["Sound under speech", "dialogue on target, bed ducked", "the bed swells under the voice"],
+          ["Specific to this brief", "one decision could not belong elsewhere", "the same frame fits a competitor"]
+        ]
+      },
+      {
+        "title": "Pairwise protocol",
+        "columns": ["Step", "Rule", "Output"],
+        "rows": [
+          ["Blind", "no version labels, same filename pattern", "two files"],
+          ["Same tests", "score the same five tests both times", "pass/fail each"],
+          ["First look", "watch once at speed before pausing", "the first thing noticed"],
+          ["Decision", "choose a winner and name one reason", "one sentence"],
+          ["Record", "note the loser and what it did better", "a reusable lesson"],
+          ["Next pair", "do not re-open the previous decision unless a test failed", "forward progress"]
+        ]
+      },
+      {
+        "title": "Preference or judgement",
+        "columns": ["Question", "Preference", "Judgement"],
+        "rows": [
+          ["Why this colour?", "I like it", "it carries the accent role at 10%"],
+          ["Why this type?", "it looks modern", "it is the body face at 24 px"],
+          ["Why this move?", "it feels dynamic", "it reveals the product's second state"],
+          ["Why cut here?", "it felt right", "it lands on the beat and the action"],
+          ["Why this reference?", "it is beautiful", "it shows the key-side ratio we need"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A moodboard with no extraction",
+        "why": "It transfers vibes and creates a collage instead of a standard",
+        "instead": "One take and one reject per reference"
+      },
+      {
+        "tell": "Defining the target as premium, clean or modern",
+        "why": "The words cannot be checked, so the average decides what they mean",
+        "instead": "Five binary tests plus one named risk"
+      },
+      {
+        "tell": "Generating twenty variants and picking the least bad",
+        "why": "Volume hides the absence of a standard and burns the budget",
+        "instead": "Three sketches that differ on one axis, scored blind"
+      },
+      {
+        "tell": "No prediction and no consequence",
+        "why": "Taste never gets tested, so it never improves",
+        "instead": "Write the expected reaction, then compare it with the outcome"
+      }
+    ],
+    "example": {
+      "brief": "A 20-second launch film for a technical product, shown at a conference and on the web.",
+      "ops": [],
+      "expected": "A calibration file with audience, venue and constraint; six references each with a take and a reject; three anti-references; five binary tests; one risk (an unusually long hold on the product), one restraint (no logo animation); three sketches differing only in how the product is revealed; a recorded winner and a prediction that the room will lean in at the hold."
+    },
+    "asserts": [
+      {
+        "check": "rubric:taste-calibration",
+        "why": "the calibration file is reviewed, not measured"
+      },
+      {
+        "check": "manual:reference-provenance",
+        "why": "every reference must have a source and a licence before it informs the work"
+      },
+      {
+        "check": "READ",
+        "why": "calibration never excuses illegibility"
+      },
+      {
+        "check": "TYPE-SCALE",
+        "why": "a stated standard must survive the document's actual sizes"
+      }
+    ],
+    "sources": [
+      {
+        "title": "NN/g: critique as the core design skill in the AI era",
+        "url": "https://www.nngroup.com/articles/ai-era-critique"
+      },
+      {
+        "title": "The Atlantic: the importance of taste in the AI era",
+        "url": "https://www.theatlantic.com/technology/archive/2025/06/good-taste-ai/683101"
+      },
+      {
+        "title": "Logan Lincoln: product taste, comparison, evidence, consequences",
+        "url": "https://loganlincoln.com/handbook/taste"
+      },
+      {
+        "title": "The Human Creativity Benchmark: technical correctness vs taste-driven divergence",
+        "url": "https://arxiv.org/html/2606.30561v1"
+      }
+    ],
+    "notes": [
+      "The Human Creativity Benchmark found professional judgements split between shared standards (readability, hierarchy) and taste-driven dimensions where disagreement is legitimate. Calibration is for the second kind; it never overrides the first.",
+      "This skill builds the standard before work. critique scores a finished piece against one."
+    ]
+  },
+  {
+    "id": "colour-pipeline",
+    "title": "Colour pipeline",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["colour", "pipeline", "delivery", "3d"],
+    "summary": "The technical half of colour: scene-linear versus display-referred, input transforms, gamut and legal range, scopes, and the chain that keeps a look from shifting at delivery.",
+    "trigger": "Use whenever footage, 3D renders or textures enter a piece, when a grade must match across shots, or when colours look washed, clipped or different after encoding. For choosing a palette, use colour-system.",
+    "procedure": [
+      "Inventory every input and its colour space: footage, stills, 3D renders, textures, graphics and logos. An untagged input is a guess.",
+      "Choose one working space for the grade. Linear Rec.709 for graphics and light grading; ACEScg when lighting or matching multiple cameras matters.",
+      "Tag inputs by kind: colour maps arrive display-referred (sRGB or Rec.709), data maps (normal, roughness, metallic, AO) are raw and must not be transformed.",
+      "Convert footage and colour textures into the working space before any grade. Do not apply a creative LUT before the input transform.",
+      "Grade in the working space: exposure, balance, contrast, saturation, then the look. Keep the look separable from the transform.",
+      "Keep graphics and logos display-referred. Convert them last, because a film LUT will shift brand colours and small type.",
+      "Set the output transform explicitly: Rec.709 with gamma 2.4 and legal range 16-235 for video, sRGB full range for the web. State which one in the delivery notes.",
+      "Check scopes, not just the monitor: waveform for 0-100 IRE and clipping, vectorscope for the skin-tone line, gamut warning for out-of-range colour.",
+      "Gamut-map by reducing chroma in OKLCH; never clip channels, because clipping changes hue as well as saturation.",
+      "Dither gradients before quantising to 8-bit, and check the final encode on a reference display and on a phone."
+    ],
+    "tables": [
+      {
+        "title": "Spaces and their jobs",
+        "columns": ["Space", "Transfer", "Gamut", "Use", "Trap"],
+        "rows": [
+          ["sRGB", "sRGB piecewise", "Rec.709 primaries", "web graphics and textures", "display-referred; do not grade in it"],
+          ["Rec.709", "BT.1886 / gamma 2.4", "Rec.709 primaries", "HD video delivery", "legal range 16-235, not 0-255"],
+          ["Scene-linear Rec.709", "linear", "Rec.709 primaries", "lighting and compositing", "looks dark without a view transform"],
+          ["ACEScg", "linear", "AP1", "CG lighting and multi-camera matching", "textures need input transforms"],
+          ["ACES2065-1", "linear", "AP0", "interchange and archival", "never a working display space"],
+          ["Display P3", "sRGB piecewise", "P3 primaries", "wide-gamut web and Apple displays", "needs a gamut map for sRGB delivery"]
+        ]
+      },
+      {
+        "title": "Texture tagging",
+        "columns": ["Map", "Space", "Transform", "If wrong"],
+        "rows": [
+          ["Base colour / albedo", "sRGB", "sRGB to linear", "washed or too dark"],
+          ["Emissive", "sRGB", "sRGB to linear", "glow reads dull"],
+          ["Normal", "raw", "none", "lighting dents invert or soften"],
+          ["Roughness", "raw", "none", "surfaces read plastic"],
+          ["Metallic", "raw", "none", "metal becomes paint"],
+          ["AO / mask", "linear", "none", "contact darkening doubles"],
+          ["HDR environment", "linear", "scene-linear", "reflections clip"]
+        ]
+      },
+      {
+        "title": "Scopes",
+        "columns": ["Scope", "Shows", "Pass"],
+        "rows": [
+          ["Waveform", "luma range", "highlights under 100 IRE, blacks above 0"],
+          ["RGB parade", "channel balance and clipping", "no channel pinned across a large area"],
+          ["Vectorscope", "hue and saturation", "skin near the skin-tone line, not on it"],
+          ["Histogram", "distribution", "no spike at either end"],
+          ["Gamut warning", "out-of-gamut colour", "zero on text and logos"],
+          ["False colour", "exposure zones", "face in the correct band"]
+        ]
+      },
+      {
+        "title": "Delivery",
+        "columns": ["Target", "Primaries", "Transfer", "Range", "Peak"],
+        "rows": [
+          ["HD video", "Rec.709", "BT.1886 / 2.4", "16-235", "100 nits SDR"],
+          ["Web / social", "sRGB", "sRGB", "0-255", "SDR"],
+          ["HDR10", "Rec.2020", "PQ", "limited", "1000+ nits"],
+          ["HLG", "Rec.2020", "HLG", "limited", "scene-referred"],
+          ["Cinema DCP", "P3", "gamma 2.6", "12-bit XYZ", "48 nits"]
+        ]
+      },
+      {
+        "title": "Failure table",
+        "columns": ["Symptom", "Likely cause", "Fix"],
+        "rows": [
+          ["Washed, low contrast", "double gamma or display-referred grade", "one input transform, grade in linear"],
+          ["Clipped white", "grade pushed past the output ceiling", "bring exposure down, re-check the waveform"],
+          ["Hue shift in bright colour", "channel clipping instead of gamut mapping", "reduce chroma in OKLCH"],
+          ["Banding in a gradient", "8-bit quantisation without dither", "dither before output"],
+          ["Crushed blacks", "legal-range mismatch", "set 16-235 on encode, 0-255 only for web"],
+          ["Skin too magenta", "vectorscope ignored or white balance off", "balance first, then saturation"],
+          ["Logo colour changed", "graphics passed through a film LUT", "convert graphics display-light, last"],
+          ["Muddy shadows on phone", "grade checked only on a calibrated monitor", "check a phone and a laptop"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Grading in sRGB because it is what the screen shows",
+        "why": "Display-referred math bakes the display into the grade and clips unpredictably on delivery",
+        "instead": "Convert to linear or ACEScg, grade, then apply the output transform"
+      },
+      {
+        "tell": "Applying a creative LUT before the input transform",
+        "why": "The LUT is built for a specific space; feeding it another one shifts every colour",
+        "instead": "Input transform, grade, look, output transform, in that order"
+      },
+      {
+        "tell": "Treating normal and roughness maps as colour images",
+        "why": "The sRGB curve distorts data and the lighting stops making sense",
+        "instead": "Tag data maps raw; only albedo and emissive get sRGB"
+      },
+      {
+        "tell": "Clipping a wide gamut into Rec.709",
+        "why": "Clipping channels changes hue and flattens saturated detail",
+        "instead": "Gamut-map by chroma in OKLCH, then re-check contrast"
+      },
+      {
+        "tell": "Sending graphics through the same grade as footage",
+        "why": "Brand colours and small type are the first things a film LUT damages",
+        "instead": "Keep graphics display-referred; composite after the grade"
+      }
+    ],
+    "example": {
+      "brief": "A 10-second piece mixing a Log drone shot, a Blender render and a brand end card for HD delivery.",
+      "ops": [],
+      "expected": "Working space ACEScg, drone converted with its input transform, textures tagged by kind, Blender rendered to Rec.709, graphics converted display-light at the end, output Rec.709 gamma 2.4 with 16-235, waveform clean, skin on the vectorscope line, no clipped logo colour."
+    },
+    "asserts": [
+      {
+        "check": "rubric:transform-chain",
+        "why": "the order of transforms is a review of the pipeline, not a pixel detector"
+      },
+      {
+        "check": "BANDING",
+        "why": "the engine measures a ramp that holds one colour too long"
+      },
+      {
+        "check": "CHROMA",
+        "why": "saturated small text is the first casualty of 4:2:0 delivery"
+      },
+      {
+        "check": "READ",
+        "why": "a colour pipeline that breaks contrast has failed"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Frame.io: grading by numbers, scopes and the skin-tone line",
+        "url": "https://blog.frame.io/2023/09/18/when-to-use-color-scopes-and-when-not-to"
+      },
+      {
+        "title": "Maxon: OCIO and ACES colour management",
+        "url": "https://help.maxon.net/r3d/cinema/en-us/Content/html/Color%2BManagement%2B-%2BOCIO%2BACES.html"
+      },
+      {
+        "title": "W3C: gamut reduction in OKLab and OKLCH",
+        "url": "https://www.w3.org/Graphics/Color/Workshop/slides/talk/lilley"
+      },
+      {
+        "title": "BBC R&D: HLG format conversion, graphics and display-light",
+        "url": "https://downloads.bbc.co.uk/rd/pubs/papers/HDR/BBC_HDRTV_HLG_LUT_Production_Guide.pdf"
+      }
+    ],
+    "notes": [
+      "Kinema's raster is 8-bit RGBA and display-referred. This skill governs what comes in and what goes out; it does not turn the engine into a scene-linear compositor.",
+      "The Blender bridge should render Rec.709 output rather than sending scene-linear pixels into an 8-bit document, or the grade has to be rebuilt downstream."
+    ]
+  },
+  {
+    "id": "camera-language",
+    "title": "Camera language",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P6",
+    "tags": ["3d", "motion", "camera", "design"],
+    "summary": "Direct a 3D camera: rotation versus translation, parallax, lens choice, speed limits that avoid strobing, and the motivation test that removes most moves.",
+    "trigger": "Use when a 3D shot needs a camera move, or when a move feels weightless, dizzying or generic. For staging depth without a camera, use 3d-stage.",
+    "procedure": [
+      "Ask why the camera moves. If the answer is not reveal, follow, connect or destabilise, lock it off.",
+      "Choose rotation or translation. A pan or tilt turns the head and keeps relative positions; a dolly, truck or crane moves through space and creates parallax.",
+      "Pick one move for the shot. Two simultaneous moves need a reason and a clear dominant axis.",
+      "Choose the lens before the distance. Wide lenses exaggerate parallax and perspective; long lenses compress layers and flatter.",
+      "Set the speed from the frame rate, shutter and focal length. Fast pans at 24-30 fps strobe; the fix is slower, not more blur.",
+      "Anchor the subject. If the subject must stay the same size, combine dolly and zoom rather than drifting both.",
+      "Put something in the near foreground. A move without a near plane has no parallax and reads as a slide.",
+      "Ease in and out, and hold at both ends. A camera that starts and stops at full speed reads as a slider preset.",
+      "Check comfort and continuity: no unmotivated roll, no shake without a source, and the move direction should match the next cut."
+    ],
+    "tables": [
+      {
+        "title": "Move vocabulary",
+        "columns": ["Move", "Changes", "Parallax", "Says", "Risk"],
+        "rows": [
+          ["Static", "nothing", "none", "control, observation", "dead if nothing in frame moves"],
+          ["Pan / tilt", "rotation", "none", "following, scanning, revealing", "strobing when fast"],
+          ["Dolly in / out", "position along the lens axis", "strong", "approach, intimacy, withdrawal", "template push on every shot"],
+          ["Truck / track", "position sideways", "strong", "accompanying, comparing", "subject can drift out of frame"],
+          ["Pedestal / boom", "height", "medium", "scale, status, reveal", "vertical moves can feel elevator-like"],
+          ["Crane / jib", "position and height", "strong", "scale, arrival, finale", "overused for openings"],
+          ["Orbit", "position around a subject", "strong", "inspection, hero worship", "nausea and weightlessness"],
+          ["Zoom", "focal length", "none", "magnification, unease", "flattens; never a dolly substitute"],
+          ["Dolly zoom", "position plus opposite zoom", "strong", "vertigo, realisation", "one per career, not one per shot"],
+          ["Handheld / gimbal", "position with noise", "strong", "presence, urgency", "shake without motivation"]
+        ]
+      },
+      {
+        "title": "Lens grammar",
+        "columns": ["Focal length", "Perspective", "Best for", "Avoid"],
+        "rows": [
+          ["18-24 mm", "wide, deep, distorted edges", "environments, interiors, scale", "faces near the edge"],
+          ["35 mm", "natural reportage", "walking shots, rooms", "product close-ups"],
+          ["50 mm", "neutral eye", "documentary, dialogue", "epic scale"],
+          ["85 mm", "flattering compression", "portraits, products", "tight interiors"],
+          ["135 mm", "strong compression", "isolating detail", "revealing context"],
+          ["200 mm+", "layers collapse", "telephoto tension", "spatial orientation"]
+        ]
+      },
+      {
+        "title": "Speed limits at a 180-degree shutter",
+        "columns": ["Frame rate", "Quick pan (45 degrees)", "Casual pan (45 degrees)", "Rule"],
+        "rows": [
+          ["24 fps", "about 18 frames (0.75 s)", "about 53 frames (2.2 s)", "keep most pans at the casual end"],
+          ["25 fps", "about 19 frames", "about 55 frames", "same angular speed"],
+          ["30 fps", "about 22 frames", "about 66 frames", "same angular speed"],
+          ["60 fps", "about 44 frames", "about 132 frames", "higher fps does not license faster panning"],
+          ["Any", "about 60 deg/s", "about 20 deg/s", "above 60 deg/s, expect strobing"]
+        ]
+      },
+      {
+        "title": "Motivation test",
+        "columns": ["Move", "Motivated by", "Unmotivated tell"],
+        "rows": [
+          ["Push in", "a realisation or an approach", "every shot pushes in"],
+          ["Pull out", "revealing context or isolation", "used to end every scene"],
+          ["Pan", "following a subject or sound", "scanning an empty frame"],
+          ["Orbit", "inspecting a hero object", "the object has no detail to inspect"],
+          ["Crane", "revealing scale or arrival", "opening every film the same way"],
+          ["Handheld", "a body in the scene", "shake with no diegetic source"],
+          ["Dolly zoom", "a psychological rupture", "used as a transition"]
+        ]
+      },
+      {
+        "title": "Comfort",
+        "columns": ["Hazard", "Limit", "Fix"],
+        "rows": [
+          ["Roll", "avoid in motion-graphics shots", "keep the horizon level"],
+          ["Fast orbit", "under 30 deg/s", "slow down or cut"],
+          ["Handheld shake", "small amplitude, low frequency", "motivate it with a source"],
+          ["Rapid FOV change", "avoid", "use a cut"],
+          ["Dolly zoom", "once, short", "do not combine with shake"],
+          ["Acceleration", "ease both ends", "no instant starts"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A slow push on every shot",
+        "why": "It is the default move of generated video and reveals nothing after the first time",
+        "instead": "Lock off, or motivate one push"
+      },
+      {
+        "tell": "Zooming to fake a dolly",
+        "why": "A zoom has no parallax, so the frame flattens and the move reads as a crop",
+        "instead": "Move the camera through space, or commit to the zoom as a device"
+      },
+      {
+        "tell": "Orbiting a subject with no detail",
+        "why": "The move promises inspection and delivers a rotating silhouette",
+        "instead": "Static, with light moving across the surface"
+      },
+      {
+        "tell": "Constant-velocity camera moves",
+        "why": "Real heads, dollies and cranes accelerate and settle",
+        "instead": "Ease in and out, with a hold at the end"
+      },
+      {
+        "tell": "Handheld shake with no source",
+        "why": "The viewer cannot locate the body or the event causing it",
+        "instead": "Motivate it, or use a stable move"
+      }
+    ],
+    "example": {
+      "brief": "A 3D product shot: reveal the object's second state, then settle.",
+      "ops": [],
+      "expected": "A 50 mm lens, a dolly push of 15% of the subject distance over 1.2 s with ease-in-out, a foreground plane that slides faster than the background, a 0.8 s hold after the reveal, and a cut on the state change rather than an orbit around it. No roll, no shake, no zoom."
+    },
+    "asserts": [
+      {
+        "check": "rubric:camera-motivation",
+        "why": "motivation is a directorial judgement; the skill supplies the test"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "a pan fast enough to strobe is measured"
+      },
+      {
+        "check": "EASE-FLAT",
+        "why": "constant-velocity camera moves are the classic slider tell"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "a move with no settle never lands"
+      }
+    ],
+    "sources": [
+      {
+        "title": "SIGGRAPH: traditional film camera techniques and strobing",
+        "url": "https://education.siggraph.org/static/HyperGraph/animation/cameras/traditional_film_camera_techniqu.htm"
+      },
+      {
+        "title": "Camera movement: rotation, translation and parallax",
+        "url": "https://webiano.digital/knowledge-base/video/cinematography/camera-movement"
+      },
+      {
+        "title": "WONDA: camera movements and when to use them",
+        "url": "https://wonda.au/resources/camera-movements-and-when-to-use-them"
+      },
+      {
+        "title": "NFI: camera movements",
+        "url": "https://www.nfi.edu/camera-movements/"
+      }
+    ],
+    "notes": [
+      "Kinema has no 3D camera yet. These rules govern the layer-based parallax rig today and the Blender bridge later; they are written as direction, not as a promise of a camera object.",
+      "The 45-degree pan figures come from SIGGRAPH's traditional camera guidance: about 22 frames for a quick pan and 66 for a casual one at 30 fps, which is roughly 60 and 20 degrees per second."
+    ]
+  },
+  {
+    "id": "3d-asset-craft",
+    "title": "3D asset craft",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P6",
+    "tags": ["3d", "assets", "pipeline", "validation"],
+    "summary": "Build and validate a 3D asset that survives import: real scale, clean topology, correct normals, honest texel density, PBR maps in the right spaces, and a pivot that means something.",
+    "trigger": "Use when creating a 3D asset, commissioning one, or accepting one from a library or generator. For choosing what to collect, use asset-direction; for camera moves, use camera-language.",
+    "procedure": [
+      "Write the contract before modelling: target renderer, triangle budget, texture budget, LOD count, pivot, forward axis and whether the asset deforms.",
+      "Model at real scale. One unit is one metre; glTF is right-handed with +Y up and the front facing +Z. Blender is Z-up, so confirm the export conversion.",
+      "Block the silhouette first. If it does not read in flat grey at the target size, detail will not save it.",
+      "Check the geometry: manifold where required, no interior faces, no loose or duplicate vertices, no zero-area faces, outward normals, quads on deforming areas.",
+      "UV unwrap with seams on hard edges and hidden surfaces. No unintended overlaps, no stretched islands, consistent texel density across visible surfaces.",
+      "Build materials in metallic-roughness PBR. Tag base colour and emissive as sRGB, and normal, roughness, metallic and AO as raw data.",
+      "Set texel density from screen coverage, not from texture size: a close-up needs more pixels per metre than a background prop.",
+      "Place the pivot at the functional contact or hinge. Apply rotation and scale; a child transform is for articulation, not for a stray 1.3 scale.",
+      "Export GLB with tangents when normal maps are used, then re-import into a clean viewer and check scale, orientation, materials, animation and file size.",
+      "Record provenance and licence beside the asset, and keep the editable source separate from the runtime export."
+    ],
+    "tables": [
+      {
+        "title": "Units and axes",
+        "columns": ["Property", "Contract", "Check"],
+        "rows": [
+          ["Unit", "1 unit = 1 metre", "a 1.8 m figure is 1.8 units tall"],
+          ["Up axis", "+Y up in glTF", "Blender Z-up converted on export"],
+          ["Forward", "+Z in glTF", "the front faces the viewer at identity"],
+          ["Handedness", "right-handed", "cross product of +X and +Y is +Z"],
+          ["Rotation", "counter-clockwise positive", "no mirrored assets"],
+          ["Scale", "1,1,1 applied", "object scale reads 1.0"],
+          ["Pivot", "functional contact or hinge", "a door rotates on its hinge"]
+        ]
+      },
+      {
+        "title": "Geometry gates",
+        "columns": ["Gate", "Pass", "Failure looks like"],
+        "rows": [
+          ["Manifold", "no open edges on solid props", "holes and inverted shading"],
+          ["Interior faces", "none", "z-fighting and wasted triangles"],
+          ["Loose geometry", "none", "stray vertices in the export"],
+          ["Degenerate faces", "none", "black slivers and bad normals"],
+          ["Normals", "outward and consistent", "dark patches and inside-out shading"],
+          ["Deforming topology", "quad-dominant loops", "pinching at joints"],
+          ["Silhouette", "reads at target size", "detail soup"],
+          ["Collision", "separate simplified mesh", "render mesh used as collision"]
+        ]
+      },
+      {
+        "title": "Texture maps",
+        "columns": ["Map", "Space", "Channel", "Note"],
+        "rows": [
+          ["Base colour", "sRGB", "RGB", "no baked lighting"],
+          ["Metallic", "raw", "B", "0 or 1 for most surfaces"],
+          ["Roughness", "raw", "G", "variation beats a flat value"],
+          ["Normal", "raw", "RGB", "tangent space, mikktspace"],
+          ["AO", "linear", "R", "multiply, do not double-bake"],
+          ["Emissive", "sRGB", "RGB", "black when unused"],
+          ["Opacity", "raw", "A", "avoid alpha when geometry can do the job"]
+        ]
+      },
+      {
+        "title": "Texel density by shot",
+        "columns": ["Screen use", "Target", "Texture", "Note"],
+        "rows": [
+          ["Close-up hero", "2048 px/m", "2048-4096", "one texel per screen pixel at closest"],
+          ["Medium shot", "1024 px/m", "1024-2048", "the default for a hero prop"],
+          ["Background", "512 px/m", "512-1024", "detail is not visible"],
+          ["Repeated prop", "512 px/m", "512", "share one material across instances"],
+          ["UI or logo", "exact pixels", "power of two or exact", "never resample a wordmark"]
+        ]
+      },
+      {
+        "title": "Budgets",
+        "columns": ["Use", "Triangles", "LODs", "Textures"],
+        "rows": [
+          ["Background prop", "under 2,000", "1", "512"],
+          ["Hero prop", "2,000-20,000", "2-3", "1024-2048"],
+          ["Close-up hero", "20,000-100,000", "3", "2048-4096"],
+          ["Deforming character", "30,000-150,000", "3-4", "2048-4096"],
+          ["LOD ratios", "100 / 50 / 25 / 12.5 percent", "per level", "share maps where possible"]
+        ]
+      },
+      {
+        "title": "Export checklist",
+        "columns": ["Check", "Why", "Pass"],
+        "rows": [
+          ["Transforms applied", "scale bugs multiply downstream", "scale 1, rotation 0"],
+          ["Pivot correct", "placement and animation depend on it", "contact or hinge"],
+          ["Tangents exported", "normal maps need them", "present when a normal map exists"],
+          ["Material names", "re-import and overrides", "stable, unique"],
+          ["Unused maps removed", "file size and memory", "zero orphans"],
+          ["Re-import", "the only proof the file works", "same scale and orientation"],
+          ["Licence recorded", "release gate", "SPDX and source URL"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Modelling at an arbitrary scale and fixing it in the scene",
+        "why": "Scale affects lighting, physics, depth of field and texture density; downstream fixes never agree",
+        "instead": "Model at 1 unit = 1 metre and check against a human reference"
+      },
+      {
+        "tell": "Leaving unapplied scale on the object",
+        "why": "Every export, bake and physics pass inherits it differently",
+        "instead": "Apply scale and rotation before UV and export"
+      },
+      {
+        "tell": "N-gons on a deforming surface",
+        "why": "They triangulate unpredictably and pinch at joints",
+        "instead": "Quad loops on deformation, triangles elsewhere"
+      },
+      {
+        "tell": "Overlapping UVs by accident",
+        "why": "Bakes and lightmaps collide; two surfaces fight for the same texels",
+        "instead": "Overlap only for deliberate tiling, and mark it"
+      },
+      {
+        "tell": "A 4K texture on a 5,000-triangle prop",
+        "why": "The budget goes to texels the viewer never resolves",
+        "instead": "Set density from screen coverage"
+      },
+      {
+        "tell": "Using an AI multi-view sheet as geometry truth",
+        "why": "The views disagree on proportion and detail; the generator never had a 3D model",
+        "instead": "Treat it as a concept reference and rebuild the form"
+      }
+    ],
+    "example": {
+      "brief": "A hero product asset for a 6-second 1080p film, rendered in Blender and composited in Kinema.",
+      "ops": [],
+      "expected": "1.8 m scale checked against a reference, 40k triangles, three LODs, one 2048 PBR set with correct spaces, non-overlapping UVs, pivot at the base, transforms applied, GLB with tangents, re-imported at the same size and orientation, licence recorded."
+    },
+    "asserts": [
+      {
+        "check": "rubric:asset-scale",
+        "why": "real-world scale is reviewed against a reference; no detector knows the intended size"
+      },
+      {
+        "check": "rubric:uv-texel-density",
+        "why": "density is a per-face judgement, not a document property"
+      },
+      {
+        "check": "manual:reimport-check",
+        "why": "the file is only proven by importing it into a clean viewer"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Khronos: real-time asset creation guidelines (PDF)",
+        "url": "https://registry.khronos.org/3DCommerce/AssetCreation/specs/1.0/AssetCreationGuidelines.pdf"
+      },
+      {
+        "title": "Khronos 3D Commerce: asset creation guidelines (source)",
+        "url": "https://github.com/KhronosGroup/3DC-Asset-Creation/blob/main/asset-creation-guidelines/RealtimeAssetCreationGuidelines.md"
+      },
+      {
+        "title": "What production-ready actually means for 3D assets",
+        "url": "https://geometryos.com/blog/what-production-ready-actually-means-for-3d-assets"
+      },
+      {
+        "title": "Game-ready asset checklist, Blender to engine",
+        "url": "https://www.strayspark.studio/blog/game-ready-asset-checklist-blender-2026"
+      },
+      {
+        "title": "Blender asset validation checklist",
+        "url": "https://raw.githubusercontent.com/arjun988/blender-skills/main/.claude/skills/references/validation-checklist.md"
+      }
+    ],
+    "notes": [
+      "The triangle and texture numbers are starting budgets, not laws. A stylised motion-graphics prop can ship at a fraction of the hero budget; a photoreal close-up cannot.",
+      "glTF stores triangles only, and vertices split when normals or UVs differ at a corner. The exported count is usually higher than the DCC count."
+    ]
+  },
+  {
+    "id": "asset-legal",
+    "title": "Asset legal",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["assets", "licence", "legal", "collection"],
+    "summary": "Clear an asset for its actual use: commercial or editorial, releases for people and property, licence terms rather than banners, AI provenance, and evidence kept with the file.",
+    "trigger": "Use before an asset is downloaded, again before it is delivered, and whenever the use changes (an editorial cut becomes an ad, a pitch becomes a broadcast). Not legal advice.",
+    "procedure": [
+      "Classify the use first: commercial (advertising, promotion, monetised content) or editorial (news, commentary, education). Monetised YouTube is commercial.",
+      "Inventory the rights in the frame: copyright in the image, model release, property release, trademark, publicity, music sync and any AI-generated content.",
+      "For commercial use, require a model release for every recognizable person and a property release for identifiable private property, artwork, tattoos and distinctive buildings.",
+      "Read the licence itself, not the search banner. Record the SPDX identifier, the source URL, the retrieval date and the exact terms that matter (territory, duration, media, derivatives).",
+      "Check the licence family for commercial use, derivatives and attribution. NC blocks commercial use; ND blocks the remix; SA can force the project's licence.",
+      "Check AI provenance. If the asset was generated, record the model, the date and any disclosure the delivery requires; a provenance claim is not proof.",
+      "Do not assume a free library cleared the people or the logos. CC0 waives copyright, not publicity, trademark or privacy rights.",
+      "Keep the receipt, the licence snapshot and the release in the asset record. A screenshot of a page that later changes is weak evidence.",
+      "Re-clear after any edit that changes the use. Blurring a logo does not turn editorial into commercial, and removing a person does not remove the release question.",
+      "When a right is unknown, reject the asset or escalate to counsel. Unknown is not a maybe."
+    ],
+    "tables": [
+      {
+        "title": "Use classification",
+        "columns": ["Use", "Commercial", "Release needed", "Example"],
+        "rows": [
+          ["Advertisement", "yes", "model and property", "paid social, TV spot"],
+          ["Client promo", "yes", "model and property", "a brand film"],
+          ["Monetised YouTube", "yes", "model and property", "ad revenue or sponsorship"],
+          ["Pitch or internal", "usually no", "depends on audience", "a private deck"],
+          ["News report", "no", "none, editorial limits", "a current event"],
+          ["Commentary or review", "no", "none, editorial limits", "a critique or essay"],
+          ["Education", "usually no", "none, editorial limits", "a classroom explainer"],
+          ["Merchandise", "yes", "model, property, trademark", "a poster or a shirt"]
+        ]
+      },
+      {
+        "title": "Rights inventory",
+        "columns": ["Right", "Question", "Record"],
+        "rows": [
+          ["Copyright", "who owns the image and under what licence?", "SPDX, terms URL, receipt"],
+          ["Model release", "is every recognizable person cleared for this use?", "release id and date"],
+          ["Property release", "is the place or object private and identifiable?", "release id and date"],
+          ["Trademark", "is a logo or brand visible?", "blur, remove, or clear"],
+          ["Publicity", "is a person being used to endorse something?", "release or reject"],
+          ["Music sync", "is there music in the clip?", "licence or mute"],
+          ["AI provenance", "was any part generated, and must it be disclosed?", "model, date, disclosure"],
+          ["Territory and term", "where and for how long is the licence valid?", "dates and regions"]
+        ]
+      },
+      {
+        "title": "Licence families",
+        "columns": ["Licence", "Commercial", "Derivatives", "Attribution", "Trap"],
+        "rows": [
+          ["CC0-1.0", "yes", "yes", "no", "does not clear publicity or trademark"],
+          ["CC-BY-4.0", "yes", "yes", "yes", "credit must travel with the asset"],
+          ["CC-BY-SA-4.0", "yes", "yes, share alike", "yes", "can force the project's licence"],
+          ["CC-BY-NC-4.0", "no", "yes", "yes", "monetised content is commercial"],
+          ["CC-BY-ND-4.0", "yes", "no", "yes", "cropping or remixing can breach it"],
+          ["Royalty-free stock", "usually", "usually", "per terms", "editorial-only assets are excluded"],
+          ["Editorial-only", "no", "limited", "per terms", "blurring logos does not make it commercial"],
+          ["Rights-managed", "yes, per contract", "per contract", "per contract", "term, territory and media are narrow"],
+          ["Public domain mark", "yes", "yes", "no", "verify the jurisdiction and the work"]
+        ]
+      },
+      {
+        "title": "Red flags",
+        "columns": ["Flag", "Why", "Action"],
+        "rows": [
+          ["No licence URL", "there is nothing to rely on", "reject"],
+          ["Free aggregator with no releases", "the uploader may not hold the rights", "find the original source"],
+          ["Recognizable logo in an ad", "trademark exposure", "clear it, blur it, or choose another shot"],
+          ["A building at night with designed lighting", "the lighting can be protected", "check the property's image policy"],
+          ["Graffiti, murals or tattoos", "separate artwork rights", "release or avoid"],
+          ["Music inside a stock clip", "the clip licence may not cover sync", "mute or license the music"],
+          ["AI-generated asset labelled stock", "some libraries refuse AI content; disclosure may be required", "record provenance and check the platform"],
+          ["Licence page changed after download", "the terms you relied on are gone", "keep a dated snapshot"]
+        ]
+      },
+      {
+        "title": "The clearance record",
+        "columns": ["Field", "Source", "Required"],
+        "rows": [
+          ["Use", "your delivery plan", "yes"],
+          ["Licence and terms URL", "the provider or rights holder", "yes"],
+          ["Receipt or order id", "the purchase", "when paid"],
+          ["Model release", "the provider or production", "commercial with people"],
+          ["Property release", "the provider or production", "commercial with private property"],
+          ["Territory and term", "the licence", "rights-managed"],
+          ["AI provenance", "the generator and the prompt record", "when generated"],
+          ["Attribution", "the licence", "when required"],
+          ["Review date and reviewer", "your own process", "yes"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "CC0 means no rights",
+        "why": "CC0 waives copyright, but publicity, privacy and trademark rights are separate",
+        "instead": "Inventory every right; use CC0 only for the copyright layer"
+      },
+      {
+        "tell": "The library cleared it, so every person is cleared",
+        "why": "Releases are recorded per clip and per person, and free libraries often have none",
+        "instead": "Check the release flag and the faces in the actual frame"
+      },
+      {
+        "tell": "Blurring a logo to make editorial footage commercial",
+        "why": "The licence restricts the use, not the pixel; editing does not change the terms",
+        "instead": "License commercial footage or change the use"
+      },
+      {
+        "tell": "Using AI-generated stock without recording the model",
+        "why": "Disclosure rules and platform terms are moving, and some libraries reject generated content",
+        "instead": "Record model, date and disclosure; check the platform's terms"
+      },
+      {
+        "tell": "Keeping a screenshot of the licence page as the only evidence",
+        "why": "It may not show the terms, the date or the asset id",
+        "instead": "Store the licence text, the URL and the receipt in the asset record"
+      }
+    ],
+    "example": {
+      "brief": "A 10-second paid social ad using a stock clip of a street performer with a visible brand logo and a licensed track.",
+      "ops": [],
+      "expected": "Use classified commercial; model release required and present; property and trademark flags raised for the logo (clear, blur or replace); music sync licensed; clip licence is commercial, not editorial-only; evidence stored with the asset; AI provenance recorded as none; the ad does not ship until every right is cleared."
+    },
+    "asserts": [
+      {
+        "check": "manual:licence-url",
+        "why": "the licence URL must resolve and be archived; this build cannot verify it offline"
+      },
+      {
+        "check": "rubric:release-coverage",
+        "why": "whether every recognizable person and property is released is a frame-by-frame review"
+      },
+      {
+        "check": "rubric:ai-provenance",
+        "why": "generated content must be declared; a claim is not proof"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Adobe Stock: usage and licensing, editorial vs commercial",
+        "url": "https://helpx.adobe.com/stock/web/common-questions/usage-licensing.html"
+      },
+      {
+        "title": "Storyblocks: model and property releases explained",
+        "url": "https://www.storyblocks.com/resources/blog/model-and-property-releases-explained"
+      },
+      {
+        "title": "Pond5: legal guidelines for commercial and editorial content",
+        "url": "https://contributor.pond5.com/getting-started/legal-guidelines/"
+      },
+      {
+        "title": "Creative Commons: public domain, CC0 and the Public Domain Mark",
+        "url": "https://creativecommons.org/public-domain"
+      },
+      {
+        "title": "Ad Context Protocol: AI provenance and disclosure",
+        "url": "https://docs.adcontextprotocol.org/docs/creative/provenance"
+      }
+    ],
+    "notes": [
+      "This is production hygiene, not legal advice. Rights vary by jurisdiction and by contract; a real release question goes to counsel.",
+      "The collection record from asset-collection gives this skill the fields it needs. Clearance is a second pass over that record, not a replacement for it."
+    ]
+  }
+]
