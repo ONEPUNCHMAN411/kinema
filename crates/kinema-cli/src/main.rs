@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod cache;
 mod video;
 
 type R = Result<Value, Value>;
@@ -137,7 +138,7 @@ fn capabilities() -> Value {
         "schema": kinema_doc::model::SCHEMA_TAG,
         "tiers": {
             "strict": { "available": true, "engine": "cpu", "guarantee": "bit-identical across machines" },
-            "gpu": { "available": false, "hint": "wgpu compositor lands in P1" },
+            "gpu": { "available": false, "compositor_built": true, "hint": "a wgpu compositor exists in kinema-gpu and matches the CPU tier to 1/255 on its operations; kin render does not use it yet" },
             "fast": { "available": false, "hint": "needs the GPU tier first" }
         },
         "verbs": [
@@ -147,7 +148,7 @@ fn capabilities() -> Value {
             {"name": "probe", "summary": "resolved layers at a time", "args": ["--at <seconds>", "--comp <id>", "--layer <id>"]},
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
-            {"name": "render", "summary": "render one frame to PNG, or a sequence with a hash manifest", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir>", "--scale <f>", "--comp <id>"]},
+            {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--no-cache"]},
             {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "credits", "summary": "licence roll-up and release gate", "args": []},
             {"name": "asset add", "summary": "record an asset, its digest and its licence", "args": ["<file>", "--spdx <id>", "--source-url <url>", "--author <name>", "--kind <kind>", "--id <id>"]},
@@ -210,8 +211,15 @@ fn capabilities() -> Value {
             "samples": "comp:<id>/samples, 2-64 (default 8)",
             "cost": "linear in samples",
         },
-        "layer_kinds": ["solid", "text", "shape"],
-        "layer_kinds_pending": ["image", "comp", "adjustment"],
+        "layer_kinds": ["solid", "text", "shape", "image", "video", "audio", "comp", "adjustment"],
+        "layer_kinds_notes": {
+            "image": "PNG, JPEG (EXIF orientation applied) and BMP; fit is contain, cover, fill or none",
+            "video": "frame-accurate through Windows Media Foundation; on other platforms a video layer fails with media-unavailable",
+            "audio": "draws nothing; carries a role (dialogue, bed, sfx), trim, fades and a file offset for the mix",
+            "source": "image, video and audio layers name an asset in `source`; a comp layer names a comp",
+            "masks": "rect, ellipse and bezier path masks with add, subtract, intersect and difference, feather, expansion and invert; static in this build",
+            "rotation": "applied about the layer centre, clockwise, after masks; a turned layer is resampled so it is slightly softer than an upright one"
+        },
         "props": ["value", "kf", "expr", "link", "graph"],
         "props_working": ["value", "kf", "link", "expr"],
         "expressions": {
@@ -1696,7 +1704,26 @@ fn cmd_template(argv: &[String]) -> R {
             let inst =
                 kinema_templates::instantiate(&t, comp, at, &Value::Object(overrides), instance)
                     .map_err(template_err)?;
-            let ops = serde_json::to_value(&inst.ops).unwrap_or(Value::Null);
+            // The layers, then the record that they came from this template, so applying the
+            // ops leaves the document able to say where they came from.
+            let mut all = inst.ops.clone();
+            all.push(Op::SetInstance {
+                id: inst.instance.instance_id.clone(),
+                instance: kinema_doc::Instance {
+                    template: inst.instance.template_id.clone(),
+                    version: inst.instance.template_version.clone(),
+                    comp: comp.to_string(),
+                    layers: inst.layer_ids.clone(),
+                    overrides: inst.instance.overrides.clone(),
+                },
+                reason: format!(
+                    "record that `{}` came from {}@{}",
+                    inst.instance.instance_id,
+                    inst.instance.template_id,
+                    inst.instance.template_version
+                ),
+            });
+            let ops = serde_json::to_value(&all).unwrap_or(Value::Null);
             if let Some(out) = get(argv, "-o").or_else(|| get(argv, "--out")) {
                 let path = PathBuf::from(out);
                 fs::write(
@@ -1717,7 +1744,7 @@ fn cmd_template(argv: &[String]) -> R {
                     "template_version": inst.instance.template_version,
                     "overrides": inst.instance.overrides,
                 },
-                "next": "kin apply --ops <file> changes the document; the instance link is returned here but the document has no field to store it yet",
+                "next": "kin apply --ops <file> inserts the layers and records the instance in the document",
             }))
         }
         _ => Err(usage("kin template save|check|apply")),
@@ -2139,6 +2166,7 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--colors",
         "--clusters",
         "--mp4",
+        "--no-cache",
         "--backend",
         "--bitrate-kbps",
         "--audio",
@@ -2483,6 +2511,117 @@ mod tests {
         .unwrap_err();
         assert_eq!(bad["error"]["code"], "audio-unknown-synth");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn render_to_mp4_writes_a_playable_container_and_the_cache_answers_the_second_run() {
+        let root = scratch("mp4");
+        call(&["new", &root, "--force"]).unwrap();
+        let out = format!("{root}/out.mp4");
+        let run = || {
+            call(&[
+                "render",
+                "--project",
+                &root,
+                "--frames",
+                "0-5",
+                "--scale",
+                "0.05",
+                "--backend",
+                "av1",
+                "-o",
+                &out,
+            ])
+            .unwrap()
+        };
+        let first = run();
+        assert_eq!(first["ok"], true);
+        assert_eq!(first["size"], json!([96, 54]));
+        assert_eq!(first["frames"], json!([0, 5]));
+        assert_eq!(first["encode"]["backend"], "av1");
+        assert_eq!(first["encode"]["frames"], 6);
+        assert_eq!(first["cache"]["misses"], 6);
+        assert_eq!(first["cache"]["hits"], 0);
+        let bytes = fs::read(&out).unwrap();
+        assert_eq!(&bytes[4..8], b"ftyp", "an MP4 starts with an ftyp box");
+
+        let second = run();
+        assert_eq!(
+            second["cache"]["hits"], 6,
+            "every frame came from the cache"
+        );
+        assert_eq!(second["cache"]["misses"], 0);
+        assert_eq!(
+            fs::read(&out).unwrap(),
+            bytes,
+            "cached frames encode to the same file"
+        );
+
+        let off = call(&[
+            "render",
+            "--project",
+            &root,
+            "--frames",
+            "0-1",
+            "--scale",
+            "0.05",
+            "--backend",
+            "av1",
+            "--no-cache",
+            "-o",
+            &out,
+        ])
+        .unwrap();
+        assert_eq!(off["cache"], "off");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn render_to_mp4_refuses_what_a_video_cannot_hold() {
+        let root = scratch("mp4-bad");
+        call(&["new", &root, "--force"]).unwrap();
+        let out = format!("{root}/x.mp4");
+        // 1920 * 0.0495 rounds to 95: an odd side cannot be 4:2:0.
+        let odd = call(&[
+            "render",
+            "--project",
+            &root,
+            "--frames",
+            "0-1",
+            "--scale",
+            "0.0495",
+            "--backend",
+            "av1",
+            "-o",
+            &out,
+        ])
+        .unwrap_err();
+        assert_eq!(odd["error"]["code"], "encode-odd-size");
+        let backwards =
+            call(&["render", "--project", &root, "--frames", "5-2", "-o", &out]).unwrap_err();
+        assert_eq!(backwards["error"]["code"], "usage");
+        let past = call(&[
+            "render",
+            "--project",
+            &root,
+            "--frames",
+            "0-9999",
+            "-o",
+            &out,
+        ])
+        .unwrap_err();
+        assert_eq!(past["error"]["code"], "out-of-range");
+        let bad_audio =
+            call(&["render", "--project", &root, "--audio", "loud", "-o", &out]).unwrap_err();
+        assert_eq!(bad_audio["error"]["code"], "usage");
+        let bad_backend =
+            call(&["render", "--project", &root, "--backend", "vp9", "-o", &out]).unwrap_err();
+        assert_eq!(bad_backend["error"]["code"], "usage");
+        assert!(
+            !std::path::Path::new(&out).exists(),
+            "a refused render leaves no file"
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

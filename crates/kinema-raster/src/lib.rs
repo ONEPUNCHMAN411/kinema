@@ -7,6 +7,7 @@
 pub use kinema_doc::{Blend, Doc, LayerKind, Rgba};
 mod mask;
 mod media;
+mod rotate;
 pub use media::set_root as set_media_root;
 
 use serde_json::{json, Value};
@@ -733,7 +734,9 @@ fn draw_at(
         }
 
         let matte = layer.mattes.as_ref();
-        let offscreen = matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
+        let turned = rotate::is_turned(ev.rotation);
+        let offscreen =
+            matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty() || turned;
 
         if !offscreen {
             if !draw_layer(
@@ -783,7 +786,12 @@ fn draw_at(
         // Masks cut the layer before anything is made from its coverage, so a glow follows
         // the cut shape rather than the uncut layer.
         let [bx, by, bw, bh] = ev.bbox;
-        let bbox = [bx * scale, by * scale, bw * scale, bh * scale];
+        let bbox = rotate::turned_bounds(
+            [bx * scale, by * scale, bw * scale, bh * scale],
+            ev.rotation,
+            ev.position[0] * scale,
+            ev.position[1] * scale,
+        );
         if !layer.masks.is_empty() {
             mask::apply(
                 &mut own,
@@ -791,6 +799,16 @@ fn draw_at(
                 [ev.position[0] * scale, ev.position[1] * scale],
                 ev.scale,
                 scale,
+            );
+        }
+        // Turned after it is cut, so a mask turns with its layer, and before anything is made
+        // from its coverage, so a glow follows the turned shape.
+        if turned {
+            rotate::rotate(
+                &mut own,
+                ev.rotation,
+                ev.position[0] * scale,
+                ev.position[1] * scale,
             );
         }
 
@@ -839,6 +857,15 @@ fn draw_at(
                     stack,
                     depth,
                 )?;
+                // A matte is cut where its layer is, so a turned matte turns.
+                if rotate::is_turned(sev.rotation) {
+                    rotate::rotate(
+                        &mut mask,
+                        sev.rotation,
+                        sev.position[0] * scale,
+                        sev.position[1] * scale,
+                    );
+                }
             }
             own.mask_by(&mask, luma);
             matte_desc = Some(format!(

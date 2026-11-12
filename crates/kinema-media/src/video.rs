@@ -184,6 +184,7 @@ fn rotated_dims(w: usize, h: usize, rotation: u32) -> (usize, usize) {
 
 /// Converts tight top-down BGRA to unrotated RGBA8 with alpha forced to 255.
 #[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
 fn bgra_to_rgba(bgra: &[u8], w: usize, h: usize) -> Vec<u8> {
     let mut rgba = Vec::with_capacity(w * h * 4);
     for px in bgra.chunks(4).take(w * h) {

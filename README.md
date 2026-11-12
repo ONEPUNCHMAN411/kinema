@@ -55,6 +55,9 @@ Built:
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
 - `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
 - `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
+- `kinema-encode` — MP4 out: H.264 and AAC through Media Foundation, AV1 through rav1e.
+- `kinema-media` — images, audio files and frame-accurate video in.
+- `kinema-gpu` — a wgpu compositor that matches the CPU tier.
 - `kinema-cli` — `kin` itself, including asset records with looked-up licences and
   `undo` driven by the journal's stored inverses.
 
@@ -115,14 +118,52 @@ chroma, which produced a second saturated colour; it now comes from the neutral 
 
 `kin template save|check|apply` is the reusable-datablock layer: `save` extracts a layer and
 promotes literal text, size and colour to params, `apply` instantiates it as ops with overrides,
-prefixed layer ids and an instance link. Gaps, stated plainly: position is not promoted, so an
-instance lands where the original sat; the document has no field to store the instance link, so
-"a library fix re-renders only affected frames" is not built; slots, presets, examples and
-asserts are validated but not yet acted on; and a saved template's licence is `unknown`.
+prefixed layer ids and an instance link, and applying the ops records the instance in the document,
+where validation notices if one of its layers is later deleted. Gaps, stated plainly: position is
+not promoted, so an instance lands where the original sat; re-rendering only the frames a library
+fix touches is possible through the frame cache but nothing yet walks the instances to find them;
+slots, presets, examples and asserts are validated but not yet acted on; and a saved template's
+licence is `unknown`.
 
-Not built yet: GPU raster, media decode, encode, capture, MCP, the `LOUD`, `CUT-TIMING` and
-`JUMPCUT` detectors, and the template library and judge layers.
-Each returns a typed `not-implemented` error with a hint rather than pretending.
+`kin render --frames all -o out.mp4` writes a video. Frames come from the CPU tier, the comp's
+audio layers are trimmed, faded, placed and mixed (`--audio mix` sets levels against the
+dialogue layer and a `--target` of youtube, podcast or broadcast; `raw` sums as authored;
+`none` drops them), and both go to the encoder: H.264 and AAC through Windows Media Foundation,
+using the hardware encoder when the system exposes one (the report says whether it did, and
+that is checked by the encoder's name, not assumed), or `--backend av1` for rav1e AV1 with an
+MP4 muxer written here, video only, which also runs where Media Foundation does not. Measured
+on this machine: 150 frames of 1080p took 11 s, all of it CPU rasterisation (about 70 ms a
+frame); the hardware encoder alone ran at roughly 260 frames a second. The AV1 backend is slow,
+about 1.4 frames a second at 720p on one thread, because the assembly kernels need a tool this
+host does not have. Output was checked by decoding it in Chromium: size and duration match,
+the background decodes within one level and a saturated blue within a few, and the audio track
+decodes at the right length and level. Alpha is composited over black and the video is BT.709
+limited range.
+
+Frames are cached by content hash under `.kinema/cache/frames`. The hash names everything a
+frame depends on, including nested comps and the media files behind image and video layers by
+digest. A fully warm render of the same 150 frames took 2.6 s instead of 11 s, a cold run paid
+about 5% for writing the cache, and recolouring one layer re-rendered only the 144 frames that
+show it. `--no-cache` skips it. The cache has no size limit yet.
+
+Layers can now be `image`, `video` or `audio`, and any layer can carry masks and a rotation.
+Pictures are PNG, JPEG (EXIF orientation applied) or BMP, placed `contain`, `cover`, `fill` or
+`none`; an asset that recorded a digest must still match it at render time. Video layers read
+frames by time through Media Foundation. Masks are rect, ellipse or bezier paths combined as
+add, subtract, intersect or difference with feather, expansion and invert, cut with signed
+distance fields so edges are exactly anti-aliased. Rotation, which the CPU tier had quietly
+ignored, turns a layer about its centre after its masks, by resampling the drawn layer, so a
+turned layer is a little softer than an upright one. Masks do not animate, nested-comp audio
+is not mixed, and `kin asset add` does not yet read a media file's size or duration.
+
+`kinema-gpu` is a wgpu compositor for blend modes, mattes, motion-blur accumulation, blur and
+grade. It matches the CPU tier within one level in 255 on each operation, and in one run
+composited eight full-HD layers in 15 ms against 265 ms on the CPU. It is not the render path
+yet; `kin render` uses the CPU tier.
+
+Not built yet: the GPU tier as a render path, capture, MCP, node graphs, EXR and colour
+management, the `LOUD`, `CUT-TIMING` and `JUMPCUT` detectors, and the template library and judge
+layers. The workspace needs Rust 1.88 or newer because its dependencies do.
 
 A document can state its design system once, in `look`: one accent, dark or light, the
 type scale and a pairing. `kin look` resolves it into tokens with proofs, a ladder and a
@@ -203,6 +244,7 @@ kin check --project demo --fix   # apply them until nothing fixable is left
 kin credits --project demo       # licence summary and release gate
 kin audio info tone.wav              # peak, RMS, integrated LUFS, clipping, silence
 kin audio hear tone.wav              # the bounded analysis bundle
+kin render --project demo --frames all -o demo.mp4   # a video, with the comp's audio mixed in
 kin audio synth riser -o r.wav --seed 7
 kin audio mix --dialogue v.wav --bed b.wav --target youtube -o mix.wav
 kin palette from shot.png            # roles, gamut mapping and proofs from an image

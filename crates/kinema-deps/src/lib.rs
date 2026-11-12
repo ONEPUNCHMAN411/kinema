@@ -95,20 +95,84 @@ pub fn hash_layer(doc: &Doc, comp: &str, layer: &str) -> String {
     hash_bytes(canonical(&v).as_bytes())
 }
 
+/// What a set of layers pulls in beyond their own JSON: the comps nested inside them (all of
+/// each, conservatively, however deep) and the media assets they read. A comp layer's JSON
+/// only *names* its comp, and an image layer's JSON only names its asset, so without these a
+/// frame's identity would not change when the nested comp was edited or the file was swapped.
+fn dependencies(
+    doc: &Doc,
+    layers: &[&kinema_doc::Layer],
+    comps: &mut std::collections::BTreeSet<String>,
+    assets: &mut std::collections::BTreeSet<String>,
+) {
+    use kinema_doc::LayerKind;
+    for l in layers {
+        let Some(src) = &l.source else { continue };
+        match l.kind {
+            LayerKind::Comp => {
+                if comps.insert(src.clone()) {
+                    if let Some(inner) = doc.comps.get(src) {
+                        let inner: Vec<&kinema_doc::Layer> = inner.layers.iter().collect();
+                        dependencies(doc, &inner, comps, assets);
+                    }
+                }
+            }
+            LayerKind::Image | LayerKind::Video => {
+                assets.insert(src.clone());
+            }
+            _ => {}
+        }
+    }
+}
+
 /// The identity of a rendered frame: everything that can change its pixels.
 ///
 /// Only the layers whose window covers this frame are included. A layer that is not
 /// visible cannot affect the frame — the renderer has no motion blur, mattes or shadows
 /// that reach across layers — so editing it must not invalidate the frame. That is what
 /// makes a library fix re-render only the frames it touches.
+///
+/// Audio layers draw nothing, so they are not part of a frame's identity. Comps nested
+/// inside the visible layers, and the image and video assets they read (by path and digest,
+/// not licence), are.
 pub fn hash_frame(doc: &Doc, comp: &str, frame: u32, variant: &str) -> String {
     let t = doc.frame_time(frame);
     let mut comps = serde_json::Map::new();
+    let mut nested = serde_json::Map::new();
+    let mut assets = serde_json::Map::new();
     if let Some(c) = doc.comps.get(comp) {
-        let mut layers = Vec::new();
-        for layer in &c.layers {
-            if t >= layer.start && t < layer.start + layer.duration {
-                layers.push(serde_json::to_value(layer).unwrap_or(Value::Null));
+        let visible: Vec<&kinema_doc::Layer> = c
+            .layers
+            .iter()
+            .filter(|l| l.kind != kinema_doc::LayerKind::Audio)
+            .filter(|l| t >= l.start && t < l.start + l.duration)
+            .collect();
+        let layers: Vec<Value> = visible
+            .iter()
+            .map(|l| serde_json::to_value(l).unwrap_or(Value::Null))
+            .collect();
+        let (mut needed_comps, mut needed_assets) = (Default::default(), Default::default());
+        dependencies(doc, &visible, &mut needed_comps, &mut needed_assets);
+        for id in needed_comps {
+            if let Some(inner) = doc.comps.get(&id) {
+                nested.insert(
+                    id.clone(),
+                    serde_json::to_value(inner).unwrap_or(Value::Null),
+                );
+                // The assets read inside a nested comp count too, wherever its layers are
+                // in time: it is conservative, and never wrong.
+                let layers: Vec<&kinema_doc::Layer> = inner.layers.iter().collect();
+                let (mut c2, mut a2) = (Default::default(), Default::default());
+                dependencies(doc, &layers, &mut c2, &mut a2);
+                needed_assets.extend(a2);
+            }
+        }
+        for id in needed_assets {
+            if let Some(a) = doc.assets.get(&id) {
+                assets.insert(
+                    id,
+                    serde_json::json!({ "kind": a.kind, "path": a.path, "digest": a.digest }),
+                );
             }
         }
         comps.insert(
@@ -126,6 +190,8 @@ pub fn hash_frame(doc: &Doc, comp: &str, frame: u32, variant: &str) -> String {
         "schema": doc.schema,
         "fps": [doc.fps.0.num, doc.fps.0.den],
         "comps": comps,
+        "nested": nested,
+        "assets": assets,
         "frame": frame,
         "variant": variant,
         "engine": env!("CARGO_PKG_VERSION"),
@@ -218,6 +284,111 @@ mod tests {
         );
     }
 
+    fn comp_layer(id: &str, source: &str) -> kinema_doc::Layer {
+        let mut l = Doc::starter().comps["main"].layers[0].clone();
+        l.id = id.into();
+        l.kind = kinema_doc::LayerKind::Comp;
+        l.solid = None;
+        l.source = Some(source.into());
+        l.start = 0.0;
+        l.duration = 5.0;
+        l
+    }
+
+    fn with_nested(inner_colour: [u8; 3]) -> Doc {
+        let mut doc = Doc::starter();
+        let mut inner = kinema_doc::Doc::starter().comps["main"].clone();
+        inner.layers.truncate(1);
+        if let Some(s) = inner.layers[0].solid.as_mut() {
+            s.color = kinema_doc::Rgba::opaque(inner_colour[0], inner_colour[1], inner_colour[2]);
+        }
+        doc.comps.insert("inner".into(), inner);
+        doc.comps
+            .get_mut("main")
+            .unwrap()
+            .layers
+            .push(comp_layer("nest", "inner"));
+        doc
+    }
+
+    #[test]
+    fn editing_a_nested_comp_changes_the_frames_that_show_it() {
+        let a = with_nested([10, 20, 30]);
+        let b = with_nested([200, 20, 30]);
+        // The comp layer's own JSON is identical in both; only the comp it names differs.
+        assert_ne!(
+            hash_frame(&a, "main", 10, "v"),
+            hash_frame(&b, "main", 10, "v"),
+            "a stale hash here would serve old pixels from a cache"
+        );
+    }
+
+    #[test]
+    fn a_nested_comp_changes_nothing_while_its_layer_is_not_on_screen() {
+        let mut a = with_nested([10, 20, 30]);
+        let mut b = with_nested([200, 20, 30]);
+        for d in [&mut a, &mut b] {
+            let l = d.comps.get_mut("main").unwrap().layers.last_mut().unwrap();
+            l.start = 3.0;
+        }
+        assert_eq!(
+            hash_frame(&a, "main", 10, "v"),
+            hash_frame(&b, "main", 10, "v")
+        );
+        assert_ne!(
+            hash_frame(&a, "main", 100, "v"),
+            hash_frame(&b, "main", 100, "v")
+        );
+    }
+
+    #[test]
+    fn swapping_the_file_behind_an_image_changes_the_frame() {
+        let make = |digest: &str| {
+            let mut doc = Doc::starter();
+            doc.assets.insert(
+                "pic".into(),
+                kinema_doc::Asset {
+                    id: "pic".into(),
+                    kind: "image".into(),
+                    path: "assets/pic.png".into(),
+                    digest: digest.into(),
+                    licence: None,
+                },
+            );
+            let mut l = Doc::starter().comps["main"].layers[0].clone();
+            l.id = "pic".into();
+            l.kind = kinema_doc::LayerKind::Image;
+            l.solid = None;
+            l.source = Some("pic".into());
+            l.duration = 5.0;
+            doc.comps.get_mut("main").unwrap().layers.push(l);
+            doc
+        };
+        assert_ne!(
+            hash_frame(&make("aaaa"), "main", 10, "v"),
+            hash_frame(&make("bbbb"), "main", 10, "v")
+        );
+        assert_eq!(
+            hash_frame(&make("aaaa"), "main", 10, "v"),
+            hash_frame(&make("aaaa"), "main", 10, "v")
+        );
+    }
+
+    #[test]
+    fn audio_layers_and_licences_do_not_change_a_frame() {
+        let base = Doc::starter();
+        let mut with_audio = Doc::starter();
+        let mut l = Doc::starter().comps["main"].layers[0].clone();
+        l.id = "vo".into();
+        l.kind = kinema_doc::LayerKind::Audio;
+        l.solid = None;
+        l.duration = 5.0;
+        with_audio.comps.get_mut("main").unwrap().layers.push(l);
+        assert_eq!(
+            hash_frame(&base, "main", 10, "v"),
+            hash_frame(&with_audio, "main", 10, "v")
+        );
+    }
     #[test]
     fn layer_and_frame_hashes_differ() {
         let doc = Doc::starter();

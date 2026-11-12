@@ -1,5 +1,6 @@
 //! `kin render -o out.mp4`: frames and the comp's audio, encoded.
 
+use super::cache::FrameCache;
 use super::*;
 use kinema_audio::mix::{Target, Track, TrackRole};
 use kinema_audio::timeline::{prepare_clip, sum_clips, ClipSpec};
@@ -257,14 +258,35 @@ pub fn render_mp4(argv: &[String]) -> R {
     let mut layers_seen: std::collections::BTreeSet<String> = Default::default();
     let mut skipped: std::collections::BTreeSet<String> = Default::default();
     let render_started = Instant::now();
+    let use_cache = !has(argv, "--no-cache");
+    let mut cache = FrameCache::open(&project);
     for frame in start..=end {
-        let f = raster::render_pixels(&doc, &comp, frame, scale)
+        let key = deps::hash_frame(&doc, &comp, frame, &format!("strict@{scale}"));
+        let cached = if use_cache {
+            cache.get(&key, width, height)
+        } else {
+            None
+        };
+        if let Some(rgba) = cached {
+            over_black(&rgba, &mut buf);
+        } else {
+            // A miss renders with its PNG so it can be stored; with the cache off the PNG
+            // is not made at all.
+            let f = if use_cache {
+                raster::render_frame(&doc, &comp, frame, scale)
+            } else {
+                raster::render_pixels(&doc, &comp, frame, scale)
+            }
             .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
-        for l in &f.layers {
-            layers_seen.insert(l.id.clone());
+            for l in &f.layers {
+                layers_seen.insert(l.id.clone());
+            }
+            skipped.extend(f.skipped.iter().cloned());
+            if use_cache {
+                cache.put(&key, &f.png);
+            }
+            over_black(&f.pixels, &mut buf);
         }
-        skipped.extend(f.skipped.iter().cloned());
-        over_black(&f.pixels, &mut buf);
         sink.video_frame(&buf).map_err(enc_err)?;
     }
     let render_ms = render_started.elapsed().as_millis();
@@ -290,6 +312,7 @@ pub fn render_mp4(argv: &[String]) -> R {
         "bytes": bytes,
         "encode": report.to_json(),
         "audio": audio_report,
+        "cache": if use_cache { cache.to_json() } else { json!("off") },
         "layers": layers_seen,
         "skipped": skipped,
         "render_ms": render_ms,

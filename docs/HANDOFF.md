@@ -149,6 +149,25 @@ then commit it.
 6. **`text.anim` "pop"**: measure the glyph-cache miss before shipping.
 7. **Docs drift.** `docs/PLAN.md` phase rows still describe the original schedule.
 
+## Next steps after P1/P2 (written when the usage limit was reached)
+
+1. **GPU tier as the render path.** `kinema-gpu` composites on wgpu and matches the CPU tier,
+   but `kin render` does not use it. A subagent was started to build `kinema_gpu::render_frame`
+   plus a parity corpus and was stopped part-way; its worktree may still hold partial work under
+   `.claude/worktrees/` (check `git worktree list`). Raster would need additive `pub` access to
+   its per-layer drawing, and `kin render --tier gpu` still has to be wired in the CLI.
+2. **Guard the Media Foundation tests for CI.** `kinema-encode/src/mf.rs` and
+   `kinema-media/src/video.rs` tests call Media Foundation directly. A Windows runner without the
+   H.264 encoder would fail them. Add a `mf_usable()` probe and skip with a printed reason. Linux
+   clippy was checked with `--target x86_64-unknown-linux-gnu` and is clean; Linux tests were not run.
+3. **Not verified:** MSRV is now 1.88 by declaration only; the whole GPU/AV1/MF stack was built on
+   1.99 only. The loudness, true-peak and LRA figures have never been compared with a reference meter.
+4. **Gaps by design:** masks do not animate; audio inside a nested comp is not mixed; the frame
+   cache has no size limit; `kin asset add` does not read media size or duration; template position
+   is not promoted; slots/presets/asserts are validated but not acted on.
+5. Still from the original plan: node graphs, EXR/OCIO, `LOUD`/`CUT-TIMING`/`JUMPCUT`, the taste
+   layer, assets search, capture, MCP, Blender bridge, OTIO/Lottie.
+
 ## How to verify a change
 
 ```bash
