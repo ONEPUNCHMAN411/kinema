@@ -26,7 +26,8 @@ pub enum TemplateKind {
     ShotRecipe,
 }
 
-/// The type of a param. `colour` is a hex string, `time` is seconds.
+/// The type of a param. `colour` is a hex string, `time` is seconds, `point` is a pair of
+/// numbers such as a position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ParamType {
@@ -35,6 +36,7 @@ pub enum ParamType {
     Colour,
     Bool,
     Time,
+    Point,
 }
 
 /// One typed override point.

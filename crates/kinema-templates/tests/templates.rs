@@ -392,6 +392,63 @@ fn a_shape_colour_is_promoted_and_can_be_overridden() {
 }
 
 #[test]
+fn a_constant_position_is_promoted_and_an_override_moves_the_instance() {
+    let mut doc = Doc::starter();
+    {
+        let accent = doc
+            .comps
+            .get_mut("main")
+            .unwrap()
+            .layers
+            .iter_mut()
+            .find(|l| l.id == "accent")
+            .unwrap();
+        // The starter keyframes this one; a literal is what can be promoted.
+        accent.transform.position = Some(Prop::constant(json!([300.0, 200.0])));
+    }
+    let (t, promoted) = save_from_reported(&doc, "main", "accent", "rule").unwrap();
+    assert!(
+        promoted
+            .iter()
+            .any(|p| p.path == "comp:main/accent/transform.position"),
+        "the position is promoted: {promoted:?}"
+    );
+    assert!(
+        t.params.contains_key("accent.transform.position"),
+        "{:?}",
+        t.params.keys()
+    );
+    validate(&t).expect("a point param validates against an array field");
+
+    let inst = instantiate(
+        &t,
+        "main",
+        0.0,
+        &json!({"accent.transform.position": [640.0, 360.0]}),
+        "r",
+    )
+    .unwrap();
+    let mut d = doc.clone();
+    apply_all(&mut d, &inst.ops);
+    let pos = layer(&d, "main", "r.accent")
+        .transform
+        .position
+        .as_ref()
+        .expect("the moved layer keeps a position");
+    assert_eq!(pos.eval_vec2(0.0, &d).unwrap(), [640.0, 360.0]);
+
+    // A point is two numbers, and a one-number array is refused by name.
+    let err =
+        instantiate(&t, "main", 0.0,         &json!({"accent.transform.position": [640.0]}), "bad").unwrap_err();
+    assert_eq!(err.code, code::BAD_OVERRIDE);
+    assert!(
+        err.message.contains("accent.transform.position"),
+        "{}",
+        err.message
+    );
+}
+
+#[test]
 fn a_colour_override_that_is_not_a_colour_is_rejected_by_name() {
     let doc = Doc::starter();
     let t = save_from(&doc, "main", "accent", "rule").unwrap();

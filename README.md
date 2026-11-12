@@ -119,15 +119,17 @@ chroma, which produced a second saturated colour; it now comes from the neutral 
 `kin template save|check|apply` is the reusable-datablock layer: `save` extracts a layer and
 promotes literal text, size and colour to params, `apply` instantiates it as ops with overrides,
 prefixed layer ids and an instance link, and applying the ops records the instance in the document,
-where validation notices if one of its layers is later deleted. Gaps, stated plainly: position is
-not promoted, so an instance lands where the original sat; re-rendering only the frames a library
+where validation notices if one of its layers is later deleted. Gaps, stated plainly: a constant position is
+promoted to a `point` param, so an override can place each instance, but a keyframed one is
+copied as it is; re-rendering only the frames a library
 fix touches is possible through the frame cache but nothing yet walks the instances to find them;
 slots, presets, examples and asserts are validated but not yet acted on; and a saved template's
 licence is `unknown`.
 
 `kin render --frames all -o out.mp4` writes a video. Frames come from the CPU tier by default, or
 the GPU tier with `--tier gpu`; the comp's
-audio layers are trimmed, faded, placed and mixed (`--audio mix` sets levels against the
+audio layers — including sound inside nested comps, placed where the comp layer sits and
+cut where it ends — are trimmed, faded, placed and mixed (`--audio mix` sets levels against the
 dialogue layer and a `--target` of youtube, podcast or broadcast; `raw` sums as authored;
 `none` drops them), and both go to the encoder: H.264 and AAC through Windows Media Foundation,
 using the hardware encoder when the system exposes one (the report says whether it did, and
@@ -152,10 +154,13 @@ Pictures are PNG, JPEG (EXIF orientation applied) or BMP, placed `contain`, `cov
 `none`; an asset that recorded a digest must still match it at render time. Video layers read
 frames by time through Media Foundation. Masks are rect, ellipse or bezier paths combined as
 add, subtract, intersect or difference with feather, expansion and invert, cut with signed
-distance fields so edges are exactly anti-aliased. Rotation, which the CPU tier had quietly
+distance fields so edges are exactly anti-aliased. A mask's position, opacity, feather and
+expansion are properties, resolved on every subframe, so a cut can travel across a shot,
+fade in, or bloom open; a path's points are literal and do not morph yet. Rotation, which the CPU tier had quietly
 ignored, turns a layer about its centre after its masks, by resampling the drawn layer, so a
-turned layer is a little softer than an upright one. Masks do not animate, nested-comp audio
-is not mixed, and `kin asset add` does not yet read a media file's size or duration.
+turned layer is a little softer than an upright one. A path's points are the one part of a
+mask that cannot animate yet, and `kin asset add` does not yet read a media file's size or
+duration.
 
 `kinema-gpu` is a wgpu compositor for blend modes, mattes, motion-blur accumulation, blur and
 grade, and `kin render --tier gpu` uses it: layer pixels are still drawn on the CPU, then

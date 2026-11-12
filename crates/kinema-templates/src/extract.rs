@@ -30,8 +30,8 @@ pub fn save_from(doc: &Doc, comp: &str, layer: &str, id: &str) -> Result<Templat
 ///
 /// Promoted, when literal (a bare constant, not keyframed, linked or expression-driven):
 /// a text layer's string, size and colour; a solid's or shape's colour; a constant
-/// opacity other than 1. Each becomes a param named `<layer>.<field>` with a binding and
-/// an `expose` entry. The template's default for every param is the literal it came from,
+/// position; a constant opacity other than 1. Each becomes a param named `<layer>.<field>`
+/// with a binding and an `expose` entry. The template's default for every param is the literal it came from,
 /// so applying it with no overrides reproduces the original layer.
 ///
 /// Links to other layers in the same comp pull those layers in and are rewritten to
@@ -268,6 +268,25 @@ fn promote_layer(pr: &mut Promoter, comp: &str, l: &Layer) {
             json!(s.color.to_hex()),
             (None, None),
         );
+    }
+    if let Some(p) = &l.transform.position {
+        // A literal position is the one field an instance usually has to move: promoting
+        // it is what stops every copy landing where the original sat.
+        if is_literal(p) {
+            if let Some(pair) = p.value.as_ref().and_then(|v| {
+                v.as_array()
+                    .filter(|a| a.len() == 2 && a.iter().all(|x| x.as_f64().is_some()))
+            }) {
+                pr.take(
+                    comp,
+                    lid,
+                    "transform.position",
+                    ParamType::Point,
+                    Value::Array(pair.clone()),
+                    (None, None),
+                );
+            }
+        }
     }
     if is_literal(&l.opacity) {
         if let Some(v) = &l.opacity.value {

@@ -73,7 +73,8 @@ time → expr → text → type → palette → doc → deps → raster → chec
 ## State at handoff
 
 - Last session ended at `c0d7653`. The follow-up added `kinema-audio` (info, hear, fingerprint, compare, synth, mix), `palette from`, and `kinema-templates` with `kin template save/check/apply`; five of those modules were written by parallel subagents and then integrated, run end to end on real files, and corrected (see git log).
-- The GPU tier shipped as a render path (see below). **437 tests pass**, 0 fail,
+- The GPU tier shipped as a render path (see below), masks and nested-comp audio closed their
+  gaps, and templates promote a constant position. **447 tests pass**, 0 fail,
   `cargo clippy --all-targets -- -D warnings` is clean, and nothing is pushed.
 - A stopped subagent's worktree (`.claude/worktrees/agent-a51ae361e987eb0f8`) was the source of
   the GPU render work; it is now merged into `main` and the worktree can be removed with
@@ -116,6 +117,14 @@ then commit it.
 | same | `render.rs` parity test | only individual ops were tested before, so nothing would have caught the tier walking a comp differently |
 | next | `mf::usable()` probe and test guards | a Windows runner without the H.264 encoder would have failed CI for a reason that is not a bug |
 | this | `--cache-max-mb`, LRU prune | the cache had no size limit, so a long render could fill the disk; the frame being written always survives its own prune |
+
+## What shipped after the GPU session
+
+| Commit | What | Why it mattered |
+| --- | --- | --- |
+| this | masks animate | position, opacity, feather and expansion became properties, resolved on every subframe; the shape stays literal, so a path does not morph |
+| this | nested-comp audio is mixed | a precomp's sound lands where the comp layer sits and stops where it ends, and its role travels with it; a comp that contains itself is a `comp-cycle` error, not a recursion |
+| this | `point` params | a constant position is promoted and overridable, so two instances no longer overlap because both kept the source layer's position |
 
 ### Dead ends, measured (so nobody repeats them)
 
@@ -206,9 +215,10 @@ before the next writes — that is what made the parallel tests flaky. A buffer 
    itself has not been exercised on a machine that lacks the encoder.
 3. **Not verified:** MSRV is now 1.88 by declaration only; the whole GPU/AV1/MF stack was built on
    1.99 only. The loudness, true-peak and LRA figures have never been compared with a reference meter.
-4. **Gaps by design:** masks do not animate; audio inside a nested comp is not mixed; the frame
-   cache has no size limit; `kin asset add` does not read media size or duration; template position
-   is not promoted; slots/presets/asserts are validated but not acted on.
+4. **Gaps by design:** a mask's position, opacity, feather and expansion animate but a path's
+   points do not morph; `kin asset add` does not read media size or duration; a keyframed
+   template position is copied rather than promoted; a saved template's licence is `unknown`;
+   slots/presets/asserts are validated but not acted on.
 5. Still from the original plan: node graphs, EXR/OCIO, `LOUD`/`CUT-TIMING`/`JUMPCUT`, the taste
    layer, assets search, capture, MCP, Blender bridge, OTIO/Lottie.
 

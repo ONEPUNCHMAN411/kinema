@@ -79,7 +79,22 @@ pub(crate) fn check_type(kind: ParamType, v: &Value) -> Result<(), String> {
             Some(_) => Ok(()),
             None => Err(format!("expected true or false, got {v}")),
         },
+        ParamType::Point => match as_point(v) {
+            Some(_) => Ok(()),
+            None => Err(format!("expected a pair of finite numbers, got {v}")),
+        },
     }
+}
+
+/// `[x, y]`, both finite numbers.
+pub(crate) fn as_point(v: &Value) -> Option<[f64; 2]> {
+    let a = v.as_array()?;
+    if a.len() != 2 {
+        return None;
+    }
+    let x = a[0].as_f64()?;
+    let y = a[1].as_f64()?;
+    (x.is_finite() && y.is_finite()).then_some([x, y])
 }
 
 /// Whether a numeric value sits inside the param's `min` and `max`.
@@ -517,6 +532,7 @@ pub fn validate(t: &Template) -> Result<(), TemplateError> {
             ParamType::String => v.is_string(),
             ParamType::Bool => v.is_boolean(),
             ParamType::Colour => v.as_str().is_some_and(|s| Rgba::parse(s).is_ok()),
+            ParamType::Point => as_point(v).is_some(),
         };
         if !fits {
             return fail(
@@ -525,7 +541,7 @@ pub fn validate(t: &Template) -> Result<(), TemplateError> {
                     "`{}` holds {v}, which is not a scalar the `{}` param can write",
                     b.path, b.param
                 ),
-                "bind only to a scalar field (a number, string, bool or colour), not a keyframed or linked property",
+                "bind only to a literal field (a number, string, bool, colour or point pair), not a keyframed or linked property",
             );
         }
     }
