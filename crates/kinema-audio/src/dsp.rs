@@ -65,9 +65,10 @@ pub fn magnitude_spectrum(frame: &[f64], n: usize) -> Vec<f64> {
         .collect();
     let mut im = vec![0.0; n];
     fft(&mut re, &mut im);
-    let scale = 2.0 / (n as f64 * 0.5); // window coherent gain is 0.5
+    // A unit sine under a Hann window peaks at n/4, so 4/n normalises it to 1.0.
+    let scale = 4.0 / n as f64;
     (0..=n / 2)
-        .map(|k| (re[k] * re[k] + im[k] * im[k]).sqrt() * scale / 2.0)
+        .map(|k| (re[k] * re[k] + im[k] * im[k]).sqrt() * scale)
         .collect()
 }
 
