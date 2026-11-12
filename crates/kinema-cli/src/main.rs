@@ -563,6 +563,7 @@ impl Project {
                 }
             }));
         }
+        raster::set_media_root(&p.dir);
         Ok(p)
     }
 

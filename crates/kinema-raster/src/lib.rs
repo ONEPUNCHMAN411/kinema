@@ -6,6 +6,8 @@
 
 pub use kinema_doc::{Blend, Doc, LayerKind, Rgba};
 mod mask;
+mod media;
+pub use media::set_root as set_media_root;
 
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -554,6 +556,12 @@ pub enum RenderError {
         why: String,
         fix_op: Option<Value>,
     },
+    Media {
+        layer: String,
+        code: &'static str,
+        why: String,
+        hint: &'static str,
+    },
     Modifier {
         layer: String,
         kind: String,
@@ -566,7 +574,7 @@ impl RenderError {
             RenderError::Unsupported { kind, layer } => json!({
                 "code": "not-implemented",
                 "message": format!("the CPU tier cannot draw `{kind}` layers yet"),
-                "hint": "P0 draws solid, shape and text layers; media, precomps and adjustment layers land in P1",
+                "hint": "this tier draws solid, shape, text, image, video, comp and adjustment layers; audio layers are skipped because they draw nothing",
                 "fix_op": { "op": "delete-layer", "comp": "main", "layer": layer, "reason": "hide an unsupported layer to unblock this render" },
                 "doc": "docs/PLAN.md#plan",
                 "layer": layer,
@@ -585,6 +593,19 @@ impl RenderError {
                 "hint": "run `kin check` to see structural problems",
                 "fix_op": null,
                 "doc": "docs/PLAN.md#document",
+            }),
+            RenderError::Media {
+                layer,
+                code,
+                why,
+                hint,
+            } => json!({
+                "code": code,
+                "message": why,
+                "hint": hint,
+                "fix_op": null,
+                "doc": "docs/PLAN.md#assets",
+                "layer": layer,
             }),
             RenderError::Modifier { layer, kind } => json!({
                 "code": "modifier",
@@ -1325,6 +1346,9 @@ fn draw_layer(
             let (nested, _, _) = draw_at(doc, src, t - layer.start, scale, &inner, depth + 1)?;
             canvas.composite_at(&nested, bx, by, alpha, mode);
         }
+        LayerKind::Image | LayerKind::Video => {
+            media::draw(canvas, doc, layer, ev, scale, t, mode)?;
+        }
         other => {
             return Err(RenderError::Unsupported {
                 kind: other.as_str().to_string(),
@@ -2017,14 +2041,14 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_layers_fail_loudly() {
+    fn an_image_layer_without_an_asset_fails_loudly_and_says_why() {
         let mut doc = Doc::starter();
         let mut layer = doc.comps["main"].layers[0].clone();
         layer.id = "img".into();
         layer.kind = LayerKind::Image;
         doc.comps.get_mut("main").unwrap().layers.push(layer);
         let err = render_frame(&doc, "main", 0, 1.0).unwrap_err();
-        assert_eq!(err.to_json()["code"], "not-implemented");
+        assert_eq!(err.to_json()["code"], "media-no-source");
     }
 
     #[test]

@@ -8,6 +8,8 @@ repository.workspace = true
 [dependencies]
 kinema-text.workspace = true
 kinema-doc.workspace = true
+kinema-media.workspace = true
+blake3.workspace = true
 serde_json.workspace = true
 png.workspace = true
 

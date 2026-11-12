@@ -846,6 +846,7 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "kinema-doc",
+ "kinema-media",
  "kinema-text",
  "png",
  "serde_json",
