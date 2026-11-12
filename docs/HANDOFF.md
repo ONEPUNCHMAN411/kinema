@@ -72,9 +72,8 @@ time → expr → text → type → palette → doc → deps → raster → chec
 
 ## State at handoff
 
-- `HEAD` = `de5b5b5` (37 commits total), working tree has **one uncommitted change**
-  (see "In flight" below).
-- **165 tests pass**, `cargo clippy --all-targets -- -D warnings` is clean, CI green on
+- Last session ended at `c0d7653`; the follow-up session added `kinema-audio` and the probe fields (see git log).
+- **179 tests pass** at the end of the follow-up session, `cargo clippy --all-targets -- -D warnings` is clean, CI green on
   every push made this session (latest run 1m17s).
 - Demo projects live under `target/` and are gitignored: `target/grad`, `target/band`,
   `target/matte`, `target/pre`, `target/glow`, `target/mod`, `target/shadow`, plus the
@@ -130,9 +129,7 @@ then commit it.
 
 ## Next steps, roughly in value order
 
-1. **Audio.** `kinema-audio`: parse a WAV (PCM 16/24/32, float 32), report duration,
-   sample rate, channels, peak dBFS and RMS. Then `LOUD` can measure something honest.
-   Be explicit that RMS is not EBU R128 LUFS until K-weighting is actually implemented.
+1. **Audio, remaining.** `kinema-audio` + `kin audio info` shipped (WAV decode, sample peak, RMS, BS.1770-4 integrated LUFS, clipping, DC, silence). Still to do: true peak (oversampled), loudness range, per-second LUFS, and then the `LOUD` detector, which needs audio layers or mix roles in the document so it knows which file is dialogue and which is bed.
 2. **`CUT-TIMING` / `JUMPCUT`.** Both need visibility analysis the model now supports
    (comp layers exist, so a nested comp's cuts are computable).
 3. **`image` layers.** Needs a decoder. Decide whether a vendored PNG decoder is acceptable

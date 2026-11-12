@@ -83,6 +83,7 @@ fn dispatch(argv: &[String]) -> R {
         "verify" => cmd_verify(argv),
         "diff" => cmd_diff(argv),
         "asset" | "assets" => cmd_asset(argv),
+        "audio" => cmd_audio(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -94,7 +95,7 @@ fn not_implemented(verb: &str) -> Value {
             "P5",
         ),
         "audio" => (
-            "`kin audio hear/compare/mix` lands in P5; no audio crate is in this build",
+            "`kin audio info <file.wav>` measures a file now; `hear`, `compare` and `mix` land in P5",
             "P5",
         ),
         "capture" => ("deterministic capture lands in P5", "P5"),
@@ -147,6 +148,7 @@ fn capabilities() -> Value {
             {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "credits", "summary": "licence roll-up and release gate", "args": []},
             {"name": "asset add", "summary": "record an asset, its digest and its licence", "args": ["<file>", "--spdx <id>", "--source-url <url>", "--author <name>", "--kind <kind>", "--id <id>"]},
+            {"name": "audio info", "summary": "measure a WAV: duration, sample peak, RMS, BS.1770 integrated LUFS, clipping, DC, silence; unmeasured quantities are named as such", "args": ["<file.wav|asset-id>", "--project <dir>"]},
             {"name": "undo", "summary": "replay the journal's inverses", "args": ["--steps <n>", "--dry-run"]},
             {"name": "verify", "summary": "check a sequence manifest against disk, and with --render against a fresh render", "args": ["--manifest <file>", "--render"]},
             {"name": "diff", "summary": "what changed since a document, and which frames it invalidates", "args": ["--from <doc.json>", "--comp <id>"]},
@@ -177,6 +179,12 @@ fn capabilities() -> Value {
         ],
         "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; the hint names it, the engine will not pick", "MATTE-COVER": "moving a matte is a directing call; the hint names both boxes", "EMPTY-COMP": "which beat the nested comp should fill is a directing call"},
         "checks_pending": ["CUT-TIMING", "JUMPCUT", "LOUD"],
+        "audio": {
+            "decoders": ["wav"],
+            "wav": "PCM 8/16/24/32 bit, float 32/64 bit, extensible",
+            "measures": ["sample_peak_dbfs", "rms_dbfs", "lufs_integrated (BS.1770-4)", "clipping", "dc_offset", "leading/trailing silence"],
+            "not_measured": ["true peak", "loudness range", "spectral content"],
+        },
         "text_anim": {
             "types": ["reveal", "rise"],
             "units": ["char", "word", "line"],
@@ -618,6 +626,15 @@ fn cmd_probe(argv: &[String]) -> R {
     let comp = doc.comp(&comp_id).map_err(|e| doc_err(&e))?;
     let frame = doc.fps.ticks_to_frame(kinema_time::seconds_to_ticks(at));
     let ev = doc.eval_comp(&comp_id, at).map_err(|e| doc_err(&e))?;
+    // A layer used as someone's matte does not draw itself, so the probe says so rather
+    // than reporting a layer that will never appear.
+    let matte_sources: std::collections::BTreeSet<&str> = comp
+        .layers
+        .iter()
+        .filter_map(|l| l.mattes.as_ref())
+        .flat_map(|m| [m.alpha.as_deref(), m.luma.as_deref()])
+        .flatten()
+        .collect();
     let layers: Vec<Value> = comp
         .layers
         .iter()
@@ -638,6 +655,14 @@ fn cmd_probe(argv: &[String]) -> R {
                 "text": e.text,
                 "font": e.font,
                 "opacity_prop": l.opacity.kind(),
+                "source": l.source,
+                "modifiers": l.modifiers.iter().map(|m| m.kind.clone()).collect::<Vec<_>>(),
+                "matte": l.mattes.as_ref().map(|m| match (&m.luma, &m.alpha) {
+                    (Some(id), _) => format!("luma through `{id}`"),
+                    (None, Some(id)) => format!("alpha through `{id}`"),
+                    (None, None) => "declared without a source".to_string(),
+                }),
+                "draws": !matte_sources.contains(l.id.as_str()),
             })
         })
         .collect();
@@ -1448,6 +1473,62 @@ fn kind_from_path(path: &Path) -> &'static str {
     }
 }
 
+/// `kin audio info <file.wav | asset-id>`: what the engine hears in one file.
+fn cmd_audio(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let sub = pos.get(1).map(String::as_str).unwrap_or("");
+    if sub != "info" {
+        return Err(not_implemented("audio"));
+    }
+    let Some(target) = pos.get(2) else {
+        return Err(usage(
+            "kin audio info <file.wav|asset-id> [--project <dir>]",
+        ));
+    };
+    // A path on disk wins; otherwise the argument may name an asset in the project.
+    let mut path = PathBuf::from(target);
+    let mut asset_id = None;
+    if !path.exists() {
+        if let Ok(project) = Project::open(argv) {
+            let doc = project.load()?;
+            if let Some(asset) = doc.assets.get(target.as_str()) {
+                if asset.kind != "audio" {
+                    return Err(json!({
+                        "ok": false,
+                        "error": {
+                            "code": "audio-wrong-kind",
+                            "message": format!("asset `{target}` is a {}, not audio", asset.kind),
+                            "hint": "pass an audio asset id or a path to a WAV",
+                            "fix_op": null,
+                            "doc": "docs/PLAN.md#audio",
+                        }
+                    }));
+                }
+                let inside = project.dir.join(&asset.path);
+                path = if inside.exists() {
+                    inside
+                } else {
+                    PathBuf::from(&asset.path)
+                };
+                asset_id = Some(asset.id.clone());
+            }
+        }
+    }
+    let bytes = fs::read(&path).map_err(|e| io_err(&path, &e))?;
+    let wav = kinema_audio::parse_wav(&bytes)
+        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))?;
+    let mut audio = kinema_audio::analyze(&wav);
+    audio["decoder"] = json!("wav");
+    Ok(json!({
+        "ok": true,
+        "file": path.display().to_string(),
+        "asset": asset_id,
+        "bytes": bytes.len(),
+        "digest": deps::hash_bytes(&bytes),
+        "audio": audio,
+    }))
+}
+
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
@@ -1844,6 +1925,60 @@ mod tests {
         let err = not_implemented("audio");
         assert_eq!(err["error"]["code"], "not-implemented");
         assert_eq!(err["error"]["planned"], "P5");
+    }
+
+    #[test]
+    fn audio_info_measures_a_wav_and_refuses_a_non_wav() {
+        let dir = std::env::temp_dir().join(format!("kin-audio-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        // One second of a 1 kHz sine at half scale, mono 16-bit 48 kHz.
+        let data: Vec<u8> = (0..48_000)
+            .flat_map(|i| {
+                let v = (0.5
+                    * (std::f64::consts::TAU * 1000.0 * i as f64 / 48_000.0).sin()
+                    * 32767.0) as i16;
+                v.to_le_bytes()
+            })
+            .collect();
+        let mut b = Vec::new();
+        b.extend_from_slice(b"RIFF");
+        b.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        b.extend_from_slice(b"WAVEfmt ");
+        b.extend_from_slice(&16u32.to_le_bytes());
+        b.extend_from_slice(&1u16.to_le_bytes());
+        b.extend_from_slice(&1u16.to_le_bytes());
+        b.extend_from_slice(&48_000u32.to_le_bytes());
+        b.extend_from_slice(&96_000u32.to_le_bytes());
+        b.extend_from_slice(&2u16.to_le_bytes());
+        b.extend_from_slice(&16u16.to_le_bytes());
+        b.extend_from_slice(b"data");
+        b.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        b.extend_from_slice(&data);
+        let wav = dir.join("tone.wav");
+        fs::write(&wav, &b).unwrap();
+        let args = |f: &Path| {
+            vec![
+                "audio".to_string(),
+                "info".to_string(),
+                f.display().to_string(),
+            ]
+        };
+
+        let ok = cmd_audio(&args(&wav)).unwrap();
+        assert_eq!(ok["audio"]["sample_rate"], 48_000);
+        assert_eq!(ok["audio"]["duration"], 1.0);
+        assert_eq!(ok["audio"]["sample_peak_dbfs"], -6.02);
+        assert!(ok["audio"]["lufs_integrated"].as_f64().is_some());
+        assert_eq!(ok["digest"], deps::hash_bytes(&b));
+
+        let junk = dir.join("junk.wav");
+        fs::write(&junk, b"not audio at all").unwrap();
+        let err = cmd_audio(&args(&junk)).unwrap_err();
+        assert_eq!(err["error"]["code"], "audio-not-wav");
+
+        let err = cmd_audio(&["audio".to_string()]).unwrap_err();
+        assert_eq!(err["error"]["code"], "not-implemented");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

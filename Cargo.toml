@@ -8,6 +8,7 @@ members = [
     "crates/kinema-palette",
     "crates/kinema-doc",
     "crates/kinema-deps",
+    "crates/kinema-audio",
     "crates/kinema-raster",
     "crates/kinema-checks",
     "crates/kinema-cli",
@@ -28,6 +29,7 @@ kinema-type = { path = "crates/kinema-type" }
 kinema-palette = { path = "crates/kinema-palette" }
 kinema-doc = { path = "crates/kinema-doc" }
 kinema-deps = { path = "crates/kinema-deps" }
+kinema-audio = { path = "crates/kinema-audio" }
 kinema-raster = { path = "crates/kinema-raster" }
 kinema-checks = { path = "crates/kinema-checks" }
 

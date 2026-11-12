@@ -53,6 +53,7 @@ Built:
 - `kinema-raster` — CPU RGBA canvas, blend modes, real type, motion blur by subframe
   integration, PNG out.
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
+- `kinema-audio` — dependency-free WAV decoding and loudness measurement (BS.1770-4).
 - `kinema-cli` — `kin` itself, including asset records with looked-up licences and
   `undo` driven by the journal's stored inverses.
 
@@ -77,7 +78,15 @@ from the layers actually on screen at that instant, so editing an off-screen lay
 its frames. `kin verify --render` re-renders a manifest and compares pixels, which is the
 reproducibility claim stated as a command.
 
-Not built yet: GPU raster, media decode, encode, audio, assets, capture, templates, MCP.
+`kin audio info <file.wav>` is the engine's ear: WAV (PCM 8/16/24/32 bit, float 32/64 bit) in,
+numbers out — duration, sample peak, RMS, ITU-R BS.1770-4 integrated LUFS (K-weighted, gated),
+clipping runs, DC offset and leading/trailing silence. The limits are stated in the output
+itself: `sample_peak_dbfs` is the largest sample, not a true peak; `rms_dbfs` is unweighted and
+is not LUFS; loudness range and true peak are named as not measured. The LUFS figure reads
+-23.0 for the EBU Tech 3341 reference tone and is only checked against that, not against a
+broadcast meter. mp3/flac/ogg are refused with a hint to convert first.
+
+Not built yet: GPU raster, media decode, encode, audio mixing and comparison, capture, templates, MCP.
 Each returns a typed `not-implemented` error with a hint rather than pretending.
 
 A document can state its design system once, in `look`: one accent, dark or light, the
@@ -157,6 +166,7 @@ kin render --project demo --frame 30 -o demo/f30.png
 kin check --project demo         # craft defects with fix_op remedies
 kin check --project demo --fix   # apply them until nothing fixable is left
 kin credits --project demo       # licence summary and release gate
+kin audio info tone.wav              # peak, RMS, integrated LUFS, clipping, silence
 kin log --project demo           # the op journal
 kin fonts                        # bundled families, weights, licence and attribution
 kin type                         # the modular scale with optical spacing
