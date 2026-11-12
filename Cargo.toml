@@ -11,6 +11,7 @@ members = [
     "crates/kinema-audio",
     "crates/kinema-templates",
     "crates/kinema-taste",
+    "crates/kinema-net",
     "crates/kinema-encode",
     "crates/kinema-media",
     "crates/kinema-gpu",
@@ -37,6 +38,7 @@ kinema-deps = { path = "crates/kinema-deps" }
 kinema-audio = { path = "crates/kinema-audio" }
 kinema-templates = { path = "crates/kinema-templates" }
 kinema-taste = { path = "crates/kinema-taste" }
+kinema-net = { path = "crates/kinema-net" }
 kinema-encode = { path = "crates/kinema-encode" }
 kinema-media = { path = "crates/kinema-media" }
 kinema-gpu = { path = "crates/kinema-gpu" }

@@ -93,7 +93,7 @@ still waits for the media crate.
 
 ## Motion taste
 
-**Skills** — **built.** 17 skills in four packs, bundled as typed JSON in `kinema-taste`:
+**Skills** — **built.** 18 skills in five packs, bundled as typed JSON in `kinema-taste`:
 
 | Pack | Skills |
 | --- | --- |
@@ -101,6 +101,7 @@ still waits for the media crate.
 | `design` | `shot-composition`, `colour-system`, `typography`, `brand-look`, `accessibility`, `asset-direction` |
 | `motion` | `motion-principles`, `kinetic-type`, `captions`, `lower-thirds`, `data-story`, `beat-sync` |
 | `stage` | `3d-stage`, `sound-design` |
+| `assets` | `asset-collection` |
 
 Each follows HyperFrames' contract: trigger → procedure → exact tables → anti-patterns →
 example → `assert` gates. Content is written for Kinema against researched sources
@@ -143,6 +144,14 @@ and licence.
 
 Sources: Poly Haven (CC0 API, named UA + credit), ambientCG, Poly Pizza, Kenney,
 Quaternius, Openverse, Wikimedia, Freesound, Pexels, Sketchfab CC, Google Fonts, Iconify.
+
+**Built today:** `kin asset add` records a file, its digest, its size and its licence;
+`asset-collection` is the skill that decides what to fetch and what to reject. Heavy or
+parallel collection is governed by `kinema-net`: one file-locked token bucket per host under
+`.kinema/net`, `kin net wait` to reserve a slot, `kin net cooldown` to pause every process
+after a 429, and `kin net retry` to honour `Retry-After` or fall back to capped exponential
+backoff with full jitter. The governor makes no HTTP requests; it reserves the slot and the
+agent makes the request. Search, ranking and the automatic verifier below are still to come.
 
 Licence is a datablock field:
 

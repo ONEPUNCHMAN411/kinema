@@ -1,0 +1,154 @@
+[
+  {
+    "id": "asset-collection",
+    "title": "Asset collection",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["assets", "design", "licence", "research", "workflow"],
+    "summary": "Collect the few assets a piece needs without burning a provider quota: slot first, narrow queries, one shared budget, and provenance on every candidate.",
+    "trigger": "Use before searching or downloading footage, stills, textures or sound from any provider. Read it before the first request, not after a 429.",
+    "procedure": [
+      "Write the slot list before searching: slot id, subject, aspect, minimum pixels, duration, alpha need and licence requirement. A request that does not map to a slot is not a candidate.",
+      "Read the provider's documented quota and headers, then set a working budget at 80% of it with burst 1. Record where the number came from.",
+      "Reserve every request through the shared governor: `kin net wait --host <host> --per-hour <working> --burst 1`. It serialises every agent process using the same project, so heavy parallel work queues instead of bursting. The default wait limit is 30 s: raise `--max-wait` only when blocking the agent is genuinely intended, otherwise take the `retry_after_ms` and do other work.",
+      "Cache results locally: keep the query, provider, page and response digest. Never repeat an identical query in a session; a narrower query beats another page of the same one.",
+      "Query in a ladder: subject, then subject plus shot size, then subject plus light or mood, then subject plus medium or era. Three to six words. Use the provider's own filters for orientation, colour and size instead of words.",
+      "Download only the shortlist. Fetch thumbnails or previews for the first pass, and the full file only after the licence and crop check pass.",
+      "On a 429, stop the whole host: `kin net cooldown --host <host> --seconds <Retry-After or 60>`. Then plan one retry with `kin net retry --attempt <n> --retry-after <s>`. Never retry immediately and never widen concurrency to compensate.",
+      "Record provenance for every candidate before it reaches a timeline: provider, page URL, author, SPDX licence, retrieved-at, query, slot and digest. Unknown licence means the candidate is rejected, not parked.",
+      "Accept against the slot: native pixels at least 2x the slot, no watermark or burned-in text, palette compatible with the look, crop checked at the target aspect.",
+      "Report the budget: requests spent, candidates seen, assets accepted, cooldowns hit and quota remaining. A collection run that cannot say its spend is not finished."
+    ],
+    "tables": [
+      {
+        "title": "Working budgets at 80%",
+        "columns": ["Provider", "Documented", "Working budget", "Gap", "Source of truth"],
+        "rows": [
+          ["Pexels", "200/hour, 20,000/month", "160/hour, burst 1", "22.5 s", "X-Ratelimit-Remaining and Reset"],
+          ["Unsplash demo", "50/hour", "40/hour, burst 1", "90 s", "X-Ratelimit-Limit and Remaining"],
+          ["Unsplash production", "1,000/hour", "800/hour, burst 1", "4.5 s", "X-Ratelimit-Limit and Remaining"],
+          ["Unknown provider", "none published", "1/second, burst 1", "1 s", "read the first response headers"],
+          ["Paid or negotiated", "per contract", "80% of contract", "contract/0.8", "the contract, not a blog post"]
+        ]
+      },
+      {
+        "title": "Query ladder",
+        "columns": ["Level", "Shape", "Example", "Use when"],
+        "rows": [
+          ["Subject", "noun phrase", "harbour at night", "the slot is generic"],
+          ["Subject + shot", "subject, shot size", "harbour at night wide shot", "the crop is known"],
+          ["Subject + light", "subject, lighting", "harbour at night, sodium light", "the look is warm or cold"],
+          ["Subject + medium", "subject, capture", "harbour at night, 35mm film", "the texture matters"],
+          ["Subject + era", "subject, period", "harbour, 1970s documentary", "the piece has a period"]
+        ]
+      },
+      {
+        "title": "429 ladder",
+        "columns": ["Signal", "Action", "Never"],
+        "rows": [
+          ["Retry-After present", "cooldown the host for at least that long, then one retry", "retry before it expires"],
+          ["No Retry-After", "cooldown 60 s, then exponential backoff with full jitter", "retry in a tight loop"],
+          ["Remaining header at 0", "stop until Reset; schedule the next run", "rotate keys or proxies to continue"],
+          ["Repeated 429 after two retries", "stop the run and report the window", "add workers to push through"],
+          ["401 or 403", "fix credentials or terms; do not retry", "treat it as a rate limit"]
+        ]
+      },
+      {
+        "title": "Provenance record",
+        "columns": ["Field", "Where it comes from", "Required"],
+        "rows": [
+          ["provider", "the source you queried", "yes"],
+          ["page_url", "the asset's human page", "yes"],
+          ["download_url", "the exact file fetched", "yes"],
+          ["author", "the provider's credit field", "yes"],
+          ["spdx", "the provider's licence, looked up", "yes"],
+          ["retrieved_at", "the date of the fetch", "yes"],
+          ["query and slot", "your own run", "yes"],
+          ["digest", "kin asset add", "yes"],
+          ["width, height, duration", "kin asset add", "when the format is readable"]
+        ]
+      },
+      {
+        "title": "Batch order",
+        "columns": ["Pass", "Requests", "Output", "Stop when"],
+        "rows": [
+          ["Slots", "0", "slot list", "every shot has a slot"],
+          ["Search", "1 per query", "candidate ids and page URLs", "3-5 candidates per slot"],
+          ["Preview", "1 per candidate", "thumbnails, licence notes", "1-2 finalists per slot"],
+          ["Full fetch", "1 per finalist", "the file, its digest, its record", "the slot is filled"],
+          ["Verify", "0", "crop, palette, contrast check", "the asset survives the frame"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Several workers querying the same provider with the same key",
+        "why": "Each believes it has the full quota, so the burst is N times the budget and the whole team gets 429s",
+        "instead": "Route every request through `kin net wait`; the bucket is shared on disk"
+      },
+      {
+        "tell": "Retrying a 429 immediately, or in a loop",
+        "why": "Failed requests usually still count, so the retry storm extends the limit and can turn into a block",
+        "instead": "Cooldown the host, honor Retry-After, then one jittered retry with a cap"
+      },
+      {
+        "tell": "Rotating keys, accounts or proxies to get around a limit",
+        "why": "It violates the provider's terms and is the one shortcut that gets access terminated",
+        "instead": "Buy the tier, wait for the window, or use a different provider legitimately"
+      },
+      {
+        "tell": "Downloading full files before checking the licence",
+        "why": "The work of collecting becomes sunk cost, and an unusable asset is more likely to be kept",
+        "instead": "Preview, licence and crop first; fetch the file last"
+      },
+      {
+        "tell": "Paging through hundreds of results for one slot",
+        "why": "Most of the quota goes to assets that were never going to be used",
+        "instead": "Narrow the query and filter; three to five candidates per slot is enough"
+      }
+    ],
+    "example": {
+      "brief": "Collect 12 stills for a night-harbour documentary from Pexels, with two other agents working in the same project.",
+      "ops": [],
+      "expected": "One slot list, one budget at 160/hour shared through kin net wait, three to five candidates per slot, provenance for each, a cooldown if a 429 appears, and a report of spend and remaining quota. No parallel burst, no repeated query, no unlicensed file."
+    },
+    "asserts": [
+      {
+        "check": "rubric:rate-budget",
+        "why": "whether a run stayed under its working budget is a review of the log, not a pixel detector"
+      },
+      {
+        "check": "rubric:provenance",
+        "why": "every accepted asset must have the fields in the provenance table before it is used"
+      },
+      {
+        "check": "manual:licence-url",
+        "why": "the licence URL has to resolve to the provider's terms; this build cannot check it offline"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Pexels API documentation: rate limits and headers",
+        "url": "https://www.pexels.com/api/documentation"
+      },
+      {
+        "title": "Unsplash API documentation: demo and production limits",
+        "url": "https://unsplash.com/documentation"
+      },
+      {
+        "title": "AWS Builders' Library: timeouts, retries and backoff with jitter",
+        "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter"
+      },
+      {
+        "title": "OpenAI: troubleshooting API rate limits and 429 errors",
+        "url": "https://help.openai.com/en/articles/5955604-how-can-i-solve-429-too-many-requests-errors"
+      }
+    ],
+    "notes": [
+      "kin net is a governor, not an HTTP client: it reserves and records request slots, then the agent makes the request. Nothing prevents a tool that ignores it from burning quota.",
+      "The 80% figure is deliberate headroom, not a law: rate limits may be enforced over shorter windows than the published period, so a burst that looks within the hour can still fail.",
+      "Pexels only returns rate headers on 2xx responses, so a 429 tells you nothing about the remaining monthly quota; keep your own count from the governor."
+    ]
+  }
+]

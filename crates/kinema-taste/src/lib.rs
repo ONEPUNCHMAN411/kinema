@@ -121,11 +121,12 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 4] = [
+const BUNDLED: [&str; 5] = [
     include_str!("../assets/skills/craft.json"),
     include_str!("../assets/skills/design.json"),
     include_str!("../assets/skills/motion.json"),
     include_str!("../assets/skills/stage.json"),
+    include_str!("../assets/skills/assets.json"),
 ];
 
 fn bundled() -> &'static Vec<Skill> {
@@ -419,6 +420,7 @@ mod tests {
             "3d",
             "sound",
             "accessibility",
+            "assets",
         ] {
             assert!(tags.contains(want), "no skill is tagged {want}: {tags:?}");
         }

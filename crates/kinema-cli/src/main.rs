@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 mod cache;
 mod video;
@@ -147,6 +147,7 @@ fn dispatch(argv: &[String]) -> R {
         "look" => cmd_look(argv),
         "skills" | "taste" => cmd_skills(argv),
         "corpus" => cmd_corpus(argv),
+        "net" => cmd_net(argv),
         "schema" => Ok(schema::doc_schema()),
         "help" | "--help" | "-h" => Ok(help()),
         "version" | "--version" | "-V" => {
@@ -248,8 +249,12 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
-            {"name": "skills", "summary": "the craft layer as data: 17 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "skills", "summary": "the craft layer as data: 18 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
+            {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
+            {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
+            {"name": "net cooldown", "summary": "pause a host for every process after a 429, drain its bucket and restart the queue one gap later", "args": ["--host <host>", "--seconds <n>", "--state <dir>"]},
+            {"name": "net retry", "summary": "plan one retry: Retry-After as a floor, otherwise capped exponential backoff with full jitter", "args": ["--attempt <n>", "--retry-after <s>", "--base-ms <n>", "--cap-ms <n>", "--max-attempts <n>", "--seed <n>"]},
             {"name": "log", "summary": "the op journal", "args": []}
         ],
         "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "unknown"],
@@ -274,11 +279,18 @@ fn capabilities() -> Value {
         "checks_pending": ["CUT-TIMING", "JUMPCUT", "LOUD"],
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
-            "packs": ["craft", "design", "motion", "stage"],
+            "packs": ["craft", "design", "motion", "stage", "assets"],
             "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
             "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]"],
             "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",
             "licences": kinema_taste::LICENCES,
+        },
+        "net": {
+            "verbs": ["kin net wait", "kin net status", "kin net cooldown", "kin net retry"],
+            "state": "<project>/.kinema/net/<host>.json, or --state <dir>",
+            "shared": "reservations and cooldowns are file-locked and shared by every kin process using the same state directory",
+            "retry": "Retry-After is a floor; otherwise capped exponential backoff with full jitter, 6 attempts by default",
+            "not_built": "this build makes no HTTP requests: kin net reserves a slot and plans a wait, then the agent makes the request",
         },
         "audio": {
             "decoders": ["wav"],
@@ -623,7 +635,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -2328,6 +2340,204 @@ fn cmd_corpus(_argv: &[String]) -> R {
     }
 }
 
+// ---------------------------------------------------------------- net
+
+fn net_err(e: kinema_net::Error) -> Value {
+    let hint = match &e {
+        kinema_net::Error::WaitTooLong { .. } => {
+            "wait at least retry_after_ms, or do other work and come back; never retry immediately"
+        }
+        kinema_net::Error::StateCorrupt(_) => {
+            "inspect or remove the bucket file; it is not reset automatically, because a silent reset would cause a burst"
+        }
+        _ => "the bucket lives under .kinema/net; inspect it with kin net status",
+    };
+    let mut error = json!({
+        "code": e.code(),
+        "message": e.to_string(),
+        "hint": hint,
+        "fix_op": null,
+        "doc": "docs/PLAN.md#assets"
+    });
+    if let Some(ms) = e.retry_after_ms() {
+        error["retry_after_ms"] = json!(ms);
+    }
+    json!({ "ok": false, "error": error })
+}
+
+fn net_budget(argv: &[String]) -> Result<kinema_net::Budget, Value> {
+    let burst = match get(argv, "--burst") {
+        Some(raw) => raw
+            .parse::<f64>()
+            .map_err(|_| usage("--burst takes a number"))?,
+        None => 1.0,
+    };
+    let mut chosen: Option<f64> = None;
+    for (flag, scale) in [
+        ("--rate", 1.0),
+        ("--per-minute", 1.0 / 60.0),
+        ("--per-hour", 1.0 / 3600.0),
+    ] {
+        if let Some(raw) = get(argv, flag) {
+            if chosen.is_some() {
+                return Err(usage(
+                    "give one of --rate, --per-minute or --per-hour, not several",
+                ));
+            }
+            let n: f64 = raw
+                .parse()
+                .map_err(|_| usage(&format!("{flag} takes a number")))?;
+            chosen = Some(n * scale);
+        }
+    }
+    let Some(rate) = chosen else {
+        return Err(usage(
+            "pass --rate <per-second>, --per-minute <n> or --per-hour <n>",
+        ));
+    };
+    kinema_net::Budget::per_second(rate, burst).map_err(net_err)
+}
+
+fn net_root(argv: &[String]) -> PathBuf {
+    if let Some(state) = get(argv, "--state") {
+        return PathBuf::from(state);
+    }
+    match get(argv, "--project") {
+        Some(project) => PathBuf::from(project).join(".kinema").join("net"),
+        None => PathBuf::from(".kinema").join("net"),
+    }
+}
+
+fn cmd_net(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let sub = pos.get(1).map(String::as_str).unwrap_or("");
+    let governor = kinema_net::Governor::new(net_root(argv));
+    match sub {
+        "wait" => {
+            let Some(host) = get(argv, "--host") else {
+                return Err(usage(
+                    "kin net wait --host <host> --per-hour <n> [--burst 1] [--max-wait 30]",
+                ));
+            };
+            let budget = net_budget(argv)?;
+            let max_wait = match get(argv, "--max-wait") {
+                Some(raw) => {
+                    let s: f64 = raw.parse().map_err(|_| usage("--max-wait takes seconds"))?;
+                    (s * 1000.0) as i64
+                }
+                None => 30_000,
+            };
+            let now = kinema_net::now_ms();
+            let lease = governor
+                .reserve(host, budget, now, max_wait)
+                .map_err(net_err)?;
+            if lease.waited_ms > 0 {
+                std::thread::sleep(Duration::from_millis(lease.waited_ms as u64));
+            }
+            Ok(json!({
+                "ok": true,
+                "lease": serde_json::to_value(&lease).unwrap_or(Value::Null),
+                "next": "make exactly one request now; on 429 run kin net cooldown for this host before anything else"
+            }))
+        }
+        "status" => {
+            let Some(host) = get(argv, "--host") else {
+                return Err(usage(
+                    "kin net status --host <host> --per-hour <n> [--burst 1]",
+                ));
+            };
+            let budget = net_budget(argv)?;
+            let now = kinema_net::now_ms();
+            let status = governor.status(host, budget, now).map_err(net_err)?;
+            let next_in_ms = (status.next_ms - now).max(0);
+            Ok(json!({
+                "ok": true,
+                "status": serde_json::to_value(&status).unwrap_or(Value::Null),
+                "next_in_ms": next_in_ms,
+            }))
+        }
+        "cooldown" => {
+            let Some(host) = get(argv, "--host") else {
+                return Err(usage("kin net cooldown --host <host> --seconds <n>"));
+            };
+            let seconds: u64 = match get(argv, "--seconds") {
+                Some(raw) => raw
+                    .parse()
+                    .map_err(|_| usage("--seconds takes a whole number"))?,
+                None => 60,
+            };
+            let until = governor
+                .cooldown(host, seconds, kinema_net::now_ms())
+                .map_err(net_err)?;
+            Ok(json!({
+                "ok": true,
+                "host": host,
+                "blocked_until_ms": until,
+                "seconds": seconds,
+                "note": "every kin net wait for this host now pauses until then, in every process sharing this state"
+            }))
+        }
+        "retry" => {
+            let attempt: u32 = match get(argv, "--attempt") {
+                Some(raw) => raw
+                    .parse()
+                    .map_err(|_| usage("--attempt takes a whole number"))?,
+                None => 1,
+            };
+            let base_ms: u64 = match get(argv, "--base-ms") {
+                Some(raw) => raw.parse().map_err(|_| usage("--base-ms takes a number"))?,
+                None => 500,
+            };
+            let cap_ms: u64 = match get(argv, "--cap-ms") {
+                Some(raw) => raw.parse().map_err(|_| usage("--cap-ms takes a number"))?,
+                None => 30_000,
+            };
+            let max_attempts: u32 = match get(argv, "--max-attempts") {
+                Some(raw) => raw
+                    .parse()
+                    .map_err(|_| usage("--max-attempts takes a whole number"))?,
+                None => 6,
+            };
+            let retry_after = match get(argv, "--retry-after") {
+                Some(raw) => Some(
+                    raw.parse::<u64>()
+                        .map_err(|_| usage("--retry-after takes whole seconds"))?,
+                ),
+                None => None,
+            };
+            let seed = match get(argv, "--seed") {
+                Some(raw) => raw
+                    .parse::<u64>()
+                    .map_err(|_| usage("--seed takes a number"))?,
+                None => kinema_net::now_ms() as u64,
+            };
+            let decision = kinema_net::retry_delay(
+                kinema_net::RetryPolicy {
+                    base_ms,
+                    cap_ms,
+                    max_attempts,
+                },
+                attempt,
+                retry_after,
+                seed,
+            );
+            let next = if decision.retrying {
+                "sleep delay_ms, then make one request; never retry in parallel"
+            } else {
+                "stop retrying and report the failure"
+            };
+            Ok(json!({
+                "ok": true,
+                "decision": serde_json::to_value(&decision).unwrap_or(Value::Null),
+                "next": next,
+            }))
+        }
+        other => Err(usage(&format!(
+            "net is wait, status, cooldown or retry, not `{other}`"
+        ))),
+    }
+}
+
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
@@ -2539,6 +2749,20 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--accent",
         "--scheme",
         "--tag",
+        "--host",
+        "--rate",
+        "--per-minute",
+        "--per-hour",
+        "--burst",
+        "--max-wait",
+        "--state",
+        "--seconds",
+        "--attempt",
+        "--base-ms",
+        "--cap-ms",
+        "--retry-after",
+        "--max-attempts",
+        "--seed",
     ];
     let mut out = Vec::new();
     let mut i = 0;
