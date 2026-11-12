@@ -430,8 +430,8 @@ pub fn analyze(wav: &Wav) -> Value {
         } else {
             "ITU-R BS.1770-4, K-weighted, gated; this is the broadcast loudness number, rms_dbfs is not"
         },
-        "loudness_range": "not measured in this build",
-        "true_peak": "not measured in this build; sample_peak_dbfs is the largest sample, which can sit below the reconstructed peak",
+        "loudness_range": "not in this output; `kin audio hear` measures it",
+        "true_peak": "not in this output; sample_peak_dbfs is the largest sample, which can sit below the reconstructed peak; `kin audio hear` estimates true peak",
         "dc_offset": dc,
         "clipped_samples": clipped,
         "clip_runs": clip_runs,

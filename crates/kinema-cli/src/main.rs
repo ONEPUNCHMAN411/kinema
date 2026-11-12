@@ -84,6 +84,7 @@ fn dispatch(argv: &[String]) -> R {
         "diff" => cmd_diff(argv),
         "asset" | "assets" => cmd_asset(argv),
         "audio" => cmd_audio(argv),
+        "template" | "templates" => cmd_template(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -104,13 +105,13 @@ fn not_implemented(verb: &str) -> Value {
             "P4",
         ),
         "palette from" => (
-            "extracting a palette from an image needs the media crate (P4); `kin palette --accent` builds and proves one now",
+            "use `kin palette from <image.png>`; video input needs the media crate (P4)",
             "P4",
         ),
         "skills" | "library" | "save" | "judge" => {
             ("the taste, template and judging layer lands in P4", "P4")
         }
-        "mix" | "synth" => ("the audio mix and synth verbs land in P5", "P5"),
+        "mix" | "synth" => ("use `kin audio mix` and `kin audio synth`", "P5"),
         _ => ("run `kin capabilities` to see what this build can do", "P0"),
     };
     json!({
@@ -149,6 +150,15 @@ fn capabilities() -> Value {
             {"name": "credits", "summary": "licence roll-up and release gate", "args": []},
             {"name": "asset add", "summary": "record an asset, its digest and its licence", "args": ["<file>", "--spdx <id>", "--source-url <url>", "--author <name>", "--kind <kind>", "--id <id>"]},
             {"name": "audio info", "summary": "measure a WAV: duration, sample peak, RMS, BS.1770 integrated LUFS, clipping, DC, silence; unmeasured quantities are named as such", "args": ["<file.wav|asset-id>", "--project <dir>"]},
+            {"name": "audio hear", "summary": "one bounded bundle: true peak, per-second LUFS, LRA, bands, noise floor, hum, width, mono-compat, onsets; VAD, diarisation, words, tempo, key, sections, reverb are named as not measured", "args": ["<file.wav>"]},
+            {"name": "audio fingerprint", "summary": "attack, centroid, slope, tonal/noise, glide, RT60, width, loudness, loopability; with --role, whether it fits the slot, in numbers", "args": ["<file.wav>", "--role riser|impact|transition|bed", "--beat-ms <n>"]},
+            {"name": "audio compare", "summary": "loudness-matched, onset-aligned comparison of two sounds with a winner and why; --sheet writes labelled spectrograms", "args": ["<a.wav>", "<b.wav>", "--slot <role>", "--sheet <prefix>"]},
+            {"name": "audio synth", "summary": "rights-clean riser, tick, impact or whoosh, deterministic from --seed", "args": ["riser|tick|impact|whoosh", "-o <out.wav>", "--duration <s>", "--hz <n>", "--from-hz <n>", "--to-hz <n>", "--seed <n>", "--bits 16|24|32"]},
+            {"name": "audio mix", "summary": "dialogue to the target loudness, beds 6 LU under with ducking, 100 Hz high-pass, -1 dBTP limit; every change is reported", "args": ["--dialogue <wav>", "--bed <wav>", "--sfx <wav>[@seconds]", "--target youtube|podcast|broadcast", "-o <out.wav>"]},
+            {"name": "palette from", "summary": "extract roles from a PNG or brand colours in OKLab, gamut-mapped to Rec.709, every text pair proven", "args": ["<image.png>", "--colors '#a,#b'", "--scheme dark|light|auto", "--clusters <n>", "--accent <#hex>"]},
+            {"name": "template save", "summary": "extract a layer into a template manifest, promoting literal text, size and colour to params; reports what was promoted", "args": ["--from comp:<id>/layer:<id>", "--id <name>", "-o <file.json>"]},
+            {"name": "template check", "summary": "validate a template manifest", "args": ["<template.json>"]},
+            {"name": "template apply", "summary": "instantiate a template as ops with overrides and an instance link; kin apply --ops changes the document", "args": ["<template.json>", "--comp <id>", "--at <seconds>", "--instance <id>", "--set name=value", "-o <ops.json>"]},
             {"name": "undo", "summary": "replay the journal's inverses", "args": ["--steps <n>", "--dry-run"]},
             {"name": "verify", "summary": "check a sequence manifest against disk, and with --render against a fresh render", "args": ["--manifest <file>", "--render"]},
             {"name": "diff", "summary": "what changed since a document, and which frames it invalidates", "args": ["--from <doc.json>", "--comp <id>"]},
@@ -183,7 +193,7 @@ fn capabilities() -> Value {
             "decoders": ["wav"],
             "wav": "PCM 8/16/24/32 bit, float 32/64 bit, extensible",
             "measures": ["sample_peak_dbfs", "rms_dbfs", "lufs_integrated (BS.1770-4)", "clipping", "dc_offset", "leading/trailing silence"],
-            "not_measured": ["true peak", "loudness range", "spectral content"],
+            "not_measured": ["VAD", "diarisation", "word timings", "tempo", "key", "sections", "reverb"],
         },
         "text_anim": {
             "types": ["reveal", "rise"],
@@ -297,7 +307,48 @@ fn cmd_look(argv: &[String]) -> R {
     }))
 }
 
+/// `kin palette from <image.png>` or `kin palette from --colors '#aabbcc,#112233'`.
+fn cmd_palette_from(argv: &[String], pos: &[String]) -> R {
+    use kinema_palette::extract as ex;
+    let mut opts = ex::Options::default();
+    match get(argv, "--scheme") {
+        None | Some("auto") => {}
+        Some("dark") => opts.dark = Some(true),
+        Some("light") => opts.dark = Some(false),
+        Some(_) => return Err(usage("--scheme is dark, light or auto")),
+    }
+    if let Some(n) = get(argv, "--clusters") {
+        opts.clusters = n.parse().map_err(|_| usage("--clusters takes a number"))?;
+    }
+    if let Some(spec) = get(argv, "--accent") {
+        opts.accent = Some(kinema_doc::Rgba::parse(spec).map_err(|e| usage(&e))?);
+    }
+    let extraction = if let Some(list) = get(argv, "--colors") {
+        let mut colours = Vec::new();
+        for part in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            colours
+                .push(kinema_doc::Rgba::parse(part).map_err(|e| usage(&format!("{part}: {e}")))?);
+        }
+        ex::from_colors(&colours, &opts)
+    } else if let Some(file) = pos.get(2) {
+        let path = PathBuf::from(file);
+        let bytes = fs::read(&path).map_err(|e| io_err(&path, &e))?;
+        ex::from_png(&bytes, &opts)
+    } else {
+        return Err(usage(
+            "kin palette from <image.png> [--scheme dark|light|auto] [--clusters n] [--accent #hex], or kin palette from --colors '#aabbcc,#112233'",
+        ));
+    };
+    extraction
+        .map(|e| e.to_json())
+        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+}
+
 fn cmd_palette(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    if pos.get(1).map(String::as_str) == Some("from") {
+        return cmd_palette_from(argv, &pos);
+    }
     let spec = get(argv, "--accent").unwrap_or("#3b82f6");
     let accent = kinema_doc::Rgba::parse(spec).map_err(|e| {
         json!({
@@ -1477,8 +1528,14 @@ fn kind_from_path(path: &Path) -> &'static str {
 fn cmd_audio(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
-    if sub != "info" {
-        return Err(not_implemented("audio"));
+    match sub {
+        "info" => {}
+        "hear" => return cmd_audio_hear(argv, &pos),
+        "fingerprint" => return cmd_audio_fingerprint(argv, &pos),
+        "compare" => return cmd_audio_compare(argv, &pos),
+        "synth" => return cmd_audio_synth(argv, &pos),
+        "mix" => return cmd_audio_mix(argv),
+        _ => return Err(not_implemented("audio")),
     }
     let Some(target) = pos.get(2) else {
         return Err(usage(
@@ -1526,6 +1583,367 @@ fn cmd_audio(argv: &[String]) -> R {
         "bytes": bytes.len(),
         "digest": deps::hash_bytes(&bytes),
         "audio": audio,
+    }))
+}
+
+fn template_err(e: kinema_templates::TemplateError) -> Value {
+    json!({ "ok": false, "error": e.to_json() })
+}
+
+fn read_template(path: &str) -> Result<kinema_templates::Template, Value> {
+    let p = PathBuf::from(path);
+    let src = fs::read_to_string(&p).map_err(|e| io_err(&p, &e))?;
+    serde_json::from_str(&src).map_err(|e| {
+        json!({
+            "ok": false,
+            "error": {
+                "code": "template-unreadable",
+                "message": e.to_string(),
+                "hint": "a template is the manifest JSON that `kin template save` writes; unknown fields are refused",
+                "fix_op": null,
+                "doc": kinema_templates::TEMPLATE_DOC,
+            }
+        })
+    })
+}
+
+/// `kin template save|check|apply`. Stateless like everything else: `apply` returns ops and
+/// the instance link, and `kin apply --ops` is what changes the document.
+fn cmd_template(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    match pos.get(1).map(String::as_str).unwrap_or("") {
+        "save" => {
+            // --from comp:<id>/layer:<id> --id <template id> -o template.json
+            let Some(from) = get(argv, "--from") else {
+                return Err(usage(
+                    "kin template save --from comp:<id>/layer:<id> --id <name> -o <file.json>",
+                ));
+            };
+            let (Some(id), Some(out)) = (
+                get(argv, "--id"),
+                get(argv, "-o").or_else(|| get(argv, "--out")),
+            ) else {
+                return Err(usage(
+                    "kin template save --from comp:<id>/layer:<id> --id <name> -o <file.json>",
+                ));
+            };
+            let parsed = from
+                .strip_prefix("comp:")
+                .and_then(|r| r.split_once("/layer:"));
+            let Some((comp, layer)) = parsed else {
+                return Err(usage(
+                    "--from is comp:<comp id>/layer:<layer id>, e.g. comp:main/layer:title",
+                ));
+            };
+            let project = Project::open(argv)?;
+            let doc = project.load()?;
+            let (template, promoted) = kinema_templates::save_from_reported(&doc, comp, layer, id)
+                .map_err(template_err)?;
+            let body = serde_json::to_string_pretty(&template).unwrap_or_default();
+            let path = PathBuf::from(out);
+            fs::write(&path, body.as_bytes()).map_err(|e| io_err(&path, &e))?;
+            Ok(json!({
+                "ok": true,
+                "template": out,
+                "id": template.id,
+                "version": template.version,
+                "layers": template.body.len(),
+                "params": template.params.keys().collect::<Vec<_>>(),
+                "promoted": promoted.iter().map(|p| json!({"path": p.path, "param": p.param, "value": p.value})).collect::<Vec<_>>(),
+                "releasable": template.releasable(),
+                "note": "the licence is `unknown` until you fill it in, so a release render will refuse this template",
+            }))
+        }
+        "check" => {
+            let Some(file) = pos.get(2) else {
+                return Err(usage("kin template check <template.json>"));
+            };
+            let t = read_template(file)?;
+            kinema_templates::validate(&t).map_err(template_err)?;
+            Ok(
+                json!({ "ok": true, "id": t.id, "version": t.version, "releasable": t.releasable() }),
+            )
+        }
+        "apply" => {
+            // kin template apply <template.json> --comp main --at 1.2 --instance intro1 --set text="Hello" -o ops.json
+            let Some(file) = pos.get(2) else {
+                return Err(usage("kin template apply <template.json> --comp <id> --at <seconds> --instance <id> [--set name=value]... [-o ops.json]"));
+            };
+            let t = read_template(file)?;
+            let comp = get(argv, "--comp").unwrap_or("main");
+            let at: f64 = get(argv, "--at")
+                .map(|s| s.parse().map_err(|_| usage("--at takes seconds")))
+                .transpose()?
+                .unwrap_or(0.0);
+            let Some(instance) = get(argv, "--instance") else {
+                return Err(usage("--instance <id> names this use of the template; its layer ids are prefixed with it"));
+            };
+            let mut overrides = serde_json::Map::new();
+            for kv in get_all(argv, "--set") {
+                let Some((k, v)) = kv.split_once('=') else {
+                    return Err(usage(&format!("--set takes name=value, got `{kv}`")));
+                };
+                // JSON where it parses (numbers, bools), a plain string otherwise.
+                let val = serde_json::from_str::<Value>(v).unwrap_or_else(|_| json!(v));
+                overrides.insert(k.to_string(), val);
+            }
+            let inst =
+                kinema_templates::instantiate(&t, comp, at, &Value::Object(overrides), instance)
+                    .map_err(template_err)?;
+            let ops = serde_json::to_value(&inst.ops).unwrap_or(Value::Null);
+            if let Some(out) = get(argv, "-o").or_else(|| get(argv, "--out")) {
+                let path = PathBuf::from(out);
+                fs::write(
+                    &path,
+                    serde_json::to_string_pretty(&ops)
+                        .unwrap_or_default()
+                        .as_bytes(),
+                )
+                .map_err(|e| io_err(&path, &e))?;
+            }
+            Ok(json!({
+                "ok": true,
+                "ops": ops,
+                "layer_ids": inst.layer_ids,
+                "instance": {
+                    "instance_id": inst.instance.instance_id,
+                    "template_id": inst.instance.template_id,
+                    "template_version": inst.instance.template_version,
+                    "overrides": inst.instance.overrides,
+                },
+                "next": "kin apply --ops <file> changes the document; the instance link is returned here but the document has no field to store it yet",
+            }))
+        }
+        _ => Err(usage("kin template save|check|apply")),
+    }
+}
+
+fn audio_err(e: kinema_audio::AudioError) -> Value {
+    json!({ "ok": false, "error": e.to_json() })
+}
+
+fn load_wav(path: &str) -> Result<(kinema_audio::Wav, Vec<u8>), Value> {
+    let p = PathBuf::from(path);
+    let bytes = fs::read(&p).map_err(|e| io_err(&p, &e))?;
+    let wav = kinema_audio::parse_wav(&bytes).map_err(audio_err)?;
+    Ok((wav, bytes))
+}
+
+/// Every value of a repeatable flag, in order: `--bed a.wav --bed b.wav`.
+fn get_all<'a>(argv: &'a [String], name: &str) -> Vec<&'a str> {
+    argv.iter()
+        .enumerate()
+        .filter(|(_, a)| a.as_str() == name)
+        .filter_map(|(i, _)| argv.get(i + 1).map(String::as_str))
+        .collect()
+}
+
+fn parse_role(
+    argv: &[String],
+    flag: &str,
+) -> Result<Option<kinema_audio::fingerprint::Role>, Value> {
+    match get(argv, flag) {
+        None => Ok(None),
+        Some(s) => kinema_audio::fingerprint::Role::parse(s)
+            .map(Some)
+            .ok_or_else(|| {
+                json!({
+                    "ok": false,
+                    "error": {
+                        "code": "audio-unknown-role",
+                        "message": format!("no role named `{s}`"),
+                        "hint": "roles: riser, impact, transition, bed",
+                        "fix_op": null,
+                        "doc": "docs/PLAN.md#audio",
+                    }
+                })
+            }),
+    }
+}
+
+/// `kin audio hear <file.wav>`: the bounded bundle an agent reads instead of listening.
+fn cmd_audio_hear(_argv: &[String], pos: &[String]) -> R {
+    let Some(file) = pos.get(2) else {
+        return Err(usage("kin audio hear <file.wav>"));
+    };
+    let (wav, bytes) = load_wav(file)?;
+    Ok(json!({
+        "ok": true,
+        "file": file,
+        "digest": deps::hash_bytes(&bytes),
+        "info": kinema_audio::analyze(&wav),
+        "hear": kinema_audio::hear::hear(&wav),
+    }))
+}
+
+/// `kin audio fingerprint <file.wav> [--role riser|impact|transition|bed] [--beat-ms n]`
+fn cmd_audio_fingerprint(argv: &[String], pos: &[String]) -> R {
+    use kinema_audio::fingerprint as fp;
+    let Some(file) = pos.get(2) else {
+        return Err(usage("kin audio fingerprint <file.wav> [--role <role>]"));
+    };
+    let (wav, _) = load_wav(file)?;
+    let print = fp::fingerprint(&wav);
+    let mut out = json!({ "ok": true, "file": file, "fingerprint": print.to_json() });
+    if let Some(role) = parse_role(argv, "--role")? {
+        out["fitness"] = match get(argv, "--beat-ms").and_then(|s| s.parse::<f64>().ok()) {
+            Some(beat) => fp::fitness_with_beat(&print, role, beat),
+            None => fp::fitness(&print, role),
+        };
+    }
+    Ok(out)
+}
+
+/// `kin audio compare <a.wav> <b.wav> [--slot role] [--sheet <prefix>]`
+fn cmd_audio_compare(argv: &[String], pos: &[String]) -> R {
+    use kinema_audio::fingerprint as fp;
+    let (Some(a), Some(b)) = (pos.get(2), pos.get(3)) else {
+        return Err(usage(
+            "kin audio compare <a.wav> <b.wav> [--slot riser|impact|transition|bed] [--sheet <prefix>]",
+        ));
+    };
+    let (wa, _) = load_wav(a)?;
+    let (wb, _) = load_wav(b)?;
+    let role = parse_role(argv, "--slot")?;
+    let mut out = fp::compare(&wa, &wb, role);
+    out["ok"] = json!(true);
+    out["a"] = json!(a);
+    out["b"] = json!(b);
+    // The sheet: spectrograms an agent that cannot hear can look at instead.
+    if let Some(prefix) = get(argv, "--sheet") {
+        let mut sheet = Vec::new();
+        for (tag, wav) in [("a", &wa), ("b", &wb)] {
+            let path = PathBuf::from(format!("{prefix}-{tag}.png"));
+            if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+            }
+            fs::write(&path, fp::spectrogram_png(wav, 768, 256)).map_err(|e| io_err(&path, &e))?;
+            sheet.push(json!({
+                "side": tag,
+                "png": path.display().to_string(),
+                "legend": fp::spectrogram_legend(wav, 768, 256),
+            }));
+        }
+        out["sheet"] = json!(sheet);
+    }
+    Ok(out)
+}
+
+/// `kin audio synth <riser|tick|impact|whoosh> -o out.wav [--duration s --hz n ...]`
+fn cmd_audio_synth(argv: &[String], pos: &[String]) -> R {
+    let Some(kind) = pos.get(2) else {
+        return Err(usage(&format!(
+            "kin audio synth <{}> -o out.wav [--duration s] [--hz n] [--seed n]",
+            kinema_audio::synth::KINDS.join("|")
+        )));
+    };
+    let Some(out_path) = get(argv, "-o").or_else(|| get(argv, "--out")) else {
+        return Err(usage("kin audio synth <kind> -o out.wav"));
+    };
+    let mut params = serde_json::Map::new();
+    for (flag, key) in [
+        ("--duration", "duration"),
+        ("--from-hz", "from_hz"),
+        ("--to-hz", "to_hz"),
+        ("--hz", "hz"),
+        ("--decay-ms", "decay_ms"),
+        ("--centre-hz", "centre_hz"),
+        ("--sample-rate", "sample_rate"),
+        ("--seed", "seed"),
+    ] {
+        if let Some(raw) = get(argv, flag) {
+            // Integers stay integers: `seed` and `sample_rate` are refused as floats.
+            let v = if let Ok(n) = raw.parse::<u64>() {
+                json!(n)
+            } else {
+                let f: f64 = raw
+                    .parse()
+                    .map_err(|_| usage(&format!("{flag} takes a number, got `{raw}`")))?;
+                json!(f)
+            };
+            params.insert(key.to_string(), v);
+        }
+    }
+    let wav =
+        kinema_audio::synth::synth(kind, &Value::Object(params.clone())).map_err(audio_err)?;
+    let bits: u16 = get(argv, "--bits")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(24);
+    let (bytes, clipped) =
+        kinema_audio::wavwrite::write_wav_counted(&wav, bits).map_err(audio_err)?;
+    let path = PathBuf::from(out_path);
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+    }
+    fs::write(&path, &bytes).map_err(|e| io_err(&path, &e))?;
+    Ok(json!({
+        "ok": true,
+        "kind": kind,
+        "file": out_path,
+        "bits": bits,
+        "clipped_samples": clipped,
+        "params": params,
+        "digest": deps::hash_bytes(&bytes),
+        "rights": "generated from scratch by this build; no third-party material, no attribution owed",
+        "audio": kinema_audio::analyze(&wav),
+    }))
+}
+
+/// `kin audio mix --dialogue a.wav --bed b.wav --sfx c.wav@1.5 --target youtube -o out.wav`
+fn cmd_audio_mix(argv: &[String]) -> R {
+    use kinema_audio::mix::{Track, TrackRole};
+    let Some(out_path) = get(argv, "-o").or_else(|| get(argv, "--out")) else {
+        return Err(usage(
+            "kin audio mix --dialogue <wav> [--bed <wav>]... [--sfx <wav>[@seconds]]... --target youtube|podcast|broadcast -o out.wav",
+        ));
+    };
+    let target = kinema_audio::mix::Target::parse(get(argv, "--target").unwrap_or("youtube"))
+        .map_err(audio_err)?;
+    let mut tracks = Vec::new();
+    for (flag, role) in [
+        ("--dialogue", TrackRole::Dialogue),
+        ("--bed", TrackRole::Bed),
+        ("--sfx", TrackRole::Sfx),
+    ] {
+        for spec in get_all(argv, flag) {
+            // `file@seconds` offsets a track; a Windows drive colon is not an offset marker.
+            let (file, start) = match spec.rsplit_once('@') {
+                Some((f, s)) => (
+                    f,
+                    s.parse::<f64>().map_err(|_| {
+                        usage(&format!("`{s}` in `{spec}` is not a start time in seconds"))
+                    })?,
+                ),
+                None => (spec, 0.0),
+            };
+            let (wav, _) = load_wav(file)?;
+            tracks.push(Track {
+                name: file.to_string(),
+                role,
+                wav,
+                start,
+            });
+        }
+    }
+    let (mixed, report) = kinema_audio::mix::mix(&tracks, target).map_err(audio_err)?;
+    let bits: u16 = get(argv, "--bits")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(24);
+    let (bytes, clipped) =
+        kinema_audio::wavwrite::write_wav_counted(&mixed, bits).map_err(audio_err)?;
+    let path = PathBuf::from(out_path);
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+    }
+    fs::write(&path, &bytes).map_err(|e| io_err(&path, &e))?;
+    Ok(json!({
+        "ok": true,
+        "file": out_path,
+        "bits": bits,
+        "clipped_samples": clipped,
+        "digest": deps::hash_bytes(&bytes),
+        "mix": report,
+        "audio": kinema_audio::analyze(&mixed),
     }))
 }
 
@@ -1695,6 +2113,31 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--at",
         "--ops",
         "--expect-version",
+        "--slot",
+        "--sheet",
+        "--role",
+        "--target",
+        "--dialogue",
+        "--bed",
+        "--sfx",
+        "--bits",
+        "--seed",
+        "--duration",
+        "--from-hz",
+        "--to-hz",
+        "--hz",
+        "--decay-ms",
+        "--centre-hz",
+        "--sample-rate",
+        "--beat-ms",
+        "--colors",
+        "--clusters",
+        "--from",
+        "--id",
+        "--instance",
+        "--set",
+        "--accent",
+        "--scheme",
     ];
     let mut out = Vec::new();
     let mut i = 0;
@@ -1979,6 +2422,96 @@ mod tests {
         let err = cmd_audio(&["audio".to_string()]).unwrap_err();
         assert_eq!(err["error"]["code"], "not-implemented");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn synth_writes_a_wav_that_measures_back_and_is_deterministic() {
+        let dir = std::env::temp_dir().join(format!("kin-synth-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (dir.join("a.wav"), dir.join("b.wav"), dir.join("c.wav"));
+        let run = |out: &Path, seed: &str| {
+            let argv = args(&[
+                "audio",
+                "synth",
+                "riser",
+                "-o",
+                &out.display().to_string(),
+                "--seed",
+                seed,
+                "--duration",
+                "1",
+            ]);
+            cmd_audio(&argv).unwrap()
+        };
+        let (ra, rb, rc) = (run(&a, "7"), run(&b, "7"), run(&c, "8"));
+        assert_eq!(ra["digest"], rb["digest"], "same seed, same bytes");
+        assert_ne!(ra["digest"], rc["digest"], "the seed must matter");
+        assert_eq!(ra["audio"]["duration"], 1.0);
+        let info = cmd_audio(&args(&["audio", "info", &a.display().to_string()])).unwrap();
+        assert_eq!(info["audio"]["sample_rate"], 48_000);
+        // A synthesised riser must satisfy the riser spec it exists to serve.
+        let fit = cmd_audio(&args(&[
+            "audio",
+            "fingerprint",
+            &a.display().to_string(),
+            "--role",
+            "riser",
+        ]))
+        .unwrap();
+        assert_eq!(fit["fitness"]["pass"], true, "{}", fit["fitness"]);
+        let bad = cmd_audio(&args(&[
+            "audio",
+            "synth",
+            "gong",
+            "-o",
+            &a.display().to_string(),
+        ]))
+        .unwrap_err();
+        assert_eq!(bad["error"]["code"], "audio-unknown-synth");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mix_refuses_a_missing_dialogue_track() {
+        let err = cmd_audio(&args(&["audio", "mix", "-o", "never.wav"])).unwrap_err();
+        assert_eq!(err["error"]["code"], "audio-no-dialogue");
+        let err = cmd_audio(&args(&[
+            "audio",
+            "mix",
+            "--target",
+            "vinyl",
+            "-o",
+            "never.wav",
+        ]))
+        .unwrap_err();
+        assert_eq!(err["error"]["code"], "audio-unknown-target");
+    }
+
+    #[test]
+    fn palette_from_brand_colours_has_one_accent_and_a_neutral_muted() {
+        let out = cmd_palette(&args(&[
+            "palette",
+            "from",
+            "--colors",
+            "#ff3366,#1a1a2e,#e94560,#f5f5f5",
+        ]))
+        .unwrap();
+        assert_eq!(out["accent_count"], 1);
+        assert_eq!(out["clean"], true);
+        let muted = kinema_doc::Rgba::parse(out["roles"]["muted"].as_str().unwrap()).unwrap();
+        assert!(
+            muted.oklab_chroma() < 0.06,
+            "muted must stay a neutral, got {}",
+            muted.to_hex()
+        );
+        let err = cmd_palette(&args(&["palette", "from", "/no/such/image.png"])).unwrap_err();
+        assert_eq!(err["error"]["code"], "io");
+        let err = cmd_palette(&args(&["palette", "from"])).unwrap_err();
+        assert_eq!(err["error"]["code"], "usage");
     }
 
     #[test]

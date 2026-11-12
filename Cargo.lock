@@ -157,6 +157,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "kinema-audio"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde_json",
 ]
 
@@ -182,6 +183,7 @@ dependencies = [
  "kinema-expr",
  "kinema-palette",
  "kinema-raster",
+ "kinema-templates",
  "kinema-text",
  "kinema-time",
  "kinema-type",
@@ -217,6 +219,8 @@ name = "kinema-palette"
 version = "0.1.0"
 dependencies = [
  "kinema-doc",
+ "png",
+ "serde_json",
 ]
 
 [[package]]

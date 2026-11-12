@@ -72,8 +72,8 @@ time → expr → text → type → palette → doc → deps → raster → chec
 
 ## State at handoff
 
-- Last session ended at `c0d7653`; the follow-up session added `kinema-audio` and the probe fields (see git log).
-- **179 tests pass** at the end of the follow-up session, `cargo clippy --all-targets -- -D warnings` is clean, CI green on
+- Last session ended at `c0d7653`. The follow-up added `kinema-audio` (info, hear, fingerprint, compare, synth, mix), `palette from`, and `kinema-templates` with `kin template save/check/apply`; five of those modules were written by parallel subagents and then integrated, run end to end on real files, and corrected (see git log).
+- **311 tests pass** at the end of the follow-up session, `cargo clippy --all-targets -- -D warnings` is clean, CI green on
   every push made this session (latest run 1m17s).
 - Demo projects live under `target/` and are gitignored: `target/grad`, `target/band`,
   `target/matte`, `target/pre`, `target/glow`, `target/mod`, `target/shadow`, plus the
@@ -129,18 +129,25 @@ then commit it.
 
 ## Next steps, roughly in value order
 
-1. **Audio, remaining.** `kinema-audio` + `kin audio info` shipped (WAV decode, sample peak, RMS, BS.1770-4 integrated LUFS, clipping, DC, silence). Still to do: true peak (oversampled), loudness range, per-second LUFS, and then the `LOUD` detector, which needs audio layers or mix roles in the document so it knows which file is dialogue and which is bed.
-2. **`CUT-TIMING` / `JUMPCUT`.** Both need visibility analysis the model now supports
-   (comp layers exist, so a nested comp's cuts are computable).
-3. **`image` layers.** Needs a decoder. Decide whether a vendored PNG decoder is acceptable
-   before promising the layer kind.
-4. **`kin render --frames` reuse across processes.** The ramp cache and glyph cache are
-   per-process; a sequence through the CLI pays for a cold process per frame (184 ms/frame
-   measured on a gradient comp).
-5. **`text.anim` "pop".** A scale-in per unit needs glyph rasterisation at a per-frame size,
-   which misses the glyph cache each frame; measure before shipping.
-6. **Docs drift.** `docs/PLAN.md` detector table and the phase rows still describe the
-   original schedule; bring it in line with what has actually shipped.
+1. **Document model: audio and instances.** The next structural decision. `LOUD`, `CUT-TIMING`
+   and `JUMPCUT` all need the document to know which layer is dialogue and which is a bed (an
+   audio layer kind with a role), and templates need somewhere to store an `InstanceLink` so a
+   library fix can re-render only affected frames. Both are `kinema-doc` changes; decide them
+   together. `kin audio mix` and `kin audio compare` already know about roles.
+2. **Template gaps.** `save_from` does not promote layer position, so an instance lands where
+   the original sat (seen when rendering two instances: they overlapped). Slots, presets,
+   examples and asserts are validated but never acted on. Matte re-pointing in `instantiate` has
+   no test.
+3. **Audio measurement trust.** The agent-written DSP was checked on synthetic signals and one
+   30-minute speech file, not against a reference meter. Before relying on them: compare
+   `lufs_integrated`, LRA and true peak against `ffmpeg ebur128` on a few real files (ffmpeg is
+   not installed on this host), and give RT60 a test (it has none). Mix is tested mostly in
+   mono. Tempo, key, VAD, diarisation, word timings, sections and reverb are `not_measured`.
+4. **`image` layers.** The `png` crate is already a workspace dependency, so a decoder exists;
+   what is missing is the layer kind and its raster path.
+5. **`kin render --frames` reuse across processes** (184 ms/frame cold, measured).
+6. **`text.anim` "pop"**: measure the glyph-cache miss before shipping.
+7. **Docs drift.** `docs/PLAN.md` phase rows still describe the original schedule.
 
 ## How to verify a change
 

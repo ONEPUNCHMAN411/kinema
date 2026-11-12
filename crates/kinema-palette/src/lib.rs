@@ -6,6 +6,8 @@
 //! with an ink colour proven against it. Every pair here is measured, so a palette can be
 //! wrong and say so.
 
+pub mod extract;
+
 use kinema_doc::Rgba;
 
 /// Contrast targets. Text needs 4.5:1 (WCAG AA for body), large text and UI shapes 3:1.
@@ -174,7 +176,10 @@ pub fn scheme(accent: Rgba, dark: bool) -> Tokens {
         }
     }
 
-    let muted = at_lightness(accent, muted_l).readable_on(surface, TEXT_TARGET);
+    // Muted text belongs to the neutral ramp. Taking it from the accent at full chroma gave a
+    // second saturated colour (a bright blue "muted" on a blue brand), which is exactly the
+    // two-accent look this module exists to prevent.
+    let muted = neutral(accent, muted_l, 0.03).readable_on(surface, TEXT_TARGET);
     let text = text.readable_on(surface, TEXT_TARGET);
     let accent_ink = acc.ideal_text().readable_on(acc, TEXT_TARGET);
 

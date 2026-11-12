@@ -7,3 +7,5 @@ repository.workspace = true
 
 [dependencies]
 kinema-doc.workspace = true
+png.workspace = true
+serde_json.workspace = true

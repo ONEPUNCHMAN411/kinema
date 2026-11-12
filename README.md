@@ -53,7 +53,8 @@ Built:
 - `kinema-raster` — CPU RGBA canvas, blend modes, real type, motion blur by subframe
   integration, PNG out.
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
-- `kinema-audio` — dependency-free WAV decoding and loudness measurement (BS.1770-4).
+- `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
+- `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
 - `kinema-cli` — `kin` itself, including asset records with looked-up licences and
   `undo` driven by the journal's stored inverses.
 
@@ -82,11 +83,45 @@ reproducibility claim stated as a command.
 numbers out — duration, sample peak, RMS, ITU-R BS.1770-4 integrated LUFS (K-weighted, gated),
 clipping runs, DC offset and leading/trailing silence. The limits are stated in the output
 itself: `sample_peak_dbfs` is the largest sample, not a true peak; `rms_dbfs` is unweighted and
-is not LUFS; loudness range and true peak are named as not measured. The LUFS figure reads
+is not LUFS; loudness range and true peak live in `kin audio hear`. The LUFS figure reads
 -23.0 for the EBU Tech 3341 reference tone and is only checked against that, not against a
 broadcast meter. mp3/flac/ogg are refused with a hint to convert first.
 
-Not built yet: GPU raster, media decode, encode, audio mixing and comparison, capture, templates, MCP.
+`kin audio hear` returns the bounded bundle an agent reads in place of listening: true peak,
+per-second momentary LUFS, loudness range, octave-band energy, noise floor, mains hum, stereo
+width and mono compatibility, and onsets. VAD, diarisation, word timings, tempo, key, sections
+and reverb are listed under `not_measured` rather than faked. `kin audio fingerprint` reduces a
+sound to attack, build, tail, centroid, spectral slope, tonal-versus-noise, glide, RT60, width,
+loudness and loopability, and with `--role riser|impact|transition|bed` says whether it fits
+the slot, per requirement, in numbers and words. `kin audio compare a b --slot riser`
+loudness-matches, aligns onsets, names a winner and why, flags the traps it can actually detect,
+and `--sheet <prefix>` writes spectrograms with their pixel-to-Hz legend. `kin audio synth`
+makes a riser, tick, impact or whoosh from scratch, deterministic from `--seed`, so there is
+nothing to attribute. `kin audio mix` brings dialogue to the target loudness, sits beds 6 LU
+under with ducking, high-passes at 100 Hz, limits to -1 dBTP and logs every change.
+
+Honest limits of that audio work. The true-peak meters here are windowed-sinc estimators, not
+the BS.1770 Annex 2 filter, and two of them disagreed by 0.11 dB on real material, so the mixer
+works 0.3 dB under its ceiling. LRA, onset and hum detection were checked on synthetic signals
+and one 30-minute speech recording, not against a reference meter. Hum is not claimed on sounds
+under two seconds. The mixer is tested mostly in mono, refuses mismatched sample rates instead
+of resampling, and every figure in its report is its own measurement.
+
+`kin palette from <image.png>` (or `--colors '#a,#b'`) extracts colour in OKLab with a
+deterministic k-means, picks one accent, builds the neutral ramp, gamut-maps by reducing chroma
+rather than clamping channels, keeps luma legal for video, and proves every text pair. It
+reads PNG only; video is not decoded. The muted role used to be built from the accent at full
+chroma, which produced a second saturated colour; it now comes from the neutral ramp.
+
+`kin template save|check|apply` is the reusable-datablock layer: `save` extracts a layer and
+promotes literal text, size and colour to params, `apply` instantiates it as ops with overrides,
+prefixed layer ids and an instance link. Gaps, stated plainly: position is not promoted, so an
+instance lands where the original sat; the document has no field to store the instance link, so
+"a library fix re-renders only affected frames" is not built; slots, presets, examples and
+asserts are validated but not yet acted on; and a saved template's licence is `unknown`.
+
+Not built yet: GPU raster, media decode, encode, capture, MCP, the `LOUD`, `CUT-TIMING` and
+`JUMPCUT` detectors, and the template library and judge layers.
 Each returns a typed `not-implemented` error with a hint rather than pretending.
 
 A document can state its design system once, in `look`: one accent, dark or light, the
@@ -167,6 +202,11 @@ kin check --project demo         # craft defects with fix_op remedies
 kin check --project demo --fix   # apply them until nothing fixable is left
 kin credits --project demo       # licence summary and release gate
 kin audio info tone.wav              # peak, RMS, integrated LUFS, clipping, silence
+kin audio hear tone.wav              # the bounded analysis bundle
+kin audio synth riser -o r.wav --seed 7
+kin audio mix --dialogue v.wav --bed b.wav --target youtube -o mix.wav
+kin palette from shot.png            # roles, gamut mapping and proofs from an image
+kin template save --from comp:main/layer:title --id headline -o headline.json
 kin log --project demo           # the op journal
 kin fonts                        # bundled families, weights, licence and attribution
 kin type                         # the modular scale with optical spacing

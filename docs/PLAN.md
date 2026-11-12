@@ -198,7 +198,7 @@ measurable. Each gate is an `assert` with a `fix_op`.
 | CHROMA | saturated text <32 px on saturated ground; 4:2:0 destroys it | **P0** |
 | BANDING | flat gradient >2% of frame, <2 codes/100 px, no dither | **P0** (dither) |
 | READ | contrast <4.5:1, outside title-safe, over busy unprotected area | **P0** (contrast) |
-| LOUD | dialogue off −14/−16 LUFS, bed >−6 LU under, ducking or TP wrong | P5 (measurement ships: `kin audio info`; the detector needs mix roles) |
+| LOUD | dialogue off −14/−16 LUFS, bed >−6 LU under, ducking or TP wrong | P5 (measurement and `kin audio mix` ship; the detector needs audio layers with roles in the document) |
 
 ## Build
 
