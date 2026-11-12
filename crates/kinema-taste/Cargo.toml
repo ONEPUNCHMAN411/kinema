@@ -1,0 +1,11 @@
+[package]
+name = "kinema-taste"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The craft layer as data: skills, their exact tables, and the motion/colour/type corpus."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

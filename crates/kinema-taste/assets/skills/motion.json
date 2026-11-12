@@ -1,0 +1,778 @@
+[
+  {
+    "id": "motion-principles",
+    "title": "Motion principles",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "timing", "design"],
+    "summary": "The twelve principles with numbers, plus the duration, easing and stagger rules that keep motion from reading as a preset.",
+    "trigger": "Use whenever anything moves: entrances, exits, transitions, camera moves, attention devices. Read before writing keyframes.",
+    "procedure": [
+      "Name the job of the move: orient, reveal, connect, confirm, or express. If it is none of those, delete it.",
+      "Choose the duration from distance and weight, not from a single house number.",
+      "Choose the easing from the job: entrance decelerates, exit accelerates, on-screen moves ease in and out.",
+      "Decide what leads. One element moves first; the rest follow with a stagger the viewer can feel but not count.",
+      "Add follow-through only where something would physically lag: a trailing edge, a shadow, a child element.",
+      "Hold after the move. 0.4 s minimum before the next event, more if there is text to read.",
+      "Check at speed. If the move is unreadable at full speed, it is too fast, too far, or doing two jobs.",
+      "Run kin check and treat EASE-FLAT, SHUTTER, STAGGER and HOLD-NONE as blocking."
+    ],
+    "tables": [
+      {
+        "title": "Duration by job",
+        "columns": ["Job", "Distance", "Seconds", "Easing"],
+        "rows": [
+          ["Micro feedback", "under 10% of frame", "0.07-0.15", "standard"],
+          ["Small entrance", "10-25% of frame", "0.15-0.25", "enter (decelerate)"],
+          ["Medium move", "25-50% of frame", "0.25-0.4", "enter or emphasized decelerate"],
+          ["Full-frame move", "more than half the frame", "0.4-0.7", "emphasized decelerate"],
+          ["Exit", "any", "0.15-0.25", "exit (accelerate)"],
+          ["Scene transition", "full frame", "0.5-1.0", "in_out"],
+          ["Title build", "whole line", "0.35-1.2 total", "enter, staggered"]
+        ]
+      },
+      {
+        "title": "The easing family",
+        "columns": ["Curve", "Kinema string", "Use"],
+        "rows": [
+          ["Standard", "bezier(0.2,0,0,1)", "general on-screen moves"],
+          ["Enter", "bezier(0.33,1,0.68,1)", "arrivals; fast in, soft landing"],
+          ["Exit", "bezier(0.32,0,0.67,0)", "departures; no lingering"],
+          ["Emphasized decelerate", "bezier(0.05,0.7,0.1,1)", "hero arrivals"],
+          ["Emphasized accelerate", "bezier(0.3,0,0.8,0.15)", "hero departures"],
+          ["In-out", "bezier(0.65,0,0.35,1)", "loops and on-screen journeys"],
+          ["Productive", "bezier(0.2,0,0.38,0.9)", "technical and UI motion"],
+          ["Expressive", "bezier(0.4,0.14,0.3,1)", "one branded move, not all of them"]
+        ]
+      },
+      {
+        "title": "Sequencing",
+        "columns": ["Rule", "Value", "Why"],
+        "rows": [
+          ["Stagger between characters", "0.02-0.04 s", "reads as one word resolving"],
+          ["Stagger between words", "0.05-0.08 s", "reads as a sentence building"],
+          ["Stagger between cards", "0.06-0.1 s", "reads as a group, not a queue"],
+          ["Total stagger", "under 0.5 s", "beyond it the last element feels late"],
+          ["Follow-through delay", "0.05-0.15 s", "physical lag, not a second animation"],
+          ["Hero after support", "0.1-0.2 s", "support sets the stage"],
+          ["Hold after an entrance", "0.4 s or more", "the eye lands"]
+        ]
+      },
+      {
+        "title": "The twelve, as rules",
+        "columns": ["Principle", "Number", "Never"],
+        "rows": [
+          ["Squash and stretch", "5-15% on organic subjects", "on type, UI or logos"],
+          ["Anticipation", "0.1-0.2 s, 10-20% opposite", "under 150 ms of total motion"],
+          ["Staging", "one hero, support at 40-60% or 2-4 px blur", "two heroes in one beat"],
+          ["Pose to pose", "for anything that must be read", "straight-ahead for text"],
+          ["Follow-through", "0.05-0.15 s behind", "on elements with no physical parent"],
+          ["Slow in and out", "always for spatial", "linear spatial movement"],
+          ["Arcs", "10-20 px at the midpoint", "on mechanical motion by accident"],
+          ["Secondary action", "30-50% amplitude, 0.05-0.1 s later", "a second hero"],
+          ["Timing", "distance and weight decide", "one duration for everything"],
+          ["Exaggeration", "3-10% overshoot", "bounce on serious content"],
+          ["Solid drawing", "consistent scale and horizon", "perspective that changes per layer"],
+          ["Appeal", "one signature move", "a new trick per scene"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Linear easing on a spatial move",
+        "why": "Nothing in the physical world starts and stops at full speed; it is the single most common generated tell",
+        "instead": "Enter or standard easing; reserve linear for rotation, progress and timers"
+      },
+      {
+        "tell": "Everything starts at frame 0",
+        "why": "No hierarchy, no staging and no reading order",
+        "instead": "Stagger by role, hero after support"
+      },
+      {
+        "tell": "A single duration applied to every move",
+        "why": "Small and large moves then feel either sluggish or violent",
+        "instead": "Scale duration with distance and weight"
+      },
+      {
+        "tell": "Motion for its own sake between beats",
+        "why": "Constant movement prevents the viewer from landing on anything",
+        "instead": "Hold; move only on a beat that has a job"
+      }
+    ],
+    "example": {
+      "brief": "Three cards entering over 1.2 s, hero last.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:card-a/transform.position",
+          "value": {
+            "kf": [[0.0, [480, 900]], [0.4, [480, 760]]],
+            "ease": "bezier(0.33,1,0.68,1)"
+          },
+          "reason": "first card, 0.4 s decelerating entrance"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:card-b/transform.position",
+          "value": {
+            "kf": [[0.08, [960, 900]], [0.48, [960, 760]]],
+            "ease": "bezier(0.33,1,0.68,1)"
+          },
+          "reason": "second card, same curve, 80 ms later"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:hero/transform.position",
+          "value": {
+            "kf": [[0.2, [1440, 940]], [0.6, [1440, 760]]],
+            "ease": "bezier(0.05,0.7,0.1,1)"
+          },
+          "reason": "hero arrives after support, with the emphasized curve"
+        }
+      ],
+      "expected": "Three elements share one easing family, enter 80-120 ms apart, and the hero lands last. Nothing moves after 0.6 s."
+    },
+    "asserts": [
+      {
+        "check": "EASE-FLAT",
+        "why": "linear or symmetric easing on a long move is measured"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "fast moves without a shutter strobe at delivery"
+      },
+      {
+        "check": "STAGGER",
+        "why": "everything entering on one frame is the absence of staging"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "motion without stillness cannot be read"
+      }
+    ],
+    "sources": [
+      {
+        "title": "LottieFiles Disney principles with values",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/director/disney-principles.md"
+      },
+      {
+        "title": "Material 3 easing and duration",
+        "url": "https://m3.material.io/styles/motion/easing-and-duration/tokens-specs"
+      },
+      {
+        "title": "Carbon motion tokens",
+        "url": "https://www.carbondesignsystem.com/building-blocks/foundations/motion"
+      }
+    ],
+    "notes": [
+      "The corpus carries these values as data, so a document can be checked against them rather than against memory."
+    ]
+  },
+  {
+    "id": "kinetic-type",
+    "title": "Kinetic type",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "type", "titles"],
+    "summary": "How type enters, settles and leaves without becoming a template: per-unit timing, travel, and the one signature move.",
+    "trigger": "Use for any animated title, headline, quote or wordmark. Read typography first; kinetic type cannot rescue bad type.",
+    "procedure": [
+      "Decide the unit: character for short words, word for sentences, line for long copy. Do not mix units in one block.",
+      "Choose reveal (fade in place) or rise (fade and travel 20-40 px). Rise suits an upward beat; reveal suits quiet authority.",
+      "Set stagger and duration from the corpus. A title's whole entrance should finish inside 1.2 s.",
+      "Use one ease for every glyph in the block. The stagger creates the rhythm; the curve must not.",
+      "If the block is longer than one line, stagger lines last and characters first, or let lines follow with 0.08-0.12 s.",
+      "Hold the finished line for at least 0.4 s before any other event.",
+      "For an exit, reverse the order or use a fast accelerate. Exits should be shorter than entrances.",
+      "Look at the midpoint frame. If it is unreadable, the stagger is too slow or the travel too far."
+    ],
+    "tables": [
+      {
+        "title": "text.anim settings",
+        "columns": ["Effect", "type", "unit", "stagger", "duration", "distance"],
+        "rows": [
+          ["Quiet reveal", "reveal", "word", "0.06-0.08", "0.35-0.45", "0"],
+          ["Hero reveal", "reveal", "char", "0.02-0.04", "0.40-0.50", "0"],
+          ["Risers", "rise", "char", "0.02-0.04", "0.40-0.50", "20-40"],
+          ["Line stack", "rise", "line", "0.08-0.12", "0.40-0.55", "24-40"],
+          ["Exit", "reveal", "word", "0.02-0.03", "0.20-0.25", "0"]
+        ]
+      },
+      {
+        "title": "Effect vocabulary",
+        "columns": ["Effect", "Best for", "Cost", "Tell when overused"],
+        "rows": [
+          ["Per-character reveal", "short headlines, logos", "one draw per glyph", "every title in a series"],
+          ["Word rise", "subheads, quotes", "cheap", "reads as a caption preset"],
+          ["Mask wipe", "authority, section changes", "one mask + one prop", "wipes that ignore reading direction"],
+          ["Tracking-in", "premium, fashion", "cheap", "slow tracking on long copy"],
+          ["Scale pop", "social, playful", "cheap", "on serious or corporate content"]
+        ]
+      },
+      {
+        "title": "Timing budget for a title",
+        "columns": ["Part", "Budget", "Note"],
+        "rows": [
+          ["First unit starts", "0.0-0.2 s", "give the cut a beat"],
+          ["Whole entrance", "0.35-1.2 s", "longer only for a deliberate slow build"],
+          ["Hold before exit", "0.4 s minimum", "1 s for a full sentence"],
+          ["Exit", "0.2-0.3 s", "shorter than the entrance"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Every character bounces in with the same overshoot",
+        "why": "It is the default of every social template and reads as one",
+        "instead": "One curve, no overshoot, stagger carries the life"
+      },
+      {
+        "tell": "Stagger so slow the sentence finishes after the shot",
+        "why": "The viewer reads a stream of letters, not a line",
+        "instead": "Keep the whole entrance under 1.2 s"
+      },
+      {
+        "tell": "A different animation per word",
+        "why": "It reads as a motion demo, not a design",
+        "instead": "One unit, one curve, one signature"
+      },
+      {
+        "tell": "Fake italic on a rising word",
+        "why": "Synthetic slant is the classic type tell, and motion makes it more visible",
+        "instead": "Use the real italic face or weight"
+      }
+    ],
+    "example": {
+      "brief": "A two-word hero title for a documentary, 1080p30, dark ground.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:title/text.anim",
+          "value": {
+            "type": "rise",
+            "unit": "char",
+            "stagger": 0.03,
+            "duration": 0.45,
+            "ease": "bezier(0.2,0,0,1)",
+            "distance": 24
+          },
+          "reason": "a hero build: characters rise 24 px and settle, finishing in about 0.9 s"
+        }
+      ],
+      "expected": "The line resolves left to right, is fully readable by 1 s, and holds until the next event."
+    },
+    "asserts": [
+      {
+        "check": "TYPE-SCALE",
+        "why": "kinetic type is still type: one scale, no invented sizes"
+      },
+      {
+        "check": "STAGGER",
+        "why": "the build order is the hierarchy; one frame for all glyphs has none"
+      },
+      {
+        "check": "EASE-FLAT",
+        "why": "a rising word on linear easing reads as a slide, not a settle"
+      }
+    ],
+    "sources": [
+      {
+        "title": "LottieFiles motion-design skill",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/SKILL.md"
+      },
+      {
+        "title": "OpenMontage animation pipeline",
+        "url": "https://github.com/OpenMontageInc/OpenMontage/blob/main/skills/creative/animation-pipeline.md"
+      }
+    ]
+  },
+  {
+    "id": "captions",
+    "title": "Captions",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["type", "accessibility", "motion"],
+    "summary": "Burned-in captions that survive delivery: two lines, 32-42 characters, measured contrast and reading-speed timing.",
+    "trigger": "Use whenever speech is captioned on screen, whether burned in or as a separate track.",
+    "procedure": [
+      "Transcribe what is said, including the disfluencies that carry meaning. Do not paraphrase.",
+      "Break at clauses. Two lines maximum, 32-42 characters per line.",
+      "Time by reading speed: 12-20 characters a second, minimum 1 s, maximum 6 s per caption.",
+      "Put a plate or scrim behind the text. White on moving footage fails on the busy frames, not the calm ones.",
+      "Size at 40 px for 1080p. Smaller survives the encoder, not the viewer.",
+      "Keep captions inside title-safe and above the platform's bottom controls.",
+      "Mark speaker changes with a new line or a name only when the viewer cannot tell from the edit.",
+      "Check every caption frame the same way: contrast on the composite, no clipping, no collision with graphics."
+    ],
+    "tables": [
+      {
+        "title": "Caption minimums",
+        "columns": ["Property", "Value", "Why"],
+        "rows": [
+          ["Lines", "2", "a third line covers the picture and splits attention"],
+          ["Characters per line", "32-42", "readable in one fixation"],
+          ["Reading speed", "12-20 chars/s", "20 is the ceiling for technical words"],
+          ["Minimum duration", "1.0 s", "shorter is perceived as a flash"],
+          ["Maximum duration", "6.0 s", "longer should be two captions"],
+          ["Size at 1080p", "40 px", "24 px is destroyed by 4:2:0"],
+          ["Contrast", "4.5:1 on the composite", "the scrim is part of the ground"]
+        ]
+      },
+      {
+        "title": "Placement",
+        "columns": ["Delivery", "Band", "Note"],
+        "rows": [
+          ["YouTube", "bottom 10-18%, above controls", "keep 120 px clear at the bottom"],
+          ["Broadcast", "inside title-safe", "108 px bottom inset"],
+          ["Vertical social", "centre-lower third", "platform UI eats the bottom"],
+          ["With lower thirds", "raise captions or move the third", "they must never overlap"]
+        ]
+      },
+      {
+        "title": "Line breaking",
+        "columns": ["Do", "Do not"],
+        "rows": [
+          ["break at a clause", "break after a preposition"],
+          ["keep a name on one line", "split a name across lines"],
+          ["keep numbers with their unit", "leave a unit alone on line two"],
+          ["one speaker per line", "run two speakers together"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Captions that summarise the speech",
+        "why": "They are an editorial layer pretending to be a transcript, and they are wrong",
+        "instead": "Caption the words that were said"
+      },
+      {
+        "tell": "A different style per video",
+        "why": "A caption style is a brand asset; changing it breaks recognition",
+        "instead": "One style, documented in the look"
+      },
+      {
+        "tell": "Text directly on footage with no plate",
+        "why": "Contrast changes every frame and fails exactly where the shot is interesting",
+        "instead": "A 60-80% scrim or a solid plate"
+      },
+      {
+        "tell": "ALL CAPS for emphasis",
+        "why": "It is slower to read and reads as shouting",
+        "instead": "Italics or weight, used once"
+      }
+    ],
+    "example": {
+      "brief": "Caption a 30-second technical explainer for YouTube.",
+      "ops": [
+        {
+          "op": "insert-layer",
+          "comp": "main",
+          "layer": {
+            "id": "caption-plate",
+            "kind": "shape",
+            "start": 0.0,
+            "duration": 30.0,
+            "shape": {
+              "kind": "rect",
+              "size": [1200, 120],
+              "color": "#0b0d12",
+              "radius": 6
+            },
+            "transform": {
+              "position": [960, 900]
+            }
+          },
+          "reason": "a plate behind the caption band so every line keeps 4.5:1 over the footage"
+        }
+      ],
+      "expected": "Two-line captions at 40 px, inside title-safe, 12-20 chars/s, with the same contrast on every frame."
+    },
+    "asserts": [
+      {
+        "check": "READ",
+        "why": "caption contrast is measured against the actual plate"
+      },
+      {
+        "check": "CHROMA",
+        "why": "saturated caption text at this size will blur in delivery"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "captions need still frames to be read; constant motion behind them is a reading problem"
+      }
+    ],
+    "sources": [
+      {
+        "title": "WCAG contrast minimum",
+        "url": "https://developer.chrome.com/docs/modern-web-guidance/guides/visual-design/color"
+      },
+      {
+        "title": "LottieFiles quality checklist: accessibility",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/reference/quality-checklist.md"
+      }
+    ]
+  },
+  {
+    "id": "lower-thirds",
+    "title": "Lower thirds",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["type", "motion", "design"],
+    "summary": "Name, role and anchor, timed to be read in one glance and get out of the picture.",
+    "trigger": "Use for any identifying graphic: name and title, location, date, source or product callout.",
+    "procedure": [
+      "Decide the reading order: name first, role second, anything else third. If there is a fourth line, it is a different graphic.",
+      "Place it on a third, inside title-safe, above the caption band. Never centre it under a face.",
+      "Set sizes from the ladder: name 48-64 px, role 24-32 px. A rule or accent bar is 2-4 px, one colour.",
+      "Animate in over 0.3-0.4 s with a 24-40 px slide or a mask wipe, then hold for at least 2 s.",
+      "Exit over 0.2-0.25 s. The exit is shorter than the entrance.",
+      "Use the same easing and direction for every lower third in the piece.",
+      "Check the background behind it at the busiest frame; a plate may be needed.",
+      "Never put the third over a caption, and never move it during the hold."
+    ],
+    "tables": [
+      {
+        "title": "Anatomy",
+        "columns": ["Element", "Size", "Colour", "Spacing"],
+        "rows": [
+          ["Name", "48-64 px, 700", "text", "one line, tracked 0"],
+          ["Role", "24-32 px, 400", "muted", "8-12 px below the name"],
+          ["Rule / accent bar", "2-4 px", "accent", "12-16 px from the text"],
+          ["Plate", "padding 24-32 px", "ground at 60-80%", "radius 4-8 px"]
+        ]
+      },
+      {
+        "title": "Timing",
+        "columns": ["Event", "Seconds", "Note"],
+        "rows": [
+          ["In", "0.3-0.4", "slide 24-40 px and fade, or a mask wipe"],
+          ["Hold", "2.0+", "long enough to read name and role twice"],
+          ["Out", "0.2-0.25", "accelerate, no bounce"],
+          ["Gap before another third", "0.5", "do not stack them"]
+        ]
+      },
+      {
+        "title": "Placement",
+        "columns": ["Frame", "Anchor", "Avoid"],
+        "rows": [
+          ["16:9 interview", "lower left, inside title-safe", "under the chin, over hands"],
+          ["Product shot", "opposite the product's mass", "covering the label"],
+          ["Vertical", "centre-lower, above UI", "the bottom 20%"],
+          ["With captions", "above the caption band", "any overlap"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Bounce or overshoot on the name",
+        "why": "It makes an identification graphic feel like a notification",
+        "instead": "A decelerating slide or a mask wipe"
+      },
+      {
+        "tell": "A different direction per third",
+        "why": "It reads as three unrelated graphics",
+        "instead": "One direction, one curve, one hold length"
+      },
+      {
+        "tell": "Holding for less than a second",
+        "why": "The viewer cannot read a name and a role that fast",
+        "instead": "2 s minimum, more for long roles"
+      },
+      {
+        "tell": "A full-width bar across the frame",
+        "why": "It cuts the composition in half and covers the subject",
+        "instead": "A compact plate on a third"
+      }
+    ],
+    "example": {
+      "brief": "Name and role for a documentary interview, 1080p.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:name/text.size",
+          "value": 56,
+          "reason": "name step inside the 48-64 px range"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:role/text.size",
+          "value": 28,
+          "reason": "role is one ladder step down and muted"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:third/transform.position",
+          "value": {
+            "kf": [[1.0, [300, 900]], [1.35, [300, 860]]],
+            "ease": "bezier(0.33,1,0.68,1)"
+          },
+          "reason": "24 px rise over 0.35 s, then it holds for 2.5 s"
+        }
+      ],
+      "expected": "Name and role read in one glance on the left third, hold for 2.5 s, and leave over 0.25 s without touching the captions."
+    },
+    "asserts": [
+      {
+        "check": "READ",
+        "why": "the name must stay legible over the busiest frame of the shot"
+      },
+      {
+        "check": "EASE-FLAT",
+        "why": "a linear slide is the classic lower-third tell"
+      },
+      {
+        "check": "TYPE-SCALE",
+        "why": "name and role must come from the project's ladder"
+      }
+    ],
+    "sources": [
+      {
+        "title": "LottieFiles motion-design skill: patterns",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/SKILL.md"
+      },
+      {
+        "title": "Anthropic frontend-design skill: hierarchy",
+        "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md"
+      }
+    ]
+  },
+  {
+    "id": "data-story",
+    "title": "Data story",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "design", "data"],
+    "summary": "Chart choice, honest axes and an annotation that states the takeaway, with motion that reveals data rather than decorating it.",
+    "trigger": "Use whenever numbers, comparisons or trends are on screen.",
+    "procedure": [
+      "Write the takeaway as a sentence before choosing a chart. If it cannot be a sentence, there is no story yet.",
+      "Choose the chart from the data's shape: comparison, change over time, distribution, part-to-whole or relationship.",
+      "Keep axes honest: bars start at zero; lines may crop but must say so; no 3D pie, ever.",
+      "Give the series that carries the takeaway the accent; everything else is muted.",
+      "Animate the data, not the frame: bars grow, lines trace, numbers count. 0.6-1.2 s, then hold for 2 s.",
+      "Annotate the takeaway in the chart, not only in the voiceover. One annotation per chart.",
+      "Put the source and date in a utility size at the bottom, inside title-safe.",
+      "Check the first, middle and final frames: the chart must be readable at each, not only at the end."
+    ],
+    "tables": [
+      {
+        "title": "Chart choice",
+        "columns": ["Data shape", "Chart", "Avoid"],
+        "rows": [
+          ["Comparison of categories", "horizontal bars", "pies with more than three slices"],
+          ["Change over time", "line", "bars for a continuous trend"],
+          ["Part-to-whole", "stacked bar or donut", "3D anything"],
+          ["Distribution", "histogram or strip", "averages alone"],
+          ["Relationship", "scatter", "dual axes without a warning"]
+        ]
+      },
+      {
+        "title": "Motion by chart",
+        "columns": ["Chart", "Reveal", "Duration"],
+        "rows": [
+          ["Bars", "grow from the zero baseline", "0.6-1.0 s, staggered 0.05-0.08 s"],
+          ["Line", "trace left to right", "0.8-1.2 s"],
+          ["Number", "count from zero, easing out", "0.5-0.8 s"],
+          ["Donut", "sweep clockwise from twelve", "0.6-0.8 s"],
+          ["Scatter", "points fade in by group", "0.4-0.6 s"]
+        ]
+      },
+      {
+        "title": "Annotation rules",
+        "columns": ["Rule", "Why"],
+        "rows": [
+          ["One annotation per chart", "two claims compete and neither lands"],
+          ["Put it where the eye already is", "an annotation off-screen is a footnote"],
+          ["State the comparison, not the number alone", "the number is on the axis; the meaning is not"],
+          ["Never animate the annotation with the data", "it arrives after the reveal, or it is missed"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A bar chart with a cropped baseline",
+        "why": "It exaggerates differences and is the most common dishonest chart",
+        "instead": "Start at zero, or switch to a line with a stated crop"
+      },
+      {
+        "tell": "Every bar a different colour",
+        "why": "Colour becomes decoration and the story series is lost",
+        "instead": "One accent for the story, muted for the rest"
+      },
+      {
+        "tell": "Animating the axes and grid",
+        "why": "The reader is trying to read a chart while the frame moves",
+        "instead": "Keep the frame still; animate only the marks"
+      },
+      {
+        "tell": "A 3D pie",
+        "why": "Perspective distorts area, and area is the encoding",
+        "instead": "A flat donut or a stacked bar"
+      }
+    ],
+    "example": {
+      "brief": "Show renewable share rising from 18% to 34% over ten years.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:story-series/transform.scale",
+          "value": {
+            "kf": [[0.5, [1.0, 0.0]], [1.5, [1.0, 1.0]]],
+            "ease": "bezier(0.2,0,0.38,0.9)"
+          },
+          "reason": "the story bar grows from the zero baseline in 1 s"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:annotation/start",
+          "value": 1.6,
+          "reason": "the annotation arrives after the reveal, not with it"
+        }
+      ],
+      "expected": "A zero-baseline bar grows in 1 s, the accent marks the story series, the annotation lands at 1.6 s, and the chart holds for 2 s."
+    },
+    "asserts": [
+      {
+        "check": "READ",
+        "why": "axis labels and annotations have to be readable at delivery size"
+      },
+      {
+        "check": "CHROMA",
+        "why": "saturated category colours at small sizes are exactly what 4:2:0 destroys"
+      },
+      {
+        "check": "PALETTE",
+        "why": "a rainbow of categories is a second and third accent"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Data-to-Viz: chart chooser",
+        "url": "https://www.data-to-viz.com/"
+      },
+      {
+        "title": "LottieFiles quality checklist",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/reference/quality-checklist.md"
+      }
+    ]
+  },
+  {
+    "id": "beat-sync",
+    "title": "Beat sync",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "sound", "timing"],
+    "summary": "Turn a tempo into frames, land cuts and accents on the beat, and stop the rounding drift that makes an edit feel late.",
+    "trigger": "Use when music or a rhythmic bed drives the edit, or when cuts feel almost right but not locked.",
+    "procedure": [
+      "Get the BPM and the first downbeat. If either is unknown, measure it; do not guess a round number.",
+      "Convert beats to frames with the document's fps. Beat frames = 60 / BPM * fps. Round once, at the edit, not per cut.",
+      "Choose the beat level for each event: downbeat for a hero, beat for a cut, half-beat for a reveal, bar for a section.",
+      "Place cuts one frame before the beat if the action lands on the beat; the eye needs the frame to arrive.",
+      "End risers exactly on the cut and land impacts on it, not a frame after.",
+      "Leave at least one full beat with no motion in a four-beat bar; music needs space as much as visuals.",
+      "Check the drift: at 30 fps, 128 BPM is 14.06 frames per beat, so every fourth beat rounds differently. Re-sync at each bar.",
+      "Listen without picture, then watch without sound. Both must still make sense."
+    ],
+    "tables": [
+      {
+        "title": "Tempo to frames (30 fps)",
+        "columns": ["BPM", "Beat (s)", "Beat (frames)", "Bar of 4 (frames)"],
+        "rows": [
+          ["90", "0.667", "20.0", "80"],
+          ["100", "0.600", "18.0", "72"],
+          ["110", "0.545", "16.36", "65.45"],
+          ["120", "0.500", "15.0", "60"],
+          ["128", "0.469", "14.06", "56.25"],
+          ["140", "0.429", "12.86", "51.43"]
+        ]
+      },
+      {
+        "title": "What lands where",
+        "columns": ["Event", "Level", "Offset"],
+        "rows": [
+          ["Hero entrance", "downbeat", "0 to +1 frame"],
+          ["Cut", "beat", "-1 frame if action lands on it"],
+          ["Riser end", "cut", "exact"],
+          ["Impact", "cut", "exact"],
+          ["Text reveal", "half-beat", "+0 to +2 frames"],
+          ["Section change", "bar", "0"]
+        ]
+      },
+      {
+        "title": "Drift control",
+        "columns": ["Cause", "Symptom", "Fix"],
+        "rows": [
+          ["Rounding each beat independently", "cuts drift late over a bar", "compute absolute frame = round(beat_index * beat_frames)"],
+          ["Frame rate mismatch", "everything is a frame off", "confirm fps before timing"],
+          ["Audio latency", "sound lands after the picture", "check the mix against a clap frame"],
+          ["Too many accents", "the edit feels busy, not musical", "one accent per bar"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Every beat has a visual event",
+        "why": "The viewer stops seeing the piece and starts counting",
+        "instead": "Accent one beat per bar; let the rest breathe"
+      },
+      {
+        "tell": "Cuts exactly on the beat with the action one frame late",
+        "why": "It reads as perpetually behind, even when the cut is mathematically right",
+        "instead": "Put the cut one frame before the action lands"
+      },
+      {
+        "tell": "A riser that ends after the cut",
+        "why": "The transition's momentum is spent on the new shot",
+        "instead": "End it on the cut, or 1 frame before"
+      },
+      {
+        "tell": "A round-number BPM assumed from a genre",
+        "why": "The real tempo drifts against the grid within a bar",
+        "instead": "Measure the bed, or use the measured tempo"
+      }
+    ],
+    "example": {
+      "brief": "A 120 BPM bed, 30 fps, four cuts on the bar.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:boss/start",
+          "value": 2.0,
+          "reason": "bar two begins at beat 5, which is frame 60 at 120 BPM and 30 fps"
+        }
+      ],
+      "expected": "Cuts at frames 0, 60, 120, 180; impacts on the same frames; one bar has no other motion."
+    },
+    "asserts": [
+      {
+        "check": "EASE-FLAT",
+        "why": "beat-synced moves still ease; a linear punch reads as a slide"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "an edit with no still beat has no rhythm"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "fast beat-synced moves need a shutter or they strobe"
+      }
+    ],
+    "sources": [
+      {
+        "title": "HyperFrames beat-sync discipline",
+        "url": "https://github.com/heygen-com/hyperframes/blob/main/skills/general-video/SKILL.md"
+      },
+      {
+        "title": "LottieFiles choreography",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/director/choreography.md"
+      }
+    ]
+  }
+]

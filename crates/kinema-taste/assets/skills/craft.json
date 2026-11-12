@@ -1,0 +1,345 @@
+[
+  {
+    "id": "craft-contract",
+    "title": "The craft contract",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["craft", "process", "review"],
+    "summary": "The bar every pass is held to, the order work happens in, and what the engine can actually measure.",
+    "trigger": "Read before any other skill whenever a piece is started, revised or judged. Skip it only for a one-line evaluation of an existing document.",
+    "procedure": [
+      "State the job in one sentence: who watches this, what should they feel or do, and where does it play. If the brief does not say, choose a concrete audience and say that you chose.",
+      "Pick one hero per beat. Write down which layer is the hero, which supports it, and which is ambient. A beat with two heroes has none.",
+      "Build the still first: composition, type, colour and contrast at the most visible moment. A frame that does not work still will not be rescued by motion.",
+      "Add motion only where it carries meaning: an entrance that tells the viewer where to look, a transition that says time passed, a state change that confirms an action. If a move has no job, delete it.",
+      "Set timing from the corpus, not from habit: distance and weight choose the duration, the entrance decelerates, the exit accelerates.",
+      "Hold. After an entrance or a change, leave at least 0.4 s of stillness so the eye can land. Constant motion is the loudest generated tell.",
+      "Run kin check. Every finding is either fixed or explained. A warning you keep is a decision, not an oversight.",
+      "Subtract one thing. The last pass is removal: a rule, a gradient, a second accent, a logo animation that no one asked for.",
+      "Report what you checked and what you did not. Never imply a frame was inspected when only its hash was compared."
+    ],
+    "tables": [
+      {
+        "title": "The order of work",
+        "columns": ["Stage", "Question", "Surface"],
+        "rows": [
+          ["Brief", "Who is it for, and what is the one takeaway?", "one sentence, written down"],
+          ["Still", "Does the most visible frame work without motion?", "kin render --frame, then look"],
+          ["Hierarchy", "Is there exactly one hero?", "kin probe --at, layer order, contrast"],
+          ["Motion", "Does every move have a job and a duration from the corpus?", "set-prop, kf, text.anim"],
+          ["Sound", "Does the mix set dialogue and place everything against it?", "audio layers with roles, kin render --audio"],
+          ["Check", "Which defects are measured, and which did you decide to keep?", "kin check --fix"],
+          ["Polish", "What can be removed?", "the second pass over the document"]
+        ]
+      },
+      {
+        "title": "Severity",
+        "columns": ["Level", "Means", "Action"],
+        "rows": [
+          ["Blocking", "The frame is unreadable or the document lies about itself", "fix before rendering anything else"],
+          ["Should fix", "A viewer would notice it without being asked", "fix now, or write down why not"],
+          ["Consider", "A taste call, not a defect", "decide, do not defer"],
+          ["Measured clean", "The engine checked it and found nothing", "say so explicitly; do not imply more"]
+        ]
+      },
+      {
+        "title": "What the engine can and cannot judge",
+        "columns": ["Judged", "How", "Not judged"],
+        "rows": [
+          ["contrast, chroma, scale, easing, shutter, holds, stagger, banding", "the detectors in kin check", "whether the piece is interesting"],
+          ["the document is drawable at all", "render, probe, EMPTY-COMP, MATTE-COVER", "whether the composition is original"],
+          ["licences and credits", "kin credits", "whether the footage is the right footage"],
+          ["loudness and peaks once LOUD ships", "kin audio", "whether the sound is the right sound"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Every layer animates on entry",
+        "why": "It reads as a template default: the eye has no hierarchy and nothing gets to rest",
+        "instead": "Stagger entrances, let support arrive before the hero, and hold still between beats"
+      },
+      {
+        "tell": "Motion is added to make a weak still feel finished",
+        "why": "It cannot; it only makes the weakness move",
+        "instead": "Fix composition and type first, then decide whether the piece needs motion at all"
+      },
+      {
+        "tell": "A detector warning is left in place without a note",
+        "why": "The next agent cannot tell a decision from an oversight",
+        "instead": "Record the reason next to the work, or fix it"
+      },
+      {
+        "tell": "The final report says the piece was reviewed when only a render was produced",
+        "why": "It is a silent lie, and the failure the whole craft layer exists to prevent",
+        "instead": "Say exactly which frames were looked at and which were only measured"
+      }
+    ],
+    "example": {
+      "brief": "A six-second opening title for a documentary about mapping the deep sea floor.",
+      "ops": [
+        {
+          "op": "set-look",
+          "accent": "#4c8fff",
+          "scheme": "dark",
+          "reason": "one accent, dark ground: the subject is a place without light"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:title/text.anim",
+          "value": {
+            "type": "rise",
+            "unit": "char",
+            "stagger": 0.03,
+            "duration": 0.45,
+            "ease": "bezier(0.2,0,0,1)",
+            "distance": 20
+          },
+          "reason": "letters resolve left to right; the eye reads the title in order"
+        }
+      ],
+      "expected": "One hero, one accent, a title that resolves in under a second and then holds. Nothing else moves until the cut."
+    },
+    "asserts": [
+      {
+        "check": "STAGGER",
+        "why": "if everything enters together there is no hierarchy"
+      },
+      {
+        "check": "EASE-FLAT",
+        "why": "linear spatial motion is the most common generated tell"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "a piece with no still frame never lets the viewer land"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Anthropic frontend-design skill",
+        "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md"
+      },
+      {
+        "title": "LottieFiles motion-design skill",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/SKILL.md"
+      },
+      {
+        "title": "Material 3 motion overview",
+        "url": "https://m3.material.io/styles/motion/overview/specs"
+      }
+    ],
+    "notes": [
+      "Taste is not fully measurable. The detectors cover fourteen specific defects; everything else is a decision with a reason.",
+      "The corpus is a starting point, not a law. If a piece needs a 0.9 s entrance, take it and write down why."
+    ]
+  },
+  {
+    "id": "critique",
+    "title": "Critique",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["craft", "review", "judging"],
+    "summary": "Score a piece against evidence, not adjectives, and name the one change that would most improve it.",
+    "trigger": "Use when reviewing a render, comparing two versions, or deciding whether a piece is finished. Do not use it to generate ideas; critique after the fact.",
+    "procedure": [
+      "Watch at full speed once without pausing. Write the first thing you noticed and the first thing you missed. Those are the hierarchy facts.",
+      "Freeze the first frame, the midpoint and the last frame. A piece must be intentional at all three, not only where the motion is.",
+      "Score each criterion out of its weight using the evidence rules. Evidence is a frame number, a measured number, or a quoted line of the document, never an adjective.",
+      "Run the skeptic pass: for each score above 80%, ask what a hostile viewer would say. If the answer is concrete, lower the score or fix the work.",
+      "Name exactly one change that would most improve the piece. A critique that lists twelve fixes has not made a decision.",
+      "If two versions are compared, blind them: same filename pattern, no version labels, and score the same criteria.",
+      "Record what was measured and what was judged. A score is not a measurement."
+    ],
+    "tables": [
+      {
+        "title": "Rubric",
+        "columns": ["Criterion", "Weight", "The question", "Evidence"],
+        "rows": [
+          ["Hierarchy", "20%", "Is there one thing to look at first, second and third?", "layer opacity and size at the hero frame"],
+          ["Legibility", "20%", "Can every word be read at full speed, at delivery size?", "measured contrast, type size, hold length"],
+          ["Motion", "15%", "Does each move have a job, an ease and a duration from the corpus?", "keyframe times, easing strings, SHUTTER"],
+          ["Colour", "15%", "One accent, tinted neutrals, nothing out of gamut?", "look accent, PALETTE, LOOK-DRIFT"],
+          ["Type", "15%", "Right family for the job, real weights, a scale that holds?", "fonts, sizes, TYPE-SCALE"],
+          ["Sound", "10%", "Dialogue set, beds under, nothing clipping?", "mix report, true peak"],
+          ["Originality", "5%", "Is there one specific decision that could only belong to this piece?", "the signature move, named"]
+        ]
+      },
+      {
+        "title": "Evidence rules",
+        "columns": ["Claim", "Acceptable evidence", "Not acceptable"],
+        "rows": [
+          ["The type is too small", "size in px at 1080p and the measured hold", "it feels small"],
+          ["The colour is off", "the hex, its hue distance from the accent, its contrast ratio", "it looks AI-generated"],
+          ["The motion is bad", "the easing string, duration and distance", "it feels stiff"],
+          ["The sound is too loud", "integrated LUFS and true peak", "it sounds loud"]
+        ]
+      },
+      {
+        "title": "Scores that mean something",
+        "columns": ["Score", "Means", "What to do"],
+        "rows": [
+          ["90-100", "Could ship; the only notes are taste", "stop"],
+          ["70-89", "Ship with one named fix", "make the fix, re-score that criterion"],
+          ["40-69", "A structural problem, not a polish problem", "return to the still"],
+          ["below 40", "The brief and the piece disagree", "rewrite the brief or start again"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Scoring by adjective: cinematic, clean, modern",
+        "why": "None of them can be checked, so none of them can be fixed",
+        "instead": "Score against a frame and a number"
+      },
+      {
+        "tell": "Critiquing the intended piece rather than the rendered one",
+        "why": "The document says one thing and the frame says another; only the frame is the work",
+        "instead": "Score what is on screen; note the gap separately"
+      },
+      {
+        "tell": "A twelve-item fix list",
+        "why": "It transfers the decision back to the author and usually makes the next version worse",
+        "instead": "One change, then re-score"
+      },
+      {
+        "tell": "Praising a piece because a detector passed",
+        "why": "Passing fourteen checks means fourteen defects are absent, not that the piece is good",
+        "instead": "Say what was measured, then judge the rest separately"
+      }
+    ],
+    "example": {
+      "brief": "Review a 12-second title sequence at 1080p30 before delivery.",
+      "ops": [],
+      "expected": "A scored table with a frame reference per criterion, one named fix, and a sentence saying which criteria were measured by kin check and which were judged."
+    },
+    "asserts": [
+      {
+        "check": "READ",
+        "why": "legibility is the one criterion that is fully measured"
+      },
+      {
+        "check": "TYPE-SCALE",
+        "why": "a scale defect is objective and fixable"
+      },
+      {
+        "check": "LOOK-DRIFT",
+        "why": "a second accent is a decision, and it must be a deliberate one"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "no still frame is a structural motion problem"
+      }
+    ],
+    "sources": [
+      {
+        "title": "LottieFiles quality checklist",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/reference/quality-checklist.md"
+      },
+      {
+        "title": "Anthropic frontend-design skill",
+        "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md"
+      }
+    ],
+    "notes": [
+      "Originality is the only criterion with no detector, and it is weighted lowest on purpose: a derivative piece that is legible and well-timed is still usable; an original one that cannot be read is not."
+    ]
+  },
+  {
+    "id": "polish-pass",
+    "title": "Polish pass",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["craft", "review", "polish"],
+    "summary": "The final pass, in order, with the stop conditions that keep polish from becoming churn.",
+    "trigger": "Use after the piece works and before it is called finished. Not for fixing structure; if hierarchy or legibility is wrong, go back to the still.",
+    "procedure": [
+      "Subtract first. Remove the weakest element: a rule, a glow, a duplicate label, a second accent. Judge the piece after the removal, not before.",
+      "Align. Every edge sits on another edge, the frame centre, or a third. Nothing is off by 3 px.",
+      "Even the type. One scale, one tracking rule, no more than four sizes, no fake weights or slants.",
+      "Fix the holds. Every entrance is followed by stillness long enough to read the line it revealed.",
+      "Check the seams. The first and last frames of a loop match in position, velocity and brightness; a cut lands on the frame the sound does.",
+      "Check the edges of the frame. Nothing important inside the title-safe margin, nothing clipped by it, nothing hiding under a platform control.",
+      "Listen to the tail. Fades do not click; the last sound ends with the picture, not a beat after it.",
+      "Watch it on the hundredth viewing. If a move only works the first time, it is decoration.",
+      "Stop when the remaining notes are taste, not defects."
+    ],
+    "tables": [
+      {
+        "title": "Pass order",
+        "columns": ["Pass", "Removes", "Stop when"],
+        "rows": [
+          ["Subtraction", "decoration that carries no meaning", "removing more would remove information"],
+          ["Alignment", "the 1-4 px errors that make a frame feel loose", "every edge agrees with another"],
+          ["Type", "size noise, fake weights, inconsistent tracking", "the ladder has four steps or fewer"],
+          ["Timing", "rushed entrances, missing holds", "each line gets its reading time"],
+          ["Seams", "jumps at loops, cuts and audio tails", "frame 0 and the last frame agree"],
+          ["Frame edge", "clipping and unsafe placement", "title-safe is clear"],
+          ["Final watch", "anything that only works once", "the notes are taste"]
+        ]
+      },
+      {
+        "title": "Stop conditions",
+        "columns": ["Condition", "Verdict"],
+        "rows": [
+          ["A fix introduces a new detector warning", "revert it; polish never trades one defect for another"],
+          ["Two notes conflict (CHROMA and READ, for example)", "re-measure after each fix; kin check --fix does this"],
+          ["The remaining note is a preference", "stop and record the preference"],
+          ["The piece needs a new element to pass", "it is not polish; return to the structure"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Adding a vignette, grain or light leak to make a flat frame feel finished",
+        "why": "It is a filter over a composition problem",
+        "instead": "Fix the contrast and the focal point"
+      },
+      {
+        "tell": "Polishing every element equally",
+        "why": "Equal finish reads as equal importance",
+        "instead": "Finish the hero; let support stay quiet"
+      },
+      {
+        "tell": "Endless micro-adjustment with no stop condition",
+        "why": "Churn is not craft; it moves the piece sideways",
+        "instead": "Use the stop conditions above"
+      }
+    ],
+    "example": {
+      "brief": "Take a working 8-second lower-third piece to delivery.",
+      "ops": [],
+      "expected": "One removal, alignment fixed, four sizes or fewer, a 2-second hold, a clean audio tail, and a note saying which frames were watched."
+    },
+    "asserts": [
+      {
+        "check": "BANDING",
+        "why": "a ramp that bands is the most visible polish failure on a large ground"
+      },
+      {
+        "check": "CHROMA",
+        "why": "small saturated text is destroyed by 4:2:0 delivery"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "fast moves without a shutter strobe on delivery"
+      },
+      {
+        "check": "READ",
+        "why": "contrast is not a preference"
+      }
+    ],
+    "sources": [
+      {
+        "title": "LottieFiles quality checklist",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/reference/quality-checklist.md"
+      },
+      {
+        "title": "LottieFiles troubleshooting",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/reference/troubleshooting.md"
+      }
+    ]
+  }
+]

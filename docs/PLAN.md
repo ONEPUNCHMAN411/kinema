@@ -93,17 +93,32 @@ still waits for the media crate.
 
 ## Motion taste
 
-**Skills** — `craft-contract`, `shot-composition`, `kinetic-type`, `captions`,
-`lower-thirds`, `data-story`, `beat-sync`, `3d-stage`, `critique`, `polish-pass`. Each
-follows HyperFrames' contract: trigger → procedure → exact tables → anti-patterns →
-example → `assert` gates. After LottieFiles' checklist and iart-ai's packs; `skills add`
-installs MIT packs behind `skills vet`.
+**Skills** — **built.** 17 skills in four packs, bundled as typed JSON in `kinema-taste`:
 
-**Corpus** (DTCG tokens) — Carbon 70–700 ms and curves, M3 springs, snappy/gentle/bounce,
-1–3 frame staggers, enter 500 / exit 200.
+| Pack | Skills |
+| --- | --- |
+| `craft` | `craft-contract`, `critique`, `polish-pass` |
+| `design` | `shot-composition`, `colour-system`, `typography`, `brand-look`, `accessibility`, `asset-direction` |
+| `motion` | `motion-principles`, `kinetic-type`, `captions`, `lower-thirds`, `data-story`, `beat-sync` |
+| `stage` | `3d-stage`, `sound-design` |
 
-**Judge** — anchored rubric, evidence per criterion, skeptic pass, blind pairwise,
-calibration set, subtraction pass.
+Each follows HyperFrames' contract: trigger → procedure → exact tables → anti-patterns →
+example → `assert` gates. Content is written for Kinema against researched sources
+(LottieFiles' motion checklist and Disney values, Material 3 and Carbon tokens, the
+Anthropic frontend-design and brand skills, OKLCH/APCA contrast guidance, Blender
+look-dev, EBU R128), and every source is cited with an https URL. Asserts may only name a
+real detector, `rubric:<name>` or `manual:<name>`; unknown detectors fail vet. `kin skills
+list|show|vet|add` reads, renders, gates and installs them; a project pack overrides a
+bundled skill with the same id.
+
+**Corpus** — **built.** One JSON document in six sections (`motion`, `colour`, `type`,
+`camera`, `stage`, `sound`) carrying duration by distance, the easing family in Kinema's
+real string syntax, stagger and hold values, contrast floors, the 1.25 ladder, focal
+lengths, three-point ratios and mix targets. `kin corpus [section]` serves it.
+
+**Judge** — the rubric, evidence rules, skeptic pass and subtraction pass ship as the
+`critique` and `polish-pass` skills. The `judge` verb itself is still to come; blind
+pairwise scoring and a calibration set are not built.
 
 ## Templates and reuse
 

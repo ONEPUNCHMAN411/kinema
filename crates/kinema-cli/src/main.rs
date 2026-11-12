@@ -145,6 +145,8 @@ fn dispatch(argv: &[String]) -> R {
         "typeface" => Ok(cmd_typeface(argv)),
         "palette" => cmd_palette(argv),
         "look" => cmd_look(argv),
+        "skills" | "taste" => cmd_skills(argv),
+        "corpus" => cmd_corpus(argv),
         "schema" => Ok(schema::doc_schema()),
         "help" | "--help" | "-h" => Ok(help()),
         "version" | "--version" | "-V" => {
@@ -187,8 +189,8 @@ fn not_implemented(verb: &str) -> Value {
             "use `kin palette from <image.png>`; video input needs the media crate (P4)",
             "P4",
         ),
-        "skills" | "library" | "save" | "judge" => {
-            ("the taste, template and judging layer lands in P4", "P4")
+        "library" | "save" | "judge" => {
+            ("the template library and the judge land in P5", "P5")
         }
         "mix" | "synth" => ("use `kin audio mix` and `kin audio synth`", "P5"),
         _ => ("run `kin capabilities` to see what this build can do", "P0"),
@@ -246,6 +248,8 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
+            {"name": "skills", "summary": "the craft layer as data: 17 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "log", "summary": "the op journal", "args": []}
         ],
         "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "unknown"],
@@ -268,6 +272,14 @@ fn capabilities() -> Value {
         ],
         "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; the hint names it, the engine will not pick", "MATTE-COVER": "moving a matte is a directing call; the hint names both boxes", "EMPTY-COMP": "which beat the nested comp should fill is a directing call"},
         "checks_pending": ["CUT-TIMING", "JUMPCUT", "LOUD"],
+        "taste": {
+            "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
+            "packs": ["craft", "design", "motion", "stage"],
+            "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
+            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]"],
+            "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",
+            "licences": kinema_taste::LICENCES,
+        },
         "audio": {
             "decoders": ["wav"],
             "wav": "PCM 8/16/24/32 bit, float 32/64 bit, extensible",
@@ -293,7 +305,7 @@ fn capabilities() -> Value {
             "video": "frame-accurate through Windows Media Foundation; on other platforms a video layer fails with media-unavailable",
             "audio": "draws nothing; carries a role (dialogue, bed, sfx), trim, fades and a file offset for the mix",
             "source": "image, video and audio layers name an asset in `source`; a comp layer names a comp",
-            "masks": "rect, ellipse and bezier path masks with add, subtract, intersect and difference, feather, expansion and invert; static in this build",
+            "masks": "rect, ellipse and bezier path masks with add, subtract, intersect and difference, feather, expansion and invert; position, opacity and feather are properties and animate, while a path's points are static in this build",
             "rotation": "applied about the layer centre, clockwise, after masks; a turned layer is resampled so it is slightly softer than an upright one"
         },
         "props": ["value", "kf", "expr", "link", "graph"],
@@ -611,7 +623,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -2111,6 +2123,211 @@ fn probe_media(
     }
 }
 
+// ---------------------------------------------------------------- taste
+
+fn skill_err(path: &Path, code: &str, why: &str) -> Value {
+    json!({
+        "ok": false,
+        "error": {
+            "code": code,
+            "message": format!("{}: {why}", path.display()),
+            "hint": "a pack is one skill object or an array of them; see `kin skills show craft-contract`",
+            "fix_op": null,
+            "doc": "docs/PLAN.md#motion-taste"
+        }
+    })
+}
+
+/// Bundled skills, overridden by any packs installed in the project.
+fn skills_for(argv: &[String]) -> Result<Vec<kinema_taste::Skill>, Value> {
+    let mut all: Vec<kinema_taste::Skill> = kinema_taste::skills().to_vec();
+    if get(argv, "--project").is_none() {
+        return Ok(all);
+    }
+    let project = Project::open(argv)?;
+    let dir = project.dir.join(".kinema").join("skills");
+    if dir.exists() {
+        for s in read_pack(&dir)? {
+            all.retain(|x| x.id != s.id);
+            all.push(s);
+        }
+    }
+    Ok(all)
+}
+
+fn read_pack(path: &Path) -> Result<Vec<kinema_taste::Skill>, Value> {
+    if path.is_dir() {
+        let mut paths: Vec<PathBuf> = fs::read_dir(path)
+            .map_err(|e| io_err(path, &e))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("json"))
+            .collect();
+        paths.sort();
+        let mut out = Vec::new();
+        for p in paths {
+            let bytes = fs::read(&p).map_err(|e| io_err(&p, &e))?;
+            let pack = kinema_taste::parse_pack(&bytes)
+                .map_err(|why| skill_err(&p, "bad-skill-pack", &why))?;
+            out.extend(pack);
+        }
+        if out.is_empty() {
+            return Err(skill_err(
+                path,
+                "empty-pack",
+                "no .json files in the directory",
+            ));
+        }
+        Ok(out)
+    } else {
+        let bytes = fs::read(path).map_err(|e| io_err(path, &e))?;
+        kinema_taste::parse_pack(&bytes).map_err(|why| skill_err(path, "bad-skill-pack", &why))
+    }
+}
+
+fn cmd_skills(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    match pos.get(1).map(String::as_str).unwrap_or("list") {
+        "list" => {
+            let all = skills_for(argv)?;
+            let tag = get(argv, "--tag");
+            let picked: Vec<&kinema_taste::Skill> = all
+                .iter()
+                .filter(|s| tag.is_none_or(|t| s.tags.iter().any(|x| x == t)))
+                .collect();
+            let skills: Vec<Value> = picked
+                .iter()
+                .map(|s| {
+                    json!({
+                        "id": s.id.clone(),
+                        "title": s.title.clone(),
+                        "phase": s.phase.clone(),
+                        "tags": s.tags.clone(),
+                        "summary": s.summary.clone(),
+                        "asserts": s.asserts.iter().map(|a| a.check.clone()).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            Ok(json!({
+                "ok": true,
+                "count": skills.len(),
+                "skills": skills,
+                "tip": "kin skills show <id>; add --markdown for the full text"
+            }))
+        }
+        "show" => {
+            let Some(id) = pos.get(2) else {
+                return Err(usage("kin skills show <id> [--markdown] [--project <dir>]"));
+            };
+            let all = skills_for(argv)?;
+            let Some(s) = all.iter().find(|s| &s.id == id) else {
+                return Err(json!({
+                    "ok": false,
+                    "error": {
+                        "code": "unknown-skill",
+                        "message": format!("no skill `{id}`"),
+                        "hint": format!("known ids: {}", all.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", ")),
+                        "fix_op": null,
+                        "doc": "docs/PLAN.md#motion-taste"
+                    }
+                }));
+            };
+            if has(argv, "--markdown") {
+                Ok(json!({"ok": true, "id": s.id.clone(), "markdown": kinema_taste::markdown(s)}))
+            } else {
+                Ok(json!({"ok": true, "skill": s}))
+            }
+        }
+        "vet" => {
+            let Some(path) = pos.get(2) else {
+                return Err(usage("kin skills vet <file.json|dir>"));
+            };
+            let pack = read_pack(Path::new(path))?;
+            let problems = kinema_taste::vet(&pack);
+            Ok(json!({
+                "ok": true,
+                "path": path,
+                "valid": problems.is_empty(),
+                "skills": pack.iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
+                "problems": problems,
+            }))
+        }
+        "add" => {
+            let Some(path) = pos.get(2) else {
+                return Err(usage(
+                    "kin skills add <file.json|dir> --project <dir> [--force]",
+                ));
+            };
+            let project = Project::open(argv)?;
+            let pack = read_pack(Path::new(path))?;
+            let problems = kinema_taste::vet(&pack);
+            if !problems.is_empty() {
+                return Err(json!({
+                    "ok": false,
+                    "error": {
+                        "code": "skill-vet-failed",
+                        "message": format!("{} problem(s); nothing was installed", problems.len()),
+                        "hint": "run `kin skills vet <path>` to see them",
+                        "problems": problems,
+                        "fix_op": null,
+                        "doc": "docs/PLAN.md#motion-taste"
+                    }
+                }));
+            }
+            let dir = project.dir.join(".kinema").join("skills");
+            fs::create_dir_all(&dir).map_err(|e| io_err(&dir, &e))?;
+            let mut installed = Vec::new();
+            let mut skipped = Vec::new();
+            for s in &pack {
+                let dest = dir.join(format!("{}.json", s.id));
+                if dest.exists() && !has(argv, "--force") {
+                    skipped.push(s.id.clone());
+                    continue;
+                }
+                let body = serde_json::to_string_pretty(s)
+                    .map_err(|e| skill_err(&dest, "skill-encode", &e.to_string()))?;
+                fs::write(&dest, body).map_err(|e| io_err(&dest, &e))?;
+                installed.push(s.id.clone());
+            }
+            Ok(json!({
+                "ok": true,
+                "dir": dir.display().to_string(),
+                "installed": installed,
+                "skipped": skipped,
+                "next": "kin skills list --project <dir> reads these packs; a pack that fails vet is never installed"
+            }))
+        }
+        other => Err(usage(&format!(
+            "skills is list, show, vet or add, not `{other}`"
+        ))),
+    }
+}
+
+fn cmd_corpus(_argv: &[String]) -> R {
+    const SECTIONS: [&str; 6] = ["motion", "colour", "type", "camera", "stage", "sound"];
+    let pos = positionals(_argv);
+    match pos.get(1) {
+        None => Ok(json!({
+            "ok": true,
+            "sections": SECTIONS,
+            "values": kinema_taste::corpus(),
+            "tip": "kin corpus <section> for one table"
+        })),
+        Some(name) => match kinema_taste::corpus_section(name) {
+            Some(v) => Ok(json!({"ok": true, "section": name, "values": v})),
+            None => Err(json!({
+                "ok": false,
+                "error": {
+                    "code": "unknown-section",
+                    "message": format!("no corpus section `{name}`"),
+                    "hint": format!("sections: {}", SECTIONS.join(", ")),
+                    "fix_op": null,
+                    "doc": "docs/PLAN.md#motion-taste"
+                }
+            })),
+        },
+    }
+}
+
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
@@ -2321,6 +2538,7 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--set",
         "--accent",
         "--scheme",
+        "--tag",
     ];
     let mut out = Vec::new();
     let mut i = 0;

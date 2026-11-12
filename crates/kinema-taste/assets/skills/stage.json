@@ -1,0 +1,282 @@
+[
+  {
+    "id": "3d-stage",
+    "title": "3D stage",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P6",
+    "tags": ["3d", "motion", "design"],
+    "summary": "Depth with the layers Kinema has today, and the camera and lighting vocabulary that carries into the Blender bridge.",
+    "trigger": "Use when a piece needs depth, parallax or a camera move, or when preparing a scene for the Blender bridge. Read the honest limits first: this build has no 3D renderer.",
+    "procedure": [
+      "Decide whether the shot needs true perspective or only depth. Most motion graphics need only depth.",
+      "Build depth in planes: far background, background, subject, foreground. Overlap them and move them at different rates.",
+      "Give each plane a parallax factor from the corpus. The subject is 1.0; further planes move less, foreground moves more.",
+      "Add the other depth cues together: scale, haze and blur. One cue alone reads as a filter.",
+      "Keep the light direction consistent across planes. A shadow that falls left in one layer and right in another destroys the illusion.",
+      "Move the camera, not the planes, for a camera move: translate all planes by factor times the same camera delta.",
+      "For a real 3D shot, stage it in Blender through the bridge: 50 mm natural, three-point light, 128 samples, denoised, Rec.709 out.",
+      "Check the frame at the fastest point of the move: parallax errors are invisible when still and obvious when moving."
+    ],
+    "tables": [
+      {
+        "title": "Depth without a 3D renderer",
+        "columns": ["Plane", "Parallax", "Blur", "Haze"],
+        "rows": [
+          ["Far background", "0.2", "2-4 px", "0.25"],
+          ["Background", "0.5", "0-2 px", "0.12"],
+          ["Subject", "1.0", "0", "0"],
+          ["Foreground", "1.2-1.4", "1-3 px", "0.05"]
+        ]
+      },
+      {
+        "title": "Focal lengths and what they say",
+        "columns": ["Focal length", "Use", "Effect"],
+        "rows": [
+          ["24-35 mm", "environments, interiors", "wide, deep, verticals must stay level"],
+          ["50 mm", "natural eye", "neutral, documentary"],
+          ["85-135 mm", "portraits, products", "flattering, compressed, no distortion"],
+          ["200 mm+", "compressed telephoto", "layers stack, background looms"]
+        ]
+      },
+      {
+        "title": "Three-point light",
+        "columns": ["Light", "Placement", "Level"],
+        "rows": [
+          ["Key", "45 degrees to the side, 30-40 degrees up", "100%"],
+          ["Fill", "opposite the key, lower", "about 33% of the key"],
+          ["Rim", "behind the subject", "enough to separate from the ground"],
+          ["Environment", "HDRI or world colour", "strength 0.5-1.5"]
+        ]
+      },
+      {
+        "title": "Blender render defaults",
+        "columns": ["Setting", "Value", "Why"],
+        "rows": [
+          ["Samples", "128 with denoise", "clean enough for graphics, not wasteful"],
+          ["Aperture", "f/2.8-5.6", "product scale; DOF follows scene scale"],
+          ["Background", "transparent RGBA", "composite in Kinema"],
+          ["Colour", "Rec.709 output", "do not double-transform footage"],
+          ["Camera height", "roughly eye level unless the shot says otherwise", "keeps verticals straight"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Rotating 2D cards to fake 3D",
+        "why": "The perspective is wrong and the edges give it away immediately",
+        "instead": "Parallax planes, or a real 3D scene through the bridge"
+      },
+      {
+        "tell": "Blur applied evenly across a frame",
+        "why": "Depth of field is a function of distance; uniform blur is a filter",
+        "instead": "Blur by plane, more on the far and near planes"
+      },
+      {
+        "tell": "Light from two directions in two layers",
+        "why": "The brain reads it as a composite, not a place",
+        "instead": "One light direction for the whole shot"
+      },
+      {
+        "tell": "A camera move with no easing at either end",
+        "why": "Real cameras ramp up and settle",
+        "instead": "Ease in and out, with a hold at the end"
+      }
+    ],
+    "example": {
+      "brief": "A slow push-in on a control room, three planes, no 3D renderer.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:far/transform.position",
+          "value": {
+            "kf": [[0.0, [960, 540]], [4.0, [1040, 540]]],
+            "ease": "bezier(0.65,0,0.35,1)"
+          },
+          "reason": "far plane moves 80 px, 0.2 parallax"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:subject/transform.position",
+          "value": {
+            "kf": [[0.0, [960, 540]], [4.0, [1360, 540]]],
+            "ease": "bezier(0.65,0,0.35,1)"
+          },
+          "reason": "subject moves 400 px, 1.0 parallax"
+        }
+      ],
+      "expected": "Three planes move in proportion, the subject travels five times the far plane, and the light direction never changes."
+    },
+    "asserts": [
+      {
+        "check": "rubric:parallax-consistency",
+        "why": "the engine has no 3D detector yet; the ratios are a review call"
+      },
+      {
+        "check": "manual:light-direction",
+        "why": "a consistent key side cannot be measured from pixels yet"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "a camera move fast enough to strobe still needs a shutter"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Blender lighting and look-dev skill",
+        "url": "https://github.com/EL4CTEO/blender-skills/blob/main/skills/blender-lighting-lookdev/SKILL.md"
+      },
+      {
+        "title": "Blender pro workflow skill",
+        "url": "https://github.com/RobLe3/cc-blender-skill/blob/main/plugin/skills/blender-pro-workflow/SKILL.md"
+      }
+    ],
+    "notes": [
+      "Kinema has no 3D renderer in this build. Everything above works today through layer depth; the camera, light and render rows are the contract for the Blender bridge in P6, not a claim that it exists.",
+      "The bridge will invoke Blender as a subprocess; no GPL code is linked into the engine."
+    ]
+  },
+  {
+    "id": "sound-design",
+    "title": "Sound design",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["sound", "motion", "design"],
+    "summary": "Dialogue sets the level, beds sit under it, marks land on cuts, and every level is reported rather than guessed.",
+    "trigger": "Use when a piece has dialogue, music, effects or a sound mark, or when a mix needs to pass a delivery target.",
+    "procedure": [
+      "Decide the role of every sound: dialogue, bed or effect. A sound with no role is decoration.",
+      "Set the dialogue first, to the delivery target. Everything else is placed against it.",
+      "Put beds 6 LU under dialogue and duck them while speech runs, with an 80-150 ms attack and a 300-500 ms release.",
+      "High-pass beds and effects at 100 Hz unless the low end is the point.",
+      "Land the marks: risers end on the cut, impacts on the cut, whooshes 0.4-0.8 s across the transition.",
+      "Fade every clip by at least 5-20 ms at head and tail so no sample clicks.",
+      "Limit the mix to -1 dBTP and re-measure after the limit; the limiter changes the loudness it was set for.",
+      "Report the integrated loudness, the true peak and every change the mixer made. Do not say it sounds right."
+    ],
+    "tables": [
+      {
+        "title": "Delivery targets",
+        "columns": ["Target", "Integrated", "True peak", "Note"],
+        "rows": [
+          ["YouTube", "-14 LUFS", "-1 dBTP", "the default for web delivery"],
+          ["Podcast", "-16 LUFS", "-1 dBTP", "spoken-word headroom"],
+          ["Broadcast", "-23 LUFS", "-1 dBTP", "EBU R128"],
+          ["Bed under dialogue", "-6 LU below dialogue", "-1 dBTP", "measured while speech runs"]
+        ]
+      },
+      {
+        "title": "Placement",
+        "columns": ["Sound", "Where", "Level"],
+        "rows": [
+          ["Riser", "ends on the cut", "builds to the cut, never past it"],
+          ["Impact", "on the cut", "the loudest transient of the transition"],
+          ["Whoosh", "0.4-0.8 s across the transition", "under the impact"],
+          ["Bed", "whole scene", "-6 LU under dialogue, ducked"],
+          ["Button / tick", "on a beat", "quiet enough to feel, not hear"]
+        ]
+      },
+      {
+        "title": "Mix changes to report",
+        "columns": ["Change", "Why", "Number"],
+        "rows": [
+          ["Gain", "place dialogue on target", "dB, and the measured LUFS before and after"],
+          ["Duck", "keep speech clear", "depth in LU, attack and release in ms"],
+          ["High-pass", "remove rumble", "Hz"],
+          ["Limit", "protect the ceiling", "dBTP before and after"],
+          ["Fade", "remove clicks", "ms at head and tail"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Music that swells exactly when the voice starts",
+        "why": "The viewer loses the words, which is the one thing a bed must never do",
+        "instead": "Duck the bed, and check it while speech runs"
+      },
+      {
+        "tell": "An impact a frame after the cut",
+        "why": "It reads as a late, unrelated bang",
+        "instead": "Land it on the cut, or one frame before"
+      },
+      {
+        "tell": "A library of five different whoosh families",
+        "why": "It reads as a stock reel, not a sound identity",
+        "instead": "One family, varied by length and pitch"
+      },
+      {
+        "tell": "Reporting 'sounds good' instead of levels",
+        "why": "The agent cannot hear, and neither can the next agent reading the report",
+        "instead": "Integrated LUFS, true peak, and the changes made"
+      }
+    ],
+    "example": {
+      "brief": "Mix a 60-second explainer for YouTube with one voice and one bed.",
+      "ops": [
+        {
+          "op": "insert-layer",
+          "comp": "main",
+          "layer": {
+            "id": "vo",
+            "kind": "audio",
+            "start": 0.5,
+            "duration": 58.0,
+            "source": "voice",
+            "audio": {
+              "role": "dialogue",
+              "gain_db": 0,
+              "fade_in": 0.01,
+              "fade_out": 0.02,
+              "offset": 0
+            }
+          },
+          "reason": "dialogue sets the level for the mix"
+        },
+        {
+          "op": "insert-layer",
+          "comp": "main",
+          "layer": {
+            "id": "bed",
+            "kind": "audio",
+            "start": 0.0,
+            "duration": 60.0,
+            "source": "bed",
+            "audio": {
+              "role": "bed",
+              "gain_db": -6,
+              "fade_in": 0.5,
+              "fade_out": 0.5,
+              "offset": 0
+            }
+          },
+          "reason": "bed sits under the voice and the mixer ducks it"
+        }
+      ],
+      "expected": "Dialogue at -14 LUFS, bed 6 LU under and ducked, -1 dBTP ceiling, with the mixer's report naming every change."
+    },
+    "asserts": [
+      {
+        "check": "rubric:loudness",
+        "why": "the LOUD detector is not built yet; levels are measured by kin audio and judged against the target"
+      },
+      {
+        "check": "manual:true-peak",
+        "why": "true peak is an estimate here, so the ceiling is checked by hand as well"
+      }
+    ],
+    "sources": [
+      {
+        "title": "EBU R128 loudness recommendation",
+        "url": "https://tech.ebu.ch/publications/r128"
+      },
+      {
+        "title": "ITU-R BS.1770",
+        "url": "https://www.itu.int/rec/R-REC-BS.1770"
+      }
+    ],
+    "notes": [
+      "The mixer is tested mostly in mono, refuses mismatched sample rates instead of resampling, and works 0.3 dB under its ceiling because two true-peak estimators disagreed by 0.11 dB on real material."
+    ]
+  }
+]

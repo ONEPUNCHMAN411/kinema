@@ -766,6 +766,7 @@ dependencies = [
  "kinema-media",
  "kinema-palette",
  "kinema-raster",
+ "kinema-taste",
  "kinema-templates",
  "kinema-text",
  "kinema-time",
@@ -853,6 +854,14 @@ dependencies = [
  "kinema-media",
  "kinema-text",
  "png",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-taste"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
 ]
 

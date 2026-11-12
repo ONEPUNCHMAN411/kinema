@@ -1,0 +1,373 @@
+{
+  "about": "The numeric half of Kinema's taste layer. Values are for motion graphics at 1080p/30 fps unless a row says otherwise. Easings are in the syntax the document accepts: linear, hold, or bezier(x1,y1,x2,y2).",
+  "motion": {
+    "duration_s": {
+      "instant": 0.07,
+      "micro": 0.11,
+      "small": 0.15,
+      "medium": 0.24,
+      "large": 0.4,
+      "scene": 0.7,
+      "enter_default": 0.5,
+      "exit_default": 0.2,
+      "title_total_max": 1.2,
+      "hold_after_enter": 0.4,
+      "caption_min": 1.0,
+      "caption_max": 6.0,
+      "lower_third_hold_min": 2.0
+    },
+    "duration_by_distance": [
+      {
+        "distance": "under 10% of frame",
+        "seconds": [0.15, 0.25]
+      },
+      {
+        "distance": "10-33% of frame",
+        "seconds": [0.25, 0.4]
+      },
+      {
+        "distance": "a full-frame move",
+        "seconds": [0.4, 0.7]
+      }
+    ],
+    "easing": {
+      "standard": "bezier(0.2,0,0,1)",
+      "standard_decelerate": "bezier(0,0,0,1)",
+      "standard_accelerate": "bezier(0.3,0,1,1)",
+      "emphasized_decelerate": "bezier(0.05,0.7,0.1,1)",
+      "emphasized_accelerate": "bezier(0.3,0,0.8,0.15)",
+      "productive": "bezier(0.2,0,0.38,0.9)",
+      "expressive": "bezier(0.4,0.14,0.3,1)",
+      "enter": "bezier(0.33,1,0.68,1)",
+      "exit": "bezier(0.32,0,0.67,0)",
+      "in_out": "bezier(0.65,0,0.35,1)"
+    },
+    "easing_use": {
+      "details for every nonlinear move": "never linear on spatial movement; linear is for rotation, progress, timers and colour",
+      "entrance": "decelerate: arrives fast, settles",
+      "exit": "accelerate: leaves without lingering",
+      "on screen": "in_out: neither end snaps",
+      "loop": "in_out, so the seam has no velocity jump"
+    },
+    "spring": {
+      "neutral": {
+        "stiffness": 300,
+        "damping": 30
+      },
+      "snappy": {
+        "stiffness": 400,
+        "damping": 32
+      },
+      "playful": {
+        "stiffness": 350,
+        "damping": 18
+      },
+      "never_for": ["layout-critical moves", "captions", "data axes"]
+    },
+    "stagger_s": {
+      "char": 0.03,
+      "word": 0.06,
+      "line": 0.1,
+      "card": 0.08,
+      "total_max": 0.5
+    },
+    "stagger_patterns": {
+      "sequential": "reading order: lists, grids, lower thirds",
+      "center-out": "one hero: titles, ripples",
+      "wave": "continuous data: bars, meters",
+      "reverse": "exits and backward navigation",
+      "random": "organic particles only; never for text"
+    },
+    "rules": {
+      "distance_break_fraction": 0.333,
+      "max_active_fraction": 0.333,
+      "min_motion_element_px": 40,
+      "arc_offset_px": [10, 20],
+      "follow_through_delay_s": [0.05, 0.15],
+      "anticipation_fraction": [0.1, 0.2],
+      "secondary_amplitude_fraction": [0.3, 0.5],
+      "overshoot_fraction": [0.03, 0.1],
+      "max_animated_per_viewport": 20,
+      "same_interaction_same_animation": true,
+      "motion_blur_shutter_degrees": 180
+    },
+    "principles": [
+      {
+        "name": "squash and stretch",
+        "rule": "organic subjects only, 5-15%; never on type, UI or logos"
+      },
+      {
+        "name": "anticipation",
+        "rule": "100-200 ms opposite move, 10-20% of the main travel; skip under 150 ms"
+      },
+      {
+        "name": "staging",
+        "rule": "one hero per beat; dim supporting layers to 40-60% or blur 2-4 px; hero enters 100-200 ms after support"
+      },
+      {
+        "name": "straight ahead or pose to pose",
+        "rule": "pose to pose for anything a viewer must read; straight ahead for particles and ambient"
+      },
+      {
+        "name": "follow through and overlapping action",
+        "rule": "children trail 50-150 ms; trailing parts stop 100-200 ms later"
+      },
+      {
+        "name": "slow in and slow out",
+        "rule": "every spatial move eases; entrance decelerates, exit accelerates"
+      },
+      {
+        "name": "arcs",
+        "rule": "10-20 px perpendicular offset at the midpoint unless the motion is intentionally mechanical"
+      },
+      {
+        "name": "secondary action",
+        "rule": "30-50% of the primary amplitude, 50-100 ms behind it"
+      },
+      {
+        "name": "timing",
+        "rule": "duration follows distance and weight, not a house number applied to everything"
+      },
+      {
+        "name": "exaggeration",
+        "rule": "overshoot 3-10%; beyond that reads as a bounce template"
+      },
+      {
+        "name": "solid drawing",
+        "rule": "respect the frame: margin, horizon and subject scale stay consistent"
+      },
+      {
+        "name": "appeal",
+        "rule": "one signature move per piece, repeated; variety per element is noise"
+      }
+    ]
+  },
+  "colour": {
+    "contrast": {
+      "body_text": 4.5,
+      "large_text": 3.0,
+      "ui": 3.0,
+      "apca_body_lc": 60,
+      "apca_large_lc": 45
+    },
+    "proportion": {
+      "ground": 60,
+      "secondary": 30,
+      "accent": 10
+    },
+    "oklch": {
+      "lightness_range": [0.15, 0.95],
+      "text_on_light_max_l": 0.32,
+      "text_on_dark_min_l": 0.85,
+      "neutral_chroma_max": 0.02,
+      "accent_chroma": [0.08, 0.2],
+      "ramp_stops": 10
+    },
+    "video": {
+      "space": "Rec.709",
+      "range": "limited, 16-235",
+      "small_text_min_px": 32,
+      "avoid": "saturated small text on saturated ground; 4:2:0 destroys it",
+      "background": "the least saturated surface in the frame"
+    },
+    "starters": [
+      {
+        "name": "editorial dark",
+        "scheme": "dark",
+        "bg": "#0b0d12",
+        "surface": "#151922",
+        "text": "#f4f6fa",
+        "muted": "#8b93a3",
+        "accent": "#4c8fff",
+        "use": "documentary, explainers, serious titles"
+      },
+      {
+        "name": "paper light",
+        "scheme": "light",
+        "bg": "#f4f1ea",
+        "surface": "#e8e3d8",
+        "text": "#1b1a17",
+        "muted": "#5d5a52",
+        "accent": "#c2410c",
+        "use": "editorial, print-feeling, warm brand work"
+      },
+      {
+        "name": "signal",
+        "scheme": "dark",
+        "bg": "#07100d",
+        "surface": "#0f1d18",
+        "text": "#e9f5ef",
+        "muted": "#87a398",
+        "accent": "#34d399",
+        "use": "data, dashboards, technical stories"
+      }
+    ],
+    "rules": [
+      "one accent hue; a second chromatic colour is a second identity",
+      "tint neutrals with the accent hue at chroma 0.02 or less",
+      "the ground is the least saturated thing in the frame",
+      "hue may drift no more than 25 degrees from the accent",
+      "never clip channels to fit Rec.709: reduce chroma until it fits",
+      "text on footage needs a scrim or a solid plate, not faith"
+    ]
+  },
+  "type": {
+    "ratios": {
+      "tight": 1.2,
+      "default": 1.25,
+      "editorial": 1.333
+    },
+    "sizes_1080p": [16, 20, 24, 32, 40, 50, 64, 80, 100, 125],
+    "video": {
+      "body_min_px": 24,
+      "caption_px": 40,
+      "lower_third_name_px": [48, 64],
+      "lower_third_role_px": [24, 32],
+      "max_sizes": 4
+    },
+    "tracking_em": {
+      "display": -0.02,
+      "body": 0.0,
+      "small": 0.01,
+      "all_caps": 0.06
+    },
+    "leading": {
+      "display": 1.1,
+      "body": 1.5,
+      "caption": 1.25
+    },
+    "measure_chars": {
+      "body": [45, 75],
+      "caption": [32, 42],
+      "max_caption_lines": 2
+    },
+    "pairing": {
+      "families_max": 2,
+      "roles": ["display", "body", "utility"],
+      "rule": "if two families, they must differ in structure, not just in weight"
+    }
+  },
+  "camera": {
+    "focal_mm": {
+      "environment": [24, 35],
+      "natural": 50,
+      "portrait_product": [85, 135],
+      "compressed": [200, 400]
+    },
+    "shot_sizes": [
+      {
+        "name": "extreme close-up",
+        "covers": "an eye or a detail",
+        "reads_as": "tension, texture"
+      },
+      {
+        "name": "close-up",
+        "covers": "a face",
+        "reads_as": "emotion"
+      },
+      {
+        "name": "medium",
+        "covers": "waist up",
+        "reads_as": "a person doing something"
+      },
+      {
+        "name": "wide",
+        "covers": "a room",
+        "reads_as": "context"
+      },
+      {
+        "name": "extreme wide",
+        "covers": "a landscape",
+        "reads_as": "scale, isolation"
+      }
+    ],
+    "moves": {
+      "dolly": "camera travels toward or away; changes perspective",
+      "truck": "camera slides sideways; parallax changes",
+      "pedestal": "camera rises or falls",
+      "pan": "camera turns horizontally, position fixed",
+      "tilt": "camera turns vertically, position fixed",
+      "zoom": "focal length changes; perspective does not",
+      "handheld": "small irregular offsets; use sparingly and deterministically"
+    },
+    "rules": [
+      "24-35 mm for interiors and environments; keep verticals straight by staying level",
+      "50 mm is the natural eye; 85-135 mm flatters faces and products",
+      "one move per shot; a second move must have a reason",
+      "a move eases out, never stops dead",
+      "shutter 180 degrees unless the move is deliberately aggressive"
+    ]
+  },
+  "stage": {
+    "depth_layers": [
+      {
+        "name": "far background",
+        "parallax": 0.2,
+        "blur_px": [2, 4],
+        "haze": 0.25
+      },
+      {
+        "name": "background",
+        "parallax": 0.5,
+        "blur_px": [0, 2],
+        "haze": 0.12
+      },
+      {
+        "name": "subject",
+        "parallax": 1.0,
+        "blur_px": [0, 0],
+        "haze": 0.0
+      },
+      {
+        "name": "foreground",
+        "parallax": [1.2, 1.4],
+        "blur_px": [1, 3],
+        "haze": 0.05
+      }
+    ],
+    "lighting": {
+      "key_side_degrees": 45,
+      "key_height_degrees": [30, 40],
+      "fill_fraction_of_key": 0.33,
+      "rim": "behind the subject for silhouette",
+      "hdri_strength": [0.5, 1.5]
+    },
+    "render": {
+      "samples": 128,
+      "denoise": true,
+      "aperture_fstop": [2.8, 5.6],
+      "transparent_background": true,
+      "colour_management": "Rec.709 output; do not double-transform footage"
+    },
+    "rule": "depth is carried by scale, overlap, haze and blur together; one cue alone reads as a filter"
+  },
+  "sound": {
+    "loudness": {
+      "youtube_lufs": -14.0,
+      "podcast_lufs": -16.0,
+      "broadcast_lufs": -23.0,
+      "bed_offset_lu": -6.0,
+      "true_peak_dbtp": -1.0,
+      "hpf_hz": 100
+    },
+    "duck": {
+      "attack_ms": [80, 150],
+      "release_ms": [300, 500]
+    },
+    "fades": {
+      "avoid_clicks_ms": [5, 20],
+      "tail_s": [0.2, 0.5]
+    },
+    "marks": {
+      "riser": "ends exactly on the cut",
+      "impact": "lands on the cut, not a frame after",
+      "whoosh_s": [0.4, 0.8],
+      "one_identity": "one sound family per piece; library variety reads as a stock reel"
+    },
+    "roles": {
+      "dialogue": "sets the level; everything else is placed against it",
+      "bed": "6 LU under dialogue, ducks while speech runs",
+      "sfx": "left alone; if it needs a level, it is a bed"
+    }
+  }
+}

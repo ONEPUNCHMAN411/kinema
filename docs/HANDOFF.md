@@ -74,8 +74,9 @@ time → expr → text → type → palette → doc → deps → raster → chec
 
 - Last session ended at `c0d7653`. The follow-up added `kinema-audio` (info, hear, fingerprint, compare, synth, mix), `palette from`, and `kinema-templates` with `kin template save/check/apply`; five of those modules were written by parallel subagents and then integrated, run end to end on real files, and corrected (see git log).
 - The GPU tier shipped as a render path (see below), masks and nested-comp audio closed their
-  gaps, templates promote a constant position, and assets carry their own metadata.
-  **448 tests pass**, 0 fail,
+  gaps, templates promote a constant position, assets carry their own metadata, and the taste
+  layer shipped as `kinema-taste` (17 skills in four packs plus the corpus).
+  **455 tests pass**, 0 fail (2 ignored by their own guards),
   `cargo clippy --all-targets -- -D warnings` is clean, and nothing is pushed.
 - A stopped subagent's worktree (`.claude/worktrees/agent-a51ae361e987eb0f8`) was the source of
   the GPU render work; it is now merged into `main` and the worktree can be removed with
@@ -96,6 +97,7 @@ then commit it.
 
 | Commit | What | Why it mattered |
 | --- | --- | --- |
+| taste layer | `kinema-taste`: 17 skills in four bundled packs, a six-section corpus, `kin skills list/show/vet/add` and `kin corpus` | an agent can read the craft rules, exact values, anti-patterns and assert gates offline; untrusted packs are gated by vet before install |
 | `029e83c` | memcpy full-canvas solids, glyph cache, lazy face parsing | 360 → 81 ms a frame at 8 subframes, 4.4×, golden hash unchanged |
 | `bd3cdea` | PT Serif (400/700/italic), Abril Fatface, Bebas Neue; `editorial-serif`, `poster`, `condensed` | 10 faces / 5 families; verified by rendering |
 | `ac816ce` | gradients + dither + `BANDING` + `set-gradient` | linear-light stops; dither applied before quantisation; 2294 → 292 ms |
@@ -221,8 +223,9 @@ before the next writes — that is what made the parallel tests flaky. A buffer 
    points do not morph; a keyframed
    template position is copied rather than promoted; a saved template's licence is `unknown`;
    slots/presets/asserts are validated but not acted on.
-5. Still from the original plan: node graphs, EXR/OCIO, `LOUD`/`CUT-TIMING`/`JUMPCUT`, the taste
-   layer, assets search, capture, MCP, Blender bridge, OTIO/Lottie.
+5. Still from the original plan: node graphs, EXR/OCIO, `LOUD`/`CUT-TIMING`/`JUMPCUT`, the
+   `judge` verb (its rubric ships as the `critique` skill), assets search, capture, MCP,
+   Blender bridge, OTIO/Lottie.
 
 ## How to verify a change
 

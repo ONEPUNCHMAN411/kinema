@@ -28,7 +28,22 @@ one typed document, offers code frontends, and evaluates it in one deterministic
 | Blender | ID datablocks with linking, depsgraph, node graphs as data, modifier stack, AOV/EXR/OCIO |
 
 The craft layer — type, colour, motion, audio and the detector suite — is what makes
-output look professional rather than generated.
+output look professional rather than generated. It is also shipped as data: `kinema-taste`
+carries four MIT skill packs (17 skills) and a numeric corpus, so an agent can read the
+rules, the anti-patterns and the exact values without a network round trip.
+
+```
+kin skills list                                    # the 17, with tags and asserts
+kin skills show motion-principles --markdown       # the full skill, renderable
+kin skills vet my-pack.json                        # the gate before anything installs
+kin skills add my-pack.json --project demo         # install into demo/.kinema/skills
+kin corpus motion                                  # durations, easings, staggers
+```
+
+Skills are typed JSON rather than prose: a trigger, a procedure, exact tables,
+anti-patterns, an example and `assert` gates that name real detectors (or
+`rubric:`/`manual:` where no detector exists). `skills add` refuses a pack that fails vet,
+and a project pack overrides a bundled skill with the same id.
 
 The approved plan is kept verbatim in [`docs/PLAN-ORIGINAL.md`](docs/PLAN-ORIGINAL.md);
 [`docs/PLAN.md`](docs/PLAN.md) expands it and records what is built against it.
@@ -55,6 +70,7 @@ Built:
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
 - `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
 - `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
+- `kinema-taste` — the craft layer as data: 17 skills in four bundled packs, a numeric corpus, vet and install.
 - `kinema-encode` — MP4 out: H.264 and AAC through Media Foundation, AV1 through rav1e.
 - `kinema-media` — images, audio files and frame-accurate video in.
 - `kinema-gpu` — a wgpu compositor that matches the CPU tier.
