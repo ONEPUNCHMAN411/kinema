@@ -211,8 +211,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinema-encode"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "kinema-expr"
 version = "0.1.0"
+
+[[package]]
+name = "kinema-gpu"
+version = "0.1.0"
+dependencies = [
+ "kinema-doc",
+ "kinema-raster",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-media"
+version = "0.1.0"
+dependencies = [
+ "kinema-audio",
+ "serde_json",
+]
 
 [[package]]
 name = "kinema-palette"

@@ -10,6 +10,9 @@ members = [
     "crates/kinema-deps",
     "crates/kinema-audio",
     "crates/kinema-templates",
+    "crates/kinema-encode",
+    "crates/kinema-media",
+    "crates/kinema-gpu",
     "crates/kinema-raster",
     "crates/kinema-checks",
     "crates/kinema-cli",
@@ -32,6 +35,9 @@ kinema-doc = { path = "crates/kinema-doc" }
 kinema-deps = { path = "crates/kinema-deps" }
 kinema-audio = { path = "crates/kinema-audio" }
 kinema-templates = { path = "crates/kinema-templates" }
+kinema-encode = { path = "crates/kinema-encode" }
+kinema-media = { path = "crates/kinema-media" }
+kinema-gpu = { path = "crates/kinema-gpu" }
 kinema-raster = { path = "crates/kinema-raster" }
 kinema-checks = { path = "crates/kinema-checks" }
 
