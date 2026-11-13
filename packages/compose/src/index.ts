@@ -8,6 +8,9 @@
 export { Composition, type CompositionProps } from './components/Composition.tsx';
 export { Sequence, Series, type SequenceProps, type SeriesSequenceProps } from './components/Sequence.tsx';
 export { Fill, Stack, type FillProps, type StackProps } from './components/layout.tsx';
+export { Audio, type AudioProps } from './components/Audio.tsx';
+export { Img, Video, setVideoFrameExtractor, type ImgProps, type VideoProps, type VideoFrameExtractor } from './components/media.tsx';
+export { delayRender, continueRender, type DelayHandle, type DelayRenderOptions } from './async/delay.ts';
 export { useFrame, useVideoConfig, type VideoConfig } from './context.ts';
 export { interpolate, interpolateRound, progress, type InterpolateOptions, type ExtrapolateType } from './math/interpolate.ts';
 export { spring, measureSpring, resolveSpringConfig, type SpringConfig, type SpringOptions } from './math/spring.ts';
