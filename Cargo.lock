@@ -774,6 +774,7 @@ dependencies = [
  "kinema-text",
  "kinema-time",
  "kinema-type",
+ "png",
  "serde_json",
 ]
 

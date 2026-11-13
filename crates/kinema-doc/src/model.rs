@@ -725,6 +725,9 @@ pub struct Licence {
     pub share_alike: bool,
     #[serde(default)]
     pub model_release: bool,
+    /// The credit text the licence asks for, when it differs from the default line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<String>,
 }
 
 impl Licence {
@@ -732,6 +735,9 @@ impl Licence {
     pub fn credit_line(&self, asset: &Asset) -> Option<String> {
         if !self.attribution_required {
             return None;
+        }
+        if let Some(text) = self.credit.as_ref().map(|c| c.trim()).filter(|c| !c.is_empty()) {
+            return Some(text.to_string());
         }
         Some(format!(
             "\"{}\" by {} — {} ({})",
@@ -1434,6 +1440,7 @@ mod tests {
             derivatives_ok: true,
             share_alike: false,
             model_release: false,
+            credit: None,
         };
         assert!(lic.credit_line(&asset).is_none());
         assert!(lic.is_known());
