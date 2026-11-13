@@ -7,18 +7,20 @@ plan is [`PLAN.md`](PLAN.md), which now ends with the 2026-11-13 amendment.
 
 ## TL;DR
 
-- `main` is **41 commits ahead of `origin/main`, nothing pushed**, clean working tree.
-- Last verified on `main` at `5316fee`: **`cargo test` 522 passed, 0 failed; clippy
-  `-D warnings` clean; `cargo build --release` OK.**
-- Landed this session: `kin moves`, the `unset-prop` op, animatable shape size/radius/fill,
-  shape stroke with trim and caps, `@kinema/compose` v0, three new detectors plus fix ops
-  and corrected status docs, the PLAN amendment.
-- **Three agents were still running when this was written** (shape paths, reference probe,
-  asset verification). Their work is on side branches and is NOT merged. See "In flight".
-- A spec-vs-code audit found ~50 done, ~30 partial, ~33 missing. The big gaps are 3D/camera,
-  time remap, colour management, asset search/capture, text depth. See "Gaps".
-- The free delegate backend (Token Harbor) went down mid-session; the user chose to switch
-  to Claude haiku subagents. See "How work was run".
+- `main` is **about 60 commits ahead of `origin/main`, nothing pushed**, clean working tree, no
+  agents running, every track merged.
+- Last verified on `main` at `281fded`: **`cargo test` 626 passed, 0 failed; clippy
+  `-D warnings` clean; `cargo build --release` OK.** (`packages/compose`: 85 tests, `tsc` clean.)
+- Landed this session: `kin moves`, `unset-prop`, animatable shape size/radius/fill, shape
+  stroke with trim and caps, rounded fill fix, path shapes, `@kinema/compose` v0, 17 detectors,
+  `kin assets verify` / `kin license` / `kin credits --emit`, `kin ref probe|diff|acquire|doctor`,
+  keyframable time remap plus `kin retime`, the 2.5D camera plus `kin camera`, the PLAN amendment.
+- A spec-vs-code audit (taken before most of this landed) found about 50 done, 30 partial, 33
+  missing. Still open: full 3D, colour management/EXR, asset search and capture, text depth,
+  compose integration. See "Gaps" (items closed afterwards are listed there).
+- The free delegate backend (Token Harbor) went down mid-session and the user chose Claude
+  haiku subagents; those then hit the 5-hour usage limit once and were resumed. See "How work
+  was run".
 
 ## What landed on main, in order
 
@@ -30,6 +32,11 @@ plan is [`PLAN.md`](PLAN.md), which now ends with the 2026-11-13 amendment.
 | `3be4775` / `cea9840` | Shape **stroke**: width, color, `trim_start`, `trim_end`, cap `butt\|round`; fill now optional; new `crates/kinema-raster/src/shape.rs`. |
 | `0fb38c4` (merge) | **`@kinema/compose` v0** in `packages/compose/` (45 files). |
 | `5316fee` (merge) | Detectors **LOUD, CUT-TIMING, JUMPCUT** (17 total), fix_ops for MATTE-COVER and EMPTY-COMP, rainbow PALETTE, codes-per-100px BANDING, title-safe and busy-media READ, README status line, stale `prop.rs` comment, PLAN counts. |
+| `6377cb7` (merge) | **Rounded fill** (rect fill now honours `radius`; one golden changed: starter bar `d42ffd18...` to `734ed280...`, because the radius 4 ends are now round) and **path shapes** (`ShapeKind::Path`, points, closed, rounded corners, fill + stroke + trim, `shape.points` set-prop, typed errors, GPU parity). Example: `crates/kinema-raster/tests/fixtures/play_button.ops.json`. |
+| `54150c9` (merge) | `kin assets verify`, `kin license`, `kin credits --emit`; optional `credit` field on `Licence`. |
+| `d9ccb47` (merge) | `kin ref probe\|diff\|acquire\|doctor` (new crate `kinema-ref`). |
+| `e771962` (merge) | **Time remap**: optional keyframable `media.time` (layer-local seconds; replaces speed and offset), `kin retime`, advisory detector `RETIME-AUDIO`. |
+| `281fded` (merge) | **2.5D camera**: `Transform.z`, `Comp.camera` (position, focal, focus_z, aperture), `set-camera` op, projection and far-to-near depth sort, depth of field, `DEPTH-FLAT` and `CAMERA-INSIDE` advisories, `kin camera create\|push\|explode`. |
 
 ### `set-prop` / `unset-prop` (core contract change, read this)
 
@@ -95,34 +102,60 @@ READ busy-area is approximate (checks crate does not read pixels); HOLD-NONE sta
 nested-comp audio is not measured by LOUD. PLAN.md's status column still shows LOUD as P5 and
 CUT-TIMING/JUMPCUT as P3; only counts were edited.
 
-## In flight (NOT merged; branches and worktrees)
+## Branches and worktrees
 
-Worktrees live in `C:\Users\user\Downloads\projects\kinema-wt\`. Each agent commits
-locally on its own branch only and never pushes.
+Nothing is in flight. Every `track/*` branch is merged into `main`; their worktrees under
+`C:\Users\user\Downloads\projects\kinema-wt\` are disposable (`git worktree remove <path>`;
+the branches can be deleted after that). Two reference-only branches exist:
+`wip/shape-partial` (first broken stroke attempt, does not compile) and
+`worktree-agent-a51ae361e987eb0f8` (`ddff365`, snapshot of an old GPU render-path worktree; the
+same feature is on main as `7722daf`, so do NOT merge it).
 
-| Branch | Worktree | Task | State at handoff |
-|---|---|---|---|
-| `track/shape` | `kinema-wt/shape` | Stage 3: fix rounded fill, `ShapeKind::Path` (polygon/polyline, rounded corners, fill + stroke + trim), tests, schema/README, a circle -> ring -> rounded-triangle example with a deterministic render test | 1 commit ahead of main (`83b4bd2`); agent still working |
-| `track/ref-probe` | `kinema-wt/ref-probe` | New crate `kinema-ref`: `kin ref probe\|diff\|acquire`, decode via `kinema-media` only, graphic-insert detection by tile-grid differencing | 1 commit ahead (`1970b52`, analysis core); agent still working |
-| `track/assets-verify` | `kinema-wt/assets` | `kin assets verify`, `kin license`, `kin credits --emit`; honest `not_measured` list (watermark, burned-in text, NSFW are NOT implemented) | 0 commits yet; agent still working |
+**To merge a future branch:** the main checkout must be clean, then
+`git merge --no-ff track/<name>`, then run the verification commands below on `main` yourself.
+`Cargo.lock` conflicts are fixed with `git checkout --ours Cargo.lock && cargo build`;
+`crates/kinema-cli/src/main.rs` conflicts have always been additive (module list, verb
+dispatch, `positionals()` flag list, capabilities lists, the `help()` verb list): keep both.
+If an agent died, inspect its worktree (`git -C <wt> status --short`,
+`git -C <wt> log --oneline main..HEAD`) before relaunching, or resume it with SendMessage.
 
-Other branches, for reference only, **do not merge blindly**:
+## New behaviour and its limits (read before building on it)
 
-- `wip/shape-partial` — the first, broken stroke attempt (does not compile).
-- `worktree-agent-a51ae361e987eb0f8` (`ddff365`) — snapshot of an old GPU render-path
-  worktree. The same feature is on main as `7722daf`; merging this would regress it.
-- `track/compose`, `track/timeremap-detectors` are already merged; their worktrees
-  (`kinema-wt/compose`, `kinema-wt/detectors`) can be removed with `git worktree remove`.
+- **Rounded fill and paths:** path points are pixels from the layer box's top-left, straight
+  edges only (curves are future work), points are not keyframable, the three invalid-path errors
+  (`bad-path-points`, `bad-path-coords`, `bad-path-fill`) carry no `fix_op`, and path fill is
+  O(pixels x edges) with no culling.
+- **Assets verify:** measures digest, decode, size, cover scale, alpha, blank frames, exact and
+  near duplicates (dHash distance 5 or less), licence and credit completeness, unused assets.
+  NOT measured (listed in `not_measured`): burned-in text, watermarks, NSFW, licence URL
+  resolution, scene fit. Duplicates are only found among the selected assets, the upscale check
+  ignores layer scale, video verification was not tested on a real video, and
+  `LicenseRef-Proprietary` is not an accepted id.
+- **Reference probe:** the smoke check on the first 20 s of `ref1.mp4` found cuts at 6.0, 7.0 and
+  10.0 s. The 10.0 s cut matches the earlier handoff list (9.98 s); **6.0 and 7.0 s look like
+  false positives** from object-level transitions on the phone mockup, so the classification
+  thresholds in `crates/kinema-ref/src/analyze.rs` need tuning on real footage. The full 3:00
+  (13 expected cuts) was not run. Audio in that file could not be decoded (reported in the
+  output). Memory is about 60 KB per sampled frame; use `--max-seconds` or a lower
+  `--fps-sample` on long files.
+- **Time remap:** `media.time` is evaluated in layer-local seconds while other props use comp
+  time. `kin retime` emits dense per-frame linear keys (Prop has one ease per track); a freeze
+  grows the layer and the comp keeps its length. Nested comp layers cannot be retimed (no media
+  fields). Audio does NOT follow a ramp (the mixer has no rate control); `RETIME-AUDIO` flags it.
+  No pixel-level freeze test (no synthetic video fixture) and no end-to-end run of `kin retime`
+  on a real project.
+- **2.5D camera:** layers are flat planes facing the camera, with no per-layer 3D rotation, no
+  meshes and no lights. Projection is about the image-plane centre; default focal is 1.2 x comp
+  width; the default camera sits one focal length in front of the comp plane. Paint order is far
+  to near when a camera exists; layers at or behind the lens are skipped. The DOF circle of
+  confusion is `aperture x focal x |1/d_focus - 1/d|`, capped at 48 px, a box-blur
+  approximation. Under a camera, solids and text glyphs follow the projected scale; without a
+  camera, text still ignores `transform.scale` as before. Not tested: image and video layers
+  under a camera, DOF on matte sources; the DOF look was only checked by a variance test.
 
-**To merge a finished branch:** from the main checkout, `git status` must be clean, then
-`git merge --no-ff track/<name>`, then run the full verification below on `main` yourself.
-Do not trust an agent's own "all green" report. Expect README.md and `model.rs`/`schema.rs`
-conflicts between `track/shape` and others; resolve by hand.
+## Gaps against the original spec (audit of 2026-11-13, taken BEFORE most tracks above landed)
 
-If an agent died, check its worktree with `git -C <worktree> status --short` and
-`git -C <worktree> log --oneline main..HEAD` before relaunching.
-
-## Gaps against the original spec (audit of 2026-11-13, code-verified, tests not run by the auditor)
+Closed since the audit: shape language (path, stroke, rounded fill; mask path morph and curves are still open), time remap, 2.5D camera and DOF, LOUD/CUT-TIMING/JUMPCUT, asset verify (partial by design), the reference probe, and `@kinema/compose` v0 (not yet integrated). Still open: items 1 (the full 3D part), 3, 5, 6, 8, 9 and 10 below.
 
 Counts: ~50 DONE, ~30 PARTIAL, ~33 MISSING. Impact-ordered:
 
@@ -160,23 +193,30 @@ render), Blender (3D, EXR), Rive/Lottie (vector morph), Resolve (grading, codecs
 
 ## Next steps, in value order
 
-1. **Finish and merge the three in-flight branches** (verify each on main as above).
-2. **Time remap**: keyframable media time, speed ramps, reverse, freeze. Edits `model.rs`
-   and the media sampling path, so start it only after `track/shape` has merged.
-3. **2.5D camera**: camera node, Z per layer, perspective projection, depth sort, per-layer
-   DOF, text in Z, camera easing; then the layered statue/grass/tree scene with original
-   assets. Same file-conflict caution as time remap.
-4. **Integrate `@kinema/compose`**: a composition as a layer source producing frames or ops,
-   with Kinema owning the single timeline; add `useTimeline`, a real `<Video>`.
-5. **Measurable visual checks** so agents can verify without seeing: `GRAPHIC-CUT`,
-   `DEPTH-FLAT`, and a `kin ref diff` score (the probe branch supplies the engine).
-6. **Colour management and EXR**, then **asset search** (the `kinema-net` governor exists,
-   there is no HTTP yet), then **capture**.
-7. **Text depth**: more families, wrapping, per-glyph animators. Adding fonts means
-   downloading OFL font files; ask the user before fetching anything.
-8. **Flagship demo**: 20-30 s, one Apple-style insert plus one layered 2.5D scene, 1080p60,
+1. **Integrate `@kinema/compose`**: a composition as a layer source that produces frames or ops
+   with Kinema owning the single timeline; add `useTimeline`, a real `<Video>`, and a
+   `kin compose` verb. This bridge is what makes the React runtime useful.
+2. **Flagship demo** (20-30 s, one Apple-style insert plus one layered 2.5D scene, 1080p60,
    deterministic, one command, checks clean, no Apple assets, no copied copy, no shot-for-shot
-   remake. Build it early once shapes and the camera exist, because it exposes the real gaps.
+   remake). Paths, stroke, camera, retime and compose all exist now; building it will expose the
+   real gaps. Do this soon.
+3. **Tune the reference probe** on the full 3:00 and the 14:58 reference, fix the 6.0/7.0 s false
+   positives, then use `kin ref diff` to score the demo against its reference.
+4. **Measurable visual checks** so agents can verify without seeing: `GRAPHIC-CUT`, plus
+   perceptual checks on camera scenes (`DEPTH-FLAT` exists).
+5. **Camera follow-ups**: image/video layers under a camera, matte DOF, per-layer 3D rotation
+   (needs projective rasterization), a camera recipe family in `kinema-moves`; then full
+   three.js 3D (meshes, glTF, lights) per the amendment, then the Blender bridge.
+6. **Colour management and EXR**, then **asset search** (the `kinema-net` governor exists, there
+   is no HTTP yet), then **capture**.
+7. **Text depth**: more families, wrapping, per-glyph animators. Adding fonts means downloading
+   OFL font files; ask the user before fetching anything.
+8. **Shape follow-ups**: curved path segments, mask path morph, keyframable points, `fix_op` on
+   invalid-path errors, spatial culling for big paths.
+9. **Spec CLI spelling deviations and remaining infrastructure**: `type set --scale`,
+   `typeface recommend --for/--roles`, `--at 0:12`, `library promote`, a `transitions` verb,
+   `font add`, MCP server, OTIO/Lottie, node graphs, the spec's CI (goldens, play==render,
+   A/V clapper).
 
 ## Decisions taken without the user (defaults; revisit if wrong)
 
@@ -260,5 +300,5 @@ cargo build --release
 cd packages/compose && bun test && bunx tsc --noEmit
 ```
 
-Baseline on `main` at `5316fee`: 522 passed, 0 failed (a few suites ignored by guards),
+Baseline on `main` at `281fded`: 626 passed, 0 failed (a few suites ignored by guards),
 clippy clean, release build OK, compose 85 passed and `tsc` clean.
