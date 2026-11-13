@@ -236,3 +236,55 @@ fn text_glyphs_follow_the_projected_scale_under_a_camera() {
     let ratio = far / near;
     assert!((0.15..0.35).contains(&ratio), "ink ratio was {ratio}");
 }
+
+/// A closed path that fills its whole 100 x 100 box, at z = 480: half scale under the default lens.
+fn full_box_path(z: f64) -> Value {
+    json!({
+        "id": "path", "kind": "shape", "start": 0.0, "duration": 2.0,
+        "transform": {"position": [200.0, 200.0], "z": z},
+        "shape": {
+            "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
+            "points": [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]], "closed": true
+        }
+    })
+}
+
+#[test]
+fn a_projected_path_fills_its_projected_box_and_nothing_beyond_it() {
+    // Half scale: the 100 x 100 box is 50 x 50 at the comp centre, so red spans 175..225.
+    let doc = doc_with(Some(json!({})), vec![full_box_path(480.0)]);
+    let out = render(&doc);
+    let mut lo = [u32::MAX; 2];
+    let mut hi = [0u32; 2];
+    for y in 0..out.height {
+        for x in 0..out.width {
+            if is_red(at(&out, x, y)) {
+                lo = [lo[0].min(x), lo[1].min(y)];
+                hi = [hi[0].max(x), hi[1].max(y)];
+            }
+        }
+    }
+    assert!(lo[0] >= 174 && lo[1] >= 174, "red starts at {lo:?}, past the projected box");
+    assert!(hi[0] <= 226 && hi[1] <= 226, "red ends at {hi:?}, past the projected box");
+    assert!(is_red(at(&out, 200, 200)), "the centre of the box is painted");
+}
+
+#[test]
+fn a_defocused_projected_path_stays_inside_its_blur_box() {
+    // The lens blur covers the layer's box grown by its radius and nothing else. A path drawn
+    // outside its own box would keep a hard edge there, so its colour must not reach past the
+    // box grown by the blur radius.
+    let doc = doc_with(
+        Some(json!({"aperture": 40.0, "focus_z": 0.0})),
+        vec![full_box_path(480.0)],
+    );
+    let out = render(&doc);
+    let far = 200.0 - 50.0 - 60.0;
+    for y in 0..out.height {
+        for x in 0..out.width {
+            let inside = (x as f64) > far && (x as f64) < 400.0 - far && (y as f64) > far && (y as f64) < 400.0 - far;
+            if !inside {
+                assert!(at(&out, x, y)[3] == 0 || !is_red(at(&out, x, y)), "red outside at ({x}, {y})");
+            }
+        }
+    }}

@@ -1349,13 +1349,15 @@ fn draw_layer(
             if shape.kind == kinema_doc::ShapeKind::Path {
                 let radius = shape
                     .radius_at(t, doc)
-                    .map_err(|e| RenderError::Doc(e.to_string()))?
-                    * scale;
+                    .map_err(|e| RenderError::Doc(e.to_string()))?;
+                let size = shape
+                    .size_at(t, doc)
+                    .map_err(|e| RenderError::Doc(e.to_string()))?;
                 draw_path(
                     canvas,
                     shape,
                     [bx, by, bw, bh],
-                    scale,
+                    size,
                     radius,
                     fill,
                     outline.as_ref(),
@@ -1494,7 +1496,7 @@ fn draw_path(
     canvas: &mut Canvas,
     shape: &kinema_doc::Shape,
     bbox: [f64; 4],
-    scale: f64,
+    size: [f64; 2],
     radius: f64,
     fill: Option<Rgba>,
     outline: Option<&shape::Outline>,
@@ -1505,10 +1507,17 @@ fn draw_path(
         .check_path()
         .map_err(|e| RenderError::Doc(e.to_string()))?;
     let [bx, by, bw, bh] = bbox;
+    // The points live in the shape's own `size` box. The layer box already carries the transform
+    // scale and any camera projection, so the points map onto it by its size ratio. Mapping them
+    // at the render scale alone drew a projected path at full size, off its own box, where a
+    // depth-of-field blur over the box missed the rest of it.
+    let fx = if size[0] > 0.0 { bw / size[0] } else { 1.0 };
+    let fy = if size[1] > 0.0 { bh / size[1] } else { 1.0 };
+    let radius = radius * fx;
     let pts: Vec<[f64; 2]> = shape
         .points
         .iter()
-        .map(|p| [bx + p[0] * scale, by + p[1] * scale])
+        .map(|p| [bx + p[0] * fx, by + p[1] * fy])
         .collect();
     if let Some(color) = fill {
         // The fill follows the same rounded outline as the stroke, so the two never disagree.
