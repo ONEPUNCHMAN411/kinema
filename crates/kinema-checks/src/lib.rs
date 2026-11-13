@@ -925,8 +925,9 @@ fn banding(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
 /// A look commits to one accent hue. A chromatic colour that is not near it is a second
 /// idea, and second ideas are what make a frame look assembled rather than designed.
 fn look_drift(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Some(look) = &doc.look else { return };
     let Ok(c) = doc.comp(comp) else { return };
+    // A comp with its own look is measured against it; otherwise the document look applies.
+    let Some(look) = c.look.as_ref().or(doc.look.as_ref()) else { return };
     let accent_hue = look.accent.oklab_hue();
     for layer in &c.layers {
         let mut colours: Vec<(&'static str, kinema_doc::Rgba)> = Vec::new();
@@ -1632,6 +1633,7 @@ mod tests {
                 samples: 8,
                 layers: vec![],
                 camera: None,
+                look: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({
@@ -1682,6 +1684,7 @@ mod tests {
                 samples: 8,
                 layers: vec![],
                 camera: None,
+                look: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({
@@ -1964,6 +1967,35 @@ mod tests {
         let op: kinema_doc::Op = serde_json::from_value(d.fix_op.clone().unwrap()).unwrap();
         doc.apply(&op).unwrap();
         assert!(!defects(&doc).iter().any(|d| d.code == "LOOK-DRIFT"));
+    }
+
+    #[test]
+    fn a_comp_with_its_own_look_is_measured_against_it() {
+        // A landscape comp: its greens are the palette, not a second idea against the accent.
+        let mut doc = Doc::starter();
+        doc.comps.get_mut("main").unwrap().layers[1]
+            .shape
+            .as_mut()
+            .unwrap()
+            .color = Some(kinema_doc::Prop::constant(serde_json::json!("#2e8b57")));
+        assert!(
+            defects(&doc).iter().any(|d| d.code == "LOOK-DRIFT"),
+            "without a comp look, a green drifts from the document accent"
+        );
+
+        let mut landscape = doc.look.clone().expect("the starter has a look");
+        landscape.accent = kinema_doc::Rgba::parse("#2e8b57").unwrap();
+        doc.comps.get_mut("main").unwrap().look = Some(landscape);
+        assert!(
+            !defects(&doc).iter().any(|d| d.code == "LOOK-DRIFT"),
+            "with its own look the comp passes"
+        );
+
+        // The comp look round-trips through the document, and an absent one is left out.
+        let json = serde_json::to_value(&doc).unwrap();
+        assert!(json["comps"]["main"]["look"].is_object());
+        let back: Doc = serde_json::from_value(json).unwrap();
+        assert!(back.comps["main"].look.is_some());
     }
 
     fn bg_gradient() -> kinema_doc::Gradient {

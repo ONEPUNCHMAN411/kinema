@@ -115,6 +115,10 @@ pub struct Comp {
     /// A 2.5D camera. Absent means the comp renders exactly as it did before cameras existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera: Option<Camera>,
+    /// A comp's own look, the same shape as the document look. Absent means the document look,
+    /// so a comp with a landscape palette can be measured against that palette, not the accent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
 }
 
 fn default_samples() -> u32 {
@@ -1199,6 +1203,7 @@ impl Doc {
                 samples: default_samples(),
                 layers,
                 camera: None,
+                look: None,
             },
         );
         Doc {
@@ -1444,6 +1449,11 @@ impl Doc {
                 }
                 if !(2..=16).contains(&look.scale.steps) {
                     out.push("look scale steps must be between 2 and 16".into());
+                }
+            }
+            if let Some(look) = &c.look {
+                if look.scale.base <= 0.0 || look.scale.ratio <= 1.0 || !(2..=16).contains(&look.scale.steps) {
+                    out.push(format!("comp `{id}` has a look with an invalid type scale (base > 0, ratio > 1, steps 2 to 16)"));
                 }
             }
             let mut seen = std::collections::BTreeSet::new();

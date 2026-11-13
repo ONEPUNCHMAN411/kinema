@@ -785,6 +785,7 @@ impl Doc {
                         samples: 8,
                         layers: layers.clone(),
                         camera: None,
+                        look: None,
                     },
                 );
             }
@@ -1324,6 +1325,21 @@ mod tests {
         // A scalar z is the right shape for depth.
         doc.apply(&op_on("comp:main/layer:bg/transform.z", json!(300.0)))
             .expect("depth is a number");
+    }
+
+    #[test]
+    fn a_comp_look_is_set_with_set_prop_and_is_absent_by_default() {
+        let mut doc = Doc::starter();
+        assert!(doc.comps["main"].look.is_none(), "absent by default");
+        let look = serde_json::to_value(doc.look.clone().expect("the starter has a look")).unwrap();
+        let op = Op::SetProp {
+            path: "comp:main/look".into(),
+            value: Prop::constant(look),
+            reason: String::new(),
+        };
+        doc.apply(&op).expect("a comp look is settable");
+        assert!(doc.comps["main"].look.is_some());
+        assert!(doc.validate().is_empty(), "{:?}", doc.validate());
     }
 
     #[test]
