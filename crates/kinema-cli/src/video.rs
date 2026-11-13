@@ -54,7 +54,7 @@ fn parse_range(spec: &str, total: u32, comp: &str) -> Result<(u32, u32), Value> 
 }
 
 /// Where an asset's file is: inside the project, or as written.
-fn asset_path(project: &Project, path: &str) -> PathBuf {
+pub(crate) fn asset_path(project: &Project, path: &str) -> PathBuf {
     let inside = project.dir.join(path);
     if inside.exists() {
         inside

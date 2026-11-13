@@ -6,6 +6,10 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
+mod cut;
+mod jump;
+pub mod loud;
+
 #[derive(Debug, Clone)]
 pub struct Defect {
     pub code: &'static str,
@@ -47,8 +51,19 @@ fn set_prop(path: String, value: Value, reason: &str) -> Value {
     json!({ "op": "set-prop", "path": path, "value": value, "reason": reason })
 }
 
-/// Run every check over one comp.
+/// Run every check over one comp. Audio is not measured: LOUD needs the decoded files, so
+/// callers that have them use [`run_with`].
 pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
+    run_with(doc, comp, frame, None)
+}
+
+/// Run every check over one comp, measuring the comp's audio when a decoder is given.
+pub fn run_with(
+    doc: &Doc,
+    comp: &str,
+    frame: Option<u32>,
+    decode: Option<loud::Decoder>,
+) -> Vec<Defect> {
     let mut out = Vec::new();
     let Ok(c) = doc.comp(comp) else {
         return out;
@@ -70,6 +85,11 @@ pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
+    jump::jump_cut(doc, comp, &mut out);
+    if let Some(decode) = decode {
+        loud::loud(doc, comp, decode, &mut out);
+        cut::cut_timing(doc, comp, decode, &mut out);
+    }
     let _ = c;
     out
 }
@@ -176,6 +196,31 @@ fn matte_cover(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         if best > 0.0 {
             continue;
         }
+        // The remedy moves the matte onto the layer. That is exact only for a static matte:
+        // a keyframed one would lose its motion, so it stays advisory. Translating a layer
+        // moves its box by the same amount, so centring the matte on the layer's box at the
+        // middle sample gives the overlap that was missing.
+        let mid = start + 0.5 * (end - start);
+        let fix_op = (|| {
+            let p = src.transform.position.as_ref();
+            if p.is_some_and(|p| p.kf.is_some() || p.expr.is_some()) {
+                return None;
+            }
+            let a = doc.eval_layer(comp, layer, mid).ok()?;
+            let b = doc.eval_layer(comp, src, mid).ok()?;
+            let centre = |bb: [f64; 4]| [bb[0] + bb[2] / 2.0, bb[1] + bb[3] / 2.0];
+            let (ca, cb) = (centre(a.bbox), centre(b.bbox));
+            let target = [
+                b.position[0] + (ca[0] - cb[0]),
+                b.position[1] + (ca[1] - cb[1]),
+            ];
+            let value = serde_json::to_value(kinema_doc::Prop::constant(json!(target))).ok()?;
+            Some(set_prop(
+                format!("comp:{comp}/layer:{}/transform.position", src.id),
+                value,
+                "move the matte onto the layer it cuts",
+            ))
+        })();
         out.push(Defect {
             code: "MATTE-COVER",
             severity: "warn",
@@ -193,7 +238,7 @@ fn matte_cover(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                 "`{}` is cut by `{source_id}` and the two never overlap; move the matte or drop it",
                 layer.id
             ),
-            fix_op: None,
+            fix_op,
         });
     }
 }
@@ -233,6 +278,23 @@ fn empty_comp(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         if live_layers > 0 {
             continue;
         }
+        // Removing the layer changes no frame, because it draws nothing. It is skipped when
+        // another layer uses it as a matte, since that reference would dangle. The comp
+        // itself is kept: deleting it is a library decision, and it needs a second op.
+        let used_as_matte = c.layers.iter().any(|o| {
+            o.mattes.as_ref().is_some_and(|m| {
+                m.alpha.as_deref() == Some(layer.id.as_str())
+                    || m.luma.as_deref() == Some(layer.id.as_str())
+            })
+        });
+        let fix_op = (!used_as_matte).then(|| {
+            json!({
+                "op": "delete-layer",
+                "comp": comp,
+                "layer": layer.id,
+                "reason": "remove a layer that draws an empty comp",
+            })
+        });
         out.push(Defect {
             code: "EMPTY-COMP",
             severity: "warn",
@@ -249,7 +311,7 @@ fn empty_comp(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                 "layer `{}` draws comp `{source}`, which has nothing live while it shows",
                 layer.id
             ),
-            fix_op: None,
+            fix_op,
         });
     }
 }
@@ -413,8 +475,10 @@ fn hold_none(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
             "sampled_every_s": step,
         }),
         hint: "no still moment in over three seconds: let a composition settle before the next move, by repeating a keyframe value or ending the animation early".into(),
-        // The remedy is a directing choice: which beat to hold is not something an
-        // engine can pick for the agent.
+        // Advisory, and not for want of trying. A still needs every moving layer frozen in
+        // the same window, so one hold pair per step cannot clear it: the fixpoint would
+        // freeze layers one at a time while the rest still move, and each hold rewires the
+        // ease of a curve the author chose. Which beat should hold is the directing call.
         fix_op: None,
     });
 }
@@ -588,49 +652,85 @@ fn banding(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         if g.dither {
             continue;
         }
-        let y = h / 2.0;
-        let mut prev = g.sample(g.project(0.5, y, 0.0, 0.0, w, h));
-        let mut run = 1usize;
-        let mut longest = 1usize;
-        let mut x = 1usize;
-        while (x as f64) < w {
-            let colour = g.sample(g.project(x as f64 + 0.5, y, 0.0, 0.0, w, h));
-            if colour == prev {
-                run += 1;
-            } else {
-                run = 1;
-                prev = colour;
-            }
-            longest = longest.max(run);
-            x += 1;
+        // The spec measures only a gradient that covers more than 2% of the frame.
+        let area = match layer.kind {
+            LayerKind::Shape => doc
+                .eval_layer(comp, layer, layer.start)
+                .map(|e| e.bbox[2] * e.bbox[3])
+                .unwrap_or(0.0),
+            _ => w * h,
+        };
+        let fraction = area / (w * h);
+        if fraction <= 0.02 {
+            continue;
         }
-        // Sixteen pixels of one colour is where a ramp stops reading as a ramp.
-        if longest > 16 {
-            out.push(Defect {
-                code: "BANDING",
-                severity: "warn",
-                comp: comp.into(),
-                layer: Some(layer.id.clone()),
-                frame: None,
-                evidence: json!({
-                    "reason": "flat run in a ramp",
-                    "longest_run_px": longest,
-                    "span_px": w,
-                    "stops": g.stops.len(),
-                    "dither": g.dither,
-                }),
-                hint: format!(
+        let y = h / 2.0;
+        let row: Vec<Rgba> = (0..w as usize)
+            .map(|x| g.sample(g.project(x as f64 + 0.5, y, 0.0, 0.0, w, h)))
+            .collect();
+        let mut longest = 1usize;
+        let mut run = 1usize;
+        for pair in row.windows(2) {
+            run = if pair[0] == pair[1] { run + 1 } else { 1 };
+            longest = longest.max(run);
+        }
+        // Codes of the widest channel swing across the row, per 100 px. Under two codes per
+        // 100 px the steps are wider than a hundred pixels apart and read as bands.
+        let channel = |c: &Rgba, k: usize| [c.r, c.g, c.b][k] as i32;
+        let spread = (0..3)
+            .map(|k| {
+                let hi = row.iter().map(|c| channel(c, k)).max().unwrap_or(0);
+                let lo = row.iter().map(|c| channel(c, k)).min().unwrap_or(0);
+                hi - lo
+            })
+            .max()
+            .unwrap_or(0);
+        let codes_per_100 = f64::from(spread) / (w / 100.0);
+        let flat = longest > 16;
+        let sparse = codes_per_100 < 2.0;
+        if !flat && !sparse {
+            continue;
+        }
+        let reason = if flat {
+            "flat run in a ramp"
+        } else {
+            "too few codes per 100 px"
+        };
+        out.push(Defect {
+            code: "BANDING",
+            severity: "warn",
+            comp: comp.into(),
+            layer: Some(layer.id.clone()),
+            frame: None,
+            evidence: json!({
+                "reason": reason,
+                "longest_run_px": longest,
+                "span_px": w,
+                "codes_per_100px": (codes_per_100 * 100.0).round() / 100.0,
+                "area_fraction": (fraction * 1000.0).round() / 1000.0,
+                "stops": g.stops.len(),
+                "dither": g.dither,
+            }),
+            hint: if flat {
+                format!(
                     "the ramp holds {} px of a single colour ({:.1}% of the width), which reads as a band on a good display",
                     longest,
                     longest as f64 / w * 100.0
-                ),
-                fix_op: Some(set_prop(
-                    format!("comp:{comp}/layer:{}/{field}.dither", layer.id),
-                    json!(true),
-                    "dither the ramp so 8-bit steps dissolve into noise",
-                )),
-            });
-        }
+                )
+            } else {
+                format!(
+                    "the ramp moves {} codes across {} px ({:.2} per 100 px), under the 2 that keeps each step invisible",
+                    spread,
+                    w,
+                    codes_per_100
+                )
+            },
+            fix_op: Some(set_prop(
+                format!("comp:{comp}/layer:{}/{field}.dither", layer.id),
+                json!(true),
+                "dither the ramp so 8-bit steps dissolve into noise",
+            )),
+        });
     }
 }
 
@@ -805,6 +905,129 @@ fn ground_for(doc: &Doc, comp: &str, index: usize, center: [f64; 2]) -> Rgba {
     Rgba::BLACK
 }
 
+/// Text outside the title-safe box (the middle 90% of the frame) is clipped by players and
+/// by broadcast overscan. The remedy shifts the box inside, which is an exact translation when
+/// the position is static; a box wider or taller than the safe area cannot fit, and is only
+/// reported.
+fn title_safe(
+    doc: &Doc,
+    comp: &str,
+    layer: &kinema_doc::Layer,
+    ev: &kinema_doc::EvaluatedLayer,
+    out: &mut Vec<Defect>,
+) {
+    let Ok(c) = doc.comp(comp) else { return };
+    let (w, h) = (c.size[0] as f64, c.size[1] as f64);
+    let (sx, sy, sw, sh) = (0.05 * w, 0.05 * h, 0.9 * w, 0.9 * h);
+    let [x, y, bw, bh] = ev.bbox;
+    if x >= sx && y >= sy && x + bw <= sx + sw && y + bh <= sy + sh {
+        return;
+    }
+    let inside = |lo: f64, len: f64, safe_lo: f64, safe_len: f64| {
+        if lo < safe_lo {
+            safe_lo - lo
+        } else if lo + len > safe_lo + safe_len {
+            (safe_lo + safe_len) - (lo + len)
+        } else {
+            0.0
+        }
+    };
+    let (dx, dy) = (inside(x, bw, sx, sw), inside(y, bh, sy, sh));
+    let fits = bw <= sw && bh <= sh;
+    let static_pos = layer
+        .transform
+        .position
+        .as_ref()
+        .is_none_or(|p| p.kf.is_none() && p.expr.is_none());
+    let fix_op = (fits && static_pos).then(|| {
+        set_prop(
+            format!("comp:{comp}/layer:{}/transform.position", layer.id),
+            serde_json::to_value(kinema_doc::Prop::constant(json!([
+                ev.position[0] + dx,
+                ev.position[1] + dy
+            ])))
+            .unwrap_or(Value::Null),
+            "move the text inside the title-safe area",
+        )
+    });
+    out.push(Defect {
+        code: "READ",
+        severity: "warn",
+        comp: comp.into(),
+        layer: Some(layer.id.clone()),
+        frame: None,
+        evidence: json!({
+            "check": "title-safe",
+            "box": [x, y, bw, bh],
+            "safe_area": [sx, sy, sw, sh],
+            "fits_safe_area": fits,
+        }),
+        hint: if fits {
+            format!(
+                "`{}` sits outside the title-safe area (the middle 90%); shift it inside",
+                layer.id
+            )
+        } else {
+            format!(
+                "`{}` is larger than the title-safe area and cannot fit; shorten or split it",
+                layer.id
+            )
+        },
+        fix_op,
+    });
+}
+
+/// Text over picture with nothing between them is over a busy, unprotected area. The checks
+/// crate does not read pixels, so busy is assumed for any image or video under the text with
+/// no solid or shape scrim between them. This is an approximation, and it is advisory.
+fn over_busy_media(
+    doc: &Doc,
+    comp: &str,
+    index: usize,
+    layer: &kinema_doc::Layer,
+    ev: &kinema_doc::EvaluatedLayer,
+    out: &mut Vec<Defect>,
+) {
+    let Ok(c) = doc.comp(comp) else { return };
+    let centre = [ev.bbox[0] + ev.bbox[2] / 2.0, ev.bbox[1] + ev.bbox[3] / 2.0];
+    for below in c.layers[..index].iter().rev() {
+        let covers = || {
+            doc.eval_layer(comp, below, layer.start)
+                .ok()
+                .is_some_and(|e| {
+                    let [x, y, w, h] = e.bbox;
+                    centre[0] >= x && centre[0] <= x + w && centre[1] >= y && centre[1] <= y + h
+                })
+        };
+        match below.kind {
+            LayerKind::Solid => return,
+            LayerKind::Shape if covers() => return,
+            LayerKind::Image | LayerKind::Video if covers() => {
+                out.push(Defect {
+                    code: "READ",
+                    severity: "warn",
+                    comp: comp.into(),
+                    layer: Some(layer.id.clone()),
+                    frame: None,
+                    evidence: json!({
+                        "check": "busy-media",
+                        "media_layer": below.id,
+                        "scrim": false,
+                        "pixels_read": false,
+                    }),
+                    hint: format!(
+                        "`{}` sits over the picture in `{}` with no scrim or panel between them; add a plain panel behind the text",
+                        layer.id, below.id
+                    ),
+                    fix_op: None,
+                });
+                return;
+            }
+            _ => {}
+        }
+    }
+}
+
 fn read(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
     for (i, layer) in c.layers.iter().enumerate() {
@@ -841,12 +1064,81 @@ fn read(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                 )),
             });
         }
+        title_safe(doc, comp, layer, &ev, out);
+        over_busy_media(doc, comp, i, layer, &ev, out);
     }
 }
 
 /// Colour roles: one accent, one neutral ramp. Two accent hues is how projects start
 /// to look like a template rather than a design.
+///
+/// Out-of-Rec.709 is not checked: the document stores colour as 8-bit sRGB, whose primaries
+/// are Rec.709's, so every colour the document can state is inside that gamut. A wider
+/// space would be a model change first, and only then a check. A rainbow gradient is one
+/// whose three or more chromatic stops span 120 degrees of hue.
 fn palette(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
+    let Ok(c) = doc.comp(comp) else { return };
+    for layer in &c.layers {
+        let gradients = [
+            (
+                "solid.gradient",
+                layer.solid.as_ref().and_then(|s| s.gradient.as_ref()),
+            ),
+            (
+                "shape.gradient",
+                layer.shape.as_ref().and_then(|s| s.gradient.as_ref()),
+            ),
+        ];
+        for (field, g) in gradients.into_iter().filter_map(|(f, g)| g.map(|g| (f, g))) {
+            let hues: Vec<f64> = g
+                .stops
+                .iter()
+                .filter(|s| s.color.is_accent())
+                .map(|s| s.color.oklab_hue())
+                .collect();
+            if hues.len() < 3 {
+                continue;
+            }
+            let span = hue_span(&hues);
+            if span < 120.0 {
+                continue;
+            }
+            out.push(Defect {
+                code: "PALETTE",
+                severity: "warn",
+                comp: comp.into(),
+                layer: Some(layer.id.clone()),
+                frame: None,
+                evidence: json!({
+                    "check": "rainbow_gradient",
+                    "field": field,
+                    "hue_span_deg": (span * 10.0).round() / 10.0,
+                    "chromatic_stops": hues.len(),
+                    "limit_deg": 120,
+                }),
+                hint: format!(
+                    "the gradient on `{}` sweeps {:.0} degrees of hue; keep one accent and let a neutral ramp carry the rest",
+                    layer.id, span
+                ),
+                fix_op: None,
+            });
+        }
+    }
+    palette_accents(doc, comp, out);
+}
+
+/// The smallest arc, in degrees, that covers every hue in `hues`.
+fn hue_span(hues: &[f64]) -> f64 {
+    let mut h: Vec<f64> = hues.iter().map(|x| x.rem_euclid(360.0)).collect();
+    h.sort_by(f64::total_cmp);
+    let mut biggest_gap = 360.0 - (h[h.len() - 1] - h[0]);
+    for pair in h.windows(2) {
+        biggest_gap = biggest_gap.max(pair[1] - pair[0]);
+    }
+    360.0 - biggest_gap
+}
+
+fn palette_accents(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
     let mut accents: Vec<(String, f64, Rgba, String)> = Vec::new();
     for layer in &c.layers {
@@ -991,12 +1283,23 @@ pub fn fixpoint(
     frame: Option<u32>,
     max: usize,
 ) -> Result<FixReport, kinema_doc::DocError> {
+    fixpoint_with(doc, comp, frame, max, None)
+}
+
+/// [`fixpoint`] that also measures audio, re-measuring the mix after every step.
+pub fn fixpoint_with(
+    doc: &Doc,
+    comp: &str,
+    frame: Option<u32>,
+    max: usize,
+    decode: Option<loud::Decoder>,
+) -> Result<FixReport, kinema_doc::DocError> {
     let mut cur = doc.clone();
     let mut steps = Vec::new();
     let mut conflict = None;
     let mut seen = vec![state_key(&cur)];
     for _ in 0..max {
-        let found = run(&cur, comp, frame);
+        let found = run_with(&cur, comp, frame, decode);
         let Some(defect) = found.iter().find(|d| d.fix_op.is_some()) else {
             break;
         };
@@ -1028,7 +1331,7 @@ pub fn fixpoint(
         seen.push(key);
     }
     Ok(FixReport {
-        remaining: run(&cur, comp, frame),
+        remaining: run_with(&cur, comp, frame, decode),
         doc: cur,
         steps,
         conflict,
@@ -1101,6 +1404,68 @@ mod tests {
         }
         let codes: Vec<_> = defects(&doc).iter().map(|d| d.code).collect();
         assert!(codes.contains(&"MATTE-COVER"), "{codes:?}");
+    }
+
+    #[test]
+    fn a_matte_that_misses_its_layer_is_moved_onto_it_by_its_fix() {
+        let mut doc = Doc::starter();
+        let ops: Vec<kinema_doc::Op> = serde_json::from_value(json!([
+            {"op": "set-mattes", "comp": "main", "layer": "title",
+             "mattes": {"alpha": "accent"}, "reason": "test"},
+            {"op": "set-prop", "path": "comp:main/layer:accent/transform.position",
+             "value": [120.0, 120.0], "reason": "test"}
+        ]))
+        .unwrap();
+        for op in &ops {
+            doc.apply(op).unwrap();
+        }
+        let found = defects(&doc);
+        let cover = found
+            .iter()
+            .find(|d| d.code == "MATTE-COVER")
+            .expect("MATTE-COVER");
+        let fix: kinema_doc::Op = serde_json::from_value(cover.fix_op.clone().unwrap()).unwrap();
+        doc.apply(&fix).unwrap();
+        assert!(
+            !defects(&doc).iter().any(|d| d.code == "MATTE-COVER"),
+            "the moved matte should overlap its layer"
+        );
+    }
+
+    #[test]
+    fn an_empty_nested_comp_is_removed_by_its_fix() {
+        let mut doc = Doc::starter();
+        doc.comps.insert(
+            "empty".into(),
+            kinema_doc::Comp {
+                size: [320, 180],
+                duration: 4.0,
+                shutter: 0.0,
+                samples: 8,
+                layers: vec![],
+            },
+        );
+        let layer: kinema_doc::Layer = serde_json::from_value(json!({
+            "id": "nested", "kind": "comp", "start": 0.0, "duration": 4.0,
+            "source": "empty"
+        }))
+        .unwrap();
+        doc.apply(&kinema_doc::Op::InsertLayer {
+            comp: "main".into(),
+            index: None,
+            layer: Box::new(layer),
+            reason: "test".into(),
+        })
+        .unwrap();
+        let found = defects(&doc);
+        let empty = found
+            .iter()
+            .find(|d| d.code == "EMPTY-COMP")
+            .expect("EMPTY-COMP");
+        let fix: kinema_doc::Op = serde_json::from_value(empty.fix_op.clone().unwrap()).unwrap();
+        doc.apply(&fix).unwrap();
+        assert!(!defects(&doc).iter().any(|d| d.code == "EMPTY-COMP"));
+        assert!(doc.comps.contains_key("empty"), "the comp itself is kept");
     }
 
     #[test]
@@ -1467,6 +1832,108 @@ mod tests {
             .unwrap()
             .gradient = Some(g);
         assert!(!defects(&doc).iter().any(|d| d.code == "BANDING"));
+    }
+
+    #[test]
+    fn a_ramp_reports_how_many_codes_it_moves_per_hundred_pixels() {
+        let mut doc = Doc::starter();
+        doc.comps.get_mut("main").unwrap().layers[0]
+            .solid
+            .as_mut()
+            .unwrap()
+            .gradient = Some(bg_gradient());
+        let found = defects(&doc);
+        let d = found.iter().find(|d| d.code == "BANDING").expect("BANDING");
+        let per_100 = d.evidence["codes_per_100px"].as_f64().unwrap();
+        // Six codes across the frame is well under two per hundred pixels.
+        assert!(per_100 < 2.0, "{per_100}");
+    }
+
+    #[test]
+    fn a_three_stop_rainbow_is_caught_and_a_two_stop_blend_is_not() {
+        let mut doc = Doc::starter();
+        let rgb = |r, g, b| kinema_doc::Rgba::opaque(r, g, b);
+        let stop = |at, color| kinema_doc::Stop { at, color };
+        let mut g = bg_gradient();
+        g.stops = vec![
+            stop(0.0, rgb(0xff, 0x00, 0x00)),
+            stop(0.5, rgb(0x00, 0xff, 0x00)),
+            stop(1.0, rgb(0x00, 0x00, 0xff)),
+        ];
+        doc.comps.get_mut("main").unwrap().layers[0]
+            .solid
+            .as_mut()
+            .unwrap()
+            .gradient = Some(g.clone());
+        let found = defects(&doc);
+        let rainbow = found
+            .iter()
+            .find(|d| d.code == "PALETTE" && d.evidence["check"] == "rainbow_gradient")
+            .expect("a red-green-blue ramp is a rainbow");
+        assert!(rainbow.evidence["hue_span_deg"].as_f64().unwrap() >= 120.0);
+
+        g.stops = vec![
+            stop(0.0, rgb(0xff, 0x00, 0x00)),
+            stop(1.0, rgb(0x00, 0x00, 0xff)),
+        ];
+        doc.comps.get_mut("main").unwrap().layers[0]
+            .solid
+            .as_mut()
+            .unwrap()
+            .gradient = Some(g);
+        assert!(!defects(&doc)
+            .iter()
+            .any(|d| d.evidence["check"] == "rainbow_gradient"));
+    }
+
+    #[test]
+    fn hue_span_is_the_smallest_arc_that_holds_every_hue() {
+        assert!((hue_span(&[0.0, 120.0, 240.0]) - 240.0).abs() < 1e-9);
+        // Crossing zero: 350 and 10 are 20 degrees apart, not 340.
+        assert!((hue_span(&[350.0, 10.0, 0.0]) - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn text_outside_the_title_safe_area_is_caught_and_moved_inside_by_its_fix() {
+        let mut doc = Doc::starter();
+        doc.comps.get_mut("main").unwrap().layers[2]
+            .transform
+            .position = Some(Prop::constant(json!([2.0, 2.0])));
+        let found = defects(&doc);
+        let safe = found
+            .iter()
+            .find(|d| d.code == "READ" && d.evidence["check"] == "title-safe")
+            .expect("text in the corner is outside the title-safe area");
+        let op: kinema_doc::Op = serde_json::from_value(safe.fix_op.clone().unwrap()).unwrap();
+        doc.apply(&op).unwrap();
+        assert!(!defects(&doc)
+            .iter()
+            .any(|d| d.evidence["check"] == "title-safe"));
+    }
+
+    #[test]
+    fn text_over_picture_with_no_scrim_is_reported_as_busy_media() {
+        let mut doc = Doc::starter();
+        let base = doc.comps["main"].layers[1].clone();
+        let mut photo = base.clone();
+        photo.id = "photo".into();
+        photo.kind = LayerKind::Image;
+        photo.source = Some("photo".into());
+        photo.solid = None;
+        photo.shape = None;
+        photo.text = None;
+        photo.start = 0.0;
+        photo.duration = 4.0;
+        // Beneath the title, and no solid or shape between them.
+        doc.comps.get_mut("main").unwrap().layers.insert(2, photo);
+        let found = defects(&doc);
+        assert!(
+            found
+                .iter()
+                .any(|d| d.code == "READ" && d.evidence["check"] == "busy-media"),
+            "{:?}",
+            found.iter().map(|d| d.code).collect::<Vec<_>>()
+        );
     }
 
     #[test]

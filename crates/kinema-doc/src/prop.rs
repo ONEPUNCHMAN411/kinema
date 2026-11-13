@@ -1,7 +1,8 @@
 //! Properties: the five ways a value can be produced.
 //!
-//! `value` is constant, `kf` is keyframed, `expr` is an expression (not built yet),
-//! `link` picks up another property, `graph` defers to a node graph (not built yet).
+//! `value` is constant, `kf` is keyframed, `expr` is an expression evaluated against the
+//! document at each time (see `eval_source`), `link` picks up another property, and
+//! `graph` defers to a node graph (not built yet).
 //!
 //! Serialisation is deliberately loose: a bare scalar or array is a constant, and only
 //! an object with one of the five keys counts as a structured property, so documents

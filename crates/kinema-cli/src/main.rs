@@ -265,22 +265,24 @@ fn capabilities() -> Value {
         "ops": kinema_doc::ops::op_schema(),
         "checks": [
             {"code": "TYPE-FAKE", "severity": "error", "detects": "synthesised italic/bold/small caps, unbundled family", "fix": true},
-            {"code": "READ", "severity": "error", "detects": "text under its contrast target against the ground it sits on", "fix": true},
+            {"code": "READ", "severity": "error", "detects": "text under its contrast target; outside the title-safe area; over picture with no scrim (advisory)", "fix": true},
             {"code": "CHROMA", "severity": "warn", "detects": "saturated text under 32 px on a saturated ground", "fix": true},
-            {"code": "PALETTE", "severity": "warn", "detects": "more than one accent hue", "fix": true},
+            {"code": "PALETTE", "severity": "warn", "detects": "more than one accent hue, or a rainbow gradient (three or more stops over 120 degrees of hue, advisory)", "fix": true},
             {"code": "EASE-FLAT", "severity": "warn", "detects": "linear or symmetric easing on moves over 200 ms or 2% of frame", "fix": true},
             {"code": "SHUTTER", "severity": "warn", "detects": "motion above 1.5 px/frame with no shutter", "fix": true},
             {"code": "HOLD-NONE", "severity": "warn", "detects": "no still moment in over three seconds", "fix": false},
             {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
             {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
-            {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px with dither off", "fix": true},
-            {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": false},
-            {"code": "EMPTY-COMP", "severity": "warn", "detects": "a comp layer whose nested comp has nothing live while it shows", "fix": false},
-            {"code": "MODIFIER", "severity": "error", "detects": "a modifier this build cannot draw, before a render is spent on it", "fix": true}
+            {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px, or under 2 codes per 100 px, over more than 2% of the frame, with dither off", "fix": true},
+            {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": true},
+            {"code": "EMPTY-COMP", "severity": "warn", "detects": "a comp layer whose nested comp has nothing live while it shows", "fix": true},
+            {"code": "MODIFIER", "severity": "error", "detects": "a modifier this build cannot draw, before a render is spent on it", "fix": true},
+            {"code": "LOUD", "severity": "warn", "detects": "dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, summed true peak over -1 dBTP (an error); needs decoded audio", "fix": true},
+            {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
+            {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; the hint names it, the engine will not pick", "MATTE-COVER": "moving a matte is a directing call; the hint names both boxes", "EMPTY-COMP": "which beat the nested comp should fill is a directing call"},
-        "checks_pending": ["CUT-TIMING", "JUMPCUT", "LOUD"],
+        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
@@ -1466,6 +1468,13 @@ fn cmd_check(argv: &[String]) -> R {
 
     // Fixes are computed against one snapshot, so a batch of them can fight: the remedy
     // for CHROMA is not the remedy for READ. The fixpoint belongs to the checks crate.
+    // LOUD needs the decoded audio, so the check reads the project's own files.
+    let decode = |asset: &kinema_doc::Asset| -> Result<kinema_audio::Wav, String> {
+        let path = video::asset_path(&project, &asset.path);
+        kinema_media::audio::decode_audio(&path).map_err(|e| e.message)
+    };
+    let decode: checks::loud::Decoder = &decode;
+
     let mut fixes = Vec::new();
     let mut conflict = Value::Null;
     if has(argv, "--fix") {
@@ -1474,7 +1483,8 @@ fn cmd_check(argv: &[String]) -> R {
             .transpose()
             .map_err(|_| usage("--max-steps expects an integer"))?
             .unwrap_or(20);
-        let report = checks::fixpoint(&doc, &comp, frame, max).map_err(|e| doc_err(&e))?;
+        let report = checks::fixpoint_with(&doc, &comp, frame, max, Some(decode))
+            .map_err(|e| doc_err(&e))?;
         for step in &report.steps {
             project.append_journal(&json!({
                 "seq": step.version,
@@ -1500,7 +1510,7 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let found = checks::run(&doc, &comp, frame);
+    let found = checks::run_with(&doc, &comp, frame, Some(decode));
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);

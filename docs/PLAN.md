@@ -93,7 +93,7 @@ still waits for the media crate.
 
 ## Motion taste
 
-**Skills** — **built.** 24 skills in six packs, bundled as typed JSON in `kinema-taste`:
+**Skills** — **built.** 25 skills in six packs, bundled as typed JSON in `kinema-taste`:
 
 | Pack | Skills |
 | --- | --- |

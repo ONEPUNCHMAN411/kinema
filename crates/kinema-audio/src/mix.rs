@@ -715,6 +715,12 @@ fn true_peak_dbtp(data: &[f32], channels: usize) -> Option<f64> {
     (peak > 0.0).then(|| 20.0 * peak.log10())
 }
 
+/// True peak in dBTP of a whole track, measured with the meter the limiter works to.
+/// `None` for silence. Exposed so a checker can read a timeline's peak without a mix.
+pub fn track_true_peak_dbtp(wav: &Wav) -> Option<f64> {
+    true_peak_dbtp(&wav.samples, wav.channels as usize)
+}
+
 /// Minimum of `x` over a window of `radius` samples either side (clipped at the ends), in
 /// O(n) with a monotonic deque.
 fn sliding_min(x: &[f64], radius: usize) -> Vec<f64> {

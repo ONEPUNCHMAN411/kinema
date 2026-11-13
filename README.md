@@ -63,7 +63,7 @@ record.
 The approved plan is kept verbatim in [`docs/PLAN-ORIGINAL.md`](docs/PLAN-ORIGINAL.md);
 [`docs/PLAN.md`](docs/PLAN.md) expands it and records what is built against it.
 
-## Status: P0
+## Status: P0 to P2 built, most of P4, part of P5
 
 Built:
 
@@ -234,8 +234,7 @@ CPU, and a single 960×540 frame 65 ms against 40 ms. A cached rerun of those 31
 than silently rendering something else.
 
 Not built yet: capture, MCP, node graphs, EXR and colour
-management, the `LOUD`, `CUT-TIMING` and `JUMPCUT` detectors, and the template library and judge
-layers. The workspace needs Rust 1.88 or newer because its dependencies do.
+management, and the template library and judge layers. The workspace needs Rust 1.88 or newer because its dependencies do.
 
 A document can state its design system once, in `look`: one accent, dark or light, the
 type scale and a pairing. `kin look` resolves it into tokens with proofs, a ladder and a
@@ -283,17 +282,33 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build: `TYPE-FAKE`, `TYPE-SCALE`, `LOOK-DRIFT`, `BANDING`, `READ`,
-`CHROMA`, `PALETTE`, `EASE-FLAT`, `SHUTTER`, `HOLD-NONE`, `STAGGER`, plus `MATTE-COVER` and
-`EMPTY-COMP`, which catch the two ways a composed frame silently comes out empty, plus
-`MODIFIER`, which names a modifier the build cannot draw and ships the `set-modifier`
-that removes just it. Two ways to compose an empty frame: a matte
-that never reaches the layer it cuts, and a comp layer whose nested comp has nothing live
-while it shows. Both are advisory, because moving a matte or filling a comp is directing. All but `HOLD-NONE` ship a `fix_op`, and `kin check --fix`
-applies them to a fixpoint: remedies are measured against one snapshot, so CHROMA's
-remedy and READ's can disagree, and only re-measuring after each step settles it. The
-remaining detectors are specified with their thresholds in `docs/PLAN.md` and land with
-the features they measure.
+Detectors live in this build, seventeen of them. `kin check --fix` applies every remedy to a
+fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
+disagree, and only re-measuring after each step settles it.
+
+| code | catches | remedy |
+| --- | --- | --- |
+| TYPE-FAKE | a synthesised italic or bold, or a system fallback face | `fix_op` |
+| TYPE-SCALE | a size off the modular scale; a fifth size is advisory | `fix_op` |
+| LOOK-DRIFT | a chromatic colour far from the look's accent | `fix_op` |
+| STAGGER | more than 70% of layers entering on one frame | `fix_op` |
+| EASE-FLAT | linear or symmetric easing on long or large moves | `fix_op` |
+| SHUTTER | motion over 1.5 px per frame with no shutter | `fix_op` |
+| HOLD-NONE | no still moment in three seconds | advisory |
+| CHROMA | saturated small text on a saturated ground | `fix_op` |
+| PALETTE | a second accent hue (`fix_op`); a rainbow gradient (advisory) | mixed |
+| BANDING | a flat or sparse ramp with dither off | `fix_op` |
+| READ | contrast (`fix_op`), outside title-safe (`fix_op` when static), over picture with no scrim (advisory, approximate) | mixed |
+| MATTE-COVER | a matte that never overlaps the layer it cuts | `fix_op` for a static matte |
+| EMPTY-COMP | a comp layer whose nested comp has nothing live | `fix_op` deletes the layer |
+| MODIFIER | a modifier this build cannot draw | `fix_op` |
+| LOUD | dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, true peak over -1 dBTP | `fix_op` on gain (ducking advisory) |
+| CUT-TIMING | a dialogue cut more than six frames after the last speech | advisory |
+| JUMPCUT | a same-subject cut with a small framing change | advisory |
+
+LOUD and CUT-TIMING need the audio, so `kin check` decodes the project's audio files for them;
+a bare document checked without its files skips both. LOUD measures the authored timeline, the
+one `--audio raw` renders, because the mix levels dialogue and beds itself.
 
 ![The starter project rendered at frame 30](docs/first-still.png)
 
