@@ -158,6 +158,9 @@ pub const CAMERA_FOCAL_PER_WIDTH: f64 = 1.2;
 /// Planes at or closer than this to the lens are behind it and are not drawn.
 pub const CAMERA_NEAR: f64 = 1e-6;
 
+/// The largest blur depth of field can give a layer, in comp pixels.
+pub const DOF_MAX_RADIUS: f64 = 48.0;
+
 impl Camera {
     /// Resolve every property at `t`. Defaults: `focal` = comp width x 1.2; `position` =
     /// `[w/2, h/2, -focal]`, which looks straight at the comp plane from one focal length away
@@ -1269,6 +1272,41 @@ impl Doc {
             out.push(self.eval_layer(comp, l, t).map_err(DocError::Eval)?);
         }
         Ok(out)
+    }
+
+    /// The blur radius, in comp pixels, that depth of field gives one layer at `t`.
+    ///
+    /// The circle of confusion is `aperture x focal x |1/d_focus - 1/d|`, where `d` is the
+    /// layer's camera-relative depth and `d_focus` the depth of the focus plane. A layer on the
+    /// focus plane is sharp; the blur grows as it moves away from it, and is capped at
+    /// [`DOF_MAX_RADIUS`]. Zero aperture, no camera, or a layer behind the lens gives zero. A
+    /// focus plane at or behind the lens leaves every layer at the cap.
+    pub fn depth_of_field_radius(
+        &self,
+        comp: &str,
+        ev: &EvaluatedLayer,
+        t: f64,
+    ) -> Result<f64, EvalError> {
+        let Some(d) = ev.camera_depth else {
+            return Ok(0.0);
+        };
+        let c = self.comp(comp).map_err(|_| EvalError::Empty)?;
+        let Some(cam) = &c.camera else {
+            return Ok(0.0);
+        };
+        if d <= CAMERA_NEAR {
+            return Ok(0.0);
+        }
+        let cs = cam.resolve(c.size, t, self)?;
+        if cs.aperture <= 0.0 {
+            return Ok(0.0);
+        }
+        let d_focus = cs.focus_z - cs.position[2];
+        if d_focus <= CAMERA_NEAR {
+            return Ok(DOF_MAX_RADIUS);
+        }
+        let coc = cs.aperture * cs.focal * (1.0 / d_focus - 1.0 / d).abs();
+        Ok(coc.min(DOF_MAX_RADIUS))
     }
 
     /// The layers of a comp in the order they are painted at `t`.

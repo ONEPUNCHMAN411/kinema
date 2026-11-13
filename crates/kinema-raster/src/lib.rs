@@ -761,7 +761,15 @@ fn draw_at(
         }
 
         let matte = layer.mattes.as_ref();
-        let offscreen = matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
+        // Depth of field blurs the layer's own pixels, so a blurred layer needs its own canvas.
+        let dof = doc
+            .depth_of_field_radius(comp, &ev, t)
+            .map_err(|e| RenderError::Doc(e.to_string()))?
+            * scale;
+        let offscreen = matte.is_some()
+            || !layer.modifiers.is_empty()
+            || !layer.masks.is_empty()
+            || dof > 0.0;
 
         if !offscreen {
             if !draw_layer(
@@ -822,6 +830,14 @@ fn draw_at(
                 ev.scale,
                 scale,
             );
+        }
+
+        // Depth of field softens the layer before its own modifiers. Two blurs in a row add
+        // their variances, so the lens blur and a blur the layer already has combine in
+        // quadrature. The kernel is a box blur, so this is an approximation of that rule.
+        if dof > 0.0 {
+            let rect = pad_rect(bbox, dof, own.width, own.height);
+            blur_region(&mut own, rect, dof);
         }
 
         // Glow goes under the layer, onto the frame, so the layer itself stays sharp.
@@ -1115,6 +1131,17 @@ fn grade_region(own: &mut Canvas, rect: [u32; 4], f: impl Fn([f64; 3]) -> [f64; 
 ///
 /// Colour is premultiplied before the blur and divided out afterwards, or a soft edge
 /// picks up the colour of the transparent pixels beside it.
+/// The box grown by `pad` on every side, clamped to a canvas of `w` x `h`.
+pub(crate) fn pad_rect(bbox: [f64; 4], pad: f64, w: u32, h: u32) -> [u32; 4] {
+    let [bx, by, bw, bh] = bbox;
+    [
+        (bx - pad).floor().max(0.0) as u32,
+        (by - pad).floor().max(0.0) as u32,
+        ((bx + bw + pad).ceil() as i64).clamp(0, w as i64) as u32,
+        ((by + bh + pad).ceil() as i64).clamp(0, h as i64) as u32,
+    ]
+}
+
 fn blur_region(own: &mut Canvas, rect: [u32; 4], radius: f64) {
     let [x0, y0, x1, y1] = rect;
     if x1 <= x0 || y1 <= y0 {

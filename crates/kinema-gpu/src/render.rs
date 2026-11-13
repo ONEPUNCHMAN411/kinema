@@ -171,8 +171,15 @@ fn draw_into(
             continue;
         }
 
-        let offscreen =
-            layer.mattes.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
+        // Depth of field softens the layer's own frame, so it needs one, as on the CPU tier.
+        let dof = doc
+            .depth_of_field_radius(comp, &ev, t)
+            .map_err(|e| RenderError::Doc(e.to_string()))?
+            * scale;
+        let offscreen = layer.mattes.is_some()
+            || !layer.modifiers.is_empty()
+            || !layer.masks.is_empty()
+            || dof > 0.0;
 
         if !offscreen {
             // Drawn straight onto the frame with the layer's blend mode.
@@ -235,6 +242,13 @@ fn draw_into(
             let mut canvas = own.read().map_err(gpu_err)?;
             kinema_raster::apply_layer_masks(&mut canvas, layer, &ev, scale, t, doc)?;
             own = gpu.frame_from(&canvas).map_err(gpu_err)?;
+        }
+
+        // Depth of field is a blur of the layer itself, done before its modifiers, as the CPU
+        // tier does. The rect is the layer's box grown by the radius.
+        if dof > 0.0 {
+            own.blur_rect(grow_rect(bbox, dof, w, h), dof)
+                .map_err(gpu_err)?;
         }
 
         // Modifiers run in document order. Glow and drop-shadow write under the layer onto
@@ -492,7 +506,7 @@ mod tests {
             }
         };
         let doc: Doc = serde_json::from_value(serde_json::json!({"comps": {"main": {
-            "size": [400, 400], "duration": 2.0, "shutter": 0.0, "camera": {},
+            "size": [400, 400], "duration": 2.0, "shutter": 0.0, "camera": {"aperture": 40.0, "focus_z": 0.0},
             "layers": [
                 {"id": "far", "kind": "shape", "start": 0.0, "duration": 2.0,
                  "transform": {"position": [200.0, 200.0], "z": 480.0},

@@ -153,3 +153,58 @@ fn equal_depth_layers_keep_their_layer_order() {
     let out = render(&doc_with(Some(json!({})), layers));
     assert!(is_blue(at(&out, 200, 200)), "ties keep layer order, so the later one is on top");
 }
+
+fn red_variance(out: &RenderOutput) -> f64 {
+    let n = (out.width * out.height) as f64;
+    let vals: Vec<f64> = (0..out.height)
+        .flat_map(|y| (0..out.width).map(move |x| (x, y)))
+        .map(|(x, y)| at(out, x, y)[0] as f64)
+        .collect();
+    let mean = vals.iter().sum::<f64>() / n;
+    vals.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / n
+}
+
+#[test]
+fn zero_aperture_is_the_same_frame_as_no_depth_of_field() {
+    let layers = || {
+        vec![
+            background(),
+            rect("far", [200.0, 200.0], [100.0, 100.0], 480.0, "#ff0000"),
+        ]
+    };
+    let plain = render(&doc_with(Some(json!({})), layers()));
+    let zero = render(&doc_with(Some(json!({"aperture": 0.0, "focus_z": -300.0})), layers()));
+    assert_eq!(zero.pixels, plain.pixels);
+}
+
+#[test]
+fn a_layer_on_the_focus_plane_is_sharp() {
+    // Focus at z = 0 and the square at z = 0: every edge pixel is pure red or pure black.
+    let doc = doc_with(
+        Some(json!({"aperture": 40.0, "focus_z": 0.0})),
+        vec![rect("sharp", [200.0, 200.0], [100.0, 100.0], 0.0, "#ff0000")],
+    );
+    let out = render(&doc);
+    let partial = (140..260)
+        .map(|x| at(&out, x, 200)[0])
+        .filter(|&r| r > 0 && r < 255)
+        .count();
+    assert_eq!(partial, 0, "no edge was softened");
+}
+
+#[test]
+fn a_layer_off_the_focus_plane_is_blurrier_than_a_sharp_one() {
+    // Both squares project to 50 px. The sharp one is on the focus plane; the other is at
+    // z = 480, 960 from the lens, with the focus 480 away, so its circle of confusion is 20 px.
+    let sharp = render(&doc_with(
+        Some(json!({"aperture": 40.0, "focus_z": 0.0})),
+        vec![rect("s", [200.0, 200.0], [50.0, 50.0], 0.0, "#ff0000")],
+    ));
+    let soft = render(&doc_with(
+        Some(json!({"aperture": 40.0, "focus_z": 0.0})),
+        vec![rect("f", [200.0, 200.0], [100.0, 100.0], 480.0, "#ff0000")],
+    ));
+    let (vs, vf) = (red_variance(&sharp), red_variance(&soft));
+    assert!(vf > 0.0, "the far layer is drawn");
+    assert!(vf < vs * 0.8, "far variance {vf} should be well below sharp {vs}");
+}
