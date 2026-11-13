@@ -119,6 +119,18 @@ describe.skipIf(!CHROME)('deterministic render (needs Chrome)', () => {
     }
   }, 120_000);
 
+  test('ThreeCanvas draws the lit cube, and the cube turns with the frame', async () => {
+    const out = await scratchDir('three');
+    try {
+      const cube = path.resolve(import.meta.dir, 'fixtures', 'cube3d.tsx');
+      const manifest = await renderFrames({ entry: cube, compositionId: 'cube3d', frames: [0, 20], outDir: out });
+      expect(manifest.frames[0]!.bytes).toBeGreaterThan(1000);
+      expect(manifest.frames[0]!.sha256).not.toBe(manifest.frames[1]!.sha256);
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   test('a frame past the end is FRAME_OUT_OF_RANGE', async () => {
     const out = await scratchDir('oob');
     try {
