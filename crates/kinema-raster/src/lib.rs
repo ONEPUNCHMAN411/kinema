@@ -561,7 +561,7 @@ pub enum RenderError {
         layer: String,
         code: &'static str,
         why: String,
-        hint: &'static str,
+        hint: std::borrow::Cow<'static, str>,
     },
     Modifier {
         layer: String,

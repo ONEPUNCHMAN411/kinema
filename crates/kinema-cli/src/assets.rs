@@ -1004,6 +1004,7 @@ mod tests {
             path: "assets/hero.png".into(),
             digest: String::new(),
             licence: None,
+            compose: None,
             media: None,
         };
         let lic = Licence {

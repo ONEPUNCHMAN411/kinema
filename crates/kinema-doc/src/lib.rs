@@ -17,7 +17,7 @@ pub use media::{
     ResolvedMask,
 };
 pub use model::{
-    Align, AnimKind, AnimUnit, Asset, Blend, Comp, Doc, EvaluatedLayer, Gradient, GradientKind,
+    Align, AnimKind, AnimUnit, Asset, Blend, Comp, ComposeAsset, Doc, EvaluatedLayer, Gradient, GradientKind,
     Layer, LayerKind, Licence, Look, Matte, MediaInfo, Modifier, Projector, Scale, Scheme, Shape,
     ShapeKind, Solid, Stop, Stroke, StrokeCap, Text, TextAnim, Transform,
 };

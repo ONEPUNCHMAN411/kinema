@@ -3083,6 +3083,7 @@ fn cmd_asset(argv: &[String]) -> R {
     let asset = kinema_doc::Asset {
         id: id.clone(),
         kind,
+        compose: None,
         path: file.to_string(),
         digest: deps::hash_bytes(&bytes),
         media,

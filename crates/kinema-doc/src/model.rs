@@ -839,6 +839,39 @@ pub struct Asset {
     /// an older build or a kind this build cannot read, so nothing has to pretend.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media: Option<MediaInfo>,
+    /// Set when `kind` is `compose`: a composition baked to a PNG sequence under `path`
+    /// (the bake directory). Absent for every other kind, so older docs are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compose: Option<ComposeAsset>,
+}
+
+/// A composition baked to a content-addressed PNG frame sequence with alpha. A layer
+/// samples it like a video clip: frame = clamp(round(source_seconds * fps), 0, frames - 1).
+///
+/// Digests make a bake checkable without rendering: `source_digest` and `props_digest` come
+/// from `kc info`, and `manifest_digest` is the blake3 of the bake's `manifest.json`, so a
+/// re-bake or a hand-edited frame set is detected before a frame is drawn from it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ComposeAsset {
+    /// The entry module, relative to the project folder.
+    pub entry: String,
+    /// The composition id inside the entry.
+    pub comp: String,
+    /// The props the composition was rendered with.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub props: serde_json::Map<String, serde_json::Value>,
+    pub fps: f64,
+    pub frames: u32,
+    pub width: u32,
+    pub height: u32,
+    /// The bake directory, relative to the project folder.
+    pub bake_dir: String,
+    #[serde(default)]
+    pub source_digest: String,
+    #[serde(default)]
+    pub props_digest: String,
+    #[serde(default)]
+    pub manifest_digest: String,
 }
 
 /// The facts about a media file that can be read without decoding it all.
@@ -1339,6 +1372,19 @@ impl Doc {
     /// Structural problems that would make a render lie about itself.
     pub fn validate(&self) -> Vec<String> {
         let mut out = Vec::new();
+        for (id, a) in &self.assets {
+            if a.kind == "compose" {
+                match &a.compose {
+                    None => out.push(format!("compose asset `{id}` has no compose block (entry, comp, fps, frames)")),
+                    Some(c) if !(c.fps > 0.0 && c.fps.is_finite()) || c.frames == 0 || c.width == 0 || c.height == 0 => {
+                        out.push(format!("compose asset `{id}` needs fps > 0, frames > 0 and a size"));
+                    }
+                    Some(_) => {}
+                }
+            } else if a.compose.is_some() {
+                out.push(format!("asset `{id}` has a compose block but kind `{}`", a.kind));
+            }
+        }
         if self.fps.0.num <= 0 || self.fps.0.den <= 0 {
             out.push("fps must be positive".into());
         }
@@ -1412,7 +1458,7 @@ impl Doc {
                             "{want} layer `{}` points at `{s}`, which is not an asset",
                             l.id
                         )),
-                        Some((s, Some(a))) if a.kind != want => out.push(format!(
+                        Some((s, Some(a))) if a.kind != want && !(want == "video" && a.kind == "compose") => out.push(format!(
                             "{want} layer `{}` points at `{s}`, which is a {} asset",
                             l.id, a.kind
                         )),
@@ -1702,6 +1748,7 @@ mod tests {
             path: "assets/whoosh.wav".into(),
             digest: "00".into(),
             licence: None,
+            compose: None,
             media: None,
         };
         let lic = Licence {

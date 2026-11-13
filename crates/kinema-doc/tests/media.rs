@@ -13,6 +13,7 @@ fn asset(id: &str, kind: &str) -> Asset {
         path: format!("assets/{id}"),
         digest: String::new(),
         licence: None,
+        compose: None,
         media: None,
     }
 }
