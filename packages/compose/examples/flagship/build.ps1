@@ -41,7 +41,7 @@ try {
   Kin apply --ops tune.ops.json
 
   Step 'camera: exploded view at 9 s'
-  bun (Join-Path $Here "make-ops.ts") explode | Set-Content -Encoding utf8 explode.ops.json
+  Kin camera explode scene --spread 900 --at 9 --duration 1.5 -o explode.ops.json
   Kin apply --ops explode.ops.json
 
   Step 'compose: bake act A insert and place it as a layer'
