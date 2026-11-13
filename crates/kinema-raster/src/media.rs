@@ -15,26 +15,28 @@ use kinema_media::Image;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
-fn root() -> &'static Mutex<PathBuf> {
-    static ROOT: OnceLock<Mutex<PathBuf>> = OnceLock::new();
-    ROOT.get_or_init(|| Mutex::new(PathBuf::new()))
+thread_local! {
+    // The project folder for renders on this thread. Thread-local, like the caches below: a
+    // render runs on one thread, and two projects open on two threads (the test harness does
+    // this) must not point each other's relative asset paths at the wrong folder.
+    static ROOT: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
+}
+
+fn current_root() -> PathBuf {
+    ROOT.with(|r| r.borrow().clone())
 }
 
 /// Where relative asset paths are looked for first (the project folder). A path that does not
 /// exist under the root is tried as written.
 pub fn set_root(dir: impl Into<PathBuf>) {
-    if let Ok(mut r) = root().lock() {
-        *r = dir.into();
-    }
+    let dir = dir.into();
+    ROOT.with(|r| *r.borrow_mut() = dir);
 }
 
 fn resolve(path: &str) -> PathBuf {
-    let inside = root()
-        .lock()
-        .map(|r| r.join(path))
-        .unwrap_or_else(|_| PathBuf::from(path));
+    let inside = current_root().join(path);
     if inside.exists() {
         inside
     } else {
@@ -194,7 +196,7 @@ fn load_frame(
 const COMPOSE_LRU: usize = 48;
 
 thread_local! {
-    static COMPOSE_FRAMES: RefCell<Vec<(PathBuf, Arc<Image>)>> = RefCell::new(Vec::new());
+    static COMPOSE_FRAMES: RefCell<Vec<(PathBuf, Arc<Image>)>> = const { RefCell::new(Vec::new()) };
     // Bake manifests already checked this run, with the digest they matched.
     static COMPOSE_CHECKED: RefCell<HashMap<PathBuf, String>> = RefCell::new(HashMap::new());
 }
@@ -220,7 +222,7 @@ pub(crate) fn compose_frame_index(source_seconds: f64, fps: f64, frames: u32, lo
 /// The exact command that makes the bake a layer needs. The project folder is the one the
 /// renderer was pointed at.
 fn bake_hint(asset_id: &str) -> std::borrow::Cow<'static, str> {
-    let project = root().lock().map(|r| r.display().to_string()).unwrap_or_default();
+    let project = current_root().display().to_string();
     let project = if project.is_empty() { ".".to_string() } else { project };
     format!("kin compose bake --project {project} {asset_id}").into()
 }
