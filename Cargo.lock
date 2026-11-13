@@ -764,6 +764,7 @@ dependencies = [
  "kinema-expr",
  "kinema-gpu",
  "kinema-media",
+ "kinema-moves",
  "kinema-net",
  "kinema-palette",
  "kinema-raster",
@@ -835,6 +836,15 @@ dependencies = [
  "symphonia",
  "windows",
  "zune-jpeg",
+]
+
+[[package]]
+name = "kinema-moves"
+version = "0.1.0"
+dependencies = [
+ "kinema-doc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

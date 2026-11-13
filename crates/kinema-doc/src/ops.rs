@@ -17,6 +17,17 @@ pub enum Op {
         #[serde(default)]
         reason: String,
     },
+    /// Remove a leaf from the document, so an optional property goes back to being omitted.
+    ///
+    /// This is what makes `set-prop` invertible on a leaf that was not there: writing
+    /// `transform.scale` onto a layer that had none is undone by taking it away again. Removing a
+    /// leaf that is already absent asks for the state the document is already in, so it is a
+    /// no-op rather than an error.
+    UnsetProp {
+        path: String,
+        #[serde(default)]
+        reason: String,
+    },
     InsertLayer {
         comp: String,
         #[serde(default)]
@@ -146,6 +157,7 @@ impl Op {
     pub fn reason(&self) -> &str {
         match self {
             Op::SetProp { reason, .. }
+            | Op::UnsetProp { reason, .. }
             | Op::InsertLayer { reason, .. }
             | Op::DeleteLayer { reason, .. }
             | Op::SetComp { reason, .. }
@@ -167,6 +179,7 @@ impl Op {
     pub fn name(&self) -> &'static str {
         match self {
             Op::SetProp { .. } => "set-prop",
+            Op::UnsetProp { .. } => "unset-prop",
             Op::InsertLayer { .. } => "insert-layer",
             Op::DeleteLayer { .. } => "delete-layer",
             Op::SetComp { .. } => "set-comp",
@@ -256,13 +269,96 @@ fn push(ptr: &mut String, seg: &str) {
     }
 }
 
+/// `~1` is `/` and `~0` is `~`, in that order, because `~01` is a literal `~1`.
+fn unescape(seg: &str) -> String {
+    let mut out = String::with_capacity(seg.len());
+    let mut chars = seg.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '~' {
+            out.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('0') => out.push('~'),
+            Some('1') => out.push('/'),
+            // A `~` that escapes nothing is itself: JSON pointers are read as written.
+            Some(other) => {
+                out.push('~');
+                out.push(other);
+            }
+            None => out.push('~'),
+        }
+    }
+    out
+}
+
+/// Split a JSON pointer into the container and the last key. The parent has to be an object:
+/// a leaf is only ever a key that serde omitted, never a slot in an array.
+fn split_parent<'a>(
+    v: &'a mut Value,
+    ptr: &str,
+) -> Option<(&'a mut serde_json::Map<String, Value>, String)> {
+    let (parent, last) = ptr.rsplit_once('/')?;
+    match v.pointer_mut(parent)? {
+        Value::Object(map) => Some((map, unescape(last))),
+        _ => None,
+    }
+}
+
+/// Give the serialised document a leaf that its schema omits while the value is at its default,
+/// so `set-prop` can write an optional property such as `transform.scale`. Returns whether the
+/// leaf was created; a missing container leaves the document alone and the op reports NotFound.
+fn create_leaf(v: &mut Value, ptr: &str) -> bool {
+    match split_parent(v, ptr) {
+        Some((map, key)) if !map.contains_key(&key) => {
+            map.insert(key, Value::Null);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Take a leaf back out, so an optional property is omitted again. Returns whether it was there.
+fn remove_leaf(v: &mut Value, ptr: &str) -> bool {
+    match split_parent(v, ptr) {
+        Some((map, key)) => map.remove(&key).is_some(),
+        None => false,
+    }
+}
+
 /// Inverse of an op, computed against the document as it was.
 fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
     match op {
         Op::SetProp { path, reason, .. } => {
             let ptr = pointer_for(before, path)?;
+            let mut value = serde_json::to_value(before)?;
+            let old = value.pointer(&ptr).cloned();
+            match old {
+                Some(old) => {
+                    let old_prop: Prop = serde_json::from_value(old)?;
+                    Ok(Some(Op::SetProp {
+                        path: path.clone(),
+                        value: old_prop,
+                        reason: format!("undo of: {reason}"),
+                    }))
+                }
+                // The leaf is absent, so the op creates it: taking it away again is the inverse.
+                // That is only true when the create would in fact work; when the container is
+                // missing too the apply is going to fail anyway, so there is nothing to undo and
+                // no inverse is reported.
+                None if create_leaf(&mut value, &ptr) => Ok(Some(Op::UnsetProp {
+                    path: path.clone(),
+                    reason: format!("undo of: {reason}"),
+                })),
+                None => Ok(None),
+            }
+        }
+        Op::UnsetProp { path, reason } => {
+            let ptr = pointer_for(before, path)?;
             let value = serde_json::to_value(before)?;
             match value.pointer(&ptr) {
+                // Nothing to put back: `unset-prop` is a no-op when the leaf is already gone,
+                // and the same holds on the way out.
                 Some(old) => {
                     let old_prop: Prop = serde_json::from_value(old.clone())?;
                     Ok(Some(Op::SetProp {
@@ -482,13 +578,49 @@ impl Doc {
             Op::SetProp { path, value, .. } => {
                 let ptr = pointer_for(self, path)?;
                 let mut v = serde_json::to_value(&*self)?;
+                // Most properties are optional and omitted when they are at their default:
+                // a layer with no scale track is `"transform": {}`. A recipe that animates one
+                // has to be able to write it, so a leaf whose *container* exists is created
+                // rather than refused. The document is re-read afterwards, so a path that is
+                // not part of the schema still fails instead of silently vanishing.
+                let created = if v.pointer(&ptr).is_none() {
+                    if !create_leaf(&mut v, &ptr) {
+                        return Err(DocError::NotFound {
+                            path: path.to_string(),
+                            hint: "the leaf exists but the container may not; set the parent first"
+                                .to_string(),
+                        });
+                    }
+                    true
+                } else {
+                    false
+                };
                 let slot = v.pointer_mut(&ptr).ok_or_else(|| DocError::NotFound {
                     path: path.to_string(),
                     hint: "the leaf exists but the container may not; set the parent first"
                         .to_string(),
                 })?;
                 *slot = serde_json::to_value(value)?;
-                *self = serde_json::from_value(v)?;
+                let next: Doc = serde_json::from_value(v)?;
+                if created && serde_json::to_value(&next)?.pointer(&ptr).is_none() {
+                    return Err(DocError::NotFound {
+                        path: path.to_string(),
+                        hint: "that path is not a property of this document".to_string(),
+                    });
+                }
+                *self = next;
+            }
+            Op::UnsetProp { path, .. } => {
+                let ptr = pointer_for(self, path)?;
+                let mut v = serde_json::to_value(&*self)?;
+                // A leaf that is not there is already the state the op asks for, so this is a
+                // harmless no-op: a recipe that clears an optional property twice still replays.
+                // The pointer still has to address a real layer, which `pointer_for` checked.
+                if v.pointer(&ptr).is_some() {
+                    remove_leaf(&mut v, &ptr);
+                    let next: Doc = serde_json::from_value(v)?;
+                    *self = next;
+                }
             }
             Op::InsertLayer {
                 comp, index, layer, ..
@@ -811,6 +943,9 @@ pub fn op_schema() -> Value {
             {"type": "object", "required": ["op", "path", "value"],
              "properties": {"op": {"const": "set-prop"}, "path": {"type": "string"}, "value": {}, "reason": {"type": "string"}},
              "examples": [{"op": "set-prop", "path": "comp:main/layer:title/text.color", "value": "#ffffff", "reason": "raise contrast on the ground"}]},
+            {"type": "object", "required": ["op", "path"],
+             "properties": {"op": {"const": "unset-prop"}, "path": {"type": "string"}, "reason": {"type": "string"}},
+             "examples": [{"op": "unset-prop", "path": "comp:main/layer:title/transform.scale", "reason": "the title never scaled after all"}]},
             {"type": "object", "required": ["op", "comp", "layer"],
              "properties": {"op": {"const": "insert-layer"}, "comp": {"type": "string"}, "index": {"type": "integer"}, "layer": {"type": "object"}, "reason": {"type": "string"}}},
             {"type": "object", "required": ["op", "comp", "layer"],
@@ -954,6 +1089,127 @@ mod tests {
         let op = set("nope.nope", json!(1));
         let err = doc.apply(&op).unwrap_err();
         assert_eq!(err.to_json()["code"], "not-found");
+    }
+
+    /// The document as state rather than as history: `version` counts applied ops, so two
+    /// documents that hold the same state still differ on it.
+    fn state(doc: &Doc) -> serde_json::Value {
+        let mut v = serde_json::to_value(doc).unwrap();
+        v.as_object_mut().unwrap().remove("version");
+        v
+    }
+
+    fn op_on(path: &str, value: serde_json::Value) -> Op {
+        serde_json::from_value(json!({
+            "op": "set-prop",
+            "path": path,
+            "value": value,
+            "reason": "test"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn set_prop_creates_an_omitted_leaf_and_unset_puts_it_back() {
+        let mut doc = Doc::starter();
+        let path = "comp:main/layer:bg/transform.scale";
+        // `bg` has a default transform, so `scale` is not in the serialised document at all.
+        assert!(serde_json::to_value(&doc)
+            .unwrap()
+            .pointer("/comps/main/layers/0/transform/scale")
+            .is_none());
+
+        let original = state(&doc);
+        let res = doc
+            .apply(&op_on(path, json!([1.25, 1.25])))
+            .expect("an omitted leaf inside a container that exists is created");
+        let inverse = res
+            .inverse
+            .expect("a created leaf is undone by removing it");
+        assert_eq!(inverse.name(), "unset-prop");
+        assert_eq!(inverse.reason(), "undo of: test");
+        let bg = &doc.comps["main"].layers[0];
+        assert_eq!(
+            bg.transform.scale.as_ref().unwrap().value,
+            Some(json!([1.25, 1.25]))
+        );
+
+        doc.apply(&inverse).unwrap();
+        assert_eq!(
+            state(&doc),
+            original,
+            "removing the leaf leaves the document exactly as it was"
+        );
+    }
+
+    #[test]
+    fn set_prop_on_a_path_that_is_not_in_the_schema_is_refused() {
+        let mut doc = Doc::starter();
+        let before = state(&doc);
+        let err = doc
+            .apply(&op_on("comp:main/layer:bg/transform.nonsense", json!(1)))
+            .unwrap_err();
+        assert_eq!(err.to_json()["code"], "not-found");
+        assert_eq!(
+            err.to_json()["hint"],
+            "that path is not a property of this document"
+        );
+        assert_eq!(
+            state(&doc),
+            before,
+            "a refused op leaves the document alone"
+        );
+    }
+
+    #[test]
+    fn unset_prop_restores_the_leaf_it_removed() {
+        let mut doc = Doc::starter();
+        // `accent` is the one layer that carries a position track.
+        let path = "comp:main/layer:accent/transform.position";
+        let original = state(&doc);
+        let op: Op = serde_json::from_value(json!({
+            "op": "unset-prop", "path": path, "reason": "test"
+        }))
+        .unwrap();
+        let res = doc.apply(&op).unwrap();
+        let inverse = res.inverse.expect("an existing leaf is put back");
+        assert_eq!(inverse.name(), "set-prop");
+        assert!(doc.comps["main"].layers[1].transform.position.is_none());
+        assert!(serde_json::to_value(&doc)
+            .unwrap()
+            .pointer("/comps/main/layers/1/transform/position")
+            .is_none());
+
+        doc.apply(&inverse).unwrap();
+        assert!(doc.comps["main"].layers[1]
+            .transform
+            .position
+            .as_ref()
+            .unwrap()
+            .kf
+            .is_some());
+        assert_eq!(
+            state(&doc),
+            original,
+            "the inverse writes the old value back"
+        );
+    }
+
+    #[test]
+    fn unset_prop_on_an_absent_leaf_is_a_no_op() {
+        let mut doc = Doc::starter();
+        let before = state(&doc);
+        let version = doc.version;
+        let op: Op = serde_json::from_value(json!({
+            "op": "unset-prop", "path": "comp:main/layer:bg/transform.scale", "reason": "test"
+        }))
+        .unwrap();
+        let res = doc
+            .apply(&op)
+            .expect("clearing a property that is already clear is not an error");
+        assert!(res.inverse.is_none(), "there was nothing to undo");
+        assert_eq!(res.version, version + 1);
+        assert_eq!(state(&doc), before, "nothing changed");
     }
 
     #[test]

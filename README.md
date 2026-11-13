@@ -29,7 +29,7 @@ one typed document, offers code frontends, and evaluates it in one deterministic
 
 The craft layer — type, colour, motion, audio and the detector suite — is what makes
 output look professional rather than generated. It is also shipped as data: `kinema-taste`
-carries six MIT skill packs (24 skills) and a numeric corpus, so an agent can read the
+carries six MIT skill packs (25 skills) and a numeric corpus, so an agent can read the
 rules, the anti-patterns and the exact values without a network round trip. The `depth`
 pack is the researched second layer: agent tells, taste calibration, colour pipeline,
 camera language, 3D asset craft and rights clearance. The evidence, and the boundary
@@ -37,11 +37,13 @@ between each new skill and the first layer, is in
 [`docs/RESEARCH-TASTE.md`](docs/RESEARCH-TASTE.md).
 
 ```
-kin skills list                                    # the 24, with tags and asserts
+kin skills list                                    # the 25, with tags and asserts
 kin skills show motion-principles --markdown       # the full skill, renderable
 kin skills vet my-pack.json                        # the gate before anything installs
 kin skills add my-pack.json --project demo         # install into demo/.kinema/skills
 kin corpus motion                                  # durations, easings, staggers
+kin moves list --family push                       # the recipes, their ranges and rigs
+kin moves show vertigo                             # one recipe, with its honest notes
 kin net wait --host api.pexels.com --per-hour 160  # one shared request slot
 ```
 
@@ -70,7 +72,8 @@ Built:
   source, depth and steps, with `t`, `frame`, easing, springs, deterministic noise and
   `link()` into any other property.
 - `kinema-doc` — the document, properties (`value | kf | expr | link | graph`), typed ops
-  with inverses, and an append-only journal.
+  with inverses — `set-prop` creates a leaf whose parent exists, and `unset-prop` is its
+  inverse — and an append-only journal.
 - `kinema-deps` — canonical JSON and content hashes for documents, layers and frames.
 - `kinema-text` — real faces, bundled: measurement, kerning, line layout, alignment and
   antialiased glyph rasterisation, with licence and attribution carried as data.
@@ -83,7 +86,8 @@ Built:
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
 - `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
 - `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
-- `kinema-taste` — the craft layer as data: 24 skills in six bundled packs, a numeric corpus, vet and install.
+- `kinema-taste` — the craft layer as data: 25 skills in six bundled packs, a numeric corpus, vet and install.
+- `kinema-moves` — the native 2D motion vocabulary: 13 named recipes from push-in to whip-left, each with a family, a duration range, an ease, stages, a hold and a parallax rig.
 - `kinema-net` — a file-backed request governor shared by every agent process: token-bucket reservations, host cooldown, Retry-After-aware jittered backoff.
 - `kinema-encode` — MP4 out: H.264 and AAC through Media Foundation, AV1 through rav1e.
 - `kinema-media` — images, audio files and frame-accurate video in.
@@ -155,6 +159,25 @@ copied as it is; re-rendering only the frames a library
 fix touches is possible through the frame cache but nothing yet walks the instances to find them;
 slots, presets, examples and asserts are validated but not yet acted on; and a saved template's
 licence is `unknown`.
+
+`kin moves list|show|apply` is the native motion vocabulary: 13 recipes in eight families —
+`push-in` and `slow-push`; `pull-back` and `aerial-pullback`; `crash-in`, `vertigo` and `rack-in`;
+`arc-left` and `orbit`; `rise`; `bullet-time`; `impact-punch`; `whip-left` — each carrying a
+family, a duration range, an easing, normalised stages, a hold, a shutter and a parallax rig.
+`kin moves show <id>` prints one in full, notes included. `kin moves apply` reads each named layer
+at `--at`, applies the recipe's deltas with a per-plane parallax factor and an `--intensity`
+multiplier, and emits ordinary `set-prop` keyframe ops that `kin apply --ops` writes; a property
+the layer never had is created on the spot, and the inverse that comes back is the matching
+`unset-prop`, so `kin undo --steps <n>` walks the whole move back out and the document returns
+exactly as it was. Every op carries a
+reason naming the recipe, the layer and its parallax, so the journal says what moved and why. The
+duration is checked against the recipe's own range and refused with the bounds rather than
+clamped, and
+`--expect-version` stops ops computed against one document from landing on another. Limits stated
+plainly: a recipe moves, scales and rolls a layer — there is no shape morph, no camera, no depth
+and no 3D — it writes whole tracks, so a move replaces the keyframes on the properties it
+touches, `bullet-time` only reads on frozen or near-frozen source, and the parallax factor is an
+approximation of a real camera rather than a simulation of one.
 
 `kin render --frames all -o out.mp4` writes a video. Frames come from the CPU tier by default, or
 the GPU tier with `--tier gpu`; the comp's
@@ -298,6 +321,11 @@ kin audio synth riser -o r.wav --seed 7
 kin audio mix --dialogue v.wav --bed b.wav --target youtube -o mix.wav
 kin palette from shot.png            # roles, gamut mapping and proofs from an image
 kin template save --from comp:main/layer:title --id headline -o headline.json
+kin moves list --family push         # the recipes, with duration ranges and rig hints
+kin moves show vertigo               # stages, notes and the limits it admits to
+kin moves apply push-in --comp main --targets bg:0.2,title --at 1.0 --duration 1.2 -o ops.json
+kin apply --project demo --ops ops.json   # the move is keyframes like any other write
+kin skills show motion-moves --markdown   # the vocabulary as a craft skill
 kin log --project demo           # the op journal
 kin fonts                        # bundled families, weights, licence and attribution
 kin type                         # the modular scale with optical spacing

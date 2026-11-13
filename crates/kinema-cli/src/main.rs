@@ -167,6 +167,7 @@ fn dispatch(argv: &[String]) -> R {
         "asset" | "assets" => cmd_asset(argv),
         "audio" => cmd_audio(argv),
         "template" | "templates" => cmd_template(argv),
+        "moves" | "move" => cmd_moves(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -241,6 +242,9 @@ fn capabilities() -> Value {
             {"name": "template save", "summary": "extract a layer into a template manifest, promoting literal text, size and colour to params; reports what was promoted", "args": ["--from comp:<id>/layer:<id>", "--id <name>", "-o <file.json>"]},
             {"name": "template check", "summary": "validate a template manifest", "args": ["<template.json>"]},
             {"name": "template apply", "summary": "instantiate a template as ops with overrides and an instance link; kin apply --ops changes the document", "args": ["<template.json>", "--comp <id>", "--at <seconds>", "--instance <id>", "--set name=value", "-o <ops.json>"]},
+            {"name": "moves list", "summary": "the native 2D motion vocabulary: 13 recipes with family, duration range, easing, stage count, hold and shutter", "args": ["--family <family>"]},
+            {"name": "moves show", "summary": "one recipe in full: stages, notes, rig hint and the limits it is honest about", "args": ["<id>"]},
+            {"name": "moves apply", "summary": "turn a recipe into absolute set-prop keyframe ops for the layers named, one parallax factor per plane; it reads the document and emits ops, and kin apply --ops writes them", "args": ["<id>", "--comp <id>", "--targets <layer>[:<parallax>],...", "--at <seconds>", "--duration <seconds>", "--intensity <f>", "-o <ops.json>", "--expect-version <n>"]},
             {"name": "undo", "summary": "replay the journal's inverses", "args": ["--steps <n>", "--dry-run"]},
             {"name": "verify", "summary": "check a sequence manifest against disk, and with --render against a fresh render", "args": ["--manifest <file>", "--render"]},
             {"name": "diff", "summary": "what changed since a document, and which frames it invalidates", "args": ["--from <doc.json>", "--comp <id>"]},
@@ -249,7 +253,7 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
-            {"name": "skills", "summary": "the craft layer as data: 24 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "skills", "summary": "the craft layer as data: 25 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
@@ -291,6 +295,18 @@ fn capabilities() -> Value {
             "shared": "reservations and cooldowns are file-locked and shared by every kin process using the same state directory",
             "retry": "Retry-After is a floor; otherwise capped exponential backoff with full jitter, 6 attempts by default",
             "not_built": "this build makes no HTTP requests: kin net reserves a slot and plans a wait, then the agent makes the request",
+        },
+        "moves": {
+            "count": kinema_moves::moves().len(),
+            "families": kinema_moves::families(),
+            "recipes": kinema_moves::moves().iter().map(|m| m.id.clone()).collect::<Vec<_>>(),
+            "verbs": ["kin moves list [--family <family>]", "kin moves show <id>", "kin moves apply <id> --comp <id> --targets <layer>[:<parallax>],... --at <s> --duration <s> [--intensity <f>] [-o ops.json]"],
+            "targets": "a layer id, or id:parallax where 1.0 moves with the camera, 0.0 is locked, 0.2 is a distant plane and a negative factor moves against the camera (the vertigo counter-zoom)",
+            "emits": "set-prop ops with absolute keyframes, read from each layer at --at; kin moves apply never writes the document, kin apply --ops does",
+            "reason": "every op it emits names the recipe, the layer and the parallax, so the journal says what moved and why",
+            "ranges": "each recipe carries its own duration range; an out-of-range --duration is refused with the bounds rather than clamped",
+            "limits": ["a recipe moves, scales and rolls a layer: no shape morph, no camera, no depth and no 3D", "it writes a whole property track, so a move replaces the keyframes on the properties it touches", "bullet-time reads only on frozen or near-frozen source; the recipe says so itself"],
+            "doc": kinema_moves::MOVE_DOC,
         },
         "audio": {
             "decoders": ["wav"],
@@ -635,7 +651,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -877,27 +893,35 @@ fn cmd_eval(argv: &[String]) -> R {
     }))
 }
 
+/// Compare-and-swap for a write, and a guard for a verb that reads a document to build ops:
+/// ops computed against one version must not be applied on top of another.
+fn check_expect_version(argv: &[String], doc: &Doc) -> Result<(), Value> {
+    let Some(v) = get(argv, "--expect-version") else {
+        return Ok(());
+    };
+    let expect: u64 = v
+        .parse()
+        .map_err(|_| usage("--expect-version expects an integer"))?;
+    if expect != doc.version {
+        return Err(json!({
+            "ok": false,
+            "error": {
+                "code": "version-conflict",
+                "message": format!("document is at version {}, you expected {}", doc.version, expect),
+                "hint": "rebase: reload with `kin probe`, re-read the value, and retry with the current version",
+                "fix_op": null,
+                "doc": "docs/PLAN.md#contract",
+                "current_version": doc.version
+            }
+        }));
+    }
+    Ok(())
+}
+
 fn cmd_apply(argv: &[String]) -> R {
     let project = Project::open(argv)?;
     let mut doc = project.load()?;
-    if let Some(v) = get(argv, "--expect-version") {
-        let expect: u64 = v
-            .parse()
-            .map_err(|_| usage("--expect-version expects an integer"))?;
-        if expect != doc.version {
-            return Err(json!({
-                "ok": false,
-                "error": {
-                    "code": "version-conflict",
-                    "message": format!("document is at version {}, you expected {}", doc.version, expect),
-                    "hint": "rebase: reload with `kin probe`, re-read the value, and retry with the current version",
-                    "fix_op": null,
-                    "doc": "docs/PLAN.md#contract",
-                    "current_version": doc.version
-                }
-            }));
-        }
-    }
+    check_expect_version(argv, &doc)?;
     let src = match get(argv, "--ops") {
         Some(path) if path != "-" => {
             fs::read_to_string(path).map_err(|e| io_err(Path::new(path), &e))?
@@ -971,7 +995,7 @@ fn op_err(e: &serde_json::Error) -> Value {
         "error": {
             "code": "invalid-op",
             "message": e.to_string(),
-            "hint": "ops are kebab-case tagged: set-prop, insert-layer, delete-layer, set-comp, set-asset",
+            "hint": "ops are kebab-case tagged: set-prop, unset-prop, insert-layer, delete-layer, set-comp, create-comp, delete-comp, set-asset, remove-asset, set-look, set-gradient, set-mattes, set-masks, set-media, set-instance, remove-instance, set-modifier",
             "fix_op": null,
             "doc": "docs/PLAN.md#contract",
             "schema": "kin capabilities | jq .ops"
@@ -1874,6 +1898,183 @@ fn get_all<'a>(argv: &'a [String], name: &str) -> Vec<&'a str> {
         .collect()
 }
 
+// ---------------------------------------------------------------- moves
+
+fn move_err(e: kinema_moves::Error) -> Value {
+    json!({ "ok": false, "error": e.to_json() })
+}
+
+/// A numeric flag, or a usage error naming it.
+fn flag_f64(argv: &[String], name: &str) -> Result<Option<f64>, Value> {
+    get(argv, name)
+        .map(|s| {
+            s.parse::<f64>()
+                .map_err(|_| usage(&format!("{name} expects a number, got `{s}`")))
+        })
+        .transpose()
+}
+
+/// `--targets title,bg:0.2` into the pairs the library moves: a bare id moves with the
+/// camera, `id:factor` gives the plane its own parallax.
+fn parse_targets(argv: &[String]) -> Result<Vec<(String, f64)>, Value> {
+    let Some(spec) = get(argv, "--targets") else {
+        return Err(usage(
+            "kin moves apply <id> --comp <id> --targets <layer>[:<parallax>],... --at <seconds> --duration <seconds>",
+        ));
+    };
+    let mut out: Vec<(String, f64)> = Vec::new();
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (id, factor) = match part.rsplit_once(':') {
+            Some((id, f)) => (
+                id.trim(),
+                f.trim()
+                    .parse::<f64>()
+                    .map_err(|_| move_err(kinema_moves::Error::BadTarget(part.to_string())))?,
+            ),
+            None => (part, 1.0),
+        };
+        if id.is_empty() || !factor.is_finite() {
+            return Err(move_err(kinema_moves::Error::BadTarget(part.to_string())));
+        }
+        out.push((id.to_string(), factor));
+    }
+    if out.is_empty() {
+        return Err(usage(
+            "--targets takes at least one layer id, e.g. --targets title or --targets bg:0.2,hero:1.0",
+        ));
+    }
+    Ok(out)
+}
+
+/// The native 2D motion vocabulary: 13 recipes that turn into ordinary keyframe ops.
+fn cmd_moves(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    match pos.get(1).map(String::as_str).unwrap_or("list") {
+        "list" => {
+            let family = get(argv, "--family");
+            if let Some(f) = family {
+                if !kinema_moves::families().contains(&f) {
+                    return Err(json!({
+                        "ok": false,
+                        "error": {
+                            "code": "move-family-unknown",
+                            "message": format!("no family `{f}`"),
+                            "hint": format!("families: {}", kinema_moves::families().join(", ")),
+                            "fix_op": null,
+                            "doc": kinema_moves::MOVE_DOC,
+                        }
+                    }));
+                }
+            }
+            let picked: Vec<&kinema_moves::Move> = match family {
+                Some(f) => kinema_moves::by_family(f),
+                None => kinema_moves::moves().iter().collect(),
+            };
+            let moves: Vec<Value> = picked
+                .iter()
+                .map(|m| {
+                    json!({
+                        "id": m.id,
+                        "title": m.title,
+                        "family": m.family,
+                        "summary": m.summary,
+                        "when": m.when,
+                        "duration": m.duration,
+                        "default_duration": m.default_duration,
+                        "ease": m.ease,
+                        "stages": m.stages.len(),
+                        "hold_s": m.hold_s,
+                        "shutter": m.shutter,
+                        "rig_hint": m.rig_hint,
+                    })
+                })
+                .collect();
+            Ok(json!({
+                "ok": true,
+                "count": moves.len(),
+                "family": family,
+                "families": kinema_moves::families(),
+                "moves": moves,
+                "tip": "kin moves show <id> for the stages and the notes; kin moves apply <id> --comp <id> --targets <layer>,... --at <s> --duration <s> turns one into ops",
+            }))
+        }
+        "show" => {
+            let Some(id) = pos.get(2) else {
+                return Err(usage("kin moves show <id>"));
+            };
+            let Some(m) = kinema_moves::find(id) else {
+                return Err(move_err(kinema_moves::Error::UnknownMove(id.clone())));
+            };
+            Ok(json!({
+                "ok": true,
+                "move": m,
+                "doc": kinema_moves::MOVE_DOC,
+            }))
+        }
+        "apply" => {
+            // kin moves apply rise --comp main --targets title --at 0 --duration 0.6 -o ops.json
+            let usage_line = "kin moves apply <id> --comp <id> --targets <layer>[:<parallax>],... --at <seconds> --duration <seconds> [--intensity <f>] [-o ops.json]";
+            let Some(id) = pos.get(2) else {
+                return Err(usage(usage_line));
+            };
+            let Some(m) = kinema_moves::find(id) else {
+                return Err(move_err(kinema_moves::Error::UnknownMove(id.clone())));
+            };
+            let comp = get(argv, "--comp").unwrap_or("main").to_string();
+            let at = flag_f64(argv, "--at")?.unwrap_or(0.0);
+            let duration = flag_f64(argv, "--duration")?.unwrap_or(m.default_duration);
+            let intensity = flag_f64(argv, "--intensity")?.unwrap_or(1.0);
+            let targets = parse_targets(argv)?;
+            let project = Project::open(argv)?;
+            let doc = project.load()?;
+            check_expect_version(argv, &doc)?;
+            let ops = kinema_moves::apply(m, &doc, &comp, &targets, at, duration, intensity)
+                .map_err(move_err)?;
+            let ops = Value::Array(ops);
+            let count = ops.as_array().map(Vec::len).unwrap_or(0);
+            let out = get(argv, "-o").or_else(|| get(argv, "--out"));
+            if let Some(path) = out {
+                let p = PathBuf::from(path);
+                fs::write(
+                    &p,
+                    serde_json::to_string_pretty(&ops)
+                        .unwrap_or_default()
+                        .as_bytes(),
+                )
+                .map_err(|e| io_err(&p, &e))?;
+            }
+            Ok(json!({
+                "ok": true,
+                "id": m.id,
+                "title": m.title,
+                "family": m.family,
+                "comp": comp,
+                "at": at,
+                "duration": duration,
+                "intensity": intensity,
+                "ease": m.ease,
+                "hold_s": m.hold_s,
+                "shutter": m.shutter,
+                "sound": m.sound,
+                "targets": targets.iter().map(|(l, p)| json!({"layer": l, "parallax": p})).collect::<Vec<_>>(),
+                "version": doc.version,
+                "doc_hash": deps::hash_doc(&doc),
+                "count": count,
+                "ops": ops,
+                "out": out,
+                "next": if count == 0 {
+                    "this recipe moves nothing on these layers; check the recipe's stages against what the layer already does"
+                } else {
+                    "kin apply --ops <file|-> writes these; every op carries a reason and an inverse, and the move does not mutate the document by itself"
+                },
+            }))
+        }
+        other => Err(usage(&format!(
+            "moves is list, show or apply, not `{other}`"
+        ))),
+    }
+}
+
 fn parse_role(
     argv: &[String],
     flag: &str,
@@ -2763,6 +2964,9 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--retry-after",
         "--max-attempts",
         "--seed",
+        "--family",
+        "--targets",
+        "--intensity",
     ];
     let mut out = Vec::new();
     let mut i = 0;
@@ -3259,5 +3463,344 @@ mod tests {
         assert_eq!(c["tiers"]["strict"]["available"], true);
         assert_eq!(c["tiers"]["gpu"]["select"], "kin render --tier gpu");
         assert_eq!(c["tiers"]["fast"]["available"], false);
+
+        // The motion vocabulary is part of the surface too, and the entry must agree
+        // with the library it advertises.
+        for name in ["moves list", "moves show", "moves apply"] {
+            assert!(
+                verbs.iter().any(|v| v["name"] == name),
+                "capabilities has no `{name}`"
+            );
+        }
+        assert_eq!(c["moves"]["count"], kinema_moves::moves().len());
+        assert_eq!(
+            c["moves"]["recipes"],
+            json!(kinema_moves::moves()
+                .iter()
+                .map(|m| m.id.clone())
+                .collect::<Vec<_>>())
+        );
+        assert!(c["moves"]["families"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("push")));
+        assert_eq!(c["moves"]["doc"], kinema_moves::MOVE_DOC);
+
+        // The op vocabulary is advertised in full, including the inverse of a creating set-prop.
+        let ops = c["ops"]["oneOf"].as_array().unwrap();
+        for name in ["set-prop", "unset-prop", "insert-layer", "delete-layer"] {
+            assert!(
+                ops.iter()
+                    .any(|o| o["properties"]["op"]["const"] == name),
+                "capabilities' op schema has no `{name}`"
+            );
+        }
+        // `moves apply` writes set-prop with absolute keyframes; both verbs must be listed.
+        let moves_verbs = c["moves"]["verbs"].as_array().unwrap();
+        assert!(moves_verbs
+            .iter()
+            .any(|v| v.as_str().unwrap().starts_with("kin moves apply")));
+    }
+
+    #[test]
+    fn moves_list_shows_and_refuses_with_a_typed_error() {
+        let all = call(&["moves", "list"]).unwrap();
+        assert_eq!(all["ok"], true);
+        assert_eq!(all["count"], kinema_moves::moves().len());
+        assert!(all["moves"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["id"] == "push-in"));
+
+        let pushes = call(&["moves", "list", "--family", "push"]).unwrap();
+        assert_eq!(pushes["family"], "push");
+        assert_eq!(pushes["count"], 2);
+        assert!(pushes["moves"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["family"] == "push"));
+
+        let shown = call(&["moves", "show", "vertigo"]).unwrap();
+        assert_eq!(shown["move"]["id"], "vertigo");
+        assert_eq!(shown["move"]["family"], "zoom");
+        assert!(shown["move"]["stages"].as_array().unwrap().len() >= 2);
+
+        let unknown = call(&["moves", "show", "dolly-zoom"]).unwrap_err();
+        assert_eq!(unknown["error"]["code"], "move-unknown");
+        assert_eq!(unknown["error"]["doc"], kinema_moves::MOVE_DOC);
+        assert!(unknown["error"]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("push-in"));
+
+        let family = call(&["moves", "list", "--family", "dolly"]).unwrap_err();
+        assert_eq!(family["error"]["code"], "move-family-unknown");
+        let verb = call(&["moves", "frobnicate"]).unwrap_err();
+        assert_eq!(verb["error"]["code"], "usage");
+    }
+
+    /// The whole point of the crate: a recipe becomes ordinary keyframes that go through
+    /// the same op path as anything else, and the document still validates and checks clean.
+    #[test]
+    fn a_move_becomes_keyframes_through_the_real_op_path() {
+        let root = scratch("moves");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+
+        let before = call(&["probe", "--project", &root, "--at", "0.0", "--layer", "title"]).unwrap();
+        assert_eq!(before["layers"][0]["position"], json!([960.0, 700.0]));
+        assert_eq!(before["layers"][0]["scale"], json!([1.0, 1.0]));
+
+        let ops_path = format!("{root}/ops.json");
+        let applied = call(&[
+            "moves",
+            "apply",
+            "rise",
+            "--project",
+            &root,
+            "--comp",
+            "main",
+            "--targets",
+            "title",
+            "--at",
+            "0",
+            "--duration",
+            "0.6",
+            "-o",
+            &ops_path,
+        ])
+        .unwrap();
+        assert_eq!(applied["ok"], true);
+        assert_eq!(applied["count"], 1, "rise only moves position");
+        assert_eq!(applied["version"], 0);
+        let ops: Vec<Value> = serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0]["path"], "comp:main/layer:title/transform.position");
+        assert!(ops[0]["reason"].as_str().unwrap().contains("rise"));
+
+        // Through the real op path: parse, apply, journal, save.
+        let out = call(&[
+            "apply",
+            "--project",
+            &root,
+            "--ops",
+            &ops_path,
+            "--expect-version",
+            "0",
+        ])
+        .unwrap();
+        assert_eq!(out["ok"], true, "{out}");
+        assert_eq!(out["version"], 1);
+        assert_eq!(out["problems"], json!([]), "the document still validates");
+        assert_eq!(out["applied"][0]["op"], "set-prop");
+        assert_eq!(
+            out["applied"][0]["inverse"]["op"], "set-prop",
+            "a move's keyframes are undoable like any other write"
+        );
+
+        // The keyframes are in the document, and they are the recipe's.
+        let after = call(&["probe", "--project", &root, "--at", "0.0", "--layer", "title"]).unwrap();
+        assert_eq!(after["layers"][0]["position"], json!([960.0, 780.0]));
+        assert_eq!(after["layers"][0]["opacity_prop"], "value");
+        let doc = Project::open(&args(&["probe", "--project", &root]))
+            .unwrap()
+            .load()
+            .unwrap();
+        let layer = doc.layer("main", "title").unwrap();
+        let kf = layer.transform.position.as_ref().unwrap().kf.as_ref().unwrap();
+        assert_eq!(kf.len(), 2, "rise has two stages, so two keyframes");
+        assert_eq!(kf[0].t, 0.0);
+        assert_eq!(kf[1].t, 0.6);
+
+        // And the craft detectors have nothing to say about it.
+        let check = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(check["errors"], 0);
+        assert_eq!(check["warnings"], 0, "{check}");
+
+        // A move that would write a track it cannot honour is refused before any op exists.
+        let bad = call(&[
+            "moves",
+            "apply",
+            "crash-in",
+            "--project",
+            &root,
+            "--targets",
+            "title",
+            "--duration",
+            "1.5",
+        ])
+        .unwrap_err();
+        assert_eq!(bad["error"]["code"], "move-bad-duration");
+        let no_layer = call(&[
+            "moves",
+            "apply",
+            "rise",
+            "--project",
+            &root,
+            "--targets",
+            "ghost",
+        ])
+        .unwrap_err();
+        assert_eq!(no_layer["error"]["code"], "move-layer-unknown");
+        let stale = call(&[
+            "moves",
+            "apply",
+            "rise",
+            "--project",
+            &root,
+            "--targets",
+            "title",
+            "--expect-version",
+            "0",
+        ])
+        .unwrap_err();
+        assert_eq!(stale["error"]["code"], "version-conflict");
+        assert_eq!(stale["error"]["current_version"], 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A move can land on a property the layer never had. `bg` ships with an empty transform, so a
+    /// push-in has to create `transform.scale`; the op that does it is undone by `unset-prop`, and
+    /// replaying the journal puts the document back byte for byte.
+    #[test]
+    fn a_move_that_creates_a_leaf_is_undone_by_unset_prop() {
+        let root = scratch("moves-create");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        let doc_path = format!("{root}/doc.json");
+        let before: Value = serde_json::from_str(&fs::read_to_string(&doc_path).unwrap()).unwrap();
+        assert_eq!(
+            before["comps"]["main"]["layers"][0]["transform"],
+            json!({}),
+            "the ground layer must start with no properties for this test to mean anything"
+        );
+
+        let ops_path = format!("{root}/push.json");
+        let applied = call(&[
+            "moves",
+            "apply",
+            "push-in",
+            "--project",
+            &root,
+            "--comp",
+            "main",
+            "--targets",
+            "bg:0.2",
+            "--at",
+            "0",
+            "--duration",
+            "1.2",
+            "-o",
+            &ops_path,
+        ])
+        .unwrap();
+        assert_eq!(applied["ok"], true);
+        assert_eq!(applied["count"], 1, "push-in on a still centre is scale only");
+        let ops: Vec<Value> = serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
+        assert_eq!(ops[0]["path"], "comp:main/layer:bg/transform.scale");
+        // A distant plane travels a fifth of the way, and the recipe scales 1.0 -> 1.06.
+        let kf = ops[0]["value"]["kf"].as_array().unwrap();
+        assert_eq!(kf[0][0], json!(0.0));
+        assert!((kf[1][1][0].as_f64().unwrap() - 1.012).abs() < 1e-9, "{kf:?}");
+
+        let out = call(&[
+            "apply",
+            "--project",
+            &root,
+            "--ops",
+            &ops_path,
+            "--expect-version",
+            "0",
+        ])
+        .unwrap();
+        assert_eq!(out["ok"], true, "{out}");
+        assert_eq!(out["problems"], json!([]));
+        assert_eq!(
+            out["applied"][0]["inverse"]["op"], "unset-prop",
+            "the leaf did not exist, so taking it away again is the inverse"
+        );
+        assert_eq!(
+            out["applied"][0]["inverse"]["path"],
+            "comp:main/layer:bg/transform.scale"
+        );
+
+        // The keyframes are real and the craft detectors are quiet about them.
+        let doc = Project::open(&args(&["probe", "--project", &root]))
+            .unwrap()
+            .load()
+            .unwrap();
+        let kf = doc
+            .layer("main", "bg")
+            .unwrap()
+            .transform
+            .scale
+            .as_ref()
+            .unwrap()
+            .kf
+            .as_ref()
+            .unwrap();
+        assert_eq!(kf.len(), 2);
+        assert_eq!(kf[0].t, 0.0);
+        assert_eq!(kf[1].t, 1.2);
+        let check = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(check["errors"], 0);
+        assert_eq!(check["warnings"], 0, "{check}");
+
+        // The journal's inverse takes the created leaf away again, leaving no trace.
+        let undone = call(&["undo", "--project", &root]).unwrap();
+        assert_eq!(undone["ok"], true, "{undone}");
+        assert_eq!(undone["undone"][0]["op"]["op"], "unset-prop");
+        let after: Value = serde_json::from_str(&fs::read_to_string(&doc_path).unwrap()).unwrap();
+        let strip = |mut d: Value| {
+            d.as_object_mut().unwrap().remove("version");
+            d
+        };
+        assert_eq!(strip(after), strip(before), "undo must restore the document");
+        let clean = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(clean["errors"], 0);
+        assert_eq!(clean["warnings"], 0, "{clean}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_parallax_target_moves_the_plane_by_its_own_factor() {        let root = scratch("moves-parallax");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        let out = call(&[
+            "moves",
+            "apply",
+            "orbit",
+            "--project",
+            &root,
+            "--targets",
+            "bg:0.2,title",
+            "--duration",
+            "1.4",
+        ])
+        .unwrap();
+        assert_eq!(
+            out["targets"],
+            json!([{"layer": "bg", "parallax": 0.2}, {"layer": "title", "parallax": 1.0}])
+        );
+        // orbit changes position, scale and rotation, on both planes.
+        assert_eq!(out["count"], 6);
+        let ops = out["ops"].as_array().unwrap();
+        let first = |layer: &str| {
+            ops.iter()
+                .find(|o| o["path"] == format!("comp:main/layer:{layer}/transform.position"))
+                .unwrap()["value"]["kf"][0][1][0]
+                .as_f64()
+                .unwrap()
+        };
+        // bg starts at the frame centre and only travels a fifth of the way.
+        assert!((first("bg") - (960.0 - 28.0)).abs() < 0.01, "{}", first("bg"));
+        assert!(
+            (first("title") - (960.0 - 140.0)).abs() < 0.01,
+            "{}",
+            first("title")
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 }

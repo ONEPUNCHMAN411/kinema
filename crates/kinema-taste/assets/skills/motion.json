@@ -774,5 +774,148 @@
         "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/director/choreography.md"
       }
     ]
+  },
+  {
+    "id": "motion-moves",
+    "title": "The motion vocabulary",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "camera", "recipe", "design"],
+    "summary": "Thirteen named recipes with their families, duration ranges, parallax factors and honest limits, so a camera-style move is chosen and typed rather than hand-keyed from memory.",
+    "trigger": "Read before writing a camera-style move by hand: a push, pull, arc, whip, rack, impact or frozen hold. Skip it for entrances, exits and type animation, which motion-principles and kinetic-type already cover.",
+    "procedure": [
+      "Name the job first: reveal, retreat, connect, punish a beat, or confirm. Pick the recipe whose `when` matches; the family is the grammar, not the decoration.",
+      "Read the range before choosing a duration. `kin moves list` prints [min, max] per recipe, and a duration outside it is refused with the bounds rather than clamped.",
+      "Assign a parallax factor per plane: 1.0 moves with the camera, 0.0 is locked, 0.2 is a distant plane, 1.3 is a foreground plate, and a negative factor moves against the camera.",
+      "Emit the ops with `kin moves apply <id> --comp <id> --targets <layer>[:<parallax>],... --at <s> --duration <s>`, read them, and only then write them with `kin apply --ops`.",
+      "Hold for the recipe's hold_s before the next event. A move is not finished when its keyframes end.",
+      "Set the comp shutter for anything fast. A whip or a crash-in at 180 degrees is blur; with the shutter off it is a strobe.",
+      "Run kin check and treat EASE-FLAT, SHUTTER and HOLD-NONE as blocking."
+    ],
+    "tables": [
+      {
+        "title": "Recipe by job",
+        "columns": ["Recipe", "Family", "Use it when", "Seconds", "Parallax rig"],
+        "rows": [
+          ["push-in", "push", "a realisation, a product detail, a line that needs weight", "0.8-1.8", "hero 1.0, far 0.2, near 1.2"],
+          ["slow-push", "push", "a long hold, a monologue, a quiet reveal", "1.5-3.0", "all 1.0, or hero 1.0 and far 0.3"],
+          ["crash-in", "zoom", "a punchline, a beat drop, a hard cut into a detail", "0.2-0.4", "all 1.0; a zoom is not parallax"],
+          ["rack-in", "zoom", "a quiet push that moves attention without a cut", "0.5-0.9", "hero 1.0, far 0.0"],
+          ["vertigo", "zoom", "a shock, a reality shift", "0.8-1.6", "hero 1.0, far -0.6"],
+          ["pull-back", "pull", "a reveal, an ending, context the viewer did not have", "1.0-2.2", "hero 1.0, far 0.25, near 1.15"],
+          ["aerial-pullback", "pull", "a closing shot, a scale reveal", "1.2-2.5", "hero 1.0, far 0.15, near 1.1"],
+          ["arc-left", "arc", "a product turn, a portrait beat", "0.8-1.6", "hero 1.0, far 0.2, near 1.3"],
+          ["orbit", "arc", "a hero object with a foreground and a background", "1.0-2.0", "hero 1.0, far -0.35, near 1.3"],
+          ["rise", "lateral", "a title, card, lower third or label arriving without a fade", "0.4-0.9", "the element 1.0, its plate 0.0"],
+          ["impact-punch", "impact", "a hit, a stamp, a logo landing on a beat", "0.12-0.25", "hero 1.0 only"],
+          ["whip-left", "transition", "a hard cut hidden in motion blur", "0.2-0.4", "all 1.0; a whip is not a parallax rig"],
+          ["bullet-time", "hold", "a frozen plate at the peak of an action", "0.8-2.0", "hero 1.0, far -0.2, near 1.1"]
+        ]
+      },
+      {
+        "title": "Parallax factor by plane",
+        "columns": ["Plane", "Factor", "Reads as"],
+        "rows": [
+          ["A locked plate, or text that must not move", "0.0", "the frame is still and the world moves behind it"],
+          ["Distant sky or backdrop", "0.2", "slow, and far away"],
+          ["The hero subject", "1.0", "the plane the move is about"],
+          ["A foreground plate or vignette", "1.2-1.3", "passing close to the lens"],
+          ["A counter-zoom (vertigo, orbit)", "-0.2 to -0.6", "the background goes the other way, which is the whole effect"]
+        ]
+      },
+      {
+        "title": "What a recipe writes",
+        "columns": ["Recipe", "Properties", "Note"],
+        "rows": [
+          ["push, pull, rack, rise, whip", "position, scale", "two or three keyframes per property"],
+          ["arc, orbit, bullet-time", "position, scale, rotation", "the roll is what reads as a turn"],
+          ["impact-punch", "position, scale", "the return is part of the move, not a second hit"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Two crash-ins in the same piece.",
+        "why": "The second one is a tic, and the first stops being an event.",
+        "instead": "Keep one accelerated move per piece and let the others be measured."
+      },
+      {
+        "tell": "A whip with a parallax rig on the background.",
+        "why": "A whip is one frame of travel. Parallax on it smears the planes apart and the cut reads as a mistake.",
+        "instead": "Run every plane at 1.0 and let the blur hide the cut."
+      },
+      {
+        "tell": "A duration outside the recipe's range, because that is where the beat falls.",
+        "why": "The range is what the recipe means. Stretching a 0.28 s crash-in to a second makes it a push with a worse curve.",
+        "instead": "Pick the recipe that matches the time you have, or move the beat."
+      },
+      {
+        "tell": "A move applied on top of the entrance the layer already has.",
+        "why": "A recipe writes whole property tracks, so it replaces the keyframes on the properties it touches and the entrance disappears without anyone seeing it happen.",
+        "instead": "Read the ops before writing them, and put --at after the entrance ends."
+      },
+      {
+        "tell": "Bullet-time on a moving plate.",
+        "why": "The recipe drifts a near-frozen frame. On a moving plate it is a small pointless pan with an expensive name.",
+        "instead": "Freeze the plate first, or use orbit and accept it is a 2.5D approximation."
+      }
+    ],
+    "example": {
+      "brief": "A two-plane reality shift at 2.0 s: the hero grows while the background pulls the other way, 1.1 s long.",
+      "ops": [
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:bg/transform.scale",
+          "value": {"kf": [[2.0, [0.928, 0.928]], [3.1, [1.0, 1.0]]], "ease": "bezier(0.65,0,0.35,1)"},
+          "reason": "moves vertigo: Vertigo on bg (parallax -0.60), scale stage"
+        },
+        {
+          "op": "set-prop",
+          "path": "comp:main/layer:hero/transform.scale",
+          "value": {"kf": [[2.0, [1.0, 1.0]], [3.1, [1.12, 1.12]]], "ease": "bezier(0.65,0,0.35,1)"},
+          "reason": "moves vertigo: Vertigo on hero (parallax 1.00), scale stage"
+        }
+      ],
+      "expected": "The hero grows 12% while the background shrinks 7% over 1.1 s, so the subject size looks fixed and the room breathes the wrong way. Hold 0.3 s before the next event."
+    },
+    "asserts": [
+      {
+        "check": "EASE-FLAT",
+        "why": "every recipe carries a bezier ease, so a move that measures as linear was hand-edited after it was applied"
+      },
+      {
+        "check": "SHUTTER",
+        "why": "whip-left, crash-in and impact-punch travel a long way in a few frames"
+      },
+      {
+        "check": "HOLD-NONE",
+        "why": "each recipe names a hold_s; a piece built only from moves has no still moment left"
+      },
+      {
+        "check": "manual:move-choice",
+        "why": "whether this recipe is the right move for the beat is a directing call; the recipe's `when` is the argument, not the proof"
+      }
+    ],
+    "notes": [
+      "The recipes move, scale and roll a layer and give each plane a parallax factor. There is no true orbit, no shape morph, no camera node and no depth sorting in this build, and orbit says so in its own notes.",
+      "bullet-time only reads on frozen or near-frozen source. The recipe refuses to claim a simulation it cannot do.",
+      "A move reads each layer's value at --at and writes absolute keyframes, so a second move on the same property replaces the first.",
+      "These recipes are the flat-comp fast path. When a real camera node and Z land, the parallax hint becomes a Z and the vocabulary stays."
+    ],
+    "sources": [
+      {
+        "title": "WONDA: camera movements and when to use them",
+        "url": "https://wonda.au/resources/camera-movements-and-when-to-use-them"
+      },
+      {
+        "title": "SIGGRAPH: traditional film camera techniques and strobing",
+        "url": "https://education.siggraph.org/static/HyperGraph/animation/cameras/traditional_film_camera_techniqu.htm"
+      },
+      {
+        "title": "LottieFiles choreography",
+        "url": "https://github.com/LottieFiles/motion-design-skill/blob/main/skills/motion-design/director/choreography.md"
+      }
+    ]
   }
 ]

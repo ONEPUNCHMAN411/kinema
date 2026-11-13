@@ -1,0 +1,258 @@
+[
+  {
+    "id": "push-in",
+    "title": "Push in",
+    "family": "push",
+    "summary": "A measured approach that grows the subject without moving the frame centre.",
+    "when": "A realisation, a product detail, or a line that needs weight.",
+    "duration": [0.8, 1.8],
+    "default_duration": 1.2,
+    "ease": "bezier(0.33,1,0.68,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.06, "rotation": 0 }
+    ],
+    "hold_s": 0.5,
+    "shutter": 180,
+    "sound": "low riser, no impact",
+    "rig_hint": "hero 1.0, far 0.2, near 1.2",
+    "notes": ["Keep a face or a logo away from the edge as the frame grows."]
+  },
+  {
+    "id": "slow-push",
+    "title": "Slow push",
+    "family": "push",
+    "summary": "A barely perceptible push that adds pressure without announcing a move.",
+    "when": "A long hold, a monologue, a quiet reveal.",
+    "duration": [1.5, 3.0],
+    "default_duration": 2.0,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.03, "rotation": 0 }
+    ],
+    "hold_s": 0.6,
+    "shutter": 180,
+    "sound": "bed only",
+    "rig_hint": "all planes 1.0 for a locked frame, or hero 1.0 and far 0.3",
+    "notes": ["If the viewer can name the move while watching, it is too fast."]
+  },
+  {
+    "id": "crash-in",
+    "title": "Crash in",
+    "family": "zoom",
+    "summary": "An accelerating snap toward the subject that lands on a cut or an impact.",
+    "when": "A punchline, a beat drop, a hard cut into a detail.",
+    "duration": [0.2, 0.4],
+    "default_duration": 0.28,
+    "ease": "bezier(0.3,0,0.8,0.15)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.18, "rotation": 0 }
+    ],
+    "hold_s": 0.2,
+    "shutter": 180,
+    "sound": "riser into impact on the cut",
+    "rig_hint": "all planes 1.0; a zoom is not parallax",
+    "notes": ["One per piece. The second one is a tic."]
+  },
+  {
+    "id": "pull-back",
+    "title": "Pull back",
+    "family": "pull",
+    "summary": "Retreat from the subject to reveal the room around it.",
+    "when": "A reveal, an ending, a context the viewer did not have.",
+    "duration": [1.0, 2.2],
+    "default_duration": 1.4,
+    "ease": "bezier(0.33,1,0.68,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.12, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 }
+    ],
+    "hold_s": 0.5,
+    "shutter": 180,
+    "sound": "reverse riser, no impact",
+    "rig_hint": "hero 1.0, far 0.25, near 1.15",
+    "notes": ["Start on the detail, not on the wide shot; the move is the reveal."]
+  },
+  {
+    "id": "aerial-pullback",
+    "title": "Aerial pullback",
+    "family": "pull",
+    "summary": "Rise and pull away at once, as if the camera were lifting off.",
+    "when": "A closing shot, a scale reveal, a final product frame.",
+    "duration": [1.2, 2.5],
+    "default_duration": 1.8,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 60], "scale": 1.18, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 }
+    ],
+    "hold_s": 0.6,
+    "shutter": 180,
+    "sound": "wide bed, no tick",
+    "rig_hint": "hero 1.0, far 0.15, near 1.1",
+    "notes": ["The vertical component is the lift; keep it smaller than the pull."]
+  },
+  {
+    "id": "arc-left",
+    "title": "Arc left",
+    "family": "arc",
+    "summary": "A shallow lateral arc with a touch of scale and roll, read as a camera stepping sideways.",
+    "when": "A product turn, a portrait beat, a transition between two details.",
+    "duration": [0.8, 1.6],
+    "default_duration": 1.1,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [-120, 0], "scale": 1.03, "rotation": -1.5 }
+    ],
+    "hold_s": 0.4,
+    "shutter": 180,
+    "sound": "soft whoosh, no impact",
+    "rig_hint": "hero 1.0, far 0.2, near 1.3",
+    "notes": ["In 2.5D the arc is a lateral move plus parallax; there is no true orbit."]
+  },
+  {
+    "id": "orbit",
+    "title": "Parallax orbit",
+    "family": "arc",
+    "summary": "A left-to-right sweep that uses plane factors to suggest going around a subject.",
+    "when": "A hero object with a foreground and a background, a product with depth.",
+    "duration": [1.0, 2.0],
+    "default_duration": 1.4,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [-140, 0], "scale": 1.02, "rotation": -1.0 },
+      { "at": 1.0, "pos": [140, 0], "scale": 1.05, "rotation": 1.0 }
+    ],
+    "hold_s": 0.3,
+    "shutter": 180,
+    "sound": "air, no tick",
+    "rig_hint": "hero 1.0, far -0.35, near 1.3",
+    "notes": [
+      "This is a 2.5D approximation: the background moving the other way is what sells the turn.",
+      "A true orbit needs the Blender bridge."
+    ]
+  },
+  {
+    "id": "vertigo",
+    "title": "Vertigo",
+    "family": "zoom",
+    "summary": "Push the subject while the background pulls the other way, keeping the subject size roughly fixed.",
+    "when": "A psychological beat, a shock, a reality shift.",
+    "duration": [0.8, 1.6],
+    "default_duration": 1.1,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.12, "rotation": 0 }
+    ],
+    "hold_s": 0.3,
+    "shutter": 180,
+    "sound": "sub drop, one only",
+    "rig_hint": "hero 1.0, far -0.6, near 1.0",
+    "notes": ["Requires at least two planes: the negative factor is the counter-zoom."]
+  },
+  {
+    "id": "bullet-time",
+    "title": "Frozen orbit",
+    "family": "hold",
+    "summary": "A near-still frame with a slight drift, used when the subject is frozen at the peak of an action.",
+    "when": "A frozen plate, a hero moment, a beat that needs to hang.",
+    "duration": [0.8, 2.0],
+    "default_duration": 1.2,
+    "ease": "bezier(0.4,0,0.2,1)",
+    "stages": [
+      { "at": 0.0, "pos": [-20, 0], "scale": 1.02, "rotation": -1.0 },
+      { "at": 1.0, "pos": [20, 0], "scale": 1.0, "rotation": 1.0 }
+    ],
+    "hold_s": 1.0,
+    "shutter": 0,
+    "sound": "time stretch, no transient",
+    "rig_hint": "hero 1.0, far -0.2, near 1.1",
+    "notes": [
+      "Only works on frozen or near-frozen source. Do not claim a bullet-time simulation from a moving plate."
+    ]
+  },
+  {
+    "id": "impact-punch",
+    "title": "Impact punch",
+    "family": "impact",
+    "summary": "A short scale punch and a few pixels of drop, used to land an audio hit.",
+    "when": "A hit, a stamp, a logo landing on a beat.",
+    "duration": [0.12, 0.25],
+    "default_duration": 0.18,
+    "ease": "bezier(0.2,0,0.38,0.9)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 0.35, "pos": [0, 6], "scale": 1.09, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 }
+    ],
+    "hold_s": 0.2,
+    "shutter": 180,
+    "sound": "impact exactly on the cut",
+    "rig_hint": "hero 1.0 only; do not punch the background",
+    "notes": ["One punch per beat. The return is part of the move, not a second hit."]
+  },
+  {
+    "id": "whip-left",
+    "title": "Whip left",
+    "family": "transition",
+    "summary": "A fast lateral wipe that hides a cut in motion blur.",
+    "when": "A hard cut between two shots that share a direction of travel.",
+    "duration": [0.2, 0.4],
+    "default_duration": 0.3,
+    "ease": "bezier(0.3,0,0.8,0.15)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [-1500, 0], "scale": 1.0, "rotation": 0 }
+    ],
+    "hold_s": 0.0,
+    "shutter": 180,
+    "sound": "whoosh across the cut",
+    "rig_hint": "all planes 1.0; a whip is one frame, not a parallax rig",
+    "notes": [
+      "The cut belongs under the blur, one or two frames after the move starts.",
+      "Both shots must whip in the same direction, or the cut reads as a mistake."
+    ]
+  },
+  {
+    "id": "rise",
+    "title": "Rise",
+    "family": "lateral",
+    "summary": "A short upward settle that lets a title or card arrive without a fade.",
+    "when": "Titles, lower thirds, cards and labels.",
+    "duration": [0.4, 0.9],
+    "default_duration": 0.6,
+    "ease": "bezier(0.33,1,0.68,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 80], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 }
+    ],
+    "hold_s": 0.3,
+    "shutter": 180,
+    "sound": "tick on the landing",
+    "rig_hint": "the moving element 1.0, its plate 0.0",
+    "notes": ["Keep the travel small: 40-80 px at 1080p."]
+  },
+  {
+    "id": "rack-in",
+    "title": "Rack in",
+    "family": "zoom",
+    "summary": "A gentle scale change paired with a focus pull, used to move attention without a cut.",
+    "when": "A product detail, a face, a line that needs a quiet push.",
+    "duration": [0.5, 0.9],
+    "default_duration": 0.7,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stages": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "rotation": 0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.04, "rotation": 0 }
+    ],
+    "hold_s": 0.4,
+    "shutter": 180,
+    "sound": "none; let the room carry it",
+    "rig_hint": "hero 1.0, far 0.0",
+    "notes": ["The focus pull has to happen in the plate or the 3D render; this move only frames it."]
+  }
+]

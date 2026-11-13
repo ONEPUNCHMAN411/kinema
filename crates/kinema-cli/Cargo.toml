@@ -21,6 +21,7 @@ kinema-audio.workspace = true
 kinema-templates.workspace = true
 kinema-taste.workspace = true
 kinema-net.workspace = true
+kinema-moves.workspace = true
 kinema-encode.workspace = true
 kinema-media.workspace = true
 kinema-raster.workspace = true
