@@ -318,6 +318,7 @@ disagree, and only re-measuring after each step settles it.
 | EASE-FLAT | linear or symmetric easing on long or large moves | `fix_op` |
 | SHUTTER | motion over 1.5 px per frame with no shutter | `fix_op` |
 | HOLD-NONE | no still moment in three seconds | advisory |
+| RETIME-AUDIO | a keyframed `media.time` ramp, reverse or freeze on a clip whose sound is in the document (the sound stays at real speed) | advisory |
 | CHROMA | saturated small text on a saturated ground | `fix_op` |
 | PALETTE | a second accent hue (`fix_op`); a rainbow gradient (advisory) | mixed |
 | BANDING | a flat or sparse ramp with dither off | `fix_op` |
