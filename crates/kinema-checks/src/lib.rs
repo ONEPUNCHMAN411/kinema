@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 pub mod loud;
 mod cut;
+mod jump;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
@@ -84,6 +85,7 @@ pub fn run_with(
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
+    jump::jump_cut(doc, comp, &mut out);
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
         cut::cut_timing(doc, comp, decode, &mut out);

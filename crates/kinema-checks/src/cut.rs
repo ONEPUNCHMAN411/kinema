@@ -60,8 +60,16 @@ fn speech_ends(bus: &Wav) -> Vec<f64> {
     ends
 }
 
-/// Every cut in the comp: (time, incoming layer id), sorted by time.
-fn cuts(doc: &Doc, comp: &str, tol: f64) -> Vec<(f64, String)> {
+/// A place where one visual layer ends and another starts.
+#[derive(Debug, Clone)]
+pub(crate) struct Cut {
+    pub(crate) at: f64,
+    pub(crate) from: String,
+    pub(crate) to: String,
+}
+
+/// Every cut in the comp, sorted by time. Shared with JUMPCUT.
+pub(crate) fn cuts(doc: &Doc, comp: &str, tol: f64) -> Vec<Cut> {
     let Ok(c) = doc.comp(comp) else {
         return Vec::new();
     };
@@ -70,18 +78,22 @@ fn cuts(doc: &Doc, comp: &str, tol: f64) -> Vec<(f64, String)> {
         .iter()
         .filter(|l| l.kind != LayerKind::Audio)
         .collect();
-    let mut out: Vec<(f64, String)> = Vec::new();
+    let mut out: Vec<Cut> = Vec::new();
     for a in &visual {
         let t = a.start + a.duration;
         if let Some(b) = visual
             .iter()
             .find(|b| b.id != a.id && (b.start - t).abs() <= tol)
         {
-            out.push((t, b.id.clone()));
+            out.push(Cut {
+                at: t,
+                from: a.id.clone(),
+                to: b.id.clone(),
+            });
         }
     }
-    out.sort_by(|x, y| x.0.total_cmp(&y.0));
-    out.dedup_by(|x, y| (x.0 - y.0).abs() <= tol);
+    out.sort_by(|x, y| x.at.total_cmp(&y.at));
+    out.dedup_by(|x, y| (x.at - y.at).abs() <= tol);
     out
 }
 
@@ -107,9 +119,10 @@ pub(crate) fn cut_timing(doc: &Doc, comp: &str, decode: loud::Decoder, out: &mut
     let tol = 0.5 * frame;
     let cuts = cuts(doc, comp, tol);
     for end in speech_ends(&bus) {
-        let Some((at, incoming)) = cuts.iter().find(|(t, _)| *t >= end - tol) else {
+        let Some(cut) = cuts.iter().find(|c| c.at >= end - tol) else {
             continue;
         };
+        let (at, incoming) = (&cut.at, &cut.to);
         let late = at - end;
         if late <= LATE_FRAMES * frame || late > LOOK_AHEAD_S {
             continue;
