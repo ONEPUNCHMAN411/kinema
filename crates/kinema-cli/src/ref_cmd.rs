@@ -10,6 +10,7 @@ pub fn cmd_ref(argv: &[String]) -> R {
     let pos = positionals(argv);
     match pos.get(1).map(String::as_str).unwrap_or("help") {
         "probe" => probe(argv, &pos),
+        "diff" => diff(argv, &pos),
         other => Err(usage(&format!(
             "`kin ref` takes probe, not `{other}`; run `kin capabilities` for the verbs"
         ))),
@@ -47,6 +48,19 @@ fn probe(argv: &[String], pos: &[String]) -> R {
         .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
 }
 
+fn diff(argv: &[String], pos: &[String]) -> R {
+    let (Some(reference), Some(render)) = (pos.get(2), pos.get(3)) else {
+        return Err(usage("kin ref diff needs a reference and a render: kin ref diff reference.json render.mp4"));
+    };
+    let tolerance = number(argv, "--tolerance", "0.25")?.unwrap_or(kinema_ref::diff::DEFAULT_TOLERANCE_S);
+    let run = || -> Result<serde_json::Value, kinema_ref::RefError> {
+        let a = kinema_ref::diff::load(Path::new(reference))?;
+        let b = kinema_ref::diff::load(Path::new(render))?;
+        kinema_ref::diff::compare(&a, &b, tolerance)
+    };
+    run().map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::dispatch;
@@ -61,6 +75,12 @@ mod tests {
             .expect_err("missing video is an error");
         assert_eq!(err["error"]["code"], "ref-missing-file");
         assert!(err["error"]["hint"].as_str().unwrap().contains("kin ref probe"));
+    }
+
+    #[test]
+    fn diff_needs_two_documents() {
+        let err = dispatch(&args(&["ref", "diff", "a.json"])).expect_err("two inputs");
+        assert_eq!(err["error"]["code"], "usage");
     }
 
     #[test]

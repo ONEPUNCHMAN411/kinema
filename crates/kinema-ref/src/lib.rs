@@ -13,6 +13,7 @@
 pub mod analyze;
 pub mod audio;
 pub mod color;
+pub mod diff;
 pub mod motion;
 pub mod probe;
 pub mod sheet;
