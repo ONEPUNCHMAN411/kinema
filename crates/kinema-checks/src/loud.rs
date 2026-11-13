@@ -42,17 +42,17 @@ const DUCK_MIN_WINDOWS: usize = 5;
 const TRUE_PEAK_MARGIN_DB: f64 = 0.1;
 
 /// One audio layer after trimming and fading, placed on the comp timeline.
-struct Placed {
-    layer: String,
-    role: AudioRole,
-    gain_db: f64,
-    start: f64,
+pub(crate) struct Placed {
+    pub(crate) layer: String,
+    pub(crate) role: AudioRole,
+    pub(crate) gain_db: f64,
+    pub(crate) start: f64,
     /// The layer's own true peak, which picks the layer to lower when the sum overshoots.
-    tp: Option<f64>,
-    wav: Wav,
+    pub(crate) tp: Option<f64>,
+    pub(crate) wav: Wav,
 }
 
-fn place(doc: &Doc, comp: &str, decode: Decoder) -> Result<Vec<Placed>, String> {
+pub(crate) fn place(doc: &Doc, comp: &str, decode: Decoder) -> Result<Vec<Placed>, String> {
     let Ok(c) = doc.comp(comp) else {
         return Err(format!("no comp named `{comp}`"));
     };
@@ -90,7 +90,7 @@ fn place(doc: &Doc, comp: &str, decode: Decoder) -> Result<Vec<Placed>, String> 
 
 /// The placed clips of one or more layers summed to a track the length of the comp.
 /// `None` when there is nothing to sum.
-fn bus(placed: &[&Placed], duration: f64) -> Result<Option<Wav>, String> {
+pub(crate) fn bus(placed: &[&Placed], duration: f64) -> Result<Option<Wav>, String> {
     if placed.is_empty() {
         return Ok(None);
     }
@@ -100,7 +100,7 @@ fn bus(placed: &[&Placed], duration: f64) -> Result<Option<Wav>, String> {
         .map_err(|e| e.message)
 }
 
-fn window_db(w: &Wav, start_frame: usize, len: usize) -> f64 {
+pub(crate) fn window_db(w: &Wav, start_frame: usize, len: usize) -> f64 {
     let ch = w.channels.max(1) as usize;
     let s = &w.samples[start_frame * ch..(start_frame + len) * ch];
     let ms = s.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / s.len() as f64;
@@ -298,77 +298,7 @@ pub(crate) fn loud(doc: &Doc, comp: &str, decode: Decoder, out: &mut Vec<Defect>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kinema_audio::SampleFormat;
-    use kinema_doc::{AudioClip, Doc, Layer};
-
-    /// A stereo 1 kHz sine at peak amplitude `amp`, `seconds` long.
-    fn sine(amp: f64, seconds: f64) -> Wav {
-        let rate = 48_000u32;
-        let frames = (seconds * f64::from(rate)) as usize;
-        let mut samples = Vec::with_capacity(frames * 2);
-        for n in 0..frames {
-            let t = n as f64 / f64::from(rate);
-            let v = (amp * (std::f64::consts::TAU * 1000.0 * t).sin()) as f32;
-            samples.push(v);
-            samples.push(v);
-        }
-        Wav {
-            sample_rate: rate,
-            channels: 2,
-            bits: 32,
-            format: SampleFormat::Float,
-            samples,
-        }
-    }
-
-    /// Stub decoder: each asset id maps to (peak amplitude, seconds of audio).
-    fn stub(table: Vec<(&'static str, f64, f64)>) -> impl Fn(&Asset) -> Result<Wav, String> {
-        move |a: &Asset| {
-            table
-                .iter()
-                .find(|t| t.0 == a.id)
-                .map(|t| sine(t.1, t.2))
-                .ok_or_else(|| format!("no stub for {}", a.id))
-        }
-    }
-
-    /// A 3 s comp holding only the given audio layers: (layer id, role, asset, start, length).
-    fn doc_with(layers: &[(&str, AudioRole, &str, f64, f64)]) -> Doc {
-        let mut doc = Doc::starter();
-        let base = doc.comps["main"].layers[0].clone();
-        let mut out: Vec<Layer> = Vec::new();
-        for (id, role, asset, start, duration) in layers {
-            let mut l: Layer = base.clone();
-            l.id = (*id).into();
-            l.kind = LayerKind::Audio;
-            l.solid = None;
-            l.shape = None;
-            l.text = None;
-            l.source = Some((*asset).into());
-            l.audio = Some(AudioClip {
-                role: *role,
-                ..AudioClip::default()
-            });
-            l.start = *start;
-            l.duration = *duration;
-            out.push(l);
-            doc.assets.insert(
-                (*asset).into(),
-                Asset {
-                    id: (*asset).into(),
-                    kind: "audio".into(),
-                    path: format!("{asset}.wav"),
-                    digest: String::new(),
-                    licence: None,
-                    media: None,
-                },
-            );
-        }
-        let comp = doc.comps.get_mut("main").unwrap();
-        comp.layers = out;
-        comp.duration = 3.0;
-        doc
-    }
+    use super::testkit::{doc_with, sine, stub};
 
     fn loud_of(doc: &Doc, decode: Decoder) -> Vec<Defect> {
         let mut out = Vec::new();
@@ -488,4 +418,81 @@ mod tests {
         let d: Decoder = &decode;
         assert!(loud_of(&doc, d).is_empty());
     }
+}
+
+#[cfg(test)]
+pub(crate) mod testkit {
+    use super::*;
+    use kinema_audio::SampleFormat;
+    use kinema_doc::{AudioClip, Doc, Layer};
+
+/// A stereo 1 kHz sine at peak amplitude `amp`, `seconds` long.
+pub(crate) fn sine(amp: f64, seconds: f64) -> Wav {
+    let rate = 48_000u32;
+    let frames = (seconds * f64::from(rate)) as usize;
+    let mut samples = Vec::with_capacity(frames * 2);
+    for n in 0..frames {
+        let t = n as f64 / f64::from(rate);
+        let v = (amp * (std::f64::consts::TAU * 1000.0 * t).sin()) as f32;
+        samples.push(v);
+        samples.push(v);
+    }
+    Wav {
+        sample_rate: rate,
+        channels: 2,
+        bits: 32,
+        format: SampleFormat::Float,
+        samples,
+    }
+}
+
+/// Stub decoder: each asset id maps to (peak amplitude, seconds of audio).
+pub(crate) fn stub(table: Vec<(&'static str, f64, f64)>) -> impl Fn(&Asset) -> Result<Wav, String> {
+    move |a: &Asset| {
+        table
+            .iter()
+            .find(|t| t.0 == a.id)
+            .map(|t| sine(t.1, t.2))
+            .ok_or_else(|| format!("no stub for {}", a.id))
+    }
+}
+
+/// A 3 s comp holding only the given audio layers: (layer id, role, asset, start, length).
+pub(crate) fn doc_with(layers: &[(&str, AudioRole, &str, f64, f64)]) -> Doc {
+    let mut doc = Doc::starter();
+    let base = doc.comps["main"].layers[0].clone();
+    let mut out: Vec<Layer> = Vec::new();
+    for (id, role, asset, start, duration) in layers {
+        let mut l: Layer = base.clone();
+        l.id = (*id).into();
+        l.kind = LayerKind::Audio;
+        l.solid = None;
+        l.shape = None;
+        l.text = None;
+        l.source = Some((*asset).into());
+        l.audio = Some(AudioClip {
+            role: *role,
+            ..AudioClip::default()
+        });
+        l.start = *start;
+        l.duration = *duration;
+        out.push(l);
+        doc.assets.insert(
+            (*asset).into(),
+            Asset {
+                id: (*asset).into(),
+                kind: "audio".into(),
+                path: format!("{asset}.wav"),
+                digest: String::new(),
+                licence: None,
+                media: None,
+            },
+        );
+    }
+    let comp = doc.comps.get_mut("main").unwrap();
+    comp.layers = out;
+    comp.duration = 3.0;
+    doc
+}
+
 }

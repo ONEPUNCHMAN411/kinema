@@ -7,6 +7,7 @@ use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
 pub mod loud;
+mod cut;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
@@ -85,6 +86,7 @@ pub fn run_with(
     modifier(doc, comp, &mut out);
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
+        cut::cut_timing(doc, comp, decode, &mut out);
     }
     let _ = c;
     out
