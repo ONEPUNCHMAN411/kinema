@@ -11,6 +11,12 @@ pub fn cmd_ref(argv: &[String]) -> R {
     match pos.get(1).map(String::as_str).unwrap_or("help") {
         "probe" => probe(argv, &pos),
         "diff" => diff(argv, &pos),
+        "acquire" => match pos.get(2) {
+            Some(url) => kinema_ref::acquire::acquire(url, get(argv, "--out").unwrap_or("target/ref"))
+                .map_err(|e| json!({ "ok": false, "error": e.to_json() })),
+            None => Err(usage("kin ref acquire needs a URL: kin ref acquire https://...")),
+        },
+        "doctor" => Ok(kinema_ref::acquire::doctor()),
         other => Err(usage(&format!(
             "`kin ref` takes probe, not `{other}`; run `kin capabilities` for the verbs"
         ))),

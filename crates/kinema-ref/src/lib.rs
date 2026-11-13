@@ -10,6 +10,7 @@
 //! The analysis core ([`analyze`]) works on in-memory frames, so it is tested without a
 //! video file. Decoding goes through `kinema-media` only.
 
+pub mod acquire;
 pub mod analyze;
 pub mod audio;
 pub mod color;
