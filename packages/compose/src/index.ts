@@ -1,0 +1,24 @@
+/**
+ * @kinema/compose: a clean-room React composition runtime with a deterministic renderer.
+ *
+ * Determinism contract: a composition is a pure function of (props, frame). Time comes only
+ * from useFrame()/useVideoConfig(); randomness only from random(seed). See README.md.
+ */
+
+export { Composition, type CompositionProps } from './components/Composition.tsx';
+export { Sequence, Series, type SequenceProps, type SeriesSequenceProps } from './components/Sequence.tsx';
+export { Fill, Stack, type FillProps, type StackProps } from './components/layout.tsx';
+export { useFrame, useVideoConfig, type VideoConfig } from './context.ts';
+export { interpolate, interpolateRound, progress, type InterpolateOptions, type ExtrapolateType } from './math/interpolate.ts';
+export { spring, measureSpring, resolveSpringConfig, type SpringConfig, type SpringOptions } from './math/spring.ts';
+export { stagger, type StaggerOptions, type StaggerFrom } from './math/stagger.ts';
+export { random, randomBetween, randomInt, randomPick, createRandom } from './math/random.ts';
+export { Easing, cubicBezier, bezier, type EasingFunction, type EasingName } from './math/easing.ts';
+export {
+  KinemaComposeError,
+  isKinemaComposeError,
+  toErrorJSON,
+  type KinemaComposeErrorCode,
+  type KinemaErrorJSON,
+} from './errors.ts';
+export { VERSION, TOOL_NAME } from './version.ts';
