@@ -389,7 +389,7 @@ fn capabilities() -> Value {
         "layer_kinds": ["solid", "text", "shape", "image", "video", "audio", "comp", "adjustment"],
         "layer_kinds_notes": {
             "image": "PNG, JPEG (EXIF orientation applied) and BMP; fit is contain, cover, fill or none",
-            "shape": "rect, ellipse or path; a rect's radius rounds its fill and stroke; a stroke takes width, color, trim_start and trim_end (0 to 1 of the outline) and cap butt or round; a path takes points (straight edges, pixels from the box top-left) and closed, with set-prop shape.points setting the whole list",
+            "shape": "rect, ellipse or path; a rect's radius rounds its fill and stroke; a stroke takes width, color, trim_start and trim_end (0 to 1 of the outline) and cap butt or round; a path takes points (pixels from the box top-left), handles (optional per-point curve tangents) and closed; set-prop shape.points and shape.handles set the whole lists",
             "video": "frame-accurate through Windows Media Foundation; on other platforms a video layer fails with media-unavailable",
             "audio": "draws nothing; carries a role (dialogue, bed, sfx), trim, fades and a file offset for the mix",
             "source": "image, video and audio layers name an asset in `source`; a comp layer names a comp",

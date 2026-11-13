@@ -1519,9 +1519,20 @@ fn draw_path(
         .iter()
         .map(|p| [bx + p[0] * fx, by + p[1] * fy])
         .collect();
+    // Curves are flattened to the canvas pixel, so the polyline is within CURVE_TOLERANCE of them.
+    let handles: Vec<[f64; 4]> = if shape.handles.is_empty() {
+        vec![[0.0; 4]; pts.len()]
+    } else {
+        shape
+            .handles
+            .iter()
+            .map(|h| [h[0] * fx, h[1] * fy, h[2] * fx, h[3] * fy])
+            .collect()
+    };
+    let (poly, corners) = shape::flatten_path(&pts, &handles, shape.closed);
     if let Some(color) = fill {
         // The fill follows the same rounded outline as the stroke, so the two never disagree.
-        let ring = shape::path_ring(&pts, shape.closed, radius);
+        let ring = shape::path_ring_with(&poly, &corners, shape.closed, radius);
         match &shape.gradient {
             Some(g) => {
                 let proj = g.projector(bx, by, bw, bh);
@@ -1533,7 +1544,7 @@ fn draw_path(
         }
     }
     if let Some(o) = outline {
-        shape::stroke_path(canvas, &pts, shape.closed, o, alpha, mode);
+        shape::stroke_path_with(canvas, &poly, &corners, shape.closed, o, alpha, mode);
     }
     Ok(())
 }
@@ -2040,6 +2051,7 @@ mod tests {
             gradient: None,
             stroke: None,
             points: Vec::new(),
+            handles: Vec::new(),
             closed: false,
         });
         l
@@ -2055,6 +2067,7 @@ mod tests {
             gradient: None,
             stroke: None,
             points: Vec::new(),
+            handles: Vec::new(),
             closed: false,
         });
         l
