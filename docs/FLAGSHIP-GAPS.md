@@ -8,7 +8,8 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 
 ## Sound
 
-### G-01 `kin audio synth` and `kin audio mix` are documented but not in this build (blocker for sound)
+### G-01 `kin audio synth` and `kin audio mix` are documented but not in this build (blocker for sound) (WITHDRAWN: the verbs exist; the film was silent because no audio was added)
+- **Withdrawn.** Checked with the release binary: `kin audio synth riser -o r.wav --seed 7` and `kin audio synth tick ...` write WAV files, and `kin audio mix --help` prints its usage. The original `not-implemented` text came from a stale binary. One small issue remains: `kin audio --help` (the bare group) returns `not-implemented` rather than a usage listing.
 - Tried: `kin audio synth riser -o r.wav --seed 7` (the README's Usage section).
 - Command: `kin audio --help`, `kin op --help`.
 - Result: `{"error":{"code":"not-implemented","message":"`kin audio` is not in this build",
@@ -19,7 +20,8 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 - Fix: either build `kin audio synth` and `mix` (P5), or remove them from the README Usage block
   so the docs match the binary. Today the README describes verbs that the binary refuses.
 
-### G-02 The MP4 has no audio track (blocker for sound, follows from G-01)
+### G-02 The MP4 has no audio track (blocker for sound, follows from G-01) (WITHDRAWN as a blocker: audio muxes into the MP4)
+- **Withdrawn.** The render verb muxes audio. Working command, verified: `kin render --project . --audio raw -o out.mp4` with an audio asset (`set-asset` kind `audio`, path to the WAV) and an audio layer (`insert-layer`, kind `audio`, `audio.role` `bed`). The MP4 then has a `soun` track; `--audio none` gives none. `--audio mix` (the default) mixes dialogue, bed and sfx layers by role. Raw mode does not normalise.
 - Command: `kin render --project . --frames all -o kinema-flagship.mp4` with no audio layer.
 - Result: a silent H.264 file. `kin check` LOUD and CUT-TIMING skip because there is no audio.
 - Fix: G-01.
@@ -27,6 +29,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 ## Compose bridge
 
 ### G-03 A composition entry outside `packages/compose` cannot import React (painful)
+- **FIXED in 5e435b8.** The bundler resolves bare imports from the package (`packages/compose/src/render/bundle.ts`).
 - Tried: `packages/compose`-free location, `examples/flagship/insert.tsx` at the repo root, which
   imports `../../packages/compose/src/index.ts`.
 - Command: `bun bin/kc.ts render examples/flagship/insert.tsx --comp flagship-insert --frames 0-2 --out X`
@@ -39,6 +42,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
   entries live inside the compose package.
 
 ### G-04 A bundle failure is reported as `RENDER_FAILED: Bundle failed`, with the cause hidden (painful)
+- **FIXED in 5e435b8.** A bundle failure throws `ENTRY_BUNDLE_FAILED` with the bundler messages (`file:line: message`) in `message` and `details.messages`.
 - Command: `kin compose bake --project . insert` (with the G-03 bad import), then
   `kin compose bake --project . insert --verbose` (the flag is rejected without a value, so it
   looks like `--verbose` is a switch but it takes a boolean).
@@ -51,6 +55,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
   error. Make `--verbose` a flag (`kc render ... --verbose`, no value) and document it.
 
 ### G-05 `kin compose add` stores the entry as an absolute path (cosmetic)
+- **FIXED in 01a4999.** The entry is stored relative to the project, with `..` where it is reachable, and absolute only on another drive.
 - Command: `kin compose add <abs path> --comp flagship-insert --as insert ... -o compose.ops.json`.
 - Result: the asset records `entry` as `C:/Users/.../insert.tsx`. Moving the repo, or running the
   film from another checkout, breaks the bake (`entry not found`), and `build.sh` must pass the
@@ -59,6 +64,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
   against the project on bake.
 
 ### G-06 A second `compose add` into the same layer id fails with a stale asset (cosmetic)
+- **FIXED in 01a4999.** A second `compose add` into the same layer id is a journaled delete then insert in one apply.
 - Command: `kin compose add ... --layer insert` twice in one project.
 - Result: `duplicate-layer`, and the bake then reads the first entry. Fine as a guard, but the
   error does not say to remove the old layer. Hint improvement only.
@@ -75,6 +81,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 ## Document, validation and errors
 
 ### G-08 A `solid` with a `gradient` still requires `color` (painful)
+- **FIXED in 1fc84fc.** `solid.color` is optional when a gradient is present (the first stop stands in); neither is a typed error.
 - Command: `kin apply --ops core.ops.json` with `"solid": {"gradient": {...}}` and no `color`.
 - Result: `{"error":{"code":"invalid-op","message":"missing field `color`"}}`. The schema lists
   `color` and `gradient` as optional under `solid`, and the message does not say which op or
@@ -85,6 +92,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
   mark it required in the schema. Name the op index and layer id in `invalid-op`.
 
 ### G-09 A scalar `transform.scale` on a solid is accepted by `apply` and fails only at render (painful)
+- **FIXED in d53a665.** `apply` refuses a wrong-shaped transform value with `invalid-prop`, naming comp, layer, property and shape; validate reports it for documents on disk.
 - Command: `set` of `"transform": {"z": 1500.0, "scale": 1.7}` on a solid, then
   `kin render --project . --frame 480 -o x.png`.
 - Result: `invalid-doc: property is not a pair of numbers`. `kin apply` returned `ok`, and
@@ -95,6 +103,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
   will not render.
 
 ### G-10 `kin check` only checks one comp, silently, and an unknown comp is not an error (painful)
+- **FIXED in f2e81d2.** `kin check` checks every comp by default and tags each finding with `comp`; `--comp` restricts; an unknown id lists the valid ones.
 - Command: `kin check --project . ` (default `main`), then `kin check --project . --comp nope`.
 - Result: the default run checked only `main`, so the 13-second act B comp was never checked by
   `build.sh` at first. `--comp scene` then reported 5 LOOK-DRIFT, TYPE-SCALE, READ, STAGGER and
@@ -111,6 +120,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 ## Camera and 2.5D
 
 ### G-12 `kin camera explode` assigns depths in layer-list order, not in depth order (blocker for a correct exploded view)
+- **FIXED in 9c8acea.** Explode ranks planes by current camera z (nearest first), independent of list order.
 - Command: `kin camera explode scene --spread 900 --at 9 --duration 1.5 -o explode.ops.json`
   on a scene whose list runs far to near (sky first).
 - Result: the first listed layer (the sky, the farthest) was moved to depth 0 (the comp plane, the
@@ -156,6 +166,7 @@ made, painful meant a workaround was needed, cosmetic meant the output looked wo
 ## Detectors
 
 ### G-18 LOOK-DRIFT flags every landscape colour in act B against the act A accent (painful)
+- **FIXED in 1a90b23.** A comp can carry its own `look` (set with `set-prop comp:<id>/look`); LOOK-DRIFT uses it when present.
 - `kin check --comp scene` reported 5 LOOK-DRIFT findings: the greens, the sky blue and the stone.
   The look is one accent for the whole document. The 2.5D scene is a landscape palette by design.
   The detector's fix_op would recolour the landscape to the accent hue, the wrong picture; the
