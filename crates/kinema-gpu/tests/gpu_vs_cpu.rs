@@ -303,9 +303,9 @@ fn rect_layer(
     };
     l.shape = Some(kinema_doc::Shape {
         kind: kinema_doc::ShapeKind::Rect,
-        size,
-        color,
-        radius: 0.0,
+        size: kinema_doc::Prop::constant(json!(size)),
+        color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
+        radius: kinema_doc::Prop::number(0.0),
         gradient: None,
     });
     l

@@ -260,14 +260,20 @@ fn promote_layer(pr: &mut Promoter, comp: &str, l: &Layer) {
         );
     }
     if let Some(s) = &l.shape {
-        pr.take(
-            comp,
-            lid,
-            "shape.color",
-            ParamType::Colour,
-            json!(s.color.to_hex()),
-            (None, None),
-        );
+        // Only a literal fill is a colour a template can promote; an animated one is a
+        // decision the instance should not be handed as a single value.
+        if let Some(colour) = s.color.as_ref().and_then(|c| c.value.clone()) {
+            if colour.is_string() {
+                pr.take(
+                    comp,
+                    lid,
+                    "shape.color",
+                    ParamType::Colour,
+                    colour,
+                    (None, None),
+                );
+            }
+        }
     }
     if let Some(p) = &l.transform.position {
         // A literal position is the one field an instance usually has to move: promoting

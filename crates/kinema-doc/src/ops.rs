@@ -1044,6 +1044,66 @@ mod tests {
     }
 
     #[test]
+    fn a_shape_property_is_reachable_by_path() {
+        let mut doc = Doc::starter();
+        // The literal the starter ships with is a valid constant property, so set-prop
+        // reaches it without any conversion step.
+        assert_eq!(
+            pointer_for(&doc, "comp:main/layer:accent/shape.size").unwrap(),
+            "/comps/main/layers/1/shape/size"
+        );
+        doc.apply(&Op::SetProp {
+            path: "comp:main/layer:accent/shape.size".into(),
+            value: serde_json::from_value(json!([240.0, 240.0])).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        doc.apply(&Op::SetProp {
+            path: "comp:main/layer:accent/shape.radius".into(),
+            value: serde_json::from_value(json!(120.0)).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        doc.apply(&Op::SetProp {
+            path: "comp:main/layer:accent/shape.color".into(),
+            value: serde_json::from_value(json!("#ff0055")).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        let shape = doc.comps["main"].layers[1].shape.as_ref().unwrap();
+        assert_eq!(shape.size_at(0.0, &doc).unwrap(), [240.0, 240.0]);
+        assert_eq!(shape.radius_at(0.0, &doc).unwrap(), 120.0);
+        assert_eq!(
+            shape.fill_at(0.0, &doc).unwrap().unwrap().to_hex(),
+            "#ff0055"
+        );
+        // An animated shape property writes keyframes through the same path.
+        doc.apply(&Op::SetProp {
+            path: "comp:main/layer:accent/shape.radius".into(),
+            value: serde_json::from_value(json!({
+                "kf": [[0.0, 0.0], [1.0, 100.0]],
+                "ease": "linear"
+            }))
+            .unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        let shape = doc.comps["main"].layers[1].shape.as_ref().unwrap();
+        assert_eq!(shape.radius_at(0.25, &doc).unwrap(), 25.0);
+        assert_eq!(shape.radius_at(0.75, &doc).unwrap(), 75.0);
+        // Clearing the fill is one op: a stroke-only shape has no `color`.
+        doc.apply(&Op::SetProp {
+            path: "comp:main/layer:accent/shape.color".into(),
+            value: serde_json::from_value(serde_json::Value::Null).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        let shape = doc.comps["main"].layers[1].shape.as_ref().unwrap();
+        assert!(shape.color.is_none());
+        assert!(shape.fill_at(0.0, &doc).unwrap().is_none());
+    }
+
+    #[test]
     fn insert_then_delete_inverts() {
         let mut doc = Doc::starter();
         let mut layer = doc.comps["main"].layers[1].clone();

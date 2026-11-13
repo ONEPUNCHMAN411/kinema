@@ -388,7 +388,10 @@ fn a_shape_colour_is_promoted_and_can_be_overridden() {
     let mut d = doc.clone();
     apply_all(&mut d, &inst.ops);
     let shape = layer(&d, "main", "r.accent").shape.as_ref().unwrap();
-    assert_eq!(shape.color, Rgba::opaque(255, 0, 0));
+    assert_eq!(
+        shape.fill_at(0.0, &d).unwrap(),
+        Some(Rgba::opaque(255, 0, 0))
+    );
 }
 
 #[test]

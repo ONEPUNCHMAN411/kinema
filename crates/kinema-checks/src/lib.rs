@@ -646,7 +646,11 @@ fn look_drift(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
             colours.push(("solid.color", s.color));
         }
         if let Some(s) = &layer.shape {
-            colours.push(("shape.color", s.color));
+            // A fill is a property now, so the check reads it where the layer starts rather
+            // than at one literal. A shape with no fill has no colour to drift.
+            if let Ok(Some(c)) = s.fill_at(layer.start, doc) {
+                colours.push(("shape.color", c));
+            }
         }
         if let Some(t) = &layer.text {
             colours.push(("text.color", t.color));
@@ -786,7 +790,11 @@ fn ground_for(doc: &Doc, comp: &str, index: usize, center: [f64; 2]) -> Rgba {
                             && center[1] >= y
                             && center[1] <= y + h
                         {
-                            return s.color;
+                            // An unfilled shape is not a ground: the text sits on whatever
+                            // is under it, so keep looking.
+                            if let Ok(Some(c)) = s.fill_at(layer.start, doc) {
+                                return c;
+                            }
                         }
                     }
                 }
@@ -842,7 +850,7 @@ fn palette(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
     let mut accents: Vec<(String, f64, Rgba, String)> = Vec::new();
     for layer in &c.layers {
-        for (field, color) in layer_colors(layer) {
+        for (field, color) in layer_colors(doc, layer) {
             if color.is_accent() {
                 accents.push((layer.id.clone(), color.oklab_hue(), color, field));
             }
@@ -888,13 +896,16 @@ fn palette(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     }
 }
 
-fn layer_colors(layer: &kinema_doc::Layer) -> Vec<(String, Rgba)> {
+fn layer_colors(doc: &Doc, layer: &kinema_doc::Layer) -> Vec<(String, Rgba)> {
     let mut v = Vec::new();
     if let Some(s) = &layer.solid {
         v.push(("solid.color".to_string(), s.color));
     }
     if let Some(s) = &layer.shape {
-        v.push(("shape.color".to_string(), s.color));
+        // A shape's colour is a property; the layer's start is where a colour check reads it.
+        if let Ok(Some(c)) = s.fill_at(layer.start, doc) {
+            v.push(("shape.color".to_string(), c));
+        }
     }
     if let Some(t) = &layer.text {
         v.push(("text.color".to_string(), t.color));
@@ -1387,7 +1398,7 @@ mod tests {
             .shape
             .as_mut()
             .unwrap()
-            .color = kinema_doc::Rgba::opaque(0xff, 0x00, 0x55);
+            .color = Some(kinema_doc::Prop::constant(serde_json::json!("#ff0055")));
         let found = defects(&doc);
         let d = found
             .iter()
@@ -1466,7 +1477,7 @@ mod tests {
             .shape
             .as_mut()
             .unwrap()
-            .color = kinema_doc::Rgba::opaque(0xff, 0x00, 0x55);
+            .color = Some(kinema_doc::Prop::constant(serde_json::json!("#ff0055")));
         let found = defects(&doc);
         assert!(
             !found.iter().any(|d| d.code == "LOOK-DRIFT"),
@@ -1535,10 +1546,11 @@ mod tests {
             .shape
             .as_mut()
             .unwrap()
-            .color = Rgba::opaque(0xff, 0x00, 0x44);
+            .color = Some(kinema_doc::Prop::constant(serde_json::json!("#ff0044")));
         let mut second = doc.comps["main"].layers[1].clone();
         second.id = "accent2".into();
-        second.shape.as_mut().unwrap().color = Rgba::opaque(0x22, 0xcc, 0x55);
+        second.shape.as_mut().unwrap().color =
+            Some(kinema_doc::Prop::constant(serde_json::json!("#22cc55")));
         doc.comps.get_mut("main").unwrap().layers.push(second);
         let found = defects(&doc);
         assert!(

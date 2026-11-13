@@ -236,17 +236,51 @@ pub enum ShapeKind {
     Ellipse,
 }
 
+/// A shape's geometry and paint, every number of it addressable.
+///
+/// `size`, `color` and `radius` are properties, not literals, so a circle can grow its radius
+/// over time and a pill can recolour without a new layer. A literal is a constant property, so
+/// a document that never animates a shape reads and writes exactly as it always did.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Shape {
     #[serde(default)]
     pub kind: ShapeKind,
-    pub size: [f64; 2],
-    pub color: Rgba,
-    #[serde(default)]
-    pub radius: f64,
+    /// The layer's box, in pixels: a pair, or any property that produces one.
+    pub size: Prop,
+    /// The fill. Absent means the shape is not filled at all, which is how a stroke-only
+    /// ring is written; `set-prop shape.color null` clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Prop>,
+    /// A rect's corner radius, or a path's per-vertex rounding, in pixels.
+    #[serde(default = "default_zero_prop")]
+    pub radius: Prop,
     /// Painted over `color` across the shape's box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<Gradient>,
+}
+
+fn default_zero_prop() -> Prop {
+    Prop::number(0.0)
+}
+
+impl Shape {
+    /// The box size at `t`, in pixels.
+    pub fn size_at(&self, t: f64, doc: &Doc) -> Result<[f64; 2], EvalError> {
+        self.size.eval_vec2(t, doc)
+    }
+
+    /// The fill colour at `t`, or `None` when the shape is not filled.
+    pub fn fill_at(&self, t: f64, doc: &Doc) -> Result<Option<Rgba>, EvalError> {
+        match &self.color {
+            Some(c) => Ok(Some(c.eval_color(t, doc)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// The corner radius, or path rounding, at `t`, clamped at zero.
+    pub fn radius_at(&self, t: f64, doc: &Doc) -> Result<f64, EvalError> {
+        Ok(self.radius.eval_f64(t, doc)?.max(0.0))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -740,9 +774,12 @@ impl Doc {
                 text: None,
                 shape: Some(Shape {
                     kind: ShapeKind::Rect,
-                    size: [420.0, 8.0],
-                    color: Rgba::opaque(0x4c, 0x8f, 0xff),
-                    radius: 4.0,
+                    size: Prop::constant(serde_json::json!([420.0, 8.0])),
+                    color: Some(Prop::constant(serde_json::json!(Rgba::opaque(
+                        0x4c, 0x8f, 0xff
+                    )
+                    .to_hex()))),
+                    radius: Prop::number(4.0),
                     gradient: None,
                 }),
                 mattes: None,
@@ -910,7 +947,9 @@ impl Doc {
             }
             LayerKind::Shape => {
                 if let Some(s) = &layer.shape {
-                    size = s.size;
+                    // A shape's box is a property, so a circle that grows carries its bbox
+                    // with it: masks, modifiers and mattes all read this size.
+                    size = s.size_at(t, self)?;
                 }
             }
             LayerKind::Solid | LayerKind::Adjustment | LayerKind::Image | LayerKind::Video => {
@@ -1340,5 +1379,227 @@ mod tests {
             ..lic
         };
         assert!(!unknown.is_known());
+    }
+
+    /// The starter's shape layer: the accent rule the pixel golden covers.
+    fn accent_shape(doc: &mut Doc) -> &mut Shape {
+        doc.comps
+            .get_mut("main")
+            .unwrap()
+            .layers
+            .iter_mut()
+            .find(|l| l.kind == LayerKind::Shape)
+            .unwrap()
+            .shape
+            .as_mut()
+            .unwrap()
+    }
+
+    #[test]
+    fn shape_properties_are_literals_until_they_are_animated() {
+        // A document that animates nothing reads and writes exactly as it always did: the
+        // three fields are bare values, not wrapped property objects.
+        let doc = Doc::starter();
+        let v = serde_json::to_value(&doc).unwrap();
+        let shape = &v["comps"]["main"]["layers"][1]["shape"];
+        assert_eq!(shape["size"], serde_json::json!([420.0, 8.0]));
+        assert_eq!(shape["color"], serde_json::json!("#4c8fff"));
+        assert_eq!(shape["radius"], serde_json::json!(4.0));
+        // The new fields are omitted while they hold their defaults, so the wire format of
+        // an older document is unchanged.
+        assert!(shape.get("stroke_width").is_none(), "{shape}");
+        assert!(shape.get("points").is_none(), "{shape}");
+        assert_eq!(
+            shape.as_object().unwrap().len(),
+            4,
+            "kind, size, color and radius: {shape}"
+        );
+    }
+
+    #[test]
+    fn a_shape_samples_its_properties_at_any_time() {
+        let mut doc = Doc::starter();
+        {
+            let shape = accent_shape(&mut doc);
+            shape.radius = Prop::keyframed(
+                vec![
+                    crate::Keyframe {
+                        t: 0.0,
+                        v: serde_json::json!(0.0),
+                    },
+                    crate::Keyframe {
+                        t: 1.0,
+                        v: serde_json::json!(120.0),
+                    },
+                ],
+                Some("linear".into()),
+            );
+            shape.size = Prop::keyframed(
+                vec![
+                    crate::Keyframe {
+                        t: 0.0,
+                        v: serde_json::json!([100.0, 100.0]),
+                    },
+                    crate::Keyframe {
+                        t: 2.0,
+                        v: serde_json::json!([300.0, 200.0]),
+                    },
+                ],
+                Some("linear".into()),
+            );
+            shape.color = Some(Prop::keyframed(
+                vec![
+                    crate::Keyframe {
+                        t: 0.0,
+                        v: serde_json::json!("#000000"),
+                    },
+                    crate::Keyframe {
+                        t: 1.0,
+                        v: serde_json::json!("#ffffff"),
+                    },
+                ],
+                Some("linear".into()),
+            ));
+        }
+        let shape = doc.comps["main"].layers[1].shape.as_ref().unwrap();
+        // Radius at the ends and in the middle of the ramp.
+        assert_eq!(shape.radius_at(0.0, &doc).unwrap(), 0.0);
+        assert_eq!(shape.radius_at(0.5, &doc).unwrap(), 60.0);
+        assert_eq!(shape.radius_at(1.0, &doc).unwrap(), 120.0);
+        assert_eq!(
+            shape.radius_at(9.0, &doc).unwrap(),
+            120.0,
+            "a property holds its last keyframe"
+        );
+        // Size interpolates as a pair.
+        assert_eq!(shape.size_at(0.0, &doc).unwrap(), [100.0, 100.0]);
+        assert_eq!(shape.size_at(1.0, &doc).unwrap(), [200.0, 150.0]);
+        assert_eq!(shape.size_at(2.0, &doc).unwrap(), [300.0, 200.0]);
+        // Colour interpolates through the ramp, not by switching at the ends.
+        let mid = shape.fill_at(0.5, &doc).unwrap().unwrap();
+        assert!(mid.r > 100 && mid.r < 160, "{mid}");
+        assert_eq!(
+            shape.fill_at(0.0, &doc).unwrap().unwrap(),
+            Rgba::opaque(0, 0, 0)
+        );
+    }
+
+    #[test]
+    fn an_animated_size_carries_the_layer_box_and_its_bbox() {
+        let mut doc = Doc::starter();
+        {
+            let shape = accent_shape(&mut doc);
+            shape.size = Prop::keyframed(
+                vec![
+                    crate::Keyframe {
+                        t: 0.0,
+                        v: serde_json::json!([100.0, 100.0]),
+                    },
+                    crate::Keyframe {
+                        t: 1.0,
+                        v: serde_json::json!([400.0, 400.0]),
+                    },
+                ],
+                Some("linear".into()),
+            );
+        }
+        let layer = doc.comps["main"].layers[1].clone();
+        let small = doc.eval_layer("main", &layer, 0.0).unwrap();
+        let large = doc.eval_layer("main", &layer, 1.0).unwrap();
+        assert_eq!(small.bbox[2], 100.0);
+        assert_eq!(large.bbox[2], 400.0);
+        // The box stays centred on the layer's position.
+        assert_eq!(
+            small.bbox[0] + small.bbox[2] / 2.0,
+            large.bbox[0] + large.bbox[2] / 2.0
+        );
+    }
+
+    #[test]
+    fn an_ellipse_radius_animates_over_time() {
+        // A circle that grows: the case the Apple-style insert needs, and the reason the
+        // radius had to stop being a literal.
+        let mut doc = Doc::starter();
+        {
+            let c = doc.comps.get_mut("main").unwrap();
+            let mut layer = c.layers[1].clone();
+            layer.id = "dot".into();
+            layer.shape = Some(Shape {
+                kind: ShapeKind::Ellipse,
+                size: Prop::keyframed(
+                    vec![
+                        crate::Keyframe {
+                            t: 0.0,
+                            v: serde_json::json!([40.0, 40.0]),
+                        },
+                        crate::Keyframe {
+                            t: 2.0,
+                            v: serde_json::json!([400.0, 400.0]),
+                        },
+                    ],
+                    Some("bezier(.2,.9,.1,1)".into()),
+                ),
+                color: Some(Prop::constant(serde_json::json!("#4c8fff"))),
+                radius: Prop::keyframed(
+                    vec![
+                        crate::Keyframe {
+                            t: 0.0,
+                            v: serde_json::json!(0.0),
+                        },
+                        crate::Keyframe {
+                            t: 2.0,
+                            v: serde_json::json!(200.0),
+                        },
+                    ],
+                    Some("linear".into()),
+                ),
+                gradient: None,
+            });
+            c.layers.push(layer);
+        }
+        let layer = doc.comps["main"].layers.last().unwrap().clone();
+        let at = |t: f64| {
+            let ev = doc.eval_layer("main", &layer, t).unwrap();
+            let shape = layer.shape.as_ref().unwrap();
+            (ev.bbox, shape.radius_at(t, &doc).unwrap())
+        };
+        let (bbox0, r0) = at(0.0);
+        assert_eq!(r0, 0.0);
+        assert_eq!([bbox0[2], bbox0[3]], [40.0, 40.0]);
+        let (bbox1, r1) = at(1.0);
+        assert_eq!(r1, 100.0);
+        assert!(bbox1[2] > 40.0 && bbox1[2] < 400.0, "{bbox1:?}");
+        let (bbox2, r2) = at(2.0);
+        assert_eq!(r2, 200.0);
+        assert_eq!([bbox2[2], bbox2[3]], [400.0, 400.0]);
+        // Sampling is a pure function of the time: the same instant gives the same answer.
+        assert_eq!(at(1.0), (bbox1, r1));
+    }
+
+    #[test]
+    fn a_keyframed_shape_property_survives_the_wire() {
+        let mut doc = Doc::starter();
+        {
+            let shape = accent_shape(&mut doc);
+            shape.radius = Prop::keyframed(
+                vec![
+                    crate::Keyframe {
+                        t: 0.0,
+                        v: serde_json::json!(0.0),
+                    },
+                    crate::Keyframe {
+                        t: 1.0,
+                        v: serde_json::json!(50.0),
+                    },
+                ],
+                None,
+            );
+        }
+        let json = doc.to_pretty().unwrap();
+        assert!(json.contains("\"radius\": {"), "{json}");
+        let back = Doc::parse(&json).unwrap();
+        let shape = back.comps["main"].layers[1].shape.as_ref().unwrap();
+        assert_eq!(shape.radius_at(0.5, &back).unwrap(), 25.0);
+        assert_eq!(json, back.to_pretty().unwrap());
     }
 }

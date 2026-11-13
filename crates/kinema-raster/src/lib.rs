@@ -1292,15 +1292,23 @@ fn draw_layer(
             let Some(shape) = &layer.shape else {
                 return Ok(false);
             };
+            // A shape's fill is a property, so it is read on the frame's own clock.
+            let fill = shape
+                .fill_at(t, doc)
+                .map_err(|e| RenderError::Doc(e.to_string()))?;
+            let Some(color) = fill else {
+                // A shape with no fill draws nothing yet: a stroke is the other half.
+                return Ok(false);
+            };
             match (&shape.gradient, shape.kind) {
                 (Some(g), kinema_doc::ShapeKind::Ellipse) => {
                     canvas.fill_ellipse_gradient(bx, by, bw, bh, g, alpha, mode)
                 }
                 (Some(g), _) => canvas.fill_rect_gradient(bx, by, bw, bh, g, alpha, mode),
                 (None, kinema_doc::ShapeKind::Ellipse) => {
-                    canvas.fill_ellipse(bx, by, bw, bh, shape.color, alpha, mode)
+                    canvas.fill_ellipse(bx, by, bw, bh, color, alpha, mode)
                 }
-                (None, _) => canvas.fill_rect(bx, by, bw, bh, shape.color, alpha, mode),
+                (None, _) => canvas.fill_rect(bx, by, bw, bh, color, alpha, mode),
             }
         }
         LayerKind::Text => {
@@ -1841,9 +1849,9 @@ mod tests {
         let mut l = base_layer(id, LayerKind::Shape);
         l.shape = Some(kinema_doc::Shape {
             kind: kinema_doc::ShapeKind::Rect,
-            size,
-            color,
-            radius: 0.0,
+            size: kinema_doc::Prop::constant(json!(size)),
+            color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
+            radius: kinema_doc::Prop::number(0.0),
             gradient: None,
         });
         l
@@ -1853,9 +1861,9 @@ mod tests {
         let mut l = base_layer(id, LayerKind::Shape);
         l.shape = Some(kinema_doc::Shape {
             kind: kinema_doc::ShapeKind::Ellipse,
-            size,
-            color,
-            radius: 0.0,
+            size: kinema_doc::Prop::constant(json!(size)),
+            color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
+            radius: kinema_doc::Prop::number(0.0),
             gradient: None,
         });
         l
