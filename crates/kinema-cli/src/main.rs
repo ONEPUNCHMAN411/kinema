@@ -2314,26 +2314,39 @@ fn cmd_camera(argv: &[String]) -> R {
             if duration <= 0.0 {
                 return Err(usage("--duration must be above zero"));
             }
-            let layers: Vec<&kinema_doc::Layer> = c
+            // Rank the planes by where they are now, near to far (ascending camera z, the same
+            // order `paint_order` uses reversed), so the explode keeps the depth order and does
+            // not depend on how the layer list runs. Ties break on the layer id.
+            let mut ranked: Vec<(f64, &str, &kinema_doc::Layer)> = c
                 .layers
                 .iter()
                 .filter(|l| l.kind != kinema_doc::LayerKind::Audio)
+                .map(|l| {
+                    let z = match &l.transform.z {
+                        Some(p) => p.eval_f64(at, &doc).unwrap_or(0.0),
+                        None => 0.0,
+                    };
+                    (z, l.id.as_str(), l)
+                })
                 .collect();
+            ranked.sort_by(|a, b| {
+                a.0.partial_cmp(&b.0)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.1.cmp(b.1))
+            });
+            let layers = ranked;
             // Each plane moves for half the window, and the starts are spread so the last one
-            // ends with the window: the planes separate one after another, bottom layer first.
+            // ends with the window: the planes separate one after another, nearest first.
             let window = duration * 0.5;
             let stagger = if layers.len() > 1 {
                 (duration - window) / (layers.len() as f64 - 1.0)
             } else {
                 0.0
             };
-            for (i, l) in layers.iter().enumerate() {
+            for (i, (z0, _, l)) in layers.iter().enumerate() {
                 let t0 = at + i as f64 * stagger;
                 let t1 = t0 + window;
-                let z0 = match &l.transform.z {
-                    Some(p) => p.eval_f64(at, &doc).unwrap_or(0.0),
-                    None => 0.0,
-                };
+                let z0 = *z0;
                 let zt = i as f64 * spread;
                 ops.push(json!({
                     "op": "set-prop",
@@ -3419,6 +3432,56 @@ mod tests {
 
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0, "{check}");
+    }
+
+    #[test]
+    fn explode_orders_planes_by_current_depth_not_list_order() {
+        // The same three planes, far, middle and near, in two list orders. The explode must give
+        // each plane the same depth whichever way the list runs: the far plane lands farthest.
+        let mut depth_of_far = Vec::new();
+        let mut depth_of_near = Vec::new();
+        for (tag, far_first) in [("far-first", true), ("near-first", false)] {
+            let root = scratch(&format!("explode-order-{tag}"));
+            let _ = fs::remove_dir_all(&root);
+            call(&["new", &root]).unwrap();
+            let doc = Project::open(&args(&["probe", "--project", &root])).unwrap().load().unwrap();
+            let ids: Vec<String> = doc.comp("main").unwrap().layers.iter().map(|l| l.id.clone()).collect();
+            assert_eq!(ids.len(), 3, "the starter has three layers");
+            // Depth is camera z, larger is farther. Far-first gives the list 2000, 1000, 0.
+            let zs: Vec<f64> = if far_first { vec![2000.0, 1000.0, 0.0] } else { vec![0.0, 1000.0, 2000.0] };
+            let ops: Vec<Value> = ids
+                .iter()
+                .zip(&zs)
+                .map(|(id, z)| json!({"op": "set-prop", "path": format!("comp:main/layer:{id}/transform.z"), "value": z, "reason": "test depth"}))
+                .collect();
+            let ops_path = format!("{root}/depths.json");
+            fs::write(&ops_path, serde_json::to_string(&ops).unwrap()).unwrap();
+            let applied = call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
+            assert_eq!(applied["ok"], true, "{applied}");
+
+            let out = format!("{root}/explode.json");
+            let exploded = call(&["camera", "explode", "main", "--spread", "200", "--at", "0", "--duration", "1", "--project", &root, "-o", &out]).unwrap();
+            let target: std::collections::HashMap<String, f64> = exploded["ops"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|op| {
+                    let path = op["path"].as_str().unwrap();
+                    let id = path.split("layer:").nth(1).unwrap().split('/').next().unwrap().to_string();
+                    (id, op["value"]["kf"][1][1].as_f64().unwrap())
+                })
+                .collect();
+            // The far plane (2000) goes to the farthest depth, the middle one to 200, the near one to 0.
+            let far_id = &ids[if far_first { 0 } else { 2 }];
+            let near_id = &ids[if far_first { 2 } else { 0 }];
+            assert_eq!(target[far_id], 400.0, "{tag}: far plane");
+            assert_eq!(target[&ids[1]], 200.0, "{tag}: middle plane");
+            assert_eq!(target[near_id], 0.0, "{tag}: near plane");
+            depth_of_far.push(target[far_id]);
+            depth_of_near.push(target[near_id]);
+        }
+        assert_eq!(depth_of_far, vec![400.0, 400.0]);
+        assert_eq!(depth_of_near, vec![0.0, 0.0]);
     }
 
     #[test]
