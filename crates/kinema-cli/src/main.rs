@@ -239,7 +239,7 @@ fn capabilities() -> Value {
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
-            {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look)", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
             {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
             {"name": "license", "summary": "show an asset's licence datablock in plain language, or set it through the journaled set-asset op; unknown SPDX ids are refused with the accepted list", "args": ["<asset-id>", "--spdx <id>", "--credit <text>", "--url <url>", "--author <name>", "--attribution-required"]},
@@ -1521,7 +1521,16 @@ fn cmd_verify(argv: &[String]) -> R {
 fn cmd_check(argv: &[String]) -> R {
     let project = Project::open(argv)?;
     let mut doc = project.load()?;
-    let comp = get(argv, "--comp").unwrap_or("main").to_string();
+    // Every comp by default, one with --comp. An unknown id is a typed not-found whose hint
+    // lists the comps that exist, so a typo cannot pass as a clean check.
+    let scope = get(argv, "--comp").unwrap_or("all").to_string();
+    let comps: Vec<String> = match get(argv, "--comp") {
+        Some(id) => {
+            doc.comp(id).map_err(|e| doc_err(&e))?;
+            vec![id.to_string()]
+        }
+        None => doc.comps.keys().cloned().collect(),
+    };
     let frame = get(argv, "--frame").and_then(|s| s.parse::<u32>().ok());
 
     // Fixes are computed against one snapshot, so a batch of them can fight: the remedy
@@ -1535,13 +1544,13 @@ fn cmd_check(argv: &[String]) -> R {
 
     let mut fixes = Vec::new();
     let mut conflict = Value::Null;
-    if has(argv, "--fix") {
+    for comp in comps.iter().filter(|_| has(argv, "--fix")) {
         let max: usize = get(argv, "--max-steps")
             .map(|s| s.parse())
             .transpose()
             .map_err(|_| usage("--max-steps expects an integer"))?
             .unwrap_or(20);
-        let report = checks::fixpoint_with(&doc, &comp, frame, max, Some(decode))
+        let report = checks::fixpoint_with(&doc, comp, frame, max, Some(decode))
             .map_err(|e| doc_err(&e))?;
         for step in &report.steps {
             project.append_journal(&json!({
@@ -1568,8 +1577,19 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let mut found = checks::run_with(&doc, &comp, frame, Some(decode));
-    found.extend(checks::compose::compose_stale(&doc, &comp, &project.dir));
+    // Each finding carries the comp it was found in, so a multi-comp check says where a defect is.
+    let mut found = Vec::new();
+    let mut defects = Vec::new();
+    for comp in &comps {
+        let mut here = checks::run_with(&doc, comp, frame, Some(decode));
+        here.extend(checks::compose::compose_stale(&doc, comp, &project.dir));
+        for d in &here {
+            let mut j = d.to_json();
+            j["comp"] = json!(comp);
+            defects.push(j);
+        }
+        found.extend(here);
+    }
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);
@@ -1581,13 +1601,14 @@ fn cmd_check(argv: &[String]) -> R {
         "ok": errors == 0,
         "version": doc.version,
         "doc_hash": deps::hash_doc(&doc),
-        "comp": comp,
+        "comp": scope,
+        "comps": comps,
         "errors": errors,
         "warnings": warnings,
         "counts": counts,
         "fixed": if has(argv, "--fix") { json!(fixes) } else { Value::Null },
         "fix_conflict": conflict,
-        "defects": found.iter().map(|d| d.to_json()).collect::<Vec<_>>(),
+        "defects": defects,
         "note": if found.is_empty() { Value::Null } else { json!("every defect carries a fix_op you can apply with `kin apply`") },
     }))
 }
@@ -2314,26 +2335,39 @@ fn cmd_camera(argv: &[String]) -> R {
             if duration <= 0.0 {
                 return Err(usage("--duration must be above zero"));
             }
-            let layers: Vec<&kinema_doc::Layer> = c
+            // Rank the planes by where they are now, near to far (ascending camera z, the same
+            // order `paint_order` uses reversed), so the explode keeps the depth order and does
+            // not depend on how the layer list runs. Ties break on the layer id.
+            let mut ranked: Vec<(f64, &str, &kinema_doc::Layer)> = c
                 .layers
                 .iter()
                 .filter(|l| l.kind != kinema_doc::LayerKind::Audio)
+                .map(|l| {
+                    let z = match &l.transform.z {
+                        Some(p) => p.eval_f64(at, &doc).unwrap_or(0.0),
+                        None => 0.0,
+                    };
+                    (z, l.id.as_str(), l)
+                })
                 .collect();
+            ranked.sort_by(|a, b| {
+                a.0.partial_cmp(&b.0)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.1.cmp(b.1))
+            });
+            let layers = ranked;
             // Each plane moves for half the window, and the starts are spread so the last one
-            // ends with the window: the planes separate one after another, bottom layer first.
+            // ends with the window: the planes separate one after another, nearest first.
             let window = duration * 0.5;
             let stagger = if layers.len() > 1 {
                 (duration - window) / (layers.len() as f64 - 1.0)
             } else {
                 0.0
             };
-            for (i, l) in layers.iter().enumerate() {
+            for (i, (z0, _, l)) in layers.iter().enumerate() {
                 let t0 = at + i as f64 * stagger;
                 let t1 = t0 + window;
-                let z0 = match &l.transform.z {
-                    Some(p) => p.eval_f64(at, &doc).unwrap_or(0.0),
-                    None => 0.0,
-                };
+                let z0 = *z0;
                 let zt = i as f64 * spread;
                 ops.push(json!({
                     "op": "set-prop",
@@ -3419,6 +3453,87 @@ mod tests {
 
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0, "{check}");
+    }
+
+    #[test]
+    fn check_covers_every_comp_and_names_an_unknown_one() {
+        let root = scratch("check-all-comps");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        let ops_path = format!("{root}/second.json");
+        fs::write(
+            &ops_path,
+            json!([{"op": "create-comp", "comp": "second", "duration": 1.0, "reason": "a second comp"}]).to_string(),
+        )
+        .unwrap();
+        call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
+
+        // The default check covers every comp and says so.
+        let all = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(all["comp"], "all", "{all}");
+        assert_eq!(all["comps"], json!(["main", "second"]), "{all}");
+
+        // --comp restricts to one comp, and the shape is still the one a single comp had.
+        let one = call(&["check", "--project", &root, "--comp", "second"]).unwrap();
+        assert_eq!(one["comp"], "second", "{one}");
+        assert_eq!(one["comps"], json!(["second"]), "{one}");
+        assert_eq!(one["ok"], true, "{one}");
+
+        // An unknown comp is a typed error that lists the comps that do exist.
+        let unknown = call(&["check", "--project", &root, "--comp", "nope"]).unwrap_err();
+        assert_eq!(unknown["ok"], false, "{unknown}");
+        let hint = unknown["error"]["hint"].as_str().unwrap_or_default();
+        assert!(hint.contains("main") && hint.contains("second"), "the hint lists the valid ids: {unknown}");
+    }
+
+    #[test]
+    fn explode_orders_planes_by_current_depth_not_list_order() {
+        // The same three planes, far, middle and near, in two list orders. The explode must give
+        // each plane the same depth whichever way the list runs: the far plane lands farthest.
+        let mut depth_of_far = Vec::new();
+        let mut depth_of_near = Vec::new();
+        for (tag, far_first) in [("far-first", true), ("near-first", false)] {
+            let root = scratch(&format!("explode-order-{tag}"));
+            let _ = fs::remove_dir_all(&root);
+            call(&["new", &root]).unwrap();
+            let doc = Project::open(&args(&["probe", "--project", &root])).unwrap().load().unwrap();
+            let ids: Vec<String> = doc.comp("main").unwrap().layers.iter().map(|l| l.id.clone()).collect();
+            assert_eq!(ids.len(), 3, "the starter has three layers");
+            // Depth is camera z, larger is farther. Far-first gives the list 2000, 1000, 0.
+            let zs: Vec<f64> = if far_first { vec![2000.0, 1000.0, 0.0] } else { vec![0.0, 1000.0, 2000.0] };
+            let ops: Vec<Value> = ids
+                .iter()
+                .zip(&zs)
+                .map(|(id, z)| json!({"op": "set-prop", "path": format!("comp:main/layer:{id}/transform.z"), "value": z, "reason": "test depth"}))
+                .collect();
+            let ops_path = format!("{root}/depths.json");
+            fs::write(&ops_path, serde_json::to_string(&ops).unwrap()).unwrap();
+            let applied = call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
+            assert_eq!(applied["ok"], true, "{applied}");
+
+            let out = format!("{root}/explode.json");
+            let exploded = call(&["camera", "explode", "main", "--spread", "200", "--at", "0", "--duration", "1", "--project", &root, "-o", &out]).unwrap();
+            let target: std::collections::HashMap<String, f64> = exploded["ops"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|op| {
+                    let path = op["path"].as_str().unwrap();
+                    let id = path.split("layer:").nth(1).unwrap().split('/').next().unwrap().to_string();
+                    (id, op["value"]["kf"][1][1].as_f64().unwrap())
+                })
+                .collect();
+            // The far plane (2000) goes to the farthest depth, the middle one to 200, the near one to 0.
+            let far_id = &ids[if far_first { 0 } else { 2 }];
+            let near_id = &ids[if far_first { 2 } else { 0 }];
+            assert_eq!(target[far_id], 400.0, "{tag}: far plane");
+            assert_eq!(target[&ids[1]], 200.0, "{tag}: middle plane");
+            assert_eq!(target[near_id], 0.0, "{tag}: near plane");
+            depth_of_far.push(target[far_id]);
+            depth_of_near.push(target[near_id]);
+        }
+        assert_eq!(depth_of_far, vec![400.0, 400.0]);
+        assert_eq!(depth_of_near, vec![0.0, 0.0]);
     }
 
     #[test]

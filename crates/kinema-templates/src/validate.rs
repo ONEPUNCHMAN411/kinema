@@ -432,6 +432,7 @@ pub fn validate(t: &Template) -> Result<(), TemplateError> {
                 samples: 8,
                 layers: t.body.clone(),
                 camera: None,
+                look: None,
             },
         )]),
         look: None,
