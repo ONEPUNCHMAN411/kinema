@@ -18,7 +18,15 @@ No ffmpeg is used. Video is decoded only through `kinema-media`.
 
 - **Hard cuts.** Luma histogram distance against an adaptive threshold (median plus
   8 robust sigmas, floored at 0.15). A candidate must also change at least 30% of pixels,
-  so a fade or a white-field insert is not a cut.
+  so a fade or a white-field insert is not a cut. A candidate must then hold over a
+  0.5 s window: the frames 0.5 s before and after must differ by the same histogram and
+  pixel tests and change at least 72 of the 144 tiles. A dip that returns to the same
+  background, or an object entering a stable background, is therefore not a cut.
+  Calibration on `ref1.mp4` (first 20 s): at 10 and 15 fps sampling, the only cut is
+  10.0 s (the earlier 6.0 and 7.0 s candidates are rejected). At 4 fps the 0.5 s window is
+  only two samples and a 6.0 s candidate in a card zoom survives; use `--fps-sample` of
+  at least 10 when counting cuts. The `kinema-flagship.mp4` cuts at 7.0 s (white field to
+  scene) and 16.7 s (scene to dark ground) are real and kept.
 - **Graphic inserts.** Stretches with no cut but localized change, found on a 16x9 tile
   grid. Still stretches between two localized pieces (up to 4 s) join the insert.
 - **Camera motion.** Four blocks block-matched over a +-6 px window, fitted to a
