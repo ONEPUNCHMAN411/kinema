@@ -292,3 +292,137 @@ kin check --project demo
 
 That loop — write, apply, render, inspect, check — is the whole product. Everything after
 P0 widens it; nothing replaces it.
+
+## Amendment 2026-11-13: composition runtime and 3D track
+
+Decisions recorded from the 2026-11-13 session handoff. This is direction and
+rationale, not built scope — nothing described here exists yet. Where this amendment
+disagrees with the phase list above, this one wins; `PLAN-ORIGINAL.md` still wins over
+both. The contracts listed in the handoff (headless only, one typed document, stateless
+calls, CAS writes, typed errors, determinism, pixel-identical optimisations,
+`PLAN-ORIGINAL.md` authority) still apply and are not restated here.
+
+### Reference-driven editing pipeline
+
+Decision: the editing loop is reference-driven end to end:
+
+```
+reference URL
+  -> yt-dlp acquisition + provenance
+  -> probe: cuts, durations, motion energy, onsets, colour
+  -> reference.json (shot ladder)
+  -> agent writes edit-plan.json
+  -> native layers / composition runtime / three.js / Blender plates
+  -> Kinema document -> check -> ref diff -> render
+```
+
+Rationale: the target behaviour is acquire a reference, measure it, let the agent write a
+shot plan, rebuild the shots with its own assets and motion, then diff the result against
+the reference. `reference.json` is a measurement, not a creative decision — the agent
+decides the motion. A cut-only probe is not enough: object-level transitions in
+white-ground graphic inserts produce almost no full-frame scene change, so the first
+probe covers cuts/timing/onsets and gains energy/object segmentation later.
+
+### Composition runtime: clean-room `@kinema/compose`
+
+Decision: build a clean-room `@kinema/compose` runtime from React (MIT) plus three.js
+(MIT), with Kinema-owned components and a headless Chromium frame renderer. No Remotion
+dependency: Remotion 4.0.543 is not MIT (`SEE LICENSE IN LICENSE.md`, company licence
+above three people), so it must not be vendored into the MIT/Apache core — no package, no
+`@remotion/three`, no copied source. The React-vs-Rust-native choice is **RECOMMENDED
+React** (it keeps the React/three ecosystem and the language agents know best), and
+remains open for user confirmation; the alternative is a Rust-native component model with
+no JS, more deterministic and smaller but without that ecosystem.
+
+Equivalents to build:
+
+- `<Composition id width height fps duration>`
+- `<Sequence from duration>` and `<Series>`
+- `<Fill>` / `<Stack>` layout primitives
+- `useFrame()` / `useTimeline()` — frame and fps from context, never a wall clock
+- `interpolate()` with easing, clamping and extrapolation
+- `spring()` with an original implementation
+- `stagger()` helpers
+- `<Audio>` with start offset and volume
+- `<ThreeCanvas>` using three.js directly
+- `<Image>` / `<Video>` with local assets
+- `delayRender()` / `continueRender()` for fonts and assets
+- a manifest, a renderer and typed errors
+
+The renderer runs React in headless Chromium frame by frame, outputs PNG sequences plus
+audio, and lets Kinema cache and composite them. The 3D path uses three.js; the 2D path
+can remain native Kinema layers.
+
+### One document, one timeline
+
+Decision: a composition project is a **layer source**, not a second master timeline. It
+produces frames or ops; Kinema owns the edit, the cache, the checks and the final
+composite.
+
+Rationale: if both the document and the composition own time, they will drift.
+
+### Sequencing: 2.5D camera first, full 3D second, Blender bridge third
+
+Decision, in order:
+
+1. **2.5D camera** — camera node, Z per layer, perspective projection, depth sorting,
+   per-layer DOF, text in Z, camera easing; reproduces the reference's flat-plane stage.
+2. **three.js full 3D** — meshes, glTF, lights, materials, true orbit.
+3. **Blender bridge** — hero shots, simulations and geometry nodes, render plates into
+   Kinema. Remains a subprocess; no GPL code is linked.
+
+This re-sequences the original plan: `PLAN-ORIGINAL.md` schedules the Blender bridge at
+P6 (W32–38) and contains no three.js or 3D renderer at all — only Blender's data-model
+ideas. Full 3D is therefore a deliberate re-sequencing, not already-built scope, and
+`PLAN-ORIGINAL.md` is not to be edited to reflect it.
+
+### Native shape geometry gaps
+
+Decision: close the native shape-geometry gaps before anything that depends on them:
+
+- a path shape kind (`ShapeKind` is only `Rect` and `Ellipse`)
+- stroke (the reference's play-button ring needs one)
+- animatable size, radius and fill (they are literal fields, not properties, so a circle
+  cannot animate its radius)
+- mask path morph (mask position/opacity/feather/expansion animate; points are static)
+
+Rationale: these are the requirement for the Apple-style vertical slice (white field,
+pills, chat bubbles, product card, staggered type, circle → ring → play), which is the
+recommended first slice.
+
+### `kinema-moves`
+
+Decision: the `kinema-moves` crate is the native 2D motion vocabulary — 13 recipes —
+being wired to `kin moves` (`list|show|apply`), with a skill and a capabilities entry.
+It is uncommitted and not wired today; its fate (wire and commit, or drop before the 3D
+work starts) is an explicit next step, not silent scope.
+
+### Next steps, in value order
+
+1. Write this amendment into `PLAN.md` (this section). Do not touch `PLAN-ORIGINAL.md`.
+2. Decide the fate of `kinema-moves`: wire `kin moves list|show|apply`, add a skill and
+   commit it as the native 2D vocabulary, or drop it before starting 3D.
+3. Build the `@kinema/compose` skeleton: one React composition, one headless Chromium
+   frame renderer, one deterministic still, one lint rule for frame impurity.
+4. Add native shape geometry: path shape kind, stroke, animatable size/radius; then the
+   Apple-style vertical slice.
+5. Add the 2.5D camera: camera node, Z, perspective, depth sorting, DOF, text in Z,
+   exploded view; then the layered statue/grass/tree scene with original assets.
+6. Build the reference probe: `yt-dlp` acquisition, frame extraction, cut/energy
+   segmentation, shot ladder, `edit-plan.json`, `kin ref diff`.
+7. Add the runtime skills (`composition-runtime`, `shape-language`, `layered-depth`,
+   `reference-edit`) and new checks (`GRAPHIC-CUT`, `DEPTH-FLAT`) alongside the existing
+   `EASE-FLAT`, `SHUTTER`, `HOLD-NONE` and `STAGGER`.
+8. Ship the flagship demo: 20–30 seconds, one Apple-style insert, one layered 2.5D
+   scene, 1080p60, deterministic, one command, checks clean, no Apple assets, no copied
+   copy, no shot-for-shot remake.
+
+### Open decisions and recommended defaults
+
+| Decision | Options | Recommended default |
+| --- | --- | --- |
+| Composition runtime | React-based `@kinema/compose`, or Rust-native component model with no JS | **React** — open for user confirmation |
+| First vertical slice | Apple-style 2D insert, or the layered 2.5D camera scene | **Apple-style 2D insert** (forces shape stroke/morph into the document model) |
+| Full 3D priority | three.js mesh/glTF in the first milestone, or the 2.5D camera stage first | **2.5D camera first**, full 3D immediately after |
+| Reference probe depth | cuts/timing/onsets, or motion direction/zoom in the first version | **cuts/timing/onsets** (reliable; motion estimation comes later) |
+| Install posture | should `kin doctor` install `yt-dlp`/ffmpeg, or only report commands | **report only** — no auto-install without the user's say-so |

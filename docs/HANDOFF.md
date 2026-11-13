@@ -1,5 +1,8 @@
 # Kinema — session handoff
 
+> **Current handoff:** [`HANDOFF-2026-11-13.md`](HANDOFF-2026-11-13.md). The 2026-11-12
+> brief below is retained for history.
+
 Written 2026-11-12. This is the brief for whoever (or whatever) picks Kinema up next.
 
 ## What Kinema is
