@@ -353,6 +353,9 @@ cargo build --release
 cargo test
 ```
 
+The clean-room React and three.js composition runtime and its deterministic renderer
+live in [`packages/compose`](packages/compose/README.md).
+
 ## Licence
 
 MIT OR Apache-2.0. No GPL code is linked; x264/x265 stay behind an opt-in feature, and
