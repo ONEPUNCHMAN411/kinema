@@ -281,12 +281,14 @@ fn capabilities() -> Value {
             {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px, or under 2 codes per 100 px, over more than 2% of the frame, with dither off", "fix": true},
             {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": true},
             {"code": "EMPTY-COMP", "severity": "warn", "detects": "a comp layer whose nested comp has nothing live while it shows", "fix": true},
+            {"code": "DEPTH-FLAT", "severity": "warn", "detects": "a comp with a camera where three or more visible layers sit within 5% of the focal length in depth (advisory)", "fix": false},
+            {"code": "CAMERA-INSIDE", "severity": "warn", "detects": "a layer within 1% of the focal length of the lens plane, at any keyframe of the camera or the layer (advisory)", "fix": false},
             {"code": "MODIFIER", "severity": "error", "detects": "a modifier this build cannot draw, before a render is spent on it", "fix": true},
             {"code": "LOUD", "severity": "warn", "detects": "dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, summed true peak over -1 dBTP (an error); needs decoded audio", "fix": true},
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],

@@ -305,7 +305,7 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build, seventeen of them. `kin check --fix` applies every remedy to a
+Detectors live in this build, nineteen of them. `kin check --fix` applies every remedy to a
 fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
 disagree, and only re-measuring after each step settles it.
 
@@ -328,6 +328,8 @@ disagree, and only re-measuring after each step settles it.
 | LOUD | dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, true peak over -1 dBTP | `fix_op` on gain (ducking advisory) |
 | CUT-TIMING | a dialogue cut more than six frames after the last speech | advisory |
 | JUMPCUT | a same-subject cut with a small framing change | advisory |
+| DEPTH-FLAT | a camera comp whose visible layers share one depth (within 5% of the focal length) | advisory |
+| CAMERA-INSIDE | a layer within 1% of the focal length of the lens plane at a keyframe | advisory |
 
 LOUD and CUT-TIMING need the audio, so `kin check` decodes the project's audio files for them;
 a bare document checked without its files skips both. LOUD measures the authored timeline, the
