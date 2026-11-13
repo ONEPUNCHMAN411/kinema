@@ -406,7 +406,7 @@ impl Analyzer {
 
     fn palette_for(&self, start: usize, end: usize, k: usize) -> Palette {
         let len = end - start;
-        let picks = len.min(PALETTE_FRAMES).max(1);
+        let picks = len.clamp(1, PALETTE_FRAMES);
         let mut pixels = Vec::new();
         let mut border = Vec::new();
         for i in 0..picks {
@@ -495,7 +495,7 @@ fn span(i: usize, out: usize, src: usize) -> (usize, usize) {
 
 /// Rec.709-like integer luma from RGB bytes.
 fn luma(rgb: &[u8]) -> Vec<u8> {
-    rgb.chunks_exact(3)
+    rgb.as_chunks::<3>().0.iter()
         .map(|p| ((54 * p[0] as u32 + 183 * p[1] as u32 + 19 * p[2] as u32) >> 8) as u8)
         .collect()
 }
@@ -795,7 +795,7 @@ mod tests {
         // The object enters from the left, holds, then leaves. No frame changes as a whole,
         // which is the case that fooled scene detection on the reference.
         let mut xs: Vec<i32> = (0..=10).map(|i| -40 + 8 * i).collect();
-        xs.extend(std::iter::repeat(40).take(20));
+        xs.extend(std::iter::repeat_n(40, 20));
         xs.extend((1..=10).map(|i| 40 + 12 * i));
         let mut frames: Vec<Image> = xs
             .into_iter()

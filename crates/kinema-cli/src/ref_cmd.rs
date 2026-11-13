@@ -42,14 +42,13 @@ fn probe(argv: &[String], pos: &[String]) -> R {
     let Some(out) = get(argv, "--out") else {
         return Err(usage("kin ref probe needs --out <dir> for reference.json and the sheets"));
     };
-    let mut opts = ProbeOptions::default();
-    opts.max_seconds = number(argv, "--max-seconds", "20")?;
-    if let Some(f) = number(argv, "--fps-sample", "4")? {
-        opts.fps_sample = f;
-    }
-    if let Some(s) = number(argv, "--sheet-every", "4")? {
-        opts.sheet_every_s = s;
-    }
+    let defaults = ProbeOptions::default();
+    let opts = ProbeOptions {
+        max_seconds: number(argv, "--max-seconds", "20")?,
+        fps_sample: number(argv, "--fps-sample", "4")?.unwrap_or(defaults.fps_sample),
+        sheet_every_s: number(argv, "--sheet-every", "4")?.unwrap_or(defaults.sheet_every_s),
+        ..defaults
+    };
     kinema_ref::probe::write(Path::new(video), Path::new(out), &opts)
         .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
 }

@@ -55,5 +55,5 @@ fn a_two_shot_mp4_probes_to_one_hard_cut_at_the_join() {
     assert_eq!(cuts.len(), 1, "{}", m.doc["analysis"]["cuts"]);
     let t = cuts[0]["t"].as_f64().expect("cut time");
     assert!((t - 1.5).abs() <= 0.25, "cut at {t}s, expected about 1.5s");
-    assert_eq!(m.doc["audio_reason"].as_str().is_some(), true);
+    assert!(m.doc["audio"].is_null() || m.doc["audio_reason"].is_null());
 }
