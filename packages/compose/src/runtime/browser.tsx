@@ -1,0 +1,166 @@
+/**
+ * The page side of the renderer. The CLI bundles an entry together with this file and loads
+ * it in headless Chrome; `window.__kinema` is the only surface the CLI drives.
+ *
+ * `seek` sets the active composition and frame, renders synchronously with React, then waits
+ * for every delayRender handle. Nothing here runs on a timer except those handle deadlines.
+ */
+
+import { createElement, type ComponentType } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import type { VideoConfig } from '../context.ts';
+import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/delay.ts';
+import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
+import { store, type AudioPlacement } from './store.ts';
+
+export interface SeekRequest {
+  compositionId: string;
+  frame: number;
+  props?: Record<string, unknown>;
+  timeoutMs?: number;
+}
+
+export type SeekResult = { ok: true } | { ok: false; error: KinemaErrorJSON };
+
+export interface AudioSamples {
+  src: string;
+  startFrame: number;
+  endFrame: number;
+  /** Gain for each frame in [startFrame, endFrame), rounded to 6 decimals. */
+  samples: number[];
+}
+
+export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; error: KinemaErrorJSON };
+
+export interface KinemaPageApi {
+  configure(options: { assetBase?: string }): void;
+  seek(request: SeekRequest): Promise<SeekResult>;
+  collectAudio(compositionId: string): Promise<CollectResult>;
+  compositions(): VideoConfig[];
+}
+
+declare global {
+  interface Window {
+    __kinema?: KinemaPageApi;
+  }
+}
+
+/** Mount the entry root and expose `window.__kinema`. Called once by the bundle entry. */
+export function mountRuntime(Root: ComponentType, container?: HTMLElement): KinemaPageApi {
+  const host = container ?? ensureHost();
+  let captured: unknown;
+  const reactRoot: Root = createRoot(host, {
+    onUncaughtError: (error) => {
+      captured ??= error;
+    },
+    onCaughtError: (error) => {
+      captured ??= error;
+    },
+  });
+  const render = (): void => {
+    captured = undefined;
+    flushSync(() => reactRoot.render(createElement(Root)));
+    if (captured !== undefined) throw captured;
+  };
+
+  // First render with no active composition only registers every <Composition>.
+  store.activeId = null;
+  render();
+
+  const api: KinemaPageApi = {
+    configure(options) {
+      store.assetBase = options.assetBase;
+    },
+    compositions() {
+      return [...store.compositions.values()];
+    },
+    async seek(request) {
+      try {
+        await seekInternal(request, render);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: toErrorJSON(error) };
+      }
+    },
+    async collectAudio(compositionId) {
+      try {
+        return { ok: true, audio: await collectInternal(compositionId, render) };
+      } catch (error) {
+        return { ok: false, error: toErrorJSON(error) };
+      }
+    },
+  };
+  window.__kinema = api;
+  return api;
+}
+
+async function seekInternal(request: SeekRequest, render: () => void): Promise<void> {
+  const config = store.compositions.get(request.compositionId);
+  if (config === undefined) {
+    throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${request.compositionId}"`, {
+      details: { available: [...store.compositions.keys()] },
+    });
+  }
+  if (!Number.isInteger(request.frame) || request.frame < 0 || request.frame >= config.durationInFrames) {
+    throw new KinemaComposeError(
+      'FRAME_OUT_OF_RANGE',
+      `frame ${request.frame} is outside [0, ${config.durationInFrames}) for "${config.id}"`,
+      { details: { frame: request.frame, durationInFrames: config.durationInFrames } },
+    );
+  }
+  clearDelays();
+  const host = ensureHost();
+  host.style.width = `${config.width}px`;
+  host.style.height = `${config.height}px`;
+  store.activeId = config.id;
+  store.frame = request.frame;
+  store.props = request.props ?? {};
+  render();
+  await waitForDelays(request.timeoutMs ?? DEFAULT_DELAY_TIMEOUT_MS);
+}
+
+async function collectInternal(compositionId: string, render: () => void): Promise<AudioSamples[]> {
+  const config = store.compositions.get(compositionId);
+  if (config === undefined) {
+    throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${compositionId}"`);
+  }
+  const placements = new Map<string, AudioPlacement>();
+  store.audio = placements;
+  try {
+    for (let frame = 0; frame < config.durationInFrames; frame++) {
+      await seekInternal({ compositionId, frame }, render);
+    }
+  } finally {
+    store.audio = null;
+  }
+  const ordered = [...placements.values()].sort(
+    (a, b) => a.startFrame - b.startFrame || a.src.localeCompare(b.src) || a.key.localeCompare(b.key),
+  );
+  return ordered.map((placement) => {
+    const samples: number[] = [];
+    for (let frame = placement.startFrame; frame < placement.endFrame; frame++) {
+      const local = frame - placement.startFrame;
+      const value = typeof placement.volume === 'function' ? placement.volume(local) : placement.volume;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        throw new KinemaComposeError('BAD_ARGS', `audio "${placement.src}" volume must be a finite number >= 0, got ${String(value)}`, {
+          hint: 'volume is a gain: 0 is silent, 1 is unity',
+        });
+      }
+      samples.push(Math.round(value * 1e6) / 1e6);
+    }
+    return { src: placement.src, startFrame: placement.startFrame, endFrame: placement.endFrame, samples };
+  });
+}
+
+function ensureHost(): HTMLElement {
+  let host = document.getElementById('kc-root');
+  if (host === null) {
+    host = document.createElement('div');
+    host.id = 'kc-root';
+    host.style.position = 'relative';
+    host.style.overflow = 'hidden';
+    document.body.appendChild(host);
+  }
+  return host;
+}

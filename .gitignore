@@ -10,3 +10,4 @@
 Thumbs.db
 *.pdb
 /.claude/worktrees/
+node_modules/

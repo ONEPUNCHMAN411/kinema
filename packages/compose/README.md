@@ -1,0 +1,189 @@
+# @kinema/compose
+
+A clean-room React and three.js composition runtime with a deterministic headless frame
+renderer. A composition is a React component tree. It is a pure function of its props and
+the current frame, so the same request always produces the same pixels.
+
+## Clean-room statement
+
+This package is written from scratch against the public behaviour of React (MIT) and
+three.js (MIT). It does not use, vendor, copy or depend on Remotion or any `@remotion/*`
+package, or on any of their source, docs or code samples. Remotion is not MIT-licensed,
+so it must not appear in this package's `package.json`, lockfile or code. The only
+dependencies are React, react-dom, three, puppeteer-core (Apache-2.0) and TypeScript and
+`@types/*` (MIT).
+
+## Install and run
+
+```sh
+cd packages/compose
+bun install
+bun test                       # unit tests; render tests run only when Chrome is present
+bunx tsc --noEmit              # typecheck
+bun bin/kc.ts --help
+```
+
+No browser is downloaded. `kc` uses an installed Chrome or Edge. It looks at
+`KINEMA_CHROME` first, then the standard install paths for Chrome and Edge on Windows,
+macOS and Linux. If none is found it fails with `NO_CHROME` and lists what it probed.
+
+## Writing a composition
+
+An entry module default-exports a root component that renders one or more
+`<Composition>` elements:
+
+```tsx
+import { Composition, Fill, Sequence, interpolate, spring, stagger, useFrame, useVideoConfig } from '@kinema/compose';
+
+function Title({ text }: { text: string }) {
+  const frame = useFrame();
+  const { fps } = useVideoConfig();
+  const enter = spring({ frame, fps });
+  return <h1 style={{ opacity: enter, transform: `translateY(${(1 - enter) * 40}px)` }}>{text}</h1>;
+}
+
+export default function Root() {
+  return (
+    <Composition
+      id="title"
+      width={1280}
+      height={720}
+      fps={30}
+      durationInFrames={90}
+      component={Title}
+      defaultProps={{ text: 'Hello' }}
+    />
+  );
+}
+```
+
+The `component` receives `defaultProps` merged with any `--props` passed on the command line.
+
+### Components
+
+| Component | Purpose |
+| --- | --- |
+| `<Composition id width height fps durationInFrames component defaultProps>` | Declares a composition. Its content mounts only when the renderer selects it. |
+| `<Sequence from durationInFrames>` | Mounts children only in `[from, from + durationInFrames)`. Inside, `useFrame()` counts from `from`. Omit `durationInFrames` to run to the end of the parent. |
+| `<Series>` with `<Series.Sequence durationInFrames offset>` | Lays segments back to back. Each starts where the previous ended, plus an optional `offset` (negative overlaps). |
+| `<Fill style>` | Absolutely positioned over the whole composition, children centred. |
+| `<Stack direction gap align justify>` | A flex box with a fixed gap. |
+| `<Audio src startFrom durationInFrames volume>` | Registers an audio placement for the manifest. `volume` is a number or `(localFrame) => number`. Renders nothing. |
+| `<Img src alt style>` | A local image. The frame waits until it is decoded. A missing file fails with `ASSET_NOT_FOUND`. |
+| `<Video src>` | A typed stub. Install a frame extractor with `setVideoFrameExtractor(fn)`, where `fn(src, frame, fps)` returns a local image path. Without one it fails with `VIDEO_EXTRACTOR_MISSING`. |
+| `<ThreeCanvas camera background setup update>` | Imported from `@kinema/compose/three`. A three.js scene drawn once per frame. See below. |
+
+### Hooks and helpers
+
+- `useFrame()` returns the frame relative to the nearest `Sequence` (or the composition).
+- `useVideoConfig()` returns `{ id, width, height, fps, durationInFrames }`.
+- `interpolate(input, inputRange, outputRange, { easing, extrapolateLeft, extrapolateRight })`.
+  Extrapolation is `clamp`, `extend` (the default), `identity` or `wrap`. Easing is any
+  entry in `Easing`, a name such as `'easeInOutCubic'`, or a function.
+- `Easing` and `cubicBezier(x1, y1, x2, y2)` (Newton's method with a bisection fallback,
+  CSS-style, y may overshoot). `bezier.ease`, `bezier.easeIn`, `bezier.easeOut` and
+  `bezier.easeInOut` are the CSS named curves.
+- `spring({ frame, fps, config: { damping, stiffness, mass }, from, to, durationInFrames, overshootClamping })`.
+  This is a closed-form damped harmonic oscillator, written from its equations. Pass
+  `durationInFrames` to fit the settle time into a fixed length; the value lands exactly on
+  `to` at that frame. `measureSpring(config, fps)` returns the natural settle length.
+- `stagger(count, { each, from })` returns per-item frame offsets. `from` is `'start'`,
+  `'end'`, `'center'` or an item index.
+- `random(seed)`, `randomBetween`, `randomInt`, `randomPick` and `createRandom(seed)` are
+  seeded splitmix64. They are the only sanctioned randomness.
+- `delayRender(label, { timeoutInMilliseconds })` and `continueRender(handle)`. A handle
+  that is never continued fails the frame with `RENDER_TIMEOUT`, naming the label.
+
+### ThreeCanvas
+
+```tsx
+import { ThreeCanvas, addLitCube, LIT_CUBE_CAMERA } from '@kinema/compose/three';
+
+<ThreeCanvas
+  camera={{ fov: 40, position: [2.6, 2.1, 4.2], lookAt: [0, 0, 0] }}
+  setup={(scene) => addLitCube(scene)}
+  update={({ scene, frame }) => { scene.rotation.y = frame * 0.05; }}
+/>
+```
+
+The canvas is the composition's size, pixel ratio 1, with a preserved drawing buffer. It
+draws once per React commit. There is no animation-frame loop and no clock. Motion comes
+from the `frame` in `update`.
+
+## The determinism contract
+
+1. A composition is a pure function of `(props, frame)`. Time is read only from
+   `useFrame()` and `useVideoConfig()`. Randomness only from `random(seed)`.
+2. Composition code uses no wall clock (`Date.now`, `new Date(`, `performance.now`), no
+   `Math.random`, no `requestAnimationFrame`, no timers and no `fetch`. `kc lint` reports
+   these with file, line and a hint, and exits nonzero when it finds any.
+3. Assets are local. Remote `http(s)` sources are refused, because the network would make
+   frames depend on timing.
+4. The renderer uses a fresh browser profile, a viewport equal to the composition size at
+   device scale 1, and a white page ground. Frames are PNGs. The manifest has no timestamps.
+5. Two identical requests produce byte-identical PNGs and manifests. `test/render.test.ts`
+   checks this against a real Chrome run.
+
+## CLI: `kc`
+
+```sh
+bun bin/kc.ts list   <entry.tsx>
+bun bin/kc.ts still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
+bun bin/kc.ts render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>]
+bun bin/kc.ts lint   <files...>
+```
+
+- `list` prints the compositions as JSON. It renders the root on the server, so it needs no
+  browser.
+- `still` writes one PNG and prints its size and sha256.
+- `render` writes `frame-NNNNNN.png` files and a `manifest.json`. `--frames a-b` is
+  inclusive on both ends. `all` is the whole composition.
+- `lint` checks composition source files for impure APIs.
+
+The manifest has this shape:
+
+```json
+{
+  "schema": "kinema.compose.manifest/1",
+  "tool": { "name": "@kinema/compose", "version": "0.1.0" },
+  "chrome": { "version": "..." },
+  "entry": "apple-insert.tsx",
+  "composition": { "id": "apple-insert", "width": 1280, "height": 720, "fps": 30, "durationInFrames": 150 },
+  "props": {},
+  "frames": [{ "frame": 0, "file": "frame-000000.png", "sha256": "...", "bytes": 1234 }],
+  "audio": [{ "src": "bg.wav", "startFrame": 0, "endFrame": 150, "samples": [0.5, 0.5] }]
+}
+```
+
+Audio `samples` holds one gain per frame in `[startFrame, endFrame)`.
+
+Results are JSON on stdout. Errors are JSON on stderr, shaped `{ code, message, hint }`.
+The exit codes are 0 for success, 1 for a failure or lint findings, and 2 for bad
+arguments or an out-of-range frame.
+
+### Error codes
+
+| Code | Meaning |
+| --- | --- |
+| `NO_CHROME` | No Chrome or Edge found. Set `KINEMA_CHROME`. |
+| `RENDER_TIMEOUT` | A `delayRender` handle was not continued in time. |
+| `FRAME_OUT_OF_RANGE` | The requested frame is outside `[0, durationInFrames)`. |
+| `IMPURE_API` | A lint finding: wall clock, randomness, timer or network in composition code. |
+| `COMPOSITION_NOT_FOUND` | No composition has that id. The error lists the available ids. |
+| `ENTRY_BUNDLE_FAILED` | The entry could not be bundled or loaded. |
+| `RUNTIME_BOOT_FAILED` | Chrome started but the page did not expose the runtime. |
+| `LAUNCH_FAILED` | Chrome could not be started. |
+| `RENDER_FAILED` | A frame failed while rendering. |
+| `BAD_ARGS` | Bad CLI or library arguments. |
+| `VIDEO_EXTRACTOR_MISSING` | `<Video>` was used without a frame extractor. |
+| `ASSET_NOT_FOUND` | An image or audio file is missing, or a remote source was given. |
+
+## Limits in v0
+
+- `<Video>` is a stub. Frame-exact decoding is not implemented; use an extractor.
+- Only local assets are supported.
+- Fonts are not loaded by the runtime. Use `delayRender` around your own font loading.
+- `kc` bundles the entry with Bun. An entry outside this package must be able to resolve
+  `react` and `@kinema/compose` from its own location.
+- The lint is a token scan, not a type-aware analysis. It does not look inside `${...}`
+  template placeholders.
