@@ -18,6 +18,7 @@ import type { VideoConfig } from '../context.ts';
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
 import { VERSION, TOOL_NAME } from '../version.ts';
 import { findChrome } from './chrome.ts';
+import { propsDigest, sourceDigest } from './digest.ts';
 import { bundleRuntime } from './bundle.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
@@ -40,9 +41,13 @@ export interface Manifest {
   props: Record<string, unknown>;
   frames: FrameRecord[];
   audio: AudioSamples[];
+  transparent: boolean;
+  digests: { source: string; props: string };
 }
 
 export interface RenderOptions {
+  /** Transparent background: the page is not painted and PNGs keep alpha. */
+  transparent?: boolean;
   entry: string;
   compositionId: string;
   frames: number[];
@@ -53,6 +58,7 @@ export interface RenderOptions {
 }
 
 export interface StillOptions {
+  transparent?: boolean;
   entry: string;
   compositionId: string;
   frame: number;
@@ -71,6 +77,8 @@ interface Session {
   entryBasename: string;
   props: Record<string, unknown>;
   timeoutMs: number | undefined;
+  transparent: boolean;
+  digests: { source: string; props: string };
 }
 
 const LAUNCH_ARGS = [
@@ -106,6 +114,7 @@ async function openSession(
   compositionId: string,
   props: Record<string, unknown> | undefined,
   timeoutMs: number | undefined,
+  transparent: boolean,
 ): Promise<Session> {
   const loaded = await loadEntry(entry);
   const config = loaded.compositions.find((c) => c.id === compositionId);
@@ -124,7 +133,7 @@ async function openSession(
   await writeFile(
     path.join(scratch, 'index.html'),
     '<!doctype html><html><head><meta charset="utf-8"><style>' +
-      'html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}' +
+      `html,body{margin:0;padding:0;background:${transparent ? 'transparent' : '#ffffff'};overflow:hidden}` +
       '</style></head><body><div id="kc-root"></div><script src="bundle.js"></script></body></html>',
   );
 
@@ -142,6 +151,7 @@ async function openSession(
     throw new KinemaComposeError('LAUNCH_FAILED', `Chrome at ${chrome.path} did not start: ${(cause as Error).message}`, { cause });
   }
 
+  const digests = { source: await sourceDigest(loaded.absolutePath), props: propsDigest(props ?? {}) };
   const session: Session = {
     browser,
     page: undefined as unknown as Page,
@@ -152,6 +162,8 @@ async function openSession(
     entryBasename: path.basename(loaded.absolutePath),
     props: props ?? {},
     timeoutMs,
+    transparent,
+    digests,
   };
   try {
     const page = await browser.newPage();
@@ -211,6 +223,7 @@ async function capture(session: Session): Promise<Uint8Array> {
     type: 'png',
     clip: { x: 0, y: 0, width, height },
     captureBeyondViewport: false,
+    omitBackground: session.transparent,
   });
   return new Uint8Array(png);
 }
@@ -226,7 +239,7 @@ async function collectAudio(session: Session): Promise<AudioSamples[]> {
 
 /** Render the given frames of one composition into `outDir`, and write manifest.json. */
 export async function renderFrames(options: RenderOptions): Promise<Manifest> {
-  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs);
+  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
   try {
     for (const frame of options.frames) {
       if (!Number.isInteger(frame) || frame < 0 || frame >= session.config.durationInFrames) {
@@ -264,6 +277,8 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       entry: session.entryBasename,
       composition: session.config,
       props: session.props,
+      transparent: session.transparent,
+      digests: session.digests,
       frames,
       audio,
     };
@@ -276,7 +291,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
 
 /** Render one frame to a PNG file. */
 export async function renderStill(options: StillOptions): Promise<{ file: string; bytes: number; sha256: string }> {
-  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs);
+  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
   try {
     if (!Number.isInteger(options.frame) || options.frame < 0 || options.frame >= session.config.durationInFrames) {
       throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${options.frame} is outside [0, ${session.config.durationInFrames})`, {
