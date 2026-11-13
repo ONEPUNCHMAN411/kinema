@@ -428,6 +428,11 @@ impl Analyzer {
     }
 }
 
+/// The 160x90 RGB thumbnail of one frame, for contact sheets.
+pub fn thumb_rgb(img: &Image) -> Result<Vec<u8>, RefError> {
+    Ok(thumbnail(img)?.rgb)
+}
+
 /// Analyze a slice of frames at `opts.fps`. Convenience over [`Analyzer`].
 pub fn analyze(frames: &[Image], opts: Options) -> Result<Analysis, RefError> {
     let mut a = Analyzer::new(opts);

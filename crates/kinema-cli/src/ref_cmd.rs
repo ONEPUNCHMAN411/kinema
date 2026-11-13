@@ -1,0 +1,78 @@
+//! `kin ref`: probe a reference video and measure it. Nothing here downloads, installs or
+//! edits a reference; the output is a measurement.
+
+use super::{get, positionals, usage, R};
+use kinema_ref::probe::ProbeOptions;
+use serde_json::json;
+use std::path::Path;
+
+pub fn cmd_ref(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    match pos.get(1).map(String::as_str).unwrap_or("help") {
+        "probe" => probe(argv, &pos),
+        other => Err(usage(&format!(
+            "`kin ref` takes probe, not `{other}`; run `kin capabilities` for the verbs"
+        ))),
+    }
+}
+
+fn number(argv: &[String], flag: &str, example: &str) -> Result<Option<f64>, serde_json::Value> {
+    match get(argv, flag) {
+        None => Ok(None),
+        Some(v) => v
+            .parse::<f64>()
+            .map(Some)
+            .map_err(|_| usage(&format!("{flag} takes a number, e.g. {flag} {example}"))),
+    }
+}
+
+fn probe(argv: &[String], pos: &[String]) -> R {
+    let Some(video) = pos.get(2) else {
+        return Err(usage(
+            "kin ref probe needs a video, e.g. kin ref probe reference.mp4 --out target/ref",
+        ));
+    };
+    let Some(out) = get(argv, "--out") else {
+        return Err(usage("kin ref probe needs --out <dir> for reference.json and the sheets"));
+    };
+    let mut opts = ProbeOptions::default();
+    opts.max_seconds = number(argv, "--max-seconds", "20")?;
+    if let Some(f) = number(argv, "--fps-sample", "4")? {
+        opts.fps_sample = f;
+    }
+    if let Some(s) = number(argv, "--sheet-every", "4")? {
+        opts.sheet_every_s = s;
+    }
+    kinema_ref::probe::write(Path::new(video), Path::new(out), &opts)
+        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dispatch;
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn probe_refuses_a_missing_video_with_a_typed_error() {
+        let err = dispatch(&args(&["ref", "probe", "no-such.mp4", "--out", "target/x"]))
+            .expect_err("missing video is an error");
+        assert_eq!(err["error"]["code"], "ref-missing-file");
+        assert!(err["error"]["hint"].as_str().unwrap().contains("kin ref probe"));
+    }
+
+    #[test]
+    fn probe_needs_an_out_directory() {
+        let err = dispatch(&args(&["ref", "probe", "a.mp4"])).expect_err("--out is required");
+        assert_eq!(err["error"]["code"], "usage");
+    }
+
+    #[test]
+    fn probe_refuses_a_non_numeric_window() {
+        let err = dispatch(&args(&["ref", "probe", "a.mp4", "--out", "o", "--max-seconds", "soon"]))
+            .expect_err("bad number");
+        assert_eq!(err["error"]["code"], "usage");
+    }
+}

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod cache;
+mod ref_cmd;
 mod video;
 
 type R = Result<Value, Value>;
@@ -168,6 +169,7 @@ fn dispatch(argv: &[String]) -> R {
         "audio" => cmd_audio(argv),
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
+        "ref" => ref_cmd::cmd_ref(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -2967,6 +2969,9 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--family",
         "--targets",
         "--intensity",
+        "--max-seconds",
+        "--fps-sample",
+        "--sheet-every",
     ];
     let mut out = Vec::new();
     let mut i = 0;

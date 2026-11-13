@@ -11,8 +11,11 @@
 //! video file. Decoding goes through `kinema-media` only.
 
 pub mod analyze;
+pub mod audio;
 pub mod color;
 pub mod motion;
+pub mod probe;
+pub mod sheet;
 
 #[cfg(test)]
 pub(crate) mod fixtures;
