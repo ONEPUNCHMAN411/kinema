@@ -45,7 +45,7 @@ bun "$HERE/make-ops.ts" tune > tune.ops.json
 "$KIN" apply --ops tune.ops.json >/dev/null
 
 step "camera: exploded view at 9 s"
-"$KIN" camera explode scene --spread 900 --at 9 --duration 1.5 -o explode.ops.json >/dev/null
+bun "$HERE/make-ops.ts" explode > explode.ops.json
 "$KIN" apply --ops explode.ops.json >/dev/null
 
 step "compose: bake act A insert and place it as a layer"
