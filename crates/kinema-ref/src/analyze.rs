@@ -150,6 +150,9 @@ pub struct Analysis {
     pub cuts: Vec<Cut>,
     /// The shot ladder: every run in time order, cut rows included.
     pub segments: Vec<Segment>,
+    /// Connected changed-tile regions in each frame's transition (0 when still). Feeds the
+    /// motion gate's moving-layer proxy.
+    pub regions_per_frame: Vec<usize>,
 }
 
 /// One frame reduced to a thumbnail. Keeps colour for palettes and a luma histogram.
@@ -235,6 +238,7 @@ impl Analyzer {
                 cut_threshold: 0.0,
                 cuts: Vec::new(),
                 segments: Vec::new(),
+                regions_per_frame: Vec::new(),
             };
         }
 
@@ -396,6 +400,7 @@ impl Analyzer {
             });
         }
 
+        let regions_per_frame: Vec<usize> = (0..n).map(|f| self.pair_at(f).regions).collect();
         Analysis {
             opts,
             frames: n,
@@ -403,6 +408,7 @@ impl Analyzer {
             cut_threshold,
             cuts,
             segments,
+            regions_per_frame,
         }
     }
 

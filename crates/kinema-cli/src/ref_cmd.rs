@@ -11,6 +11,7 @@ pub fn cmd_ref(argv: &[String]) -> R {
     match pos.get(1).map(String::as_str).unwrap_or("help") {
         "probe" => probe(argv, &pos),
         "diff" => diff(argv, &pos),
+        "motion" => motion(argv, &pos),
         "acquire" => match pos.get(2) {
             Some(url) => kinema_ref::acquire::acquire(url, get(argv, "--out").unwrap_or("target/ref"))
                 .map_err(|e| json!({ "ok": false, "error": e.to_json() })),
@@ -18,7 +19,7 @@ pub fn cmd_ref(argv: &[String]) -> R {
         },
         "doctor" => Ok(kinema_ref::acquire::doctor()),
         other => Err(usage(&format!(
-            "`kin ref` takes probe, not `{other}`; run `kin capabilities` for the verbs"
+            "`kin ref` takes probe, diff, motion, acquire or doctor, not `{other}`; run `kin capabilities` for the verbs"
         ))),
     }
 }
@@ -50,6 +51,25 @@ fn probe(argv: &[String], pos: &[String]) -> R {
         ..defaults
     };
     kinema_ref::probe::write(Path::new(video), Path::new(out), &opts)
+        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+}
+
+fn motion(argv: &[String], pos: &[String]) -> R {
+    let Some(video) = pos.get(2) else {
+        return Err(usage(
+            "kin ref motion needs a video, e.g. kin ref motion reference.mp4 --max-seconds 60",
+        ));
+    };
+    let defaults = kinema_ref::gate::GateOptions::default();
+    let opts = kinema_ref::gate::GateOptions {
+        max_seconds: number(argv, "--max-seconds", "60")?,
+        fps_sample: number(argv, "--fps-sample", "15")?.unwrap_or(defaults.fps_sample),
+        max_static_s: number(argv, "--max-static", "0.5")?.unwrap_or(defaults.max_static_s),
+        min_energy: number(argv, "--min-energy", "0.009")?.unwrap_or(defaults.min_energy),
+        tolerate_end_hold_s: number(argv, "--tolerate-end-hold", "1.5")?
+            .unwrap_or(defaults.tolerate_end_hold_s),
+    };
+    kinema_ref::gate::measure(Path::new(video), &opts)
         .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
 }
 
@@ -99,5 +119,16 @@ mod tests {
         let err = dispatch(&args(&["ref", "probe", "a.mp4", "--out", "o", "--max-seconds", "soon"]))
             .expect_err("bad number");
         assert_eq!(err["error"]["code"], "usage");
+    }
+
+    #[test]
+    fn motion_refuses_a_missing_video_and_a_bad_threshold() {
+        let err = dispatch(&args(&["ref", "motion"])).expect_err("a video is needed");
+        assert_eq!(err["error"]["code"], "usage");
+        let err = dispatch(&args(&["ref", "motion", "no-such.mp4", "--min-energy", "lots"]))
+            .expect_err("bad number");
+        assert_eq!(err["error"]["code"], "usage");
+        let err = dispatch(&args(&["ref", "motion", "no-such.mp4"])).expect_err("no file");
+        assert_eq!(err["error"]["code"], "ref-missing-file");
     }
 }

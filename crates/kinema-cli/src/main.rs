@@ -259,6 +259,7 @@ fn capabilities() -> Value {
             {"name": "moves show", "summary": "one recipe in full: stages, notes, rig hint and the limits it is honest about", "args": ["<id>"]},
             {"name": "moves apply", "summary": "turn a recipe into absolute set-prop keyframe ops for the layers named, one parallax factor per plane; it reads the document and emits ops, and kin apply --ops writes them", "args": ["<id>", "--comp <id>", "--targets <layer>[:<parallax>],...", "--at <seconds>", "--duration <seconds>", "--intensity <f>", "-o <ops.json>", "--expect-version <n>"]},
             {"name": "ref probe", "summary": "decode a reference video, measure cuts, graphic inserts, camera motion, energy, palettes and audio, and write reference.json plus labelled contact sheets; a measurement, never an edit", "args": ["<video>", "--out <dir>", "--max-seconds <s>", "--fps-sample <n>", "--sheet-every <s>"]},
+            {"name": "ref motion", "summary": "gate a video's motion: mean energy (0..1), per-second energy, static spans of 0.3 s or more, the longest dead stretch after a tolerated final hold, a moving-layer proxy and a pass/fail verdict per criterion; a measurement, never an edit", "args": ["<video>", "--max-seconds <s>", "--fps-sample <n>", "--max-static <s>", "--min-energy <e>", "--tolerate-end-hold <s>"]},
             {"name": "ref diff", "summary": "compare a render with a reference: cut alignment, shot durations, energy correlation, OKLab palette distance, insert-vs-cut mismatch; scores and findings with fix hints", "args": ["<reference.json|video>", "<render.mp4|render.json>", "--tolerance <s>"]},
             {"name": "ref acquire", "summary": "print the exact yt-dlp commands and a provenance skeleton for a reference URL; runs nothing", "args": ["<url>", "--out <dir>"]},
             {"name": "ref doctor", "summary": "report whether yt-dlp is on PATH and the exact install commands; installs nothing", "args": []},
@@ -4038,7 +4039,7 @@ mod tests {
 
         // The motion vocabulary is part of the surface too, and the entry must agree
         // with the library it advertises.
-        for name in ["moves list", "moves show", "moves apply", "ref probe", "ref diff", "ref acquire", "ref doctor"] {
+        for name in ["moves list", "moves show", "moves apply", "ref probe", "ref diff", "ref motion", "ref acquire", "ref doctor"] {
             assert!(
                 verbs.iter().any(|v| v["name"] == name),
                 "capabilities has no `{name}`"
