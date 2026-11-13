@@ -341,6 +341,38 @@ one `--audio raw` renders, because the mix levels dialogue and beds itself.
 rule both carry bezier keyframes, the three entrances are staggered, and `kin check` is
 clean.
 
+### 2.5D camera
+
+A comp can have a camera. Each layer has a depth, `transform.z`, where 0 is the comp plane and
+negative is nearer the lens. The camera (`comp.camera`) has keyframable `position [x, y, z]`,
+`focal` (its zoom distance in pixels, default 1.2 times the comp width, about 45 degrees of
+horizontal view), `focus_z` and `aperture`. A comp without a camera renders exactly as before,
+and its JSON has no camera or `z` keys.
+
+- **Flat planes.** Layers face the lens. There is no per-layer rotation in depth. This is 2.5D:
+  flat planes moved in depth, not a 3D scene with meshes or lights.
+- **Projection.** A layer at depth `d`, its z minus the camera's z, is drawn at `focal / d` of its
+  scale, positioned through the lens onto a plane centred on the comp. A layer on the comp plane
+  with the default camera does not move. Layers at or behind the lens are not drawn and are listed
+  in `skipped`.
+- **Paint order.** Far to near when a camera is present, stable for equal depths. Without a camera
+  it is layer order.
+- **Depth of field.** A layer's blur is `aperture x focal x |1/d_focus - 1/d|`, capped at 48 px.
+  It is applied to the layer's own pixels before its modifiers. Aperture 0, the default, is a
+  pinhole. Blurs add in quadrature. The kernel is a box blur, so this is an approximation.
+- **Under a camera** a solid covers its projected box rather than the frame, and text glyphs
+  follow the projected scale. Outside a camera both behave as before.
+- **Moves** are keyframes, so easing and dollies are ordinary tracks. `kin camera create`,
+  `push` and `explode` emit the ops, and `kin apply` writes them. Two advisories, `DEPTH-FLAT` and
+  `CAMERA-INSIDE`, catch flat depth and planes that sit on the lens.
+- **Example.** `crates/kinema-raster/tests/fixtures/camera_scene.ops.json` is a sky, hills, tree and
+  title at four depths with a dolly push. Its three frames have stable hashes.
+- **GPU tier.** It uses the same projection, order and depth of field. A parity test covers a
+  camera comp with depth of field on.
+
+Not built: true 3D (meshes, lights, a camera that rotates), per-layer 3D rotation, and depth of
+field on matte sources, which are not blurred.
+
 ## Usage
 
 ```sh

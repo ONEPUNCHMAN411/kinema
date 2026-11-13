@@ -1,0 +1,46 @@
+[
+  {
+    "op": "create-comp",
+    "comp": "scene",
+    "size": [1920, 1080],
+    "duration": 3.0,
+    "reason": "a four-plane scene for the 2.5D camera",
+    "layers": [
+      {
+        "id": "sky", "kind": "solid", "start": 0.0, "duration": 3.0,
+        "solid": {"color": "#243b55"},
+        "transform": {"z": 1500.0, "scale": [1.651, 1.651]}
+      },
+      {
+        "id": "hills", "kind": "shape", "start": 0.0, "duration": 3.0,
+        "transform": {"position": [960.0, 880.0], "z": 900.0},
+        "shape": {"kind": "ellipse", "size": [2600.0, 700.0], "color": "#2e5e3e"}
+      },
+      {
+        "id": "tree", "kind": "shape", "start": 0.0, "duration": 3.0,
+        "transform": {"position": [620.0, 620.0], "z": 0.0},
+        "shape": {"kind": "rect", "size": [140.0, 460.0], "color": "#1f4d2c", "radius": 60.0}
+      },
+      {
+        "id": "title", "kind": "text", "start": 0.0, "duration": 3.0,
+        "transform": {"position": [960.0, 300.0], "z": -100.0},
+        "text": {
+          "string": "KINEMA", "size": 160.0, "font": "Lato", "weight": 700,
+          "color": "#f4f6fa", "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "op": "set-camera",
+    "comp": "scene",
+    "camera": {
+      "focal": 2304.0,
+      "position": {
+        "kf": [[0.0, [960.0, 540.0, -2304.0]], [3.0, [960.0, 540.0, -1500.0]]],
+        "ease": "bezier(.2,.9,.1,1)"
+      }
+    },
+    "reason": "a dolly push from the default lens toward the planes"
+  }
+]

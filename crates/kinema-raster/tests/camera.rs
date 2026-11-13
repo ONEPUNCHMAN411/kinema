@@ -208,3 +208,31 @@ fn a_layer_off_the_focus_plane_is_blurrier_than_a_sharp_one() {
     assert!(vf > 0.0, "the far layer is drawn");
     assert!(vf < vs * 0.8, "far variance {vf} should be well below sharp {vs}");
 }
+
+#[test]
+fn text_glyphs_follow_the_projected_scale_under_a_camera() {
+    // The same white text, once on the comp plane and once at twice the lens distance. Half the
+    // scale is a quarter of the ink, so the ratio of white pixels is about one quarter.
+    let text = |z: f64| {
+        json!({
+            "id": "t", "kind": "text", "start": 0.0, "duration": 2.0,
+            "transform": {"position": [200.0, 200.0], "z": z},
+            "text": {"string": "HH", "size": 120.0, "font": "Lato", "weight": 700,
+                     "color": "#ffffff", "align": "center"}
+        })
+    };
+    let ink = |out: &RenderOutput| {
+        (0..out.height)
+            .flat_map(|y| (0..out.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let p = at(out, x, y);
+                p[0] > 200 && p[1] > 200 && p[2] > 200
+            })
+            .count() as f64
+    };
+    let near = ink(&render(&doc_with(Some(json!({})), vec![text(0.0)])));
+    let far = ink(&render(&doc_with(Some(json!({})), vec![text(480.0)])));
+    assert!(near > 0.0 && far > 0.0, "both are drawn");
+    let ratio = far / near;
+    assert!((0.15..0.35).contains(&ratio), "ink ratio was {ratio}");
+}

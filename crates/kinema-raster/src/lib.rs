@@ -1408,6 +1408,13 @@ fn draw_layer(
             let Some(text) = &layer.text else {
                 return Ok(false);
             };
+            // Glyphs take the layer's scale only under a camera, where the projected scale is what
+            // moves a title in depth. Outside a camera the text path is unchanged, as it always was.
+            let glyph = if doc.comp(parent).is_ok_and(|c| c.camera.is_some()) {
+                ev.scale[0].abs()
+            } else {
+                1.0
+            };
             canvas.draw_text_block(&TextDraw {
                 text: &text.string,
                 box_x: bx,
@@ -1416,8 +1423,8 @@ fn draw_layer(
                 font: &text.font,
                 weight: text.weight,
                 italic: text.italic,
-                size: text.size * scale,
-                tracking: text.tracking * scale,
+                size: text.size * scale * glyph,
+                tracking: text.tracking * scale * glyph,
                 line_height: text.line_height,
                 align: text.align,
                 color: text.color,
