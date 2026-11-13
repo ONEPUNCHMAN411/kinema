@@ -413,3 +413,60 @@ fn a_constant_mask_value_is_checked_and_an_animated_one_is_clamped() {
     assert_eq!(m.resolve(0.0, &doc).unwrap().opacity, 1.0);
     assert_eq!(m.resolve(1.0, &doc).unwrap().opacity, 0.0);
 }
+
+#[test]
+fn an_absent_media_time_is_not_written_and_speed_mapping_is_unchanged() {
+    let opts = MediaOpts {
+        offset: 1.5,
+        speed: 0.5,
+        ..MediaOpts::default()
+    };
+    let v = serde_json::to_value(&opts).unwrap();
+    assert!(v.get("time").is_none(), "absent time must not serialise: {v}");
+    let doc = Doc::starter();
+    assert_eq!(opts.source_seconds(2.0, &doc).unwrap(), 1.5 + 2.0 * 0.5);
+}
+
+#[test]
+fn a_media_time_replaces_speed_and_offset() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        offset: 9.0,
+        speed: 4.0,
+        time: Some(Prop::number(3.0)),
+        ..MediaOpts::default()
+    };
+    assert_eq!(opts.source_seconds(0.0, &doc).unwrap(), 3.0);
+    assert_eq!(opts.source_seconds(5.0, &doc).unwrap(), 3.0);
+    let back: MediaOpts = serde_json::from_value(serde_json::to_value(&opts).unwrap()).unwrap();
+    assert_eq!(back, opts);
+}
+
+#[test]
+fn keyframed_media_time_ramps_reverses_and_freezes() {
+    let doc = Doc::starter();
+    let kf = |t: f64, v: f64| Keyframe { t, v: json!(v) };
+    let ramp = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 0.0), kf(4.0, 2.0)], None)),
+        ..MediaOpts::default()
+    };
+    assert!((ramp.source_seconds(1.0, &doc).unwrap() - 0.5).abs() < 1e-9);
+    assert!((ramp.source_seconds(4.0, &doc).unwrap() - 2.0).abs() < 1e-9);
+
+    let reverse = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 4.0), kf(2.0, 0.0)], None)),
+        ..MediaOpts::default()
+    };
+    let seq: Vec<f64> = [0.0, 0.5, 1.0, 1.5, 2.0]
+        .iter()
+        .map(|&t| reverse.source_seconds(t, &doc).unwrap())
+        .collect();
+    assert!(seq.windows(2).all(|w| w[1] < w[0]), "reverse must descend: {seq:?}");
+
+    let freeze = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 1.0), kf(2.0, 3.0)], Some("hold".into()))),
+        ..MediaOpts::default()
+    };
+    assert_eq!(freeze.source_seconds(0.5, &doc).unwrap(), 1.0);
+    assert_eq!(freeze.source_seconds(1.5, &doc).unwrap(), 1.0);
+}

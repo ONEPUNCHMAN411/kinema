@@ -321,7 +321,9 @@ pub(crate) fn draw(
     let owned;
     let shared;
     let picture: &Image = if layer.kind == LayerKind::Video {
-        let mt = opts.offset + (t - layer.start) * opts.speed;
+        let mt = opts
+            .source_seconds(t - layer.start, doc)
+            .map_err(|e| RenderError::Doc(e.to_string()))?;
         owned = load_frame(layer, &path, &asset.digest, mt, opts.looping)?;
         &owned
     } else {
