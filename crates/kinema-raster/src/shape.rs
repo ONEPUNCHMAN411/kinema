@@ -268,6 +268,49 @@ fn lerp(p: [f64; 2], q: [f64; 2], u: f64) -> [f64; 2] {
     [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
 }
 
+/// Fill the box `[x, y, w, h]` with a rounded rectangle, anti-aliased from the signed distance
+/// to its outline. The radius is clamped to half the shorter side. `paint` gives each pixel's
+/// colour, so a solid fill and a gradient share one mask.
+///
+/// A zero radius is not routed here: the exact-area rectangle in `Canvas::fill_rect` is what
+/// a square-cornered box has always drawn, and it stays byte-identical.
+#[allow(clippy::too_many_arguments)]
+pub fn fill_rounded_rect(
+    canvas: &mut Canvas,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    radius: f64,
+    alpha: f64,
+    mode: Blend,
+    paint: &dyn Fn(u32, u32) -> kinema_doc::Rgba,
+) {
+    if !(w > 0.0 && h > 0.0) {
+        return;
+    }
+    let r = radius.clamp(0.0, w.min(h) / 2.0);
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    // Half-extents of the straight part, before the corner radius is added back.
+    let (hx, hy) = (w / 2.0 - r, h / 2.0 - r);
+    let x0 = x.floor().max(0.0) as u32;
+    let y0 = y.floor().max(0.0) as u32;
+    let x1 = ((x + w).ceil() as i64).clamp(0, canvas.width as i64) as u32;
+    let y1 = ((y + h).ceil() as i64).clamp(0, canvas.height as i64) as u32;
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let (dx, dy) = (px as f64 + 0.5 - cx, py as f64 + 0.5 - cy);
+            // The signed distance to a rounded box: negative inside, zero on the outline.
+            let (qx, qy) = (dx.abs() - hx, dy.abs() - hy);
+            let d = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r;
+            let coverage = (0.5 - d).clamp(0.0, 1.0);
+            if coverage > 0.0 {
+                canvas.composite(px, py, paint(px, py), coverage * alpha, mode);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +332,21 @@ mod tests {
             trim,
             cap,
         }
+    }
+
+    #[test]
+    fn rounded_fill_leaves_corners_empty_and_paints_edge_midpoints() {
+        let mut c = canvas();
+        // A 40x40 box at (10,10) with radius 12: the corner pixel is outside the arc, the middle
+        // of each side is well inside the straight part.
+        fill_rounded_rect(&mut c, 10.0, 10.0, 40.0, 40.0, 12.0, 1.0, Blend::Normal, &|_, _| {
+            Rgba::opaque(255, 0, 0)
+        });
+        assert_eq!(alpha_at(&c, 10, 10), 0, "the corner pixel is outside the arc");
+        assert_eq!(alpha_at(&c, 49, 49), 0, "the opposite corner too");
+        assert_eq!(alpha_at(&c, 10, 30), 255, "the left edge midpoint is painted");
+        assert_eq!(alpha_at(&c, 30, 10), 255, "the top edge midpoint is painted");
+        assert_eq!(alpha_at(&c, 30, 30), 255, "the centre is painted");
     }
 
     #[test]

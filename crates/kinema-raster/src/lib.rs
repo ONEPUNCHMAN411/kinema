@@ -1305,14 +1305,37 @@ fn draw_layer(
                 return Ok(false);
             }
             if let Some(color) = fill {
+                // A rect's corner radius rounds its fill too. Zero keeps the exact-area rectangle.
+                let r = shape
+                    .radius_at(t, doc)
+                    .map_err(|e| RenderError::Doc(e.to_string()))?
+                    * scale;
+                let rounded = r > 0.0 && shape.kind == kinema_doc::ShapeKind::Rect;
                 match (&shape.gradient, shape.kind) {
                     (Some(g), kinema_doc::ShapeKind::Ellipse) => {
                         canvas.fill_ellipse_gradient(bx, by, bw, bh, g, alpha, mode)
+                    }
+                    (Some(g), _) if rounded => {
+                        let proj = g.projector(bx, by, bw, bh);
+                        shape::fill_rounded_rect(canvas, bx, by, bw, bh, r, alpha, mode, &|px, py| {
+                            shaded(g, proj.at(px as f64 + 0.5, py as f64 + 0.5), px, py)
+                        })
                     }
                     (Some(g), _) => canvas.fill_rect_gradient(bx, by, bw, bh, g, alpha, mode),
                     (None, kinema_doc::ShapeKind::Ellipse) => {
                         canvas.fill_ellipse(bx, by, bw, bh, color, alpha, mode)
                     }
+                    (None, _) if rounded => shape::fill_rounded_rect(
+                        canvas,
+                        bx,
+                        by,
+                        bw,
+                        bh,
+                        r,
+                        alpha,
+                        mode,
+                        &|_, _| color,
+                    ),
                     (None, _) => canvas.fill_rect(bx, by, bw, bh, color, alpha, mode),
                 }
             }
@@ -2481,7 +2504,10 @@ mod tests {
         let doc = Doc::starter();
         let out = render_frame(&doc, "main", 30, 1.0).unwrap();
         let hash = blake3::hash(&out.pixels).to_hex().to_string();
-        const EXPECTED: &str = "d42ffd18561bee9de0e30958a4a1c4491dd8cb68692363eea0ad4f976c9b25de";
+        // Re-blessed when rect fills began to honour their corner radius: the starter's bar is a
+        // 420x8 rect with radius 4, so its ends are now rounded. The old hash was
+        // d42ffd18561bee9de0e30958a4a1c4491dd8cb68692363eea0ad4f976c9b25de.
+        const EXPECTED: &str = "734ed2807132ca0bd5d2da2db8a09e8ed9e2110e1c9c924f8d2d09c8624ec888";
         if std::env::var("KINEMA_BLESS").is_ok() {
             panic!("bless: {hash}");
         }
