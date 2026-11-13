@@ -9,8 +9,12 @@ plan is [`PLAN.md`](PLAN.md), which now ends with the 2026-11-13 amendment.
 
 - `main` is **about 60 commits ahead of `origin/main`, nothing pushed**, clean working tree, no
   agents running, every track merged.
-- Last verified on `main` at `281fded`: **`cargo test` 626 passed, 0 failed; clippy
-  `-D warnings` clean; `cargo build --release` OK.** (`packages/compose`: 85 tests, `tsc` clean.)
+- Last verified on `main` at `9ffbf65`: **`cargo test` 646 passed, 0 failed; clippy
+  `-D warnings` clean; `cargo build --release` OK.** (`packages/compose`: 91 tests, `tsc` clean.)
+  Compose is now integrated as a layer source: `kin compose list|bake|add`, a `compose` asset
+  kind baked to a content-addressed PNG sequence under `.kinema/cache/compose/`, the
+  `COMPOSE-STALE` advisory, `kc render --transparent`, `kc info`, `useTimeline()`. Needs `bun`
+  and a system Chrome/Edge to bake; `kin render` itself never runs Chrome.
 - Landed this session: `kin moves`, `unset-prop`, animatable shape size/radius/fill, shape
   stroke with trim and caps, rounded fill fix, path shapes, `@kinema/compose` v0, 17 detectors,
   `kin assets verify` / `kin license` / `kin credits --emit`, `kin ref probe|diff|acquire|doctor`,
@@ -193,9 +197,9 @@ render), Blender (3D, EXR), Rive/Lottie (vector morph), Resolve (grading, codecs
 
 ## Next steps, in value order
 
-1. **Integrate `@kinema/compose`**: a composition as a layer source that produces frames or ops
-   with Kinema owning the single timeline; add `useTimeline`, a real `<Video>`, and a
-   `kin compose` verb. This bridge is what makes the React runtime useful.
+1. **Compose follow-ups** (the bridge itself is DONE, commit `9ffbf65`): a real `<Video>`
+   component (it is still a typed stub), props animated across time, a live preview, and making
+   `COMPOSE-STALE` notice source edits (today only `kin compose bake` sees them, via `kc info`).
 2. **Flagship demo** (20-30 s, one Apple-style insert plus one layered 2.5D scene, 1080p60,
    deterministic, one command, checks clean, no Apple assets, no copied copy, no shot-for-shot
    remake). Paths, stroke, camera, retime and compose all exist now; building it will expose the
@@ -300,5 +304,12 @@ cargo build --release
 cd packages/compose && bun test && bunx tsc --noEmit
 ```
 
-Baseline on `main` at `281fded`: 626 passed, 0 failed (a few suites ignored by guards),
-clippy clean, release build OK, compose 85 passed and `tsc` clean.
+Baseline on `main` at `9ffbf65`: 646 passed, 0 failed (a few suites ignored by guards; three
+consecutive `cargo test --no-fail-fast` runs agreed), clippy clean, release build OK, compose 91
+passed and `tsc` clean (`bun install --frozen-lockfile` first in a fresh worktree).
+
+**One unexplained transient failure:** the very first `cargo test` after merging
+`track/compose-bridge` reported 1 failed (cargo stopped at 185 passed); it did not reproduce in
+four later runs and the failing test was not captured. Suspects are the Chrome end-to-end compose
+test (it shares machine state with any running browser) or a timing-sensitive test. If it
+recurs, run `cargo test --no-fail-fast 2>&1 | grep -E "FAILED|panicked"` and fix the root cause.
