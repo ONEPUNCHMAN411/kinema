@@ -259,6 +259,29 @@ in linear light and optionally dithered. A ramp that holds one colour for more t
 is a `BANDING` defect whose `fix_op` turns dithering on — measured, not assumed: the demo
 ramp that trips it holds one colour for 92 px of a 1920 px span.
 
+### Shapes: fill, stroke, trim and paths
+
+A `shape` layer is a `rect`, an `ellipse` or a `path`. Its size, radius and fill are
+properties, so they animate.
+
+- **Rounded fill.** A rect's `radius` rounds its fill as well as its stroke, clamped to half
+  the shorter side. Radius zero is the plain square box.
+- **Stroke.** `shape.stroke` is an optional object: `width` (centred on the edge), `color`,
+  `trim_start` and `trim_end` (0 to 1 of the outline length, clockwise from the top-left of a
+  rect or the top of an ellipse), and `cap` (`butt` or `round`). Width zero draws nothing.
+  `set-prop shape.stroke` with an object creates it.
+- **Path.** `kind: path` takes `points`, a list of `[x, y]` in pixels from the layer box's
+  top-left, and `closed`. Edges are straight; curves are not part of this kind. A closed path
+  fills its polygon (non-zero winding); an open one fills as if closed and strokes as a line.
+  `radius` rounds each corner, clamped per corner to half the shorter adjacent edge. Stroke and
+  trim run over the full perimeter. Set the whole list with `set-prop shape.points`. Invalid
+  points are refused with `bad-path-points` (fewer than 2), `bad-path-coords` (not finite) or
+  `bad-path-fill` (a closed filled path with fewer than 3).
+
+The example in `crates/kinema-raster/tests/fixtures/play_button.ops.json` builds a circle that
+grows, becomes a ring that draws on, and then a rounded play button that fades in. Its test
+renders three frames and checks they are stable across runs and differ.
+
 A layer can be cut to another layer through `set-mattes`, by alpha or by luma, in canvas
 space so the matte layer's own transform decides where it cuts. The layer doing the cutting
 is a source and does not draw itself; `kin render` says so in `matte_sources`, because a

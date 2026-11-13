@@ -336,7 +336,7 @@ fn round_corner(prev: [f64; 2], p: [f64; 2], next: [f64; 2], radius: f64) -> Vec
     let a = [prev[0] - p[0], prev[1] - p[1]];
     let b = [next[0] - p[0], next[1] - p[1]];
     let (la, lb) = (a[0].hypot(a[1]), b[0].hypot(b[1]));
-    if !(radius > 0.0) || la <= 0.0 || lb <= 0.0 {
+    if radius.is_nan() || radius <= 0.0 || la <= 0.0 || lb <= 0.0 {
         return vec![p];
     }
     let (u1, u2) = ([a[0] / la, a[1] / la], [b[0] / lb, b[1] / lb]);
