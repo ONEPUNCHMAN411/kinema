@@ -112,10 +112,100 @@ pub struct Comp {
     pub samples: u32,
     #[serde(default)]
     pub layers: Vec<Layer>,
+    /// A 2.5D camera. Absent means the comp renders exactly as it did before cameras existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Camera>,
 }
 
 fn default_samples() -> u32 {
     8
+}
+
+/// A camera looking down +z at the comp's flat planes.
+///
+/// Every field is a property, so a dolly, a focus pull or an aperture change is a keyframe.
+/// Omitted fields take the defaults documented on [`Camera::resolve`]. This is a 2.5D camera:
+/// layers are flat and face the lens, so it moves them in depth and parallax, not in 3D.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Camera {
+    /// `[x, y, z]` in comp pixels. z is negative in front of the comp plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<Prop>,
+    /// Zoom distance in pixels: the distance from the lens to the image plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focal: Option<Prop>,
+    /// The depth (in comp z) that is sharp when `aperture` is above zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus_z: Option<Prop>,
+    /// Lens aperture factor for depth of field. Zero, the default, is a pinhole with no blur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aperture: Option<Prop>,
+}
+
+/// A camera resolved at one instant, with every default filled in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CameraState {
+    pub position: [f64; 3],
+    pub focal: f64,
+    pub focus_z: f64,
+    pub aperture: f64,
+}
+
+/// The default zoom distance, as a multiple of the comp width. 1.2 gives a horizontal field
+/// of view of about 45 degrees, which reads as a normal lens on a flat frame.
+pub const CAMERA_FOCAL_PER_WIDTH: f64 = 1.2;
+
+/// Planes at or closer than this to the lens are behind it and are not drawn.
+pub const CAMERA_NEAR: f64 = 1e-6;
+
+impl Camera {
+    /// Resolve every property at `t`. Defaults: `focal` = comp width x 1.2; `position` =
+    /// `[w/2, h/2, -focal]`, which looks straight at the comp plane from one focal length away
+    /// so that a layer at z = 0 has scale 1; `focus_z` = 0; `aperture` = 0.
+    pub fn resolve(&self, comp_size: [u32; 2], t: f64, doc: &Doc) -> Result<CameraState, EvalError> {
+        let focal = match &self.focal {
+            Some(p) => p.eval_f64(t, doc)?,
+            None => comp_size[0] as f64 * CAMERA_FOCAL_PER_WIDTH,
+        };
+        let position = match &self.position {
+            Some(p) => eval_vec3(p, t, doc)?,
+            None => [comp_size[0] as f64 / 2.0, comp_size[1] as f64 / 2.0, -focal],
+        };
+        let focus_z = match &self.focus_z {
+            Some(p) => p.eval_f64(t, doc)?,
+            None => 0.0,
+        };
+        let aperture = match &self.aperture {
+            Some(p) => p.eval_f64(t, doc)?.max(0.0),
+            None => 0.0,
+        };
+        Ok(CameraState {
+            position,
+            focal,
+            focus_z,
+            aperture,
+        })
+    }
+}
+
+fn eval_vec3(p: &Prop, t: f64, doc: &Doc) -> Result<[f64; 3], EvalError> {
+    let v = p.eval(t, doc, 0)?;
+    let bad = EvalError::TypeMismatch {
+        want: "triple of numbers",
+    };
+    let arr = v.as_array().ok_or(EvalError::TypeMismatch {
+        want: "triple of numbers",
+    })?;
+    if arr.len() != 3 {
+        return Err(bad);
+    }
+    let mut out = [0.0; 3];
+    for (slot, x) in out.iter_mut().zip(arr) {
+        *slot = x.as_f64().ok_or(EvalError::TypeMismatch {
+            want: "triple of numbers",
+        })?;
+    }
+    Ok(out)
 }
 
 impl Comp {
@@ -173,6 +263,10 @@ pub struct Transform {
     pub rotation: Option<Prop>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<[f64; 2]>,
+    /// Depth in comp space, used only when the comp has a camera. Zero is the comp plane.
+    /// Layers stay flat planes facing the camera: there is no per-layer rotation in depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<Prop>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -818,6 +912,59 @@ pub struct EvaluatedLayer {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font: Option<String>,
+    /// Camera-relative depth `layer z - camera z`, present only when the comp has a camera.
+    /// At or below [`CAMERA_NEAR`] the layer is behind the lens and is not drawn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera_depth: Option<f64>,
+}
+
+/// Position, scale and camera-relative depth of a projected layer.
+type Projected = ([f64; 2], [f64; 2], Option<f64>);
+
+/// Project a layer's position and scale through the comp's camera.
+///
+/// The image plane sits one focal length in front of the lens and is centred on the comp.
+/// A point at depth `d` lands at `centre + (P - camera_xy) * focal / d`, and its scale is
+/// multiplied by `focal / d`. A layer at the comp plane with the default camera has scale 1 and
+/// does not move, so a comp with a camera at its defaults reads like one without.
+fn project(
+    doc: &Doc,
+    c: &Comp,
+    layer: &Layer,
+    t: f64,
+    position: [f64; 2],
+    scale: [f64; 2],
+) -> Result<Projected, EvalError> {
+    let Some(cam) = &c.camera else {
+        return Ok((position, scale, None));
+    };
+    let z = match &layer.transform.z {
+        Some(p) => p.eval_f64(t, doc)?,
+        None => 0.0,
+    };
+    let cs = cam.resolve(c.size, t, doc)?;
+    let d = z - cs.position[2];
+    let s = if d > CAMERA_NEAR { cs.focal / d } else { 0.0 };
+    let centre = [c.size[0] as f64 / 2.0, c.size[1] as f64 / 2.0];
+    let cam_xy = [cs.position[0], cs.position[1]];
+    let projected = if s == 1.0 {
+        // Same arithmetic as the general case with s = 1, written so that a layer at the
+        // plane of an untouched camera keeps its exact position.
+        [
+            position[0] + (centre[0] - cam_xy[0]),
+            position[1] + (centre[1] - cam_xy[1]),
+        ]
+    } else {
+        [
+            centre[0] + (position[0] - cam_xy[0]) * s,
+            centre[1] + (position[1] - cam_xy[1]) * s,
+        ]
+    };
+    Ok((
+        projected,
+        [scale[0] * s, scale[1] * s],
+        Some(d),
+    ))
 }
 
 impl Doc {
@@ -887,6 +1034,7 @@ impl Doc {
                     scale: None,
                     rotation: None,
                     anchor: None,
+                    z: None,
                 },
                 opacity: Prop::number(1.0),
                 blend: Blend::Normal,
@@ -934,6 +1082,7 @@ impl Doc {
                     scale: None,
                     rotation: None,
                     anchor: None,
+                    z: None,
                 },
                 opacity: Prop::number(1.0),
                 blend: Blend::Normal,
@@ -978,6 +1127,7 @@ impl Doc {
                 shutter: 180.0,
                 samples: default_samples(),
                 layers,
+                camera: None,
             },
         );
         Doc {
@@ -1091,6 +1241,9 @@ impl Doc {
             }
             _ => {}
         }
+        // With a camera, the layer's position and scale are the projected ones, so every
+        // later step (bbox, masks, mattes, modifiers) sees the layer where the lens puts it.
+        let (position, scale, camera_depth) = project(self, c, layer, t, position, scale)?;
         let w = size[0] * scale[0].abs();
         let h = size[1] * scale[1].abs();
         Ok(EvaluatedLayer {
@@ -1104,6 +1257,7 @@ impl Doc {
             bbox: [position[0] - w / 2.0, position[1] - h / 2.0, w, h],
             text,
             font,
+            camera_depth,
         })
     }
 
@@ -1115,6 +1269,29 @@ impl Doc {
             out.push(self.eval_layer(comp, l, t).map_err(DocError::Eval)?);
         }
         Ok(out)
+    }
+
+    /// The layers of a comp in the order they are painted at `t`.
+    ///
+    /// Without a camera this is the layer order, unchanged. With a camera it is far to near by
+    /// camera-relative depth, and the sort is stable, so layers at equal depth keep their order.
+    pub fn paint_order(&self, comp: &str, t: f64) -> Result<Vec<&Layer>, EvalError> {
+        let c = self.comp(comp).map_err(|_| EvalError::Empty)?;
+        let mut layers: Vec<&Layer> = c.layers.iter().collect();
+        let Some(cam) = &c.camera else {
+            return Ok(layers);
+        };
+        let cam_z = cam.resolve(c.size, t, self)?.position[2];
+        let mut keyed = Vec::with_capacity(layers.len());
+        for l in layers.drain(..) {
+            let z = match &l.transform.z {
+                Some(p) => p.eval_f64(t, self)?,
+                None => 0.0,
+            };
+            keyed.push((z - cam_z, l));
+        }
+        keyed.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        Ok(keyed.into_iter().map(|(_, l)| l).collect())
     }
 
     pub fn frame_time(&self, frame: u32) -> f64 {

@@ -2197,6 +2197,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![solid("nested", Rgba::opaque(255, 0, 0))],
+                camera: None,
             },
         );
         let mut nested = base_layer("look", LayerKind::Comp);

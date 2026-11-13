@@ -151,6 +151,15 @@ pub enum Op {
         #[serde(default)]
         reason: String,
     },
+    /// Create, replace or remove a comp's 2.5D camera. `"camera": null` removes it, so the comp
+    /// renders as it did before. Its inverse restores the camera it replaced.
+    SetCamera {
+        comp: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        camera: Option<Box<crate::model::Camera>>,
+        #[serde(default)]
+        reason: String,
+    },
 }
 
 impl Op {
@@ -172,6 +181,7 @@ impl Op {
             | Op::SetInstance { reason, .. }
             | Op::RemoveInstance { reason, .. }
             | Op::SetModifier { reason, .. }
+            | Op::SetCamera { reason, .. }
             | Op::SetGradient { reason, .. } => reason,
         }
     }
@@ -195,6 +205,7 @@ impl Op {
             Op::SetInstance { .. } => "set-instance",
             Op::RemoveInstance { .. } => "remove-instance",
             Op::SetModifier { .. } => "set-modifier",
+            Op::SetCamera { .. } => "set-camera",
         }
     }
 }
@@ -538,6 +549,14 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
             look: before.look.clone(),
             reason: format!("undo of: {reason}"),
         })),
+        Op::SetCamera { comp, reason, .. } => {
+            let c = before.comp(comp)?;
+            Ok(Some(Op::SetCamera {
+                comp: comp.clone(),
+                camera: c.camera.clone().map(Box::new),
+                reason: format!("undo of: {reason}"),
+            }))
+        }
         Op::SetGradient {
             comp,
             layer,
@@ -700,6 +719,13 @@ impl Doc {
             Op::SetLook { look, .. } => {
                 self.look = look.clone();
             }
+            Op::SetCamera { comp, camera, .. } => {
+                let c = self.comps.get_mut(comp).ok_or_else(|| DocError::NotFound {
+                    path: format!("comp:{comp}"),
+                    hint: "create the comp first".to_string(),
+                })?;
+                c.camera = camera.as_deref().cloned();
+            }
             Op::CreateComp {
                 comp,
                 size,
@@ -729,6 +755,7 @@ impl Doc {
                         shutter: 0.0,
                         samples: 8,
                         layers: layers.clone(),
+                        camera: None,
                     },
                 );
             }
@@ -968,6 +995,9 @@ pub fn op_schema() -> Value {
              "properties": {"op": {"const": "set-asset"}, "asset": {"type": "object"}, "reason": {"type": "string"}}},
             {"type": "object", "required": ["op", "asset"],
              "properties": {"op": {"const": "remove-asset"}, "asset": {"type": "string"}, "reason": {"type": "string"}}},
+            {"type": "object", "required": ["op", "comp"],
+             "properties": {"op": {"const": "set-camera"}, "comp": {"type": "string"}, "camera": {"type": ["object", "null"]}, "reason": {"type": "string"}},
+             "examples": [{"op": "set-camera", "comp": "main", "camera": {"position": [960, 540, -2304], "focal": 2304}, "reason": "a lens for the flat planes"}]},
             {"type": "object", "required": ["op"],
              "properties": {"op": {"const": "set-look"}, "look": {"type": ["object", "null"]}, "reason": {"type": "string"}},
              "examples": [{"op": "set-look", "look": {"accent": "#4c8fff", "scheme": "dark", "scale": {"base": 16, "ratio": 1.25}}, "reason": "one accent for the whole project"}]},

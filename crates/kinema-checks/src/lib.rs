@@ -1443,6 +1443,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![],
+                camera: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({
@@ -1492,6 +1493,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![],
+                camera: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({

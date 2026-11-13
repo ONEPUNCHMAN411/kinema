@@ -483,6 +483,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![sound("vo", 1.0, 1.0, AudioRole::Dialogue)],
+                camera: None,
             },
         );
         let mut nested = layer("nested", LayerKind::Comp);
