@@ -61,6 +61,7 @@ pub fn stroke_box(
 /// A path's corners are rounded by `o.radius` first, then trimmed by arc length over its
 /// perimeter, so a trim of `[0, 0.5]` draws half of the outline whatever its shape.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn stroke_path(
     canvas: &mut Canvas,
     pts: &[[f64; 2]],
@@ -329,6 +330,7 @@ fn trim(ring: &[[f64; 2]], closed: bool, t0: f64, t1: f64) -> Vec<[f64; 2]> {
 /// The outline of a path, in canvas pixels, with each corner rounded by `radius`. A closed path
 /// rounds every vertex. An open path keeps its two ends sharp, since they are not corners.
 /// Edges are straight: curves are not part of a path.
+#[cfg(test)]
 pub fn path_ring(pts: &[[f64; 2]], closed: bool, radius: f64) -> Vec<[f64; 2]> {
     let corners = default_corners(pts.len(), closed);
     path_ring_with(pts, &corners, closed, radius)
@@ -336,6 +338,7 @@ pub fn path_ring(pts: &[[f64; 2]], closed: bool, radius: f64) -> Vec<[f64; 2]> {
 
 /// Which vertices of a straight path are corners: every vertex of a ring, and an open path's
 /// interior vertices. Its two ends are not corners, as in [`path_ring`].
+#[cfg(test)]
 fn default_corners(n: usize, closed: bool) -> Vec<bool> {
     (0..n).map(|i| closed || (i > 0 && i + 1 < n)).collect()
 }
