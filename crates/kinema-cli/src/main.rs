@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 mod assets;
 mod cache;
 mod ref_cmd;
+mod retime;
 mod video;
 
 type R = Result<Value, Value>;
@@ -173,6 +174,7 @@ fn dispatch(argv: &[String]) -> R {
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
         "ref" => ref_cmd::cmd_ref(argv),
+        "retime" => cmd_retime(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -282,6 +284,7 @@ fn capabilities() -> Value {
             {"code": "EASE-FLAT", "severity": "warn", "detects": "linear or symmetric easing on moves over 200 ms or 2% of frame", "fix": true},
             {"code": "SHUTTER", "severity": "warn", "detects": "motion above 1.5 px/frame with no shutter", "fix": true},
             {"code": "HOLD-NONE", "severity": "warn", "detects": "no still moment in over three seconds", "fix": false},
+            {"code": "RETIME-AUDIO", "severity": "warn", "detects": "a keyframed media.time ramp, reverse or freeze on a clip whose sound is in the document; the sound does not follow (advisory)", "fix": false},
             {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
             {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
@@ -293,7 +296,7 @@ fn capabilities() -> Value {
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
@@ -331,6 +334,13 @@ fn capabilities() -> Value {
             "ranges": "each recipe carries its own duration range; an out-of-range --duration is refused with the bounds rather than clamped",
             "limits": ["a recipe moves, scales and rolls a layer: no shape morph, no camera, no depth and no 3D", "it writes a whole property track, so a move replaces the keyframes on the properties it touches", "bullet-time reads only on frozen or near-frozen source; the recipe says so itself"],
             "doc": kinema_moves::MOVE_DOC,
+        },
+        "retime": {
+            "verbs": ["kin retime <comp> <layer> --ramp <from>:<to> [--at T --duration D --ease E] [-o ops.json]", "kin retime <comp> <layer> --freeze <at>:<duration> [-o ops.json]", "kin retime <comp> <layer> --reverse [--at T --duration D] [-o ops.json]"],
+            "emits": "set-prop ops for media.time (a keyframed source-seconds track, layer-local), plus set-prop media when the layer has none and the layer duration for a freeze; keys are absolute and read from the layer as it is now",
+            "times": "--at is comp seconds; a ramp's --ease shapes its speed change; a freeze inserts its duration and the rest of the clip plays after it",
+            "limits": ["video layers only: an image has no time to remap", "a ramp's sound is not retimed; kin check reports RETIME-AUDIO when the clip has sound"],
+            "doc": "README.md#retime",
         },
         "audio": {
             "decoders": ["wav"],
@@ -676,7 +686,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -1990,6 +2000,83 @@ fn parse_targets(argv: &[String]) -> Result<Vec<(String, f64)>, Value> {
 }
 
 /// The native 2D motion vocabulary: 13 recipes that turn into ordinary keyframe ops.
+/// `kin retime <comp> <layer> (--ramp <from>:<to> | --freeze <at>:<duration> | --reverse)`:
+/// emits the set-prop ops for a keyframed `media.time`. Does not mutate the document.
+fn cmd_retime(argv: &[String]) -> R {
+    let usage_line = "kin retime <comp> <layer> (--ramp <from>:<to> | --freeze <at>:<duration> | --reverse) [--at T --duration D --ease E] [-o ops.json]";
+    let pos = positionals(argv);
+    let (Some(comp), Some(layer)) = (pos.get(1), pos.get(2)) else {
+        return Err(usage(usage_line));
+    };
+    let pair = |name: &str, s: &str| -> Result<(f64, f64), Value> {
+        let (a, b) = s
+            .split_once(':')
+            .ok_or_else(|| usage(&format!("{name} takes two numbers, `<a>:<b>`, not `{s}`")))?;
+        let parse = |x: &str| {
+            x.trim()
+                .parse::<f64>()
+                .map_err(|_| usage(&format!("{name} expects numbers, got `{s}`")))
+        };
+        Ok((parse(a)?, parse(b)?))
+    };
+    let ramp = get(argv, "--ramp");
+    let freeze = get(argv, "--freeze");
+    let reverse = argv.iter().any(|a| a == "--reverse");
+    let chosen = [ramp.is_some(), freeze.is_some(), reverse]
+        .iter()
+        .filter(|x| **x)
+        .count();
+    if chosen != 1 {
+        return Err(usage(usage_line));
+    }
+    let spec = if let Some(s) = ramp {
+        let (from, to) = pair("--ramp", s)?;
+        retime::Spec::Ramp { from, to }
+    } else if let Some(s) = freeze {
+        let (at, duration) = pair("--freeze", s)?;
+        retime::Spec::Freeze { at, duration }
+    } else {
+        retime::Spec::Reverse
+    };
+    let at = flag_f64(argv, "--at")?;
+    let duration = flag_f64(argv, "--duration")?;
+    let ease = get(argv, "--ease");
+    let project = Project::open(argv)?;
+    let doc = project.load()?;
+    check_expect_version(argv, &doc)?;
+    let plan = retime::plan(&doc, comp, layer, spec, at, duration, ease).map_err(|r| {
+        json!({"ok": false, "error": {"code": r.code, "message": r.message, "hint": r.hint, "fix_op": null}})
+    })?;
+    let ops = Value::Array(plan.ops.clone());
+    let count = plan.ops.len();
+    let out = get(argv, "-o").or_else(|| get(argv, "--out"));
+    if let Some(path) = out {
+        let p = PathBuf::from(path);
+        fs::write(
+            &p,
+            serde_json::to_string_pretty(&ops)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .map_err(|e| io_err(&p, &e))?;
+    }
+    let mut body = plan.to_json();
+    body["ok"] = json!(true);
+    body["comp"] = json!(comp);
+    body["layer"] = json!(layer);
+    body["count"] = json!(count);
+    body["ops"] = ops;
+    body["out"] = json!(out);
+    body["version"] = json!(doc.version);
+    body["doc_hash"] = json!(deps::hash_doc(&doc));
+    body["next"] = json!(if matches!(spec, retime::Spec::Freeze { .. }) {
+        "kin apply --ops <file|-> writes these; the layer is longer by the freeze, and the comp keeps its own duration, so extend the comp if the clip should not be cut"
+    } else {
+        "kin apply --ops <file|-> writes these; every op carries a reason and an inverse, and the retime does not mutate the document by itself"
+    });
+    Ok(body)
+}
+
 fn cmd_moves(argv: &[String]) -> R {
     let pos = positionals(argv);
     match pos.get(1).map(String::as_str).unwrap_or("list") {
@@ -3028,6 +3115,9 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--max-seconds",
         "--fps-sample",
         "--sheet-every",
+        "--ramp",
+        "--freeze",
+        "--ease",
     ];
     let mut out = Vec::new();
     let mut i = 0;
@@ -3576,6 +3666,9 @@ mod tests {
         assert!(moves_verbs
             .iter()
             .any(|v| v.as_str().unwrap().starts_with("kin moves apply")));
+        // `retime` emits set-prop ops for media.time; it must be listed with its flags.
+        let retime_verbs = c["retime"]["verbs"].as_array().unwrap();
+        assert!(retime_verbs.iter().any(|v| v.as_str().unwrap().contains("--ramp")));
     }
 
     #[test]

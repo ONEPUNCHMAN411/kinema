@@ -81,6 +81,7 @@ pub fn run_with(
     ease_flat(doc, comp, &mut out);
     hold_none(doc, comp, &mut out);
     shutter(doc, comp, &mut out);
+    retime_audio(doc, comp, &mut out);
     stagger(doc, comp, frame, &mut out, frame_of);
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
@@ -481,6 +482,58 @@ fn hold_none(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         // ease of a curve the author chose. Which beat should hold is the directing call.
         fix_op: None,
     });
+}
+
+/// A keyframed `media.time` retimes a video picture, but no audio is retimed with it: the
+/// mixer plays a file at its own rate and has no playback-rate control. So a ramp, reverse
+/// or freeze on a clip whose sound is also in the document leaves that sound running at real
+/// speed. Advisory, because the fix (mute, or detach the sound and cut it by hand) is a
+/// directing call.
+fn retime_audio(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
+    let Ok(c) = doc.comp(comp) else { return };
+    for l in &c.layers {
+        if l.kind != kinema_doc::LayerKind::Video {
+            continue;
+        }
+        let Some(p) = l.media.as_ref().and_then(|m| m.time.as_ref()) else {
+            continue;
+        };
+        if p.kf.is_none() {
+            continue;
+        }
+        let Some(src) = &l.source else { continue };
+        let asset_has_audio = doc
+            .assets
+            .get(src)
+            .and_then(|a| a.media.as_ref())
+            .and_then(|m| m.channels)
+            .is_some_and(|ch| ch > 0);
+        let audio_layers: Vec<String> = c
+            .layers
+            .iter()
+            .filter(|o| {
+                o.kind == kinema_doc::LayerKind::Audio && o.source.as_deref() == Some(src.as_str())
+            })
+            .map(|o| o.id.clone())
+            .collect();
+        if !asset_has_audio && audio_layers.is_empty() {
+            continue;
+        }
+        out.push(Defect {
+            code: "RETIME-AUDIO",
+            severity: "warn",
+            comp: comp.into(),
+            layer: Some(l.id.clone()),
+            frame: None,
+            evidence: json!({
+                "asset": src,
+                "asset_has_audio": asset_has_audio,
+                "audio_layers": audio_layers,
+            }),
+            hint: "the sound does not follow media.time: it plays at real speed while the picture ramps, reverses or freezes. Mute the video layer or detach its sound to an audio layer and cut that by hand to match".into(),
+            fix_op: None,
+        });
+    }
 }
 
 /// Above 1.5 px per frame a move strobes unless the shutter integrates it. The fix is the
@@ -2031,5 +2084,67 @@ mod tests {
         let mut doc = Doc::starter();
         doc.comps.get_mut("main").unwrap().layers[2].opacity = Prop::number(0.4);
         let _ = defects(&doc);
+    }
+
+    fn retimed_clip(keyframed: bool, with_audio: bool, audio_layer: bool) -> Doc {
+        use kinema_doc::{Asset, Keyframe, LayerKind, MediaInfo, MediaOpts};
+        let mut doc = Doc::starter();
+        doc.assets.insert(
+            "clip".into(),
+            Asset {
+                id: "clip".into(),
+                kind: "video".into(),
+                path: "assets/clip.mp4".into(),
+                digest: "aaaa".into(),
+                licence: None,
+                media: Some(MediaInfo {
+                    channels: with_audio.then_some(2),
+                    ..MediaInfo::default()
+                }),
+            },
+        );
+        let base = Doc::starter().comps["main"].layers[0].clone();
+        let mut v = base.clone();
+        v.id = "clip".into();
+        v.kind = LayerKind::Video;
+        v.solid = None;
+        v.source = Some("clip".into());
+        v.duration = 5.0;
+        v.media = Some(MediaOpts {
+            time: Some(if keyframed {
+                Prop::keyframed(
+                    vec![
+                        Keyframe { t: 0.0, v: json!(0.0) },
+                        Keyframe { t: 5.0, v: json!(2.0) },
+                    ],
+                    None,
+                )
+            } else {
+                Prop::number(1.0)
+            }),
+            ..MediaOpts::default()
+        });
+        let c = doc.comps.get_mut("main").unwrap();
+        c.layers.push(v);
+        if audio_layer {
+            let mut a = base;
+            a.id = "sound".into();
+            a.kind = LayerKind::Audio;
+            a.solid = None;
+            a.source = Some("clip".into());
+            a.duration = 5.0;
+            a.audio = Some(kinema_doc::AudioClip::default());
+            c.layers.push(a);
+        }
+        doc
+    }
+
+    #[test]
+    fn a_ramped_clip_with_sound_raises_retime_audio_and_nothing_else_does() {
+        let hit = |d: &Doc| defects(d).into_iter().any(|x| x.code == "RETIME-AUDIO");
+        assert!(hit(&retimed_clip(true, true, false)), "channels on the asset");
+        assert!(hit(&retimed_clip(true, false, true)), "an audio layer on the same asset");
+        assert!(!hit(&retimed_clip(false, true, true)), "a constant time is not a ramp");
+        assert!(!hit(&retimed_clip(true, false, false)), "no sound, nothing to disagree");
     }
 }

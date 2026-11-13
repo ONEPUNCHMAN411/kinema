@@ -318,6 +318,7 @@ disagree, and only re-measuring after each step settles it.
 | EASE-FLAT | linear or symmetric easing on long or large moves | `fix_op` |
 | SHUTTER | motion over 1.5 px per frame with no shutter | `fix_op` |
 | HOLD-NONE | no still moment in three seconds | advisory |
+| RETIME-AUDIO | a keyframed `media.time` ramp, reverse or freeze on a clip whose sound is in the document (the sound stays at real speed) | advisory |
 | CHROMA | saturated small text on a saturated ground | `fix_op` |
 | PALETTE | a second accent hue (`fix_op`); a rainbow gradient (advisory) | mixed |
 | BANDING | a flat or sparse ramp with dither off | `fix_op` |
@@ -387,6 +388,32 @@ Every verb prints JSON. Errors carry `code`, `message`, `hint`, `fix_op` and `do
 ```json
 {"ok":false,"error":{"code":"version-conflict","message":"document is at version 4, you expected 0","hint":"rebase: reload with `kin probe`, re-read the value, and retry with the current version","fix_op":null,"doc":"docs/PLAN.md#contract"}}
 ```
+
+## Retiming video: `media.time`
+
+A video layer can be remapped with `media.time`, a keyframable property giving the source
+time in seconds as a function of layer-local time. When it is present it replaces
+`media.offset` and `media.speed` for sampling. When it is absent the document is unchanged.
+Keyframes that descend play the clip backwards, a `hold` ease freezes it, and linear or
+bezier keys ramp it. Source times past the clip clamp, or loop with `media.loop`, exactly as
+speed does. Motion blur samples the remap at each sub-frame instant, and the frame cache
+hashes the layer, so editing a ramp re-renders only the frames it shows.
+
+`kin retime` writes the ops for you and does not change the document:
+
+```
+kin retime main clip --ramp 1:0.25 --at 1 --duration 2 --ease bezier -o ops.json
+kin retime main clip --freeze 3:1 -o ops.json       # holds 1 s, then the clip resumes
+kin retime main clip --reverse -o ops.json          # whole layer, or a window with --at and --duration
+kin apply --ops ops.json
+```
+
+Times in `media.time` are layer-local; `--at` is comp seconds. A freeze inserts its
+duration into the clip, so the layer grows by that much and the comp keeps its own length.
+
+Sound is not retimed. The mixer plays files at real speed, so `kin check` reports
+`RETIME-AUDIO` when a retimed clip has sound. Mute the clip or detach its sound and cut it by
+hand. Only video layers can be retimed.
 
 ## Assets: what is measured, what is not
 

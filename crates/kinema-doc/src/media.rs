@@ -44,6 +44,22 @@ pub struct MediaOpts {
     /// Wrap to the start of the clip when it runs out, instead of holding the last frame.
     #[serde(default, rename = "loop")]
     pub looping: bool,
+    /// Source time in seconds as a function of layer-local time (a keyframable property).
+    /// When present it replaces `offset` and `speed` for sampling: time wins over speed and
+    /// offset. Descending keyframes play backwards, a `hold` ease freezes, linear or bezier
+    /// keyframes ramp. Source times beyond the clip clamp or loop exactly as speed does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<Prop>,
+}
+
+impl MediaOpts {
+    /// The source time in seconds shown at `local` seconds into the layer.
+    pub fn source_seconds(&self, local: f64, doc: &Doc) -> Result<f64, EvalError> {
+        match &self.time {
+            Some(p) => p.eval_f64(local, doc),
+            None => Ok(self.offset + local * self.speed),
+        }
+    }
 }
 
 impl Default for MediaOpts {
@@ -53,6 +69,7 @@ impl Default for MediaOpts {
             fit: Fit::Contain,
             speed: 1.0,
             looping: false,
+            time: None,
         }
     }
 }

@@ -401,4 +401,60 @@ mod tests {
         assert_ne!(f0, f1);
         assert_ne!(f0, hash_frame(&doc, "main", 0, "strict"));
     }
+
+    fn video_with_ramp(end_src: f64) -> Doc {
+        use kinema_doc::{Keyframe, LayerKind, MediaOpts, Prop};
+        let mut doc = Doc::starter();
+        doc.assets.insert(
+            "clip".into(),
+            kinema_doc::Asset {
+                id: "clip".into(),
+                kind: "video".into(),
+                path: "assets/clip.mp4".into(),
+                digest: "aaaa".into(),
+                licence: None,
+                media: None,
+            },
+        );
+        let mut l = Doc::starter().comps["main"].layers[0].clone();
+        l.id = "clip".into();
+        l.kind = LayerKind::Video;
+        l.solid = None;
+        l.source = Some("clip".into());
+        l.start = 0.0;
+        l.duration = 5.0;
+        l.media = Some(MediaOpts {
+            time: Some(Prop::keyframed(
+                vec![
+                    Keyframe { t: 0.0, v: json!(0.0) },
+                    Keyframe { t: 5.0, v: json!(end_src) },
+                ],
+                None,
+            )),
+            ..MediaOpts::default()
+        });
+        doc.comps.get_mut("main").unwrap().layers.push(l);
+        doc
+    }
+
+    #[test]
+    fn a_media_time_ramp_change_changes_only_the_frames_that_show_it() {
+        let a = video_with_ramp(2.0);
+        let b = video_with_ramp(3.0);
+        let fps = a.fps.as_f64();
+        let visible = (1.0 * fps) as u32;
+        let hidden = (10.0 * fps) as u32;
+        assert_ne!(
+            hash_frame(&a, "main", visible, "v"),
+            hash_frame(&b, "main", visible, "v")
+        );
+        assert_eq!(
+            hash_frame(&a, "main", hidden, "v"),
+            hash_frame(&b, "main", hidden, "v")
+        );
+        assert_eq!(
+            hash_frame(&a, "main", visible, "v"),
+            hash_frame(&video_with_ramp(2.0), "main", visible, "v")
+        );
+    }
 }

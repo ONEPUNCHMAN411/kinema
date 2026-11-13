@@ -413,3 +413,109 @@ fn a_constant_mask_value_is_checked_and_an_animated_one_is_clamped() {
     assert_eq!(m.resolve(0.0, &doc).unwrap().opacity, 1.0);
     assert_eq!(m.resolve(1.0, &doc).unwrap().opacity, 0.0);
 }
+
+#[test]
+fn an_absent_media_time_is_not_written_and_speed_mapping_is_unchanged() {
+    let opts = MediaOpts {
+        offset: 1.5,
+        speed: 0.5,
+        ..MediaOpts::default()
+    };
+    let v = serde_json::to_value(&opts).unwrap();
+    assert!(v.get("time").is_none(), "absent time must not serialise: {v}");
+    let doc = Doc::starter();
+    assert_eq!(opts.source_seconds(2.0, &doc).unwrap(), 1.5 + 2.0 * 0.5);
+}
+
+#[test]
+fn a_media_time_replaces_speed_and_offset() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        offset: 9.0,
+        speed: 4.0,
+        time: Some(Prop::number(3.0)),
+        ..MediaOpts::default()
+    };
+    assert_eq!(opts.source_seconds(0.0, &doc).unwrap(), 3.0);
+    assert_eq!(opts.source_seconds(5.0, &doc).unwrap(), 3.0);
+    let back: MediaOpts = serde_json::from_value(serde_json::to_value(&opts).unwrap()).unwrap();
+    assert_eq!(back, opts);
+}
+
+#[test]
+fn keyframed_media_time_ramps_reverses_and_freezes() {
+    let doc = Doc::starter();
+    let kf = |t: f64, v: f64| Keyframe { t, v: json!(v) };
+    let ramp = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 0.0), kf(4.0, 2.0)], None)),
+        ..MediaOpts::default()
+    };
+    assert!((ramp.source_seconds(1.0, &doc).unwrap() - 0.5).abs() < 1e-9);
+    assert!((ramp.source_seconds(4.0, &doc).unwrap() - 2.0).abs() < 1e-9);
+
+    let reverse = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 4.0), kf(2.0, 0.0)], None)),
+        ..MediaOpts::default()
+    };
+    let seq: Vec<f64> = [0.0, 0.5, 1.0, 1.5, 2.0]
+        .iter()
+        .map(|&t| reverse.source_seconds(t, &doc).unwrap())
+        .collect();
+    assert!(seq.windows(2).all(|w| w[1] < w[0]), "reverse must descend: {seq:?}");
+
+    let freeze = MediaOpts {
+        time: Some(Prop::keyframed(vec![kf(0.0, 1.0), kf(2.0, 3.0)], Some("hold".into()))),
+        ..MediaOpts::default()
+    };
+    assert_eq!(freeze.source_seconds(0.5, &doc).unwrap(), 1.0);
+    assert_eq!(freeze.source_seconds(1.5, &doc).unwrap(), 1.0);
+}
+
+/// The source seconds a renderer samples for each frame of a layer starting at `start`,
+/// using the same instants the frame loop uses (`doc.frame_time`).
+fn sampled_source(doc: &Doc, opts: &MediaOpts, start: f64, frames: std::ops::Range<u32>) -> Vec<f64> {
+    frames
+        .map(|f| opts.source_seconds(doc.frame_time(f) - start, doc).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_reverse_plays_source_frames_backwards_frame_by_frame() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        time: Some(Prop::keyframed(
+            vec![
+                Keyframe { t: 0.0, v: json!(4.0) },
+                Keyframe { t: 2.0, v: json!(0.0) },
+            ],
+            None,
+        )),
+        ..MediaOpts::default()
+    };
+    let fps = doc.fps.as_f64();
+    let frames = 0..(2.0 * fps) as u32;
+    let s = sampled_source(&doc, &opts, 0.0, frames.clone());
+    assert!((s[0] - 4.0).abs() < 1e-9);
+    assert!(s.windows(2).all(|w| w[1] < w[0]), "reverse must step backwards: {s:?}");
+    let last = *s.last().unwrap();
+    assert!((0.0..0.1).contains(&last), "ends near the clip start: {last}");
+}
+
+#[test]
+fn a_freeze_samples_one_source_instant_for_every_held_frame() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        time: Some(Prop::keyframed(
+            vec![
+                Keyframe { t: 0.0, v: json!(1.5) },
+                Keyframe { t: 1.0, v: json!(1.5) },
+                Keyframe { t: 2.0, v: json!(3.0) },
+            ],
+            Some("hold".into()),
+        )),
+        ..MediaOpts::default()
+    };
+    let fps = doc.fps.as_f64();
+    let held = sampled_source(&doc, &opts, 0.0, 0..(0.9 * fps) as u32);
+    assert!(held.iter().all(|&s| s == 1.5), "hold keeps one source time: {held:?}");
+}

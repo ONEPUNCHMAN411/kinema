@@ -176,7 +176,8 @@ pub fn doc_schema() -> Value {
                         "offset": {"type": "number", "description": "seconds into the clip at the layer's first frame"},
                         "fit": {"enum": ["contain", "cover", "fill", "none"]},
                         "speed": {"type": "number", "exclusiveMinimum": 0},
-                        "loop": {"type": "boolean"}}},
+                        "loop": {"type": "boolean"},
+                        "time": {"description": "keyframable source seconds as a function of layer-local time; when present it replaces offset and speed (reverse, freeze and ramps)"}}},
                     "audio": {"type": "object", "description": "the clip an audio layer plays", "properties": {
                         "role": {"enum": ["dialogue", "bed", "sfx"]},
                         "gain_db": {"type": "number"},
