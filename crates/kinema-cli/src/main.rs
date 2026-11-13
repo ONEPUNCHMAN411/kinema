@@ -1466,6 +1466,13 @@ fn cmd_check(argv: &[String]) -> R {
 
     // Fixes are computed against one snapshot, so a batch of them can fight: the remedy
     // for CHROMA is not the remedy for READ. The fixpoint belongs to the checks crate.
+    // LOUD needs the decoded audio, so the check reads the project's own files.
+    let decode = |asset: &kinema_doc::Asset| -> Result<kinema_audio::Wav, String> {
+        let path = video::asset_path(&project, &asset.path);
+        kinema_media::audio::decode_audio(&path).map_err(|e| e.message)
+    };
+    let decode: checks::loud::Decoder = &decode;
+
     let mut fixes = Vec::new();
     let mut conflict = Value::Null;
     if has(argv, "--fix") {
@@ -1474,7 +1481,8 @@ fn cmd_check(argv: &[String]) -> R {
             .transpose()
             .map_err(|_| usage("--max-steps expects an integer"))?
             .unwrap_or(20);
-        let report = checks::fixpoint(&doc, &comp, frame, max).map_err(|e| doc_err(&e))?;
+        let report = checks::fixpoint_with(&doc, &comp, frame, max, Some(decode))
+            .map_err(|e| doc_err(&e))?;
         for step in &report.steps {
             project.append_journal(&json!({
                 "seq": step.version,
@@ -1500,7 +1508,7 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let found = checks::run(&doc, &comp, frame);
+    let found = checks::run_with(&doc, &comp, frame, Some(decode));
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);

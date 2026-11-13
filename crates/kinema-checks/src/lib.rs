@@ -6,6 +6,8 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
+pub mod loud;
+
 #[derive(Debug, Clone)]
 pub struct Defect {
     pub code: &'static str,
@@ -47,8 +49,19 @@ fn set_prop(path: String, value: Value, reason: &str) -> Value {
     json!({ "op": "set-prop", "path": path, "value": value, "reason": reason })
 }
 
-/// Run every check over one comp.
+/// Run every check over one comp. Audio is not measured: LOUD needs the decoded files, so
+/// callers that have them use [`run_with`].
 pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
+    run_with(doc, comp, frame, None)
+}
+
+/// Run every check over one comp, measuring the comp's audio when a decoder is given.
+pub fn run_with(
+    doc: &Doc,
+    comp: &str,
+    frame: Option<u32>,
+    decode: Option<loud::Decoder>,
+) -> Vec<Defect> {
     let mut out = Vec::new();
     let Ok(c) = doc.comp(comp) else {
         return out;
@@ -70,6 +83,9 @@ pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
+    if let Some(decode) = decode {
+        loud::loud(doc, comp, decode, &mut out);
+    }
     let _ = c;
     out
 }
@@ -980,12 +996,23 @@ pub fn fixpoint(
     frame: Option<u32>,
     max: usize,
 ) -> Result<FixReport, kinema_doc::DocError> {
+    fixpoint_with(doc, comp, frame, max, None)
+}
+
+/// [`fixpoint`] that also measures audio, re-measuring the mix after every step.
+pub fn fixpoint_with(
+    doc: &Doc,
+    comp: &str,
+    frame: Option<u32>,
+    max: usize,
+    decode: Option<loud::Decoder>,
+) -> Result<FixReport, kinema_doc::DocError> {
     let mut cur = doc.clone();
     let mut steps = Vec::new();
     let mut conflict = None;
     let mut seen = vec![state_key(&cur)];
     for _ in 0..max {
-        let found = run(&cur, comp, frame);
+        let found = run_with(&cur, comp, frame, decode);
         let Some(defect) = found.iter().find(|d| d.fix_op.is_some()) else {
             break;
         };
@@ -1017,7 +1044,7 @@ pub fn fixpoint(
         seen.push(key);
     }
     Ok(FixReport {
-        remaining: run(&cur, comp, frame),
+        remaining: run_with(&cur, comp, frame, decode),
         doc: cur,
         steps,
         conflict,
