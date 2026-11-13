@@ -1,0 +1,294 @@
+/**
+ * Headless frame renderer: bundles the entry, loads it in Chrome through puppeteer-core,
+ * seeks frame by frame and screenshots each one. Output is a PNG per frame plus a manifest.
+ *
+ * Determinism: frames are a pure function of (entry, composition, props, frame). The page
+ * is a fresh profile, the viewport is exactly the composition size at device scale 1, and
+ * the manifest holds no wall-clock values. The same request yields the same bytes.
+ */
+
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import puppeteer, { type Browser, type Page } from 'puppeteer-core';
+import type { VideoConfig } from '../context.ts';
+import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
+import { VERSION, TOOL_NAME } from '../version.ts';
+import { findChrome } from './chrome.ts';
+import { bundleRuntime } from './bundle.ts';
+import { loadEntry } from './entry.ts';
+import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
+
+export const MANIFEST_SCHEMA = 'kinema.compose.manifest/1';
+
+export interface FrameRecord {
+  frame: number;
+  file: string;
+  sha256: string;
+  bytes: number;
+}
+
+export interface Manifest {
+  schema: typeof MANIFEST_SCHEMA;
+  tool: { name: string; version: string };
+  chrome: { version: string };
+  entry: string;
+  composition: VideoConfig;
+  props: Record<string, unknown>;
+  frames: FrameRecord[];
+  audio: AudioSamples[];
+}
+
+export interface RenderOptions {
+  entry: string;
+  compositionId: string;
+  frames: number[];
+  outDir: string;
+  props?: Record<string, unknown>;
+  /** Per-frame deadline for delayRender handles. */
+  timeoutMs?: number;
+}
+
+export interface StillOptions {
+  entry: string;
+  compositionId: string;
+  frame: number;
+  outFile: string;
+  props?: Record<string, unknown>;
+  timeoutMs?: number;
+}
+
+interface Session {
+  browser: Browser;
+  page: Page;
+  config: VideoConfig;
+  chromeVersion: string;
+  scratch: string;
+  entryAbsolute: string;
+  entryBasename: string;
+  props: Record<string, unknown>;
+  timeoutMs: number | undefined;
+}
+
+const LAUNCH_ARGS = [
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  '--disable-sync',
+  '--hide-scrollbars',
+  '--font-render-hinting=none',
+  '--force-device-scale-factor=1',
+  '--force-color-profile=srgb',
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--ignore-gpu-blocklist',
+];
+
+const BOOT_TIMEOUT_MS = 60_000;
+
+export function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+export function frameFileName(frame: number): string {
+  return `frame-${String(frame).padStart(6, '0')}.png`;
+}
+
+function toError(json: KinemaErrorJSON): KinemaComposeError {
+  return new KinemaComposeError(json.code, json.message, { hint: json.hint });
+}
+
+async function openSession(
+  entry: string,
+  compositionId: string,
+  props: Record<string, unknown> | undefined,
+  timeoutMs: number | undefined,
+): Promise<Session> {
+  const loaded = await loadEntry(entry);
+  const config = loaded.compositions.find((c) => c.id === compositionId);
+  if (config === undefined) {
+    throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${compositionId}" in ${entry}`, {
+      details: { available: loaded.compositions.map((c) => c.id) },
+    });
+  }
+  const chrome = findChrome();
+  const script = await bundleRuntime(loaded.absolutePath);
+
+  const scratch = await mkdtemp(path.join(os.tmpdir(), 'kinema-compose-'));
+  const profile = path.join(scratch, 'profile');
+  await mkdir(profile);
+  await writeFile(path.join(scratch, 'bundle.js'), script);
+  await writeFile(
+    path.join(scratch, 'index.html'),
+    '<!doctype html><html><head><meta charset="utf-8"><style>' +
+      'html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}' +
+      '</style></head><body><div id="kc-root"></div><script src="bundle.js"></script></body></html>',
+  );
+
+  let browser: Browser;
+  try {
+    browser = await puppeteer.launch({
+      executablePath: chrome.path,
+      headless: true,
+      userDataDir: profile,
+      args: LAUNCH_ARGS,
+      protocolTimeout: 120_000,
+    });
+  } catch (cause) {
+    await rm(scratch, { recursive: true, force: true });
+    throw new KinemaComposeError('LAUNCH_FAILED', `Chrome at ${chrome.path} did not start: ${(cause as Error).message}`, { cause });
+  }
+
+  const session: Session = {
+    browser,
+    page: undefined as unknown as Page,
+    config,
+    chromeVersion: await browser.version(),
+    scratch,
+    entryAbsolute: loaded.absolutePath,
+    entryBasename: path.basename(loaded.absolutePath),
+    props: props ?? {},
+    timeoutMs,
+  };
+  try {
+    const page = await browser.newPage();
+    session.page = page;
+    await page.setViewport({ width: config.width, height: config.height, deviceScaleFactor: 1 });
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(String((error as Error).message ?? error)));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(message.text());
+    });
+    await page.goto(pathToFileURL(path.join(scratch, 'index.html')).href, { waitUntil: 'load', timeout: BOOT_TIMEOUT_MS });
+    try {
+      await page.waitForFunction(() => typeof window.__kinema === 'object', { timeout: BOOT_TIMEOUT_MS });
+    } catch (cause) {
+      throw new KinemaComposeError('RUNTIME_BOOT_FAILED', 'the page did not expose the runtime', {
+        details: { problems },
+        cause,
+      });
+    }
+    const assetBase = pathToFileURL(path.dirname(loaded.absolutePath) + path.sep).href;
+    await page.evaluate((base: string) => window.__kinema!.configure({ assetBase: base }), assetBase);
+    return session;
+  } catch (error) {
+    await closeSession(session);
+    throw error;
+  }
+}
+
+async function closeSession(session: Session): Promise<void> {
+  try {
+    await session.browser.close();
+  } catch {
+    // the browser may already be gone; the scratch directory is removed regardless
+  }
+  await rm(session.scratch, { recursive: true, force: true });
+}
+
+async function seek(session: Session, frame: number): Promise<void> {
+  const result = (await session.page.evaluate(
+    (request: { compositionId: string; frame: number; props: Record<string, unknown>; timeoutMs?: number }) =>
+      window.__kinema!.seek(request),
+    {
+      compositionId: session.config.id,
+      frame,
+      props: session.props,
+      ...(session.timeoutMs !== undefined ? { timeoutMs: session.timeoutMs } : {}),
+    },
+  )) as SeekResult;
+  if (!result.ok) {
+    throw toError(result.error);
+  }
+}
+
+async function capture(session: Session): Promise<Uint8Array> {
+  const { width, height } = session.config;
+  const png = await session.page.screenshot({
+    type: 'png',
+    clip: { x: 0, y: 0, width, height },
+    captureBeyondViewport: false,
+  });
+  return new Uint8Array(png);
+}
+
+async function collectAudio(session: Session): Promise<AudioSamples[]> {
+  const result = (await session.page.evaluate(
+    (compositionId: string) => window.__kinema!.collectAudio(compositionId),
+    session.config.id,
+  )) as CollectResult;
+  if (!result.ok) throw toError(result.error);
+  return result.audio;
+}
+
+/** Render the given frames of one composition into `outDir`, and write manifest.json. */
+export async function renderFrames(options: RenderOptions): Promise<Manifest> {
+  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs);
+  try {
+    for (const frame of options.frames) {
+      if (!Number.isInteger(frame) || frame < 0 || frame >= session.config.durationInFrames) {
+        throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${frame} is outside [0, ${session.config.durationInFrames})`, {
+          details: { frame, durationInFrames: session.config.durationInFrames },
+        });
+      }
+    }
+    const audio = await collectAudio(session);
+    const entryDir = path.dirname(session.entryAbsolute);
+    for (const placement of audio) {
+      const resolved = /^[A-Za-z]:[\\/]/.test(placement.src) || path.isAbsolute(placement.src)
+        ? placement.src
+        : path.resolve(entryDir, placement.src);
+      if (!existsSync(resolved)) {
+        throw new KinemaComposeError('ASSET_NOT_FOUND', `audio file not found: ${placement.src}`, {
+          hint: 'pass an absolute path or a path relative to the entry file',
+          details: { src: placement.src, resolved },
+        });
+      }
+    }
+    await mkdir(options.outDir, { recursive: true });
+    const frames: FrameRecord[] = [];
+    for (const frame of options.frames) {
+      await seek(session, frame);
+      const bytes = await capture(session);
+      const file = frameFileName(frame);
+      await writeFile(path.join(options.outDir, file), bytes);
+      frames.push({ frame, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
+    }
+    const manifest: Manifest = {
+      schema: MANIFEST_SCHEMA,
+      tool: { name: TOOL_NAME, version: VERSION },
+      chrome: { version: session.chromeVersion },
+      entry: session.entryBasename,
+      composition: session.config,
+      props: session.props,
+      frames,
+      audio,
+    };
+    await writeFile(path.join(options.outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    return manifest;
+  } finally {
+    await closeSession(session);
+  }
+}
+
+/** Render one frame to a PNG file. */
+export async function renderStill(options: StillOptions): Promise<{ file: string; bytes: number; sha256: string }> {
+  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs);
+  try {
+    if (!Number.isInteger(options.frame) || options.frame < 0 || options.frame >= session.config.durationInFrames) {
+      throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${options.frame} is outside [0, ${session.config.durationInFrames})`, {
+        details: { frame: options.frame, durationInFrames: session.config.durationInFrames },
+      });
+    }
+    await seek(session, options.frame);
+    const bytes = await capture(session);
+    await mkdir(path.dirname(path.resolve(options.outFile)), { recursive: true });
+    await writeFile(options.outFile, bytes);
+    return { file: path.resolve(options.outFile), bytes: bytes.byteLength, sha256: sha256Hex(bytes) };
+  } finally {
+    await closeSession(session);
+  }
+}

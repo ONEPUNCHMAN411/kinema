@@ -1,0 +1,182 @@
+/**
+ * The `kc` command line. JSON on stdout for results; typed JSON errors on stderr.
+ * Exit codes: 0 ok, 1 failure or lint findings, 2 bad arguments.
+ */
+
+import { KinemaComposeError, toErrorJSON } from '../errors.ts';
+import { loadEntry } from '../render/entry.ts';
+import { renderFrames, renderStill } from '../render/renderer.ts';
+import { lintFiles } from '../lint/purity.ts';
+
+export const USAGE = `kc: Kinema composition runtime
+
+  kc list   <entry.tsx>
+  kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>]
+  kc lint   <files...>
+
+frames: "a-b" is inclusive on both ends, "a" is one frame, "all" is the whole composition.
+`;
+
+interface Parsed {
+  positional: string[];
+  flags: Map<string, string>;
+}
+
+export function parseArgs(argv: string[]): Parsed {
+  const positional: string[] = [];
+  const flags = new Map<string, string>();
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i]!;
+    if (token.startsWith('--')) {
+      const key = token.slice(2);
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('--')) {
+        throw new KinemaComposeError('BAD_ARGS', `--${key} needs a value`, { hint: 'run `kc --help` for the accepted arguments' });
+      }
+      flags.set(key, value);
+      i++;
+    } else {
+      positional.push(token);
+    }
+  }
+  return { positional, flags };
+}
+
+function required(flags: Map<string, string>, key: string): string {
+  const value = flags.get(key);
+  if (value === undefined) {
+    throw new KinemaComposeError('BAD_ARGS', `missing --${key}`, { hint: 'run `kc --help` for the accepted arguments' });
+  }
+  return value;
+}
+
+function parseProps(raw: string | undefined): Record<string, unknown> {
+  if (raw === undefined) return {};
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('not an object');
+    }
+    return value as Record<string, unknown>;
+  } catch (cause) {
+    throw new KinemaComposeError('BAD_ARGS', `--props must be a JSON object: ${(cause as Error).message}`, {
+      hint: `pass --props '{"title":"Hello"}'`,
+    });
+  }
+}
+
+function parseTimeout(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new KinemaComposeError('BAD_ARGS', `--timeout must be a positive number of milliseconds, got ${raw}`, {
+      hint: 'omit --timeout to use the default',
+    });
+  }
+  return value;
+}
+
+/** Expand `a-b` (inclusive), `a`, or `all` against the composition length. */
+export function parseFrames(spec: string, durationInFrames: number): number[] {
+  if (spec === 'all') {
+    return Array.from({ length: durationInFrames }, (_, i) => i);
+  }
+  const match = /^(\d+)(?:-(\d+))?$/.exec(spec);
+  if (match === null) {
+    throw new KinemaComposeError('BAD_ARGS', `bad --frames "${spec}"`, {
+      hint: 'use "a-b" (inclusive), "a", or "all"',
+    });
+  }
+  const start = Number(match[1]);
+  const end = match[2] === undefined ? start : Number(match[2]);
+  if (end < start) {
+    throw new KinemaComposeError('BAD_ARGS', `--frames range ${spec} ends before it starts`, {
+      hint: 'write the range as start-end with start <= end',
+    });
+  }
+  if (end >= durationInFrames) {
+    throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${end} is outside [0, ${durationInFrames})`, {
+      details: { requested: end, durationInFrames },
+    });
+  }
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
+export async function main(argv: string[]): Promise<number> {
+  try {
+    const { positional, flags } = parseArgs(argv);
+    const command = positional[0];
+    if (command === undefined || command === '--help' || command === 'help' || flags.has('help')) {
+      process.stdout.write(USAGE);
+      return command === undefined ? 2 : 0;
+    }
+    switch (command) {
+      case 'list': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc list needs an entry file');
+        const loaded = await loadEntry(entry);
+        process.stdout.write(`${JSON.stringify({ entry: loaded.absolutePath, compositions: loaded.compositions }, null, 2)}\n`);
+        return 0;
+      }
+      case 'still': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc still needs an entry file');
+        const frameRaw = required(flags, 'frame');
+        if (!/^\d+$/.test(frameRaw)) {
+          throw new KinemaComposeError('BAD_ARGS', `--frame must be a non-negative integer, got ${frameRaw}`);
+        }
+        const result = await renderStill({
+          entry,
+          compositionId: required(flags, 'comp'),
+          frame: Number(frameRaw),
+          outFile: required(flags, 'out'),
+          props: parseProps(flags.get('props')),
+          ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
+        });
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        return 0;
+      }
+      case 'render': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc render needs an entry file');
+        const compositionId = required(flags, 'comp');
+        const loaded = await loadEntry(entry);
+        const config = loaded.compositions.find((c) => c.id === compositionId);
+        if (config === undefined) {
+          throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${compositionId}"`, {
+            details: { available: loaded.compositions.map((c) => c.id) },
+          });
+        }
+        const frames = parseFrames(required(flags, 'frames'), config.durationInFrames);
+        const manifest = await renderFrames({
+          entry,
+          compositionId,
+          frames,
+          outDir: required(flags, 'out'),
+          props: parseProps(flags.get('props')),
+          ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
+        });
+        process.stdout.write(
+          `${JSON.stringify({ out: required(flags, 'out'), frames: manifest.frames.length, audio: manifest.audio.length }, null, 2)}\n`,
+        );
+        return 0;
+      }
+      case 'lint': {
+        const files = positional.slice(1);
+        if (files.length === 0) throw new KinemaComposeError('BAD_ARGS', 'kc lint needs at least one file');
+        const findings = await lintFiles(files);
+        process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, findings }, null, 2)}\n`);
+        return findings.length === 0 ? 0 : 1;
+      }
+      default:
+        throw new KinemaComposeError('BAD_ARGS', `unknown command "${command}"`, {
+          hint: 'run `kc --help` for the commands',
+        });
+    }
+  } catch (error) {
+    const json = toErrorJSON(error);
+    process.stderr.write(`${JSON.stringify(json, null, 2)}\n`);
+    return json.code === 'BAD_ARGS' || json.code === 'FRAME_OUT_OF_RANGE' ? 2 : 1;
+  }
+}
