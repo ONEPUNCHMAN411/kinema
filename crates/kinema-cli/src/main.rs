@@ -291,6 +291,7 @@ fn capabilities() -> Value {
             {"code": "SHUTTER", "severity": "warn", "detects": "motion above 1.5 px/frame with no shutter", "fix": true},
             {"code": "HOLD-NONE", "severity": "warn", "detects": "no still moment in over three seconds", "fix": false},
             {"code": "RETIME-AUDIO", "severity": "warn", "detects": "a keyframed media.time ramp, reverse or freeze on a clip whose sound is in the document; the sound does not follow (advisory)", "fix": false},
+            {"code": "COMPOSE-STALE", "severity": "warn", "detects": "a video layer samples a compose asset whose bake is missing, has missing frames, or whose manifest no longer matches the recorded digest; file existence and the manifest hash only, so source edits are seen by kin compose bake (advisory)", "fix": false},
             {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
             {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
@@ -304,7 +305,7 @@ fn capabilities() -> Value {
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "COMPOSE-STALE": "the remedy is a bake, which needs Bun and a browser, so kin check names the command and runs nothing", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
@@ -1567,7 +1568,8 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let found = checks::run_with(&doc, &comp, frame, Some(decode));
+    let mut found = checks::run_with(&doc, &comp, frame, Some(decode));
+    found.extend(checks::compose::compose_stale(&doc, &comp, &project.dir));
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);

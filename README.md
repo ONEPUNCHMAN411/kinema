@@ -305,7 +305,7 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build, nineteen of them. `kin check --fix` applies every remedy to a
+Detectors live in this build, twenty of them. `kin check --fix` applies every remedy to a
 fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
 disagree, and only re-measuring after each step settles it.
 
@@ -319,6 +319,7 @@ disagree, and only re-measuring after each step settles it.
 | SHUTTER | motion over 1.5 px per frame with no shutter | `fix_op` |
 | HOLD-NONE | no still moment in three seconds | advisory |
 | RETIME-AUDIO | a keyframed `media.time` ramp, reverse or freeze on a clip whose sound is in the document (the sound stays at real speed) | advisory |
+| COMPOSE-STALE | a video layer samples a baked composition whose bake is missing, has missing frames, or whose manifest no longer matches the recorded digest (file existence and the manifest hash; a source edit is seen only by `kin compose bake`) | advisory |
 | CHROMA | saturated small text on a saturated ground | `fix_op` |
 | PALETTE | a second accent hue (`fix_op`); a rainbow gradient (advisory) | mixed |
 | BANDING | a flat or sparse ramp with dither off | `fix_op` |

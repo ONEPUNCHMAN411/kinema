@@ -6,6 +6,7 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
+pub mod compose;
 mod cut;
 mod jump;
 pub mod loud;
