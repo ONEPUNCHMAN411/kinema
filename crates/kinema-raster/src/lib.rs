@@ -835,14 +835,17 @@ fn draw_at(
         // Depth of field softens the layer before its own modifiers. Two blurs in a row add
         // their variances, so the lens blur and a blur the layer already has combine in
         // quadrature. The kernel is a box blur, so this is an approximation of that rule.
+        // A path's curves can reach past the box it is drawn in, so the blur and the modifiers read
+        // the reach of its points rather than the box, and nothing it paints is cut off.
+        let reach = path_reach(doc, layer, bbox, t)?;
         if dof > 0.0 {
-            let rect = pad_rect(bbox, dof, own.width, own.height);
+            let rect = pad_rect(reach, dof, own.width, own.height);
             blur_region(&mut own, rect, dof);
         }
 
         // Glow goes under the layer, onto the frame, so the layer itself stays sharp.
         for m in &layer.modifiers {
-            apply_modifier(&mut canvas, &mut own, layer, bbox, m, scale)?;
+            apply_modifier(&mut canvas, &mut own, layer, reach, m, scale)?;
         }
 
         let mut matte_desc = None;
@@ -1125,6 +1128,34 @@ fn grade_region(own: &mut Canvas, rect: [u32; 4], f: impl Fn([f64; 3]) -> [f64; 
             own.data[o + 2] = quantise(Rgba::srgb_from_linear(out[2]) * 255.0);
         }
     }
+}
+
+/// The box a layer's pixels can reach, in canvas pixels: its box, grown to cover every anchor and
+/// handle of a path. A path with no handles, or any other layer, reaches exactly its box.
+fn path_reach(doc: &Doc, layer: &kinema_doc::Layer, bbox: [f64; 4], t: f64) -> Result<[f64; 4], RenderError> {
+    let Some(shape) = layer.shape.as_ref() else {
+        return Ok(bbox);
+    };
+    if shape.kind != kinema_doc::ShapeKind::Path || shape.handles.is_empty() {
+        return Ok(bbox);
+    }
+    let size = shape
+        .size_at(t, doc)
+        .map_err(|e| RenderError::Doc(e.to_string()))?;
+    let [bx, by, bw, bh] = bbox;
+    let fx = if size[0] > 0.0 { bw / size[0] } else { 1.0 };
+    let fy = if size[1] > 0.0 { bh / size[1] } else { 1.0 };
+    let (mut x0, mut y0, mut x1, mut y1) = (bx, by, bx + bw, by + bh);
+    for (p, h) in shape.points.iter().zip(&shape.handles) {
+        for q in [[p[0], p[1]], [p[0] + h[0], p[1] + h[1]], [p[0] + h[2], p[1] + h[3]]] {
+            let (x, y) = (bx + q[0] * fx, by + q[1] * fy);
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    }
+    Ok([x0, y0, x1 - x0, y1 - y0])
 }
 
 /// Blur the layer in place over `rect`.

@@ -288,3 +288,26 @@ fn a_defocused_projected_path_stays_inside_its_blur_box() {
             }
         }
     }}
+
+
+#[test]
+fn a_defocused_path_curve_that_bulges_past_its_box_blurs_without_a_hard_edge() {
+    // The top edge of this square bulges up past its box through its handles. The lens blur must
+    // cover the bulge as well as the box, or the sharp bulge meets the blurred box in a hard step.
+    let layer = json!({
+        "id": "bulge", "kind": "shape", "start": 0.0, "duration": 2.0,
+        "transform": {"position": [200.0, 200.0], "z": 480.0},
+        "shape": {
+            "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
+            "points": [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]],
+            "handles": [[0.0, 0.0, -40.0, -300.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]],
+            "closed": true
+        }
+    });
+    let doc = doc_with(Some(json!({"aperture": 40.0, "focus_z": 0.0})), vec![layer]);
+    let out = render(&doc);
+    let column: Vec<u8> = (0..out.height).map(|y| at(&out, 200, y)[3]).collect();
+    let step = column.windows(2).map(|w| (w[1] as i32 - w[0] as i32).abs()).max().unwrap_or(0);
+    assert!(column.iter().any(|&a| a > 0 && a < 250), "the edge is soft, not solid");
+    assert!(step < 60, "a hard step of {step} along the column");
+}
