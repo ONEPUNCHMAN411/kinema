@@ -257,10 +257,72 @@ pub struct Shape {
     /// Painted over `color` across the shape's box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<Gradient>,
+    /// An outline drawn over the fill. Absent means no outline, so a document that never
+    /// strokes a shape is written exactly as before. `set-prop shape.stroke` with an object
+    /// creates it; `shape.stroke.width` and its siblings are then addressable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<Stroke>,
+}
+
+/// An outline centred on the shape's edge. A width of zero, the default, draws nothing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Stroke {
+    /// Width in pixels, centred on the outline.
+    #[serde(default = "default_zero_prop")]
+    pub width: Prop,
+    #[serde(default = "default_white_prop")]
+    pub color: Prop,
+    /// Where the drawn part of the outline starts, 0 to 1 of its length.
+    #[serde(default = "default_zero_prop")]
+    pub trim_start: Prop,
+    /// Where the drawn part ends, 0 to 1 of its length. The outline runs clockwise from the
+    /// top-left corner of a rect, or from the top of an ellipse.
+    #[serde(default = "default_one_prop")]
+    pub trim_end: Prop,
+    /// How an open end of a trimmed outline finishes.
+    #[serde(default)]
+    pub cap: StrokeCap,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StrokeCap {
+    /// Cut square across the end of the outline.
+    #[default]
+    Butt,
+    /// Finished with a half disc at each open end.
+    Round,
+}
+
+impl Stroke {
+    /// The outline width at `t`, in pixels, clamped at zero.
+    pub fn width_at(&self, t: f64, doc: &Doc) -> Result<f64, EvalError> {
+        Ok(self.width.eval_f64(t, doc)?.max(0.0))
+    }
+
+    /// The outline colour at `t`.
+    pub fn color_at(&self, t: f64, doc: &Doc) -> Result<Rgba, EvalError> {
+        self.color.eval_color(t, doc)
+    }
+
+    /// The `[start, end]` trim at `t`, each clamped to 0..=1.
+    pub fn trim_at(&self, t: f64, doc: &Doc) -> Result<[f64; 2], EvalError> {
+        let a = self.trim_start.eval_f64(t, doc)?.clamp(0.0, 1.0);
+        let b = self.trim_end.eval_f64(t, doc)?.clamp(0.0, 1.0);
+        Ok([a, b])
+    }
 }
 
 fn default_zero_prop() -> Prop {
     Prop::number(0.0)
+}
+
+fn default_one_prop() -> Prop {
+    Prop::number(1.0)
+}
+
+fn default_white_prop() -> Prop {
+    Prop::constant(serde_json::json!("#ffffff"))
 }
 
 impl Shape {
@@ -781,6 +843,7 @@ impl Doc {
                     .to_hex()))),
                     radius: Prop::number(4.0),
                     gradient: None,
+                    stroke: None,
                 }),
                 mattes: None,
                 modifiers: vec![],
@@ -1554,6 +1617,7 @@ mod tests {
                     Some("linear".into()),
                 ),
                 gradient: None,
+                stroke: None,
             });
             c.layers.push(layer);
         }

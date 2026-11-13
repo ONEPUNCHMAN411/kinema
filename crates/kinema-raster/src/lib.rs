@@ -7,6 +7,7 @@
 pub use kinema_doc::{Blend, Doc, LayerKind, Rgba};
 mod mask;
 mod media;
+mod shape;
 pub use media::set_root as set_media_root;
 
 use serde_json::{json, Value};
@@ -1292,23 +1293,32 @@ fn draw_layer(
             let Some(shape) = &layer.shape else {
                 return Ok(false);
             };
-            // A shape's fill is a property, so it is read on the frame's own clock.
+            // A shape's fill and outline are properties, so both are read on the frame's own clock.
             let fill = shape
                 .fill_at(t, doc)
                 .map_err(|e| RenderError::Doc(e.to_string()))?;
-            let Some(color) = fill else {
-                // A shape with no fill draws nothing yet: a stroke is the other half.
-                return Ok(false);
+            let outline = match &shape.stroke {
+                Some(s) => shape_outline(shape, s, t, doc, scale)?,
+                None => None,
             };
-            match (&shape.gradient, shape.kind) {
-                (Some(g), kinema_doc::ShapeKind::Ellipse) => {
-                    canvas.fill_ellipse_gradient(bx, by, bw, bh, g, alpha, mode)
+            if fill.is_none() && outline.is_none() {
+                return Ok(false);
+            }
+            if let Some(color) = fill {
+                match (&shape.gradient, shape.kind) {
+                    (Some(g), kinema_doc::ShapeKind::Ellipse) => {
+                        canvas.fill_ellipse_gradient(bx, by, bw, bh, g, alpha, mode)
+                    }
+                    (Some(g), _) => canvas.fill_rect_gradient(bx, by, bw, bh, g, alpha, mode),
+                    (None, kinema_doc::ShapeKind::Ellipse) => {
+                        canvas.fill_ellipse(bx, by, bw, bh, color, alpha, mode)
+                    }
+                    (None, _) => canvas.fill_rect(bx, by, bw, bh, color, alpha, mode),
                 }
-                (Some(g), _) => canvas.fill_rect_gradient(bx, by, bw, bh, g, alpha, mode),
-                (None, kinema_doc::ShapeKind::Ellipse) => {
-                    canvas.fill_ellipse(bx, by, bw, bh, color, alpha, mode)
-                }
-                (None, _) => canvas.fill_rect(bx, by, bw, bh, color, alpha, mode),
+            }
+            // The outline is drawn over the fill, centred on the box's edge.
+            if let Some(o) = &outline {
+                shape::stroke_box(canvas, bx, by, bw, bh, o, alpha, mode);
             }
         }
         LayerKind::Text => {
@@ -1385,6 +1395,40 @@ fn draw_layer(
         }
     }
     Ok(true)
+}
+
+/// The outline a shape's stroke asks for at `t`, scaled to the render. `None` when it draws
+/// nothing: a zero width, or a trim that keeps no length.
+fn shape_outline(
+    shape: &kinema_doc::Shape,
+    s: &kinema_doc::Stroke,
+    t: f64,
+    doc: &Doc,
+    scale: f64,
+) -> Result<Option<shape::Outline>, RenderError> {
+    let width = s
+        .width_at(t, doc)
+        .map_err(|e| RenderError::Doc(e.to_string()))?
+        * scale;
+    let trim = s
+        .trim_at(t, doc)
+        .map_err(|e| RenderError::Doc(e.to_string()))?;
+    if width <= 0.0 || trim[1] <= trim[0] {
+        return Ok(None);
+    }
+    Ok(Some(shape::Outline {
+        kind: shape.kind,
+        radius: shape
+            .radius_at(t, doc)
+            .map_err(|e| RenderError::Doc(e.to_string()))?
+            * scale,
+        width,
+        color: s
+            .color_at(t, doc)
+            .map_err(|e| RenderError::Doc(e.to_string()))?,
+        trim,
+        cap: s.cap,
+    }))
 }
 
 /// Accumulate in premultiplied colour: averaging straight alpha would darken edges.
@@ -1853,6 +1897,7 @@ mod tests {
             color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
             radius: kinema_doc::Prop::number(0.0),
             gradient: None,
+            stroke: None,
         });
         l
     }
@@ -1865,6 +1910,7 @@ mod tests {
             color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
             radius: kinema_doc::Prop::number(0.0),
             gradient: None,
+            stroke: None,
         });
         l
     }

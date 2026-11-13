@@ -149,13 +149,20 @@ pub fn doc_schema() -> Value {
                     },
                     "shape": {
                         "type": "object",
-                        "required": ["size", "color"],
+                        "required": ["size"],
                         "properties": {
                             "kind": {"enum": ["rect", "ellipse"]},
                             "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
-                            "color": {"$ref": "#/$defs/colour"},
+                            "color": {"$ref": "#/$defs/colour", "description": "the fill; omit for a stroke-only shape"},
                             "radius": {"type": "number"},
-                            "gradient": {"$ref": "#/$defs/gradient"}
+                            "gradient": {"$ref": "#/$defs/gradient"},
+                            "stroke": {"type": "object", "description": "an outline centred on the edge; width 0 draws nothing", "properties": {
+                                "width": {"type": "number", "minimum": 0, "description": "pixels"},
+                                "color": {"$ref": "#/$defs/colour"},
+                                "trim_start": {"type": "number", "minimum": 0, "maximum": 1},
+                                "trim_end": {"type": "number", "minimum": 0, "maximum": 1, "description": "0 to 1 of the outline's length, clockwise from the top-left (an ellipse from its top)"},
+                                "cap": {"enum": ["butt", "round"]}
+                            }}
                         }
                     },
                     "mattes": {"type": "object", "properties": {
