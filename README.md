@@ -305,7 +305,7 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build, seventeen of them. `kin check --fix` applies every remedy to a
+Detectors live in this build, nineteen of them. `kin check --fix` applies every remedy to a
 fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
 disagree, and only re-measuring after each step settles it.
 
@@ -329,6 +329,8 @@ disagree, and only re-measuring after each step settles it.
 | LOUD | dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, true peak over -1 dBTP | `fix_op` on gain (ducking advisory) |
 | CUT-TIMING | a dialogue cut more than six frames after the last speech | advisory |
 | JUMPCUT | a same-subject cut with a small framing change | advisory |
+| DEPTH-FLAT | a camera comp whose visible layers share one depth (within 5% of the focal length) | advisory |
+| CAMERA-INSIDE | a layer within 1% of the focal length of the lens plane at a keyframe | advisory |
 
 LOUD and CUT-TIMING need the audio, so `kin check` decodes the project's audio files for them;
 a bare document checked without its files skips both. LOUD measures the authored timeline, the
@@ -339,6 +341,38 @@ one `--audio raw` renders, because the mix levels dialogue and beds itself.
 `kin new demo` then `kin render --frame 30`: the CPU tier's first still. The title and the
 rule both carry bezier keyframes, the three entrances are staggered, and `kin check` is
 clean.
+
+### 2.5D camera
+
+A comp can have a camera. Each layer has a depth, `transform.z`, where 0 is the comp plane and
+negative is nearer the lens. The camera (`comp.camera`) has keyframable `position [x, y, z]`,
+`focal` (its zoom distance in pixels, default 1.2 times the comp width, about 45 degrees of
+horizontal view), `focus_z` and `aperture`. A comp without a camera renders exactly as before,
+and its JSON has no camera or `z` keys.
+
+- **Flat planes.** Layers face the lens. There is no per-layer rotation in depth. This is 2.5D:
+  flat planes moved in depth, not a 3D scene with meshes or lights.
+- **Projection.** A layer at depth `d`, its z minus the camera's z, is drawn at `focal / d` of its
+  scale, positioned through the lens onto a plane centred on the comp. A layer on the comp plane
+  with the default camera does not move. Layers at or behind the lens are not drawn and are listed
+  in `skipped`.
+- **Paint order.** Far to near when a camera is present, stable for equal depths. Without a camera
+  it is layer order.
+- **Depth of field.** A layer's blur is `aperture x focal x |1/d_focus - 1/d|`, capped at 48 px.
+  It is applied to the layer's own pixels before its modifiers. Aperture 0, the default, is a
+  pinhole. Blurs add in quadrature. The kernel is a box blur, so this is an approximation.
+- **Under a camera** a solid covers its projected box rather than the frame, and text glyphs
+  follow the projected scale. Outside a camera both behave as before.
+- **Moves** are keyframes, so easing and dollies are ordinary tracks. `kin camera create`,
+  `push` and `explode` emit the ops, and `kin apply` writes them. Two advisories, `DEPTH-FLAT` and
+  `CAMERA-INSIDE`, catch flat depth and planes that sit on the lens.
+- **Example.** `crates/kinema-raster/tests/fixtures/camera_scene.ops.json` is a sky, hills, tree and
+  title at four depths with a dolly push. Its three frames have stable hashes.
+- **GPU tier.** It uses the same projection, order and depth of field. A parity test covers a
+  camera comp with depth of field on.
+
+Not built: true 3D (meshes, lights, a camera that rotates), per-layer 3D rotation, and depth of
+field on matte sources, which are not blurred.
 
 ## Usage
 

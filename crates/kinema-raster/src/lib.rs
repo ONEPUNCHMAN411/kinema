@@ -717,7 +717,11 @@ fn draw_at(
     // layer that refers to it instead of drawing itself.
     let sources = matte_sources(c);
 
-    for layer in &c.layers {
+    // With a camera this is far-to-near by depth; without one it is the layer order.
+    for layer in doc
+        .paint_order(comp, t)
+        .map_err(|e| RenderError::Doc(e.to_string()))?
+    {
         if !(t >= layer.start && t < layer.start + layer.duration) {
             continue;
         }
@@ -733,6 +737,11 @@ fn draw_at(
             .eval_layer(comp, layer, t)
             .map_err(|e| RenderError::Doc(e.to_string()))?;
         let alpha = ev.opacity;
+        // A layer behind the camera lens has no picture on the image plane.
+        if ev.camera_depth.is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR) {
+            skipped.insert(layer.id.clone());
+            continue;
+        }
 
         // An adjustment layer is not a picture: it grades everything already drawn beneath
         // it, inside its own box. Painting it would hide what it is meant to change.
@@ -752,7 +761,15 @@ fn draw_at(
         }
 
         let matte = layer.mattes.as_ref();
-        let offscreen = matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty();
+        // Depth of field blurs the layer's own pixels, so a blurred layer needs its own canvas.
+        let dof = doc
+            .depth_of_field_radius(comp, &ev, t)
+            .map_err(|e| RenderError::Doc(e.to_string()))?
+            * scale;
+        let offscreen = matte.is_some()
+            || !layer.modifiers.is_empty()
+            || !layer.masks.is_empty()
+            || dof > 0.0;
 
         if !offscreen {
             if !draw_layer(
@@ -813,6 +830,14 @@ fn draw_at(
                 ev.scale,
                 scale,
             );
+        }
+
+        // Depth of field softens the layer before its own modifiers. Two blurs in a row add
+        // their variances, so the lens blur and a blur the layer already has combine in
+        // quadrature. The kernel is a box blur, so this is an approximation of that rule.
+        if dof > 0.0 {
+            let rect = pad_rect(bbox, dof, own.width, own.height);
+            blur_region(&mut own, rect, dof);
         }
 
         // Glow goes under the layer, onto the frame, so the layer itself stays sharp.
@@ -1106,6 +1131,17 @@ fn grade_region(own: &mut Canvas, rect: [u32; 4], f: impl Fn([f64; 3]) -> [f64; 
 ///
 /// Colour is premultiplied before the blur and divided out afterwards, or a soft edge
 /// picks up the colour of the transparent pixels beside it.
+/// The box grown by `pad` on every side, clamped to a canvas of `w` x `h`.
+pub(crate) fn pad_rect(bbox: [f64; 4], pad: f64, w: u32, h: u32) -> [u32; 4] {
+    let [bx, by, bw, bh] = bbox;
+    [
+        (bx - pad).floor().max(0.0) as u32,
+        (by - pad).floor().max(0.0) as u32,
+        ((bx + bw + pad).ceil() as i64).clamp(0, w as i64) as u32,
+        ((by + bh + pad).ceil() as i64).clamp(0, h as i64) as u32,
+    ]
+}
+
 fn blur_region(own: &mut Canvas, rect: [u32; 4], radius: f64) {
     let [x0, y0, x1, y1] = rect;
     if x1 <= x0 || y1 <= y0 {
@@ -1283,10 +1319,16 @@ fn draw_layer(
                 Some(s) => (s.color, s.gradient.as_ref()),
                 None => (Rgba::BLACK, None),
             };
-            let (w, h) = (canvas.width as f64, canvas.height as f64);
+            // A solid covers the whole frame, unless a camera has placed it: then it is the
+            // projected box, so a plane pushed back or pulled forward shrinks or grows.
+            let (x, y, w, h) = if doc.comp(parent).is_ok_and(|c| c.camera.is_some()) {
+                (bx, by, bw, bh)
+            } else {
+                (0.0, 0.0, canvas.width as f64, canvas.height as f64)
+            };
             match gradient {
-                Some(g) => canvas.fill_rect_gradient(0.0, 0.0, w, h, g, alpha, mode),
-                None => canvas.fill_rect(0.0, 0.0, w, h, color, alpha, mode),
+                Some(g) => canvas.fill_rect_gradient(x, y, w, h, g, alpha, mode),
+                None => canvas.fill_rect(x, y, w, h, color, alpha, mode),
             }
         }
         LayerKind::Shape => {
@@ -1366,6 +1408,13 @@ fn draw_layer(
             let Some(text) = &layer.text else {
                 return Ok(false);
             };
+            // Glyphs take the layer's scale only under a camera, where the projected scale is what
+            // moves a title in depth. Outside a camera the text path is unchanged, as it always was.
+            let glyph = if doc.comp(parent).is_ok_and(|c| c.camera.is_some()) {
+                ev.scale[0].abs()
+            } else {
+                1.0
+            };
             canvas.draw_text_block(&TextDraw {
                 text: &text.string,
                 box_x: bx,
@@ -1374,8 +1423,8 @@ fn draw_layer(
                 font: &text.font,
                 weight: text.weight,
                 italic: text.italic,
-                size: text.size * scale,
-                tracking: text.tracking * scale,
+                size: text.size * scale * glyph,
+                tracking: text.tracking * scale * glyph,
                 line_height: text.line_height,
                 align: text.align,
                 color: text.color,
@@ -2197,6 +2246,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![solid("nested", Rgba::opaque(255, 0, 0))],
+                camera: None,
             },
         );
         let mut nested = base_layer("look", LayerKind::Comp);

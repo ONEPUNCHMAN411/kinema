@@ -85,6 +85,8 @@ pub fn run_with(
     stagger(doc, comp, frame, &mut out, frame_of);
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
+    depth_flat(doc, comp, &mut out);
+    camera_inside(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
     jump::jump_cut(doc, comp, &mut out);
     if let Some(decode) = decode {
@@ -314,6 +316,138 @@ fn empty_comp(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
             ),
             fix_op,
         });
+    }
+}
+
+/// A layer's depth at `t`, or None when its depth cannot be evaluated.
+fn layer_z(layer: &kinema_doc::Layer, t: f64, doc: &Doc) -> Option<f64> {
+    match &layer.transform.z {
+        Some(p) => p.eval_f64(t, doc).ok(),
+        None => Some(0.0),
+    }
+}
+
+/// The times a keyframed property changes at, or none for a constant one.
+fn keyframe_times(p: &kinema_doc::Prop) -> Vec<f64> {
+    p.kf
+        .as_ref()
+        .map(|kfs| kfs.iter().map(|k| k.t).collect())
+        .unwrap_or_default()
+}
+
+/// A comp with a camera whose visible layers all sit at one depth reads as a flat slide: the
+/// camera has no parallax to show. Advisory, because the remedy is a choice of depths only the
+/// author can make. Sampled at five times; the busiest moment with at least three layers counts.
+fn depth_flat(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
+    let Ok(c) = doc.comp(comp) else { return };
+    let Some(cam) = &c.camera else { return };
+    // (layers, spread, focal, time) of the busiest sample that is flat.
+    let mut worst: Option<(usize, f64, f64, f64)> = None;
+    for i in 0..5 {
+        let t = (i as f64 + 0.5) / 5.0 * c.duration;
+        let Ok(state) = cam.resolve(c.size, t, doc) else {
+            continue;
+        };
+        let zs: Vec<f64> = c
+            .layers
+            .iter()
+            .filter(|l| l.kind != LayerKind::Audio && t >= l.start && t < l.start + l.duration)
+            .filter_map(|l| layer_z(l, t, doc))
+            .collect();
+        if zs.len() < 3 {
+            continue;
+        }
+        let hi = zs.iter().cloned().fold(f64::MIN, f64::max);
+        let lo = zs.iter().cloned().fold(f64::MAX, f64::min);
+        let spread = hi - lo;
+        if spread >= 0.05 * state.focal {
+            continue;
+        }
+        if worst.is_none_or(|w| zs.len() > w.0) {
+            worst = Some((zs.len(), spread, state.focal, t));
+        }
+    }
+    if let Some((n, spread, focal, t)) = worst {
+        out.push(Defect {
+            code: "DEPTH-FLAT",
+            severity: "warn",
+            comp: comp.to_string(),
+            layer: None,
+            frame: None,
+            evidence: json!({
+                "visible_layers": n,
+                "z_spread": spread,
+                "focal": focal,
+                "spread_limit": 0.05 * focal,
+                "at": t,
+            }),
+            hint: format!(
+                "{n} layers share one depth (spread {spread:.0} px against a focal length of {focal:.0} px), so the camera shows no parallax; give the planes distinct z, for example transform.z of -240, 0 and 360"
+            ),
+            fix_op: None,
+        });
+    }
+}
+
+/// A layer within 1% of the focal length of the lens plane fills the frame or vanishes as the
+/// camera crosses it. Checked at every keyframe of the camera or of a layer's depth, and at each
+/// layer's start. Advisory: the author chooses where the plane should go.
+fn camera_inside(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
+    let Ok(c) = doc.comp(comp) else { return };
+    let Some(cam) = &c.camera else { return };
+    let mut times = vec![0.0];
+    for p in [&cam.position, &cam.focal, &cam.focus_z, &cam.aperture]
+        .into_iter()
+        .flatten()
+    {
+        times.extend(keyframe_times(p));
+    }
+    for l in &c.layers {
+        times.push(l.start);
+        if let Some(p) = &l.transform.z {
+            times.extend(keyframe_times(p));
+        }
+    }
+    times.retain(|t| t.is_finite() && *t >= 0.0 && *t <= c.duration);
+    times.sort_by(|a, b| a.total_cmp(b));
+    times.dedup();
+
+    for l in &c.layers {
+        if l.kind == LayerKind::Audio {
+            continue;
+        }
+        for &t in &times {
+            if !(t >= l.start && t < l.start + l.duration) {
+                continue;
+            }
+            let (Ok(state), Some(z)) = (cam.resolve(c.size, t, doc), layer_z(l, t, doc)) else {
+                continue;
+            };
+            let d = z - state.position[2];
+            if d.abs() >= 0.01 * state.focal {
+                continue;
+            }
+            out.push(Defect {
+                code: "CAMERA-INSIDE",
+                severity: "warn",
+                comp: comp.to_string(),
+                layer: Some(l.id.clone()),
+                frame: None,
+                evidence: json!({
+                    "at": t,
+                    "depth": d,
+                    "focal": state.focal,
+                    "limit": 0.01 * state.focal,
+                }),
+                hint: format!(
+                    "layer `{}` is {:.1} px from the lens plane at {t:.2} s, inside 1% of the focal length; move it in z so the camera does not pass through it",
+                    l.id,
+                    d.abs()
+                ),
+                fix_op: None,
+            });
+            break;
+        }
     }
 }
 
@@ -1496,6 +1630,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![],
+                camera: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({
@@ -1545,6 +1680,7 @@ mod tests {
                 shutter: 0.0,
                 samples: 8,
                 layers: vec![],
+                camera: None,
             },
         );
         let layer: kinema_doc::Layer = serde_json::from_value(json!({

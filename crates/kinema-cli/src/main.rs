@@ -175,6 +175,7 @@ fn dispatch(argv: &[String]) -> R {
         "moves" | "move" => cmd_moves(argv),
         "ref" => ref_cmd::cmd_ref(argv),
         "retime" => cmd_retime(argv),
+        "camera" => cmd_camera(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -291,12 +292,14 @@ fn capabilities() -> Value {
             {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px, or under 2 codes per 100 px, over more than 2% of the frame, with dither off", "fix": true},
             {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": true},
             {"code": "EMPTY-COMP", "severity": "warn", "detects": "a comp layer whose nested comp has nothing live while it shows", "fix": true},
+            {"code": "DEPTH-FLAT", "severity": "warn", "detects": "a comp with a camera where three or more visible layers sit within 5% of the focal length in depth (advisory)", "fix": false},
+            {"code": "CAMERA-INSIDE", "severity": "warn", "detects": "a layer within 1% of the focal length of the lens plane, at any keyframe of the camera or the layer (advisory)", "fix": false},
             {"code": "MODIFIER", "severity": "error", "detects": "a modifier this build cannot draw, before a render is spent on it", "fix": true},
             {"code": "LOUD", "severity": "warn", "detects": "dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, summed true peak over -1 dBTP (an error); needs decoded audio", "fix": true},
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
@@ -322,6 +325,12 @@ fn capabilities() -> Value {
             "verbs": ["kin license <asset-id>", "kin license <asset-id> --spdx <id> [--credit <text>] [--url <url>] [--author <name>] [--attribution-required]"],
             "accepted_spdx": assets::ACCEPTED_SPDX,
             "writes": "the set-asset op, journaled and invertible",
+        },
+        "camera": {
+            "model": "2.5D: flat layers at Transform.z, a comp camera with position, focal, focus_z and aperture; layers face the lens (no per-layer rotation)",
+            "verbs": ["kin camera create <comp> [--focal <px>] [-o ops.json]", "kin camera push <comp> --from-z <z> --to-z <z> --at <s> --duration <s> [--ease <e>] [-o ops.json]", "kin camera explode <comp> --spread <px> [--at <s> --duration <s> --ease <e>] [-o ops.json]"],
+            "ops": ["set-camera", "set-prop comp:<id>/camera.<field>", "set-prop comp:<id>/layer:<id>/transform.z"],
+            "doc": "README.md#25d-camera",
         },
         "moves": {
             "count": kinema_moves::moves().len(),
@@ -686,7 +695,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "camera", "ref", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -2205,6 +2214,149 @@ fn cmd_moves(argv: &[String]) -> R {
     }
 }
 
+/// The default ease for a camera move: the house ease-out, the one the starter document uses.
+const CAMERA_EASE: &str = "bezier(.2,.9,.1,1)";
+
+fn required_f64(argv: &[String], name: &str) -> Result<f64, Value> {
+    flag_f64(argv, name)?.ok_or_else(|| usage(&format!("{name} is required")))
+}
+
+/// `kin camera create|push|explode`: 2.5D camera moves as ops. Nothing is written here. The
+/// emitted ops go through `kin apply`, where they are journalled and undoable like any edit.
+fn cmd_camera(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let verb = pos.get(1).map(String::as_str).unwrap_or("");
+    const USAGE: &str = "kin camera create <comp> [--focal <px>] | push <comp> --from-z <z> --to-z <z> --at <s> --duration <s> [--ease <e>] | explode <comp> --spread <px> [--at <s> --duration <s> --ease <e>]";
+    if !matches!(verb, "create" | "push" | "explode") {
+        return Err(usage(USAGE));
+    }
+    let Some(comp) = pos.get(2).cloned() else {
+        return Err(usage(USAGE));
+    };
+    let ease = get(argv, "--ease").unwrap_or(CAMERA_EASE).to_string();
+    let project = Project::open(argv)?;
+    let doc = project.load()?;
+    check_expect_version(argv, &doc)?;
+    let c = doc.comp(&comp).map_err(|e| doc_err(&e))?;
+    let (w, h) = (c.size[0] as f64, c.size[1] as f64);
+
+    let mut ops: Vec<Value> = Vec::new();
+    match verb {
+        "create" => {
+            let mut camera = json!({});
+            if let Some(f) = flag_f64(argv, "--focal")? {
+                camera["focal"] = json!(f);
+            }
+            ops.push(json!({
+                "op": "set-camera", "comp": comp, "camera": camera,
+                "reason": "create a 2.5D camera",
+            }));
+        }
+        "push" => {
+            let from = required_f64(argv, "--from-z")?;
+            let to = required_f64(argv, "--to-z")?;
+            let at = flag_f64(argv, "--at")?.unwrap_or(0.0);
+            let duration = flag_f64(argv, "--duration")?.unwrap_or(1.0);
+            if duration <= 0.0 {
+                return Err(usage("--duration must be above zero"));
+            }
+            let position = c.camera.as_ref().and_then(|cam| cam.position.as_ref());
+            // The dolly keeps the camera's x and y. A keyframed x or y is not overwritten silently.
+            let (x, y) = match position {
+                Some(p) if p.kf.is_some() => {
+                    return Err(usage(
+                        "the camera position is keyframed; edit its track with set-prop comp:<id>/camera.position",
+                    ))
+                }
+                Some(p) => match p.value.as_ref().and_then(Value::as_array) {
+                    Some(a) if a.len() == 3 => (
+                        a[0].as_f64().unwrap_or(w / 2.0),
+                        a[1].as_f64().unwrap_or(h / 2.0),
+                    ),
+                    _ => (w / 2.0, h / 2.0),
+                },
+                None => (w / 2.0, h / 2.0),
+            };
+            if c.camera.is_none() {
+                ops.push(json!({"op": "set-camera", "comp": comp, "camera": {}, "reason": "the dolly needs a camera"}));
+            }
+            ops.push(json!({
+                "op": "set-prop",
+                "path": format!("comp:{comp}/camera.position"),
+                "value": {
+                    "kf": [[at, [x, y, from]], [at + duration, [x, y, to]]],
+                    "ease": ease,
+                },
+                "reason": format!("dolly the camera from z {from} to z {to} over {duration} s"),
+            }));
+        }
+        _ => {
+            let spread = required_f64(argv, "--spread")?;
+            let at = flag_f64(argv, "--at")?.unwrap_or(0.0);
+            let duration = flag_f64(argv, "--duration")?.unwrap_or(1.0);
+            if duration <= 0.0 {
+                return Err(usage("--duration must be above zero"));
+            }
+            let layers: Vec<&kinema_doc::Layer> = c
+                .layers
+                .iter()
+                .filter(|l| l.kind != kinema_doc::LayerKind::Audio)
+                .collect();
+            // Each plane moves for half the window, and the starts are spread so the last one
+            // ends with the window: the planes separate one after another, bottom layer first.
+            let window = duration * 0.5;
+            let stagger = if layers.len() > 1 {
+                (duration - window) / (layers.len() as f64 - 1.0)
+            } else {
+                0.0
+            };
+            for (i, l) in layers.iter().enumerate() {
+                let t0 = at + i as f64 * stagger;
+                let t1 = t0 + window;
+                let z0 = match &l.transform.z {
+                    Some(p) => p.eval_f64(at, &doc).unwrap_or(0.0),
+                    None => 0.0,
+                };
+                let zt = i as f64 * spread;
+                ops.push(json!({
+                    "op": "set-prop",
+                    "path": format!("comp:{comp}/layer:{}/transform.z", l.id),
+                    "value": {"kf": [[t0, z0], [t1, zt]], "ease": ease},
+                    "reason": format!("explode: layer {} moves to depth {zt} px", l.id),
+                }));
+            }
+        }
+    }
+
+    let count = ops.len();
+    let out = get(argv, "-o").or_else(|| get(argv, "--out"));
+    if let Some(path) = out {
+        let p = PathBuf::from(path);
+        fs::write(
+            &p,
+            serde_json::to_string_pretty(&ops)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .map_err(|e| io_err(&p, &e))?;
+    }
+    Ok(json!({
+        "ok": true,
+        "verb": verb,
+        "comp": comp,
+        "count": count,
+        "ops": ops,
+        "out": out,
+        "version": doc.version,
+        "doc_hash": deps::hash_doc(&doc),
+        "next": if count == 0 {
+            "no layers to move; add layers first"
+        } else {
+            "kin apply --ops <file|-> writes these; the camera does not change the document by itself"
+        },
+    }))
+}
+
 fn parse_role(
     argv: &[String],
     flag: &str,
@@ -3188,6 +3340,64 @@ mod tests {
         let mut p = std::env::temp_dir();
         p.push(format!("kinema-cli-{name}-{}", std::process::id()));
         p.to_string_lossy().to_string()
+    }
+
+    /// The camera verbs emit ops. Those ops go through the same apply path as anything else,
+    /// the document still validates, and the check has no errors.
+    #[test]
+    fn camera_verbs_emit_ops_that_apply_and_check_clean() {
+        let root = scratch("camera");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        let ops_at = |name: &str| format!("{root}/{name}.json");
+
+        let step = |verb_args: &[&str], name: &str, expect: &str| -> Value {
+            let path = ops_at(name);
+            let mut args: Vec<&str> = verb_args.to_vec();
+            args.extend_from_slice(&["--project", &root, "-o", &path]);
+            call(&args).unwrap();
+            let applied = call(&[
+                "apply", "--project", &root, "--ops", &path, "--expect-version", expect,
+            ])
+            .unwrap();
+            assert_eq!(applied["ok"], true, "{applied}");
+            assert_eq!(applied["problems"], json!([]), "{applied}");
+            applied
+        };
+
+        let created = step(&["camera", "create", "main", "--focal", "480"], "create", "0");
+        assert_eq!(created["version"], 1);
+        let doc = Project::open(&args(&["probe", "--project", &root]))
+            .unwrap()
+            .load()
+            .unwrap();
+        assert_eq!(doc.comp("main").unwrap().camera.as_ref().unwrap().focal.as_ref().unwrap().value, Some(json!(480.0)));
+
+        let pushed = step(
+            &["camera", "push", "main", "--from-z", "-480", "--to-z", "0", "--at", "0", "--duration", "2"],
+            "push",
+            "1",
+        );
+        assert_eq!(pushed["applied"].as_array().unwrap().len(), 1, "the camera exists, so no set-camera");
+        assert_eq!(pushed["applied"][0]["op"], "set-prop");
+        let doc = Project::open(&args(&["probe", "--project", &root]))
+            .unwrap()
+            .load()
+            .unwrap();
+        let kf = doc.comp("main").unwrap().camera.as_ref().unwrap().position.as_ref().unwrap().kf.clone().unwrap();
+        assert_eq!(kf.len(), 2, "a dolly has two keys");
+        assert_eq!(kf[1].t, 2.0);
+
+        // A keyframed camera position is not overwritten by a second push.
+        let refused = call(&["camera", "push", "main", "--from-z", "0", "--to-z", "1", "--project", &root]);
+        assert!(refused.is_err(), "a keyed x or y is refused, not replaced");
+
+        let exploded = step(&["camera", "explode", "main", "--spread", "200", "--at", "0", "--duration", "1"], "explode", "2");
+        assert_eq!(exploded["applied"].as_array().unwrap().len(), 3, "the starter has three layers");
+        assert_eq!(exploded["version"], 5, "each op bumps the version once: 1 create + 1 push + 3 explode");
+
+        let check = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(check["errors"], 0, "{check}");
     }
 
     #[test]
