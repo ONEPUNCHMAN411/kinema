@@ -494,6 +494,7 @@ pub(crate) mod testkit {
                     path: format!("{asset}.wav"),
                     digest: String::new(),
                     licence: None,
+                    compose: None,
                     media: None,
                 },
             );

@@ -11,7 +11,7 @@ export { Fill, Stack, type FillProps, type StackProps } from './components/layou
 export { Audio, type AudioProps } from './components/Audio.tsx';
 export { Img, Video, setVideoFrameExtractor, type ImgProps, type VideoProps, type VideoFrameExtractor } from './components/media.tsx';
 export { delayRender, continueRender, type DelayHandle, type DelayRenderOptions } from './async/delay.ts';
-export { useFrame, useVideoConfig, type VideoConfig } from './context.ts';
+export { useFrame, useVideoConfig, useTimeline, type VideoConfig, type TimelineInfo } from './context.ts';
 export { interpolate, interpolateRound, progress, type InterpolateOptions, type ExtrapolateType } from './math/interpolate.ts';
 export { spring, measureSpring, resolveSpringConfig, type SpringConfig, type SpringOptions } from './math/spring.ts';
 export { stagger, type StaggerOptions, type StaggerFrom } from './math/stagger.ts';

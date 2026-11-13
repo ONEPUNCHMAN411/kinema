@@ -77,6 +77,9 @@ The `component` receives `defaultProps` merged with any `--props` passed on the 
 
 - `useFrame()` returns the frame relative to the nearest `Sequence` (or the composition).
 - `useVideoConfig()` returns `{ id, width, height, fps, durationInFrames }`.
+- `useTimeline()` returns `{ frame, fps, durationInFrames, progress, seconds }`. `frame` is relative
+  to the nearest `Sequence`, `durationInFrames` is the whole composition, `progress` runs from 0
+  at the first frame to 1 at the last (0 for a one-frame composition), and `seconds` is `frame / fps`.
 - `interpolate(input, inputRange, outputRange, { easing, extrapolateLeft, extrapolateRight })`.
   Extrapolation is `clamp`, `extend` (the default), `identity` or `wrap`. Easing is any
   entry in `Easing`, a name such as `'easeInOutCubic'`, or a function.
@@ -129,13 +132,22 @@ from the `frame` in `update`.
 ```sh
 bun bin/kc.ts list   <entry.tsx>
 bun bin/kc.ts still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-bun bin/kc.ts render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>]
+bun bin/kc.ts render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent]
+bun bin/kc.ts info   <entry.tsx> --comp <id> [--props '{...}']
 bun bin/kc.ts lint   <files...>
 ```
 
 - `list` prints the compositions as JSON. It renders the root on the server, so it needs no
   browser.
 - `still` writes one PNG and prints its size and sha256.
+- `render --transparent` leaves the page unpainted and keeps alpha in every PNG: a pixel that no
+  layer covers comes out with alpha 0. The manifest records `"transparent": true|false`.
+- `info` prints the composition's size, timing, `sourceDigest`, `propsDigest` and `toolVersion`
+  as JSON, without rendering. `sourceDigest` is a sha256 over the entry and every local file
+  it imports, directly or through other local files, each as its path relative to the entry
+  folder and its content hash, in sorted path order. Packages from `node_modules` are not
+  part of it. `propsDigest` is a sha256 of the props as JSON with sorted keys. The manifest
+  records the same two values under `"digests": { "source": "...", "props": "..." }`.
 - `render` writes `frame-NNNNNN.png` files and a `manifest.json`. `--frames a-b` is
   inclusive on both ends. `all` is the whole composition.
 - `lint` checks composition source files for impure APIs.

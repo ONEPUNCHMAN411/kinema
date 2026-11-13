@@ -200,10 +200,29 @@ pub fn doc_schema() -> Value {
                 "required": ["id", "kind", "path"],
                 "properties": {
                     "id": {"type": "string"},
-                    "kind": {"enum": ["image", "video", "audio", "font", "model", "hdri"]},
+                    "kind": {"enum": ["image", "video", "audio", "font", "model", "hdri", "compose"]},
                     "path": {"type": "string"},
                     "digest": {"type": "string", "description": "blake3 of the file"},
-                    "licence": {"$ref": "#/$defs/licence"}
+                    "licence": {"$ref": "#/$defs/licence"},
+                    "compose": {"$ref": "#/$defs/compose"}
+                }
+            },
+            "compose": {
+                "type": "object",
+                "description": "a composition baked to a PNG sequence with alpha; a video layer samples it by time",
+                "required": ["entry", "comp", "fps", "frames", "width", "height", "bake_dir"],
+                "properties": {
+                    "entry": {"type": "string", "description": "entry module, relative to the project"},
+                    "comp": {"type": "string"},
+                    "props": {"type": "object"},
+                    "fps": {"type": "number", "exclusiveMinimum": 0},
+                    "frames": {"type": "integer", "minimum": 1},
+                    "width": {"type": "integer", "minimum": 1},
+                    "height": {"type": "integer", "minimum": 1},
+                    "bake_dir": {"type": "string", "description": "bake directory, relative to the project"},
+                    "source_digest": {"type": "string"},
+                    "props_digest": {"type": "string"},
+                    "manifest_digest": {"type": "string", "description": "blake3 of the bake's manifest.json"}
                 }
             },
             "licence": {

@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 mod assets;
 mod cache;
+mod compose;
 mod ref_cmd;
 mod retime;
 mod video;
@@ -175,6 +176,7 @@ fn dispatch(argv: &[String]) -> R {
         "moves" | "move" => cmd_moves(argv),
         "ref" => ref_cmd::cmd_ref(argv),
         "retime" => cmd_retime(argv),
+        "compose" => compose::cmd_compose(argv),
         "camera" => cmd_camera(argv),
         other => Err(not_implemented(other)),
     }
@@ -259,6 +261,9 @@ fn capabilities() -> Value {
             {"name": "ref diff", "summary": "compare a render with a reference: cut alignment, shot durations, energy correlation, OKLab palette distance, insert-vs-cut mismatch; scores and findings with fix hints", "args": ["<reference.json|video>", "<render.mp4|render.json>", "--tolerance <s>"]},
             {"name": "ref acquire", "summary": "print the exact yt-dlp commands and a provenance skeleton for a reference URL; runs nothing", "args": ["<url>", "--out <dir>"]},
             {"name": "ref doctor", "summary": "report whether yt-dlp is on PATH and the exact install commands; installs nothing", "args": []},
+            {"name": "compose list", "summary": "list the compositions in a @kinema/compose entry, through kc under Bun; needs no browser", "args": ["<entry.tsx>"]},
+            {"name": "compose bake", "summary": "render every frame of a compose asset with a transparent background into a content-addressed bake directory and record its digests; skipped when the recorded digests match and the bake is intact", "args": ["<asset-id>", "--project <dir>", "--force"]},
+            {"name": "compose add", "summary": "turn a composition into a compose asset (set-asset), and with --into a video layer over it (insert-layer); emits ops and changes nothing, like kin moves apply", "args": ["<entry.tsx>", "--comp <id>", "--props <json>", "--as <asset-id>", "--into <comp>", "--layer <id>", "--at <seconds>", "-o <ops.json>"]},
             {"name": "undo", "summary": "replay the journal's inverses", "args": ["--steps <n>", "--dry-run"]},
             {"name": "verify", "summary": "check a sequence manifest against disk, and with --render against a fresh render", "args": ["--manifest <file>", "--render"]},
             {"name": "diff", "summary": "what changed since a document, and which frames it invalidates", "args": ["--from <doc.json>", "--comp <id>"]},
@@ -286,6 +291,7 @@ fn capabilities() -> Value {
             {"code": "SHUTTER", "severity": "warn", "detects": "motion above 1.5 px/frame with no shutter", "fix": true},
             {"code": "HOLD-NONE", "severity": "warn", "detects": "no still moment in over three seconds", "fix": false},
             {"code": "RETIME-AUDIO", "severity": "warn", "detects": "a keyframed media.time ramp, reverse or freeze on a clip whose sound is in the document; the sound does not follow (advisory)", "fix": false},
+            {"code": "COMPOSE-STALE", "severity": "warn", "detects": "a video layer samples a compose asset whose bake is missing, has missing frames, or whose manifest no longer matches the recorded digest; file existence and the manifest hash only, so source edits are seen by kin compose bake (advisory)", "fix": false},
             {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
             {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
@@ -299,7 +305,7 @@ fn capabilities() -> Value {
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "COMPOSE-STALE": "the remedy is a bake, which needs Bun and a browser, so kin check names the command and runs nothing", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
@@ -350,6 +356,16 @@ fn capabilities() -> Value {
             "times": "--at is comp seconds; a ramp's --ease shapes its speed change; a freeze inserts its duration and the rest of the clip plays after it",
             "limits": ["video layers only: an image has no time to remap", "a ramp's sound is not retimed; kin check reports RETIME-AUDIO when the clip has sound"],
             "doc": "README.md#retime",
+        },
+        "compose": {
+            "verbs": ["kin compose list <entry.tsx>", "kin compose bake --project <dir> <asset-id> [--force]", "kin compose add <entry.tsx> --comp <id> [--props '{...}'] [--as <asset-id>] [--into <comp> --layer <id> --at <seconds>] [-o ops.json]"],
+            "renderer": "packages/compose (@kinema/compose) run as `bun packages/compose/bin/kc.ts`; Bun is found on PATH or in KINEMA_BUN, never installed; KINEMA_COMPOSE_KC overrides the renderer path",
+            "needs": "bake needs Bun and a system Google Chrome or Microsoft Edge; list and add need Bun only; kin render never starts a browser",
+            "emits": "add emits set-asset (kind compose) and, with --into, insert-layer for a video layer over the baked frames; bake applies one set-asset and journals it, and reuses an intact bake unless --force",
+            "frames": "each frame is a PNG with alpha named frame-NNNNNN.png; the sampled frame is round(source seconds * fps) clamped to the sequence, so retime, speed and loop apply",
+            "errors": ["bun-missing", "no-chrome", "compose-not-baked", "compose-stale", "compose-missing", "entry-missing"],
+            "limits": ["no live preview", "no Video component", "no props animation across time", "a bake is one full render of the composition, not a sample"],
+            "doc": "packages/compose/README.md",
         },
         "audio": {
             "decoders": ["wav"],
@@ -695,7 +711,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "camera", "ref", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "compose", "camera", "ref", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -1552,7 +1568,8 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let found = checks::run_with(&doc, &comp, frame, Some(decode));
+    let mut found = checks::run_with(&doc, &comp, frame, Some(decode));
+    found.extend(checks::compose::compose_stale(&doc, &comp, &project.dir));
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);
@@ -3083,6 +3100,7 @@ fn cmd_asset(argv: &[String]) -> R {
     let asset = kinema_doc::Asset {
         id: id.clone(),
         kind,
+        compose: None,
         path: file.to_string(),
         digest: deps::hash_bytes(&bytes),
         media,
@@ -3270,6 +3288,9 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--ramp",
         "--freeze",
         "--ease",
+        "--props",
+        "--as",
+        "--into",
     ];
     let mut out = Vec::new();
     let mut i = 0;

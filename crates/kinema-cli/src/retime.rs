@@ -323,6 +323,7 @@ mod tests {
                 path: "assets/clip.mp4".into(),
                 digest: "aaaa".into(),
                 licence: None,
+                compose: None,
                 media: Some(MediaInfo {
                     duration_s: Some(10.0),
                     ..MediaInfo::default()

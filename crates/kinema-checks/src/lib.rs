@@ -6,6 +6,7 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
+pub mod compose;
 mod cut;
 mod jump;
 pub mod loud;
@@ -2233,6 +2234,7 @@ mod tests {
                 path: "assets/clip.mp4".into(),
                 digest: "aaaa".into(),
                 licence: None,
+                compose: None,
                 media: Some(MediaInfo {
                     channels: with_audio.then_some(2),
                     ..MediaInfo::default()

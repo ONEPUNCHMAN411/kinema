@@ -63,3 +63,24 @@ export function useSequenceScope(): SequenceScope {
   }
   return scope;
 }
+
+/**
+ * The timeline as one value: `frame` is relative to the nearest Sequence (like useFrame),
+ * `durationInFrames` is the whole composition, `progress` runs 0..1 from its first frame to
+ * its last (0 for a one-frame composition), and `seconds` is `frame / fps`.
+ */
+export interface TimelineInfo {
+  frame: number;
+  fps: number;
+  durationInFrames: number;
+  progress: number;
+  seconds: number;
+}
+
+export function useTimeline(): TimelineInfo {
+  const frame = useFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const last = durationInFrames - 1;
+  const progress = last > 0 ? Math.min(1, Math.max(0, frame / last)) : 0;
+  return { frame, fps, durationInFrames, progress, seconds: frame / fps };
+}
