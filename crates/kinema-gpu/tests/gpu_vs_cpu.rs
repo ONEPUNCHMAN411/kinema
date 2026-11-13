@@ -309,6 +309,7 @@ fn rect_layer(
         gradient: None,
         stroke: None,
         points: Vec::new(),
+        handles: Vec::new(),
         closed: false,
     });
     l
@@ -636,4 +637,40 @@ fn rounded_path_matches_cpu() {
         data: got.pixels,
     };
     check("rounded path, filled and trimmed outline", &cpu, &got);
+}
+
+#[test]
+fn curved_path_matches_cpu() {
+    let g = require_gpu!();
+    // A filled curved blob with a trimmed round-capped stroke over its outline: the curves are
+    // flattened on the shared CPU draw path before either tier fills or strokes them.
+    let mut l = rect_layer("blob", [120.0, 96.0], Rgba::opaque(0, 0, 0), vec![]);
+    let shape = l.shape.as_mut().expect("shape");
+    shape.kind = kinema_doc::ShapeKind::Path;
+    shape.color = Some(kinema_doc::Prop::constant(json!("#e0a020")));
+    shape.size = kinema_doc::Prop::constant(json!([120.0, 96.0]));
+    shape.points = vec![[60.0, 4.0], [116.0, 48.0], [60.0, 92.0], [4.0, 48.0]];
+    shape.handles = vec![
+        [-30.0, 0.0, 30.0, 0.0],
+        [0.0, -28.0, 0.0, 28.0],
+        [30.0, 0.0, -30.0, 0.0],
+        [0.0, 28.0, 0.0, -28.0],
+    ];
+    shape.closed = true;
+    shape.stroke = Some(kinema_doc::Stroke {
+        width: kinema_doc::Prop::number(4.0),
+        color: kinema_doc::Prop::constant(json!("#3cc8b4")),
+        trim_start: kinema_doc::Prop::number(0.0),
+        trim_end: kinema_doc::Prop::number(0.7),
+        cap: kinema_doc::StrokeCap::Round,
+    });
+    let doc = one_layer_doc(vec![l], [256, 144]);
+    let cpu = cpu_pixels(&doc, 256, 144);
+    let got = kinema_gpu::render_pixels(g, &doc, "main", 0, 1.0).expect("gpu render");
+    let got = Canvas {
+        width: got.width,
+        height: got.height,
+        data: got.pixels,
+    };
+    check("curved path, filled and trimmed outline", &cpu, &got);
 }

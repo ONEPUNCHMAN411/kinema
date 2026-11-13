@@ -270,12 +270,17 @@ properties, so they animate.
   rect or the top of an ellipse), and `cap` (`butt` or `round`). Width zero draws nothing.
   `set-prop shape.stroke` with an object creates it.
 - **Path.** `kind: path` takes `points`, a list of `[x, y]` in pixels from the layer box's
-  top-left, and `closed`. Edges are straight; curves are not part of this kind. A closed path
+  top-left, and `closed`. A segment is straight unless a handle curves it: `handles` is one
+  `[in_x, in_y, out_x, out_y]` per point (offsets in pixels from the point) or none, and the segment
+  from point `i` to `i + 1` is a cubic Bezier when point `i` has an out handle or point `i + 1` an in
+  handle. Curves are flattened to within 0.1 px before fill and stroke. A closed path
   fills its polygon (non-zero winding); an open one fills as if closed and strokes as a line.
-  `radius` rounds each corner, clamped per corner to half the shorter adjacent edge. Stroke and
-  trim run over the full perimeter. Set the whole list with `set-prop shape.points`. Invalid
-  points are refused with `bad-path-points` (fewer than 2), `bad-path-coords` (not finite) or
-  `bad-path-fill` (a closed filled path with fewer than 3).
+  `radius` rounds each straight corner, clamped per corner to half the shorter adjacent edge; a
+  point on a curve is not rounded. Stroke and
+  trim run over the full perimeter. Set the whole list with `set-prop shape.points` and the handles with
+  `set-prop shape.handles`. Invalid paths are refused with `bad-path-points` (fewer than 2),
+  `bad-path-coords` (not finite), `bad-path-fill` (a closed filled path with fewer than 3) or
+  `bad-path-handles` (a count that is not one per point, or a value that is not finite).
 
 The example in `crates/kinema-raster/tests/fixtures/play_button.ops.json` builds a circle that
 grows, becomes a ring that draws on, and then a rounded play button that fades in. Its test
@@ -305,7 +310,9 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build, twenty of them. `kin check --fix` applies every remedy to a
+Detectors live in this build, twenty of them. `kin check` checks every comp in the document and
+tags each finding with its `comp`; `kin check --comp <id>` checks one, and an unknown id is an
+error that lists the comps that exist. `kin check --fix` applies every remedy to a
 fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
 disagree, and only re-measuring after each step settles it.
 

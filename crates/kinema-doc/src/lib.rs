@@ -10,6 +10,7 @@ pub mod model;
 pub mod ops;
 pub mod prop;
 pub mod schema;
+pub mod svg_path;
 
 pub use color::Rgba;
 pub use media::{

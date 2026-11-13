@@ -115,6 +115,10 @@ pub struct Comp {
     /// A 2.5D camera. Absent means the comp renders exactly as it did before cameras existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera: Option<Camera>,
+    /// A comp's own look, the same shape as the document look. Absent means the document look,
+    /// so a comp with a landscape palette can be measured against that palette, not the accent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
 }
 
 fn default_samples() -> u32 {
@@ -317,12 +321,47 @@ fn default_opacity() -> Prop {
     Prop::number(1.0)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Solid {
     pub color: Rgba,
     /// When present, it fills the layer instead of `color`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<Gradient>,
+}
+
+impl<'de> Deserialize<'de> for Solid {
+    /// `color` is optional when a gradient is present: the first stop stands in for it, so a
+    /// gradient-only solid reads as before. Neither a colour nor a gradient is an error.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(default)]
+            color: Option<Rgba>,
+            #[serde(default)]
+            gradient: Option<Gradient>,
+        }
+        let raw = Raw::deserialize(d)?;
+        let color = match (raw.color, raw.gradient.as_ref()) {
+            (Some(c), _) => c,
+            (None, Some(g)) => match g.stops.first() {
+                Some(s) => s.color,
+                None => {
+                    return Err(serde::de::Error::custom(
+                        "a solid's gradient needs at least one stop, or give the solid a color",
+                    ))
+                }
+            },
+            (None, None) => {
+                return Err(serde::de::Error::custom(
+                    "a solid needs a color, or a gradient to fill it",
+                ))
+            }
+        };
+        Ok(Solid {
+            color,
+            gradient: raw.gradient,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -367,6 +406,11 @@ pub struct Shape {
     /// `set-prop shape.points`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<[f64; 2]>,
+    /// A path's curve handles, one per point or none: `[in_x, in_y, out_x, out_y]`, the tangent offsets
+    /// of that point in pixels, relative to it. A segment is a cubic Bezier when either end has a
+    /// handle on its side. Read only by `kind: path`; set it whole with `set-prop shape.handles`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handles: Vec<[f64; 4]>,
     /// Whether a path's last vertex joins its first. A closed path is a ring; the fill needs it closed
     /// in spirit, but an open path that is filled is closed for the fill, as in SVG.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -477,6 +521,22 @@ impl Shape {
                 hint: "replace the NaN or infinite coordinate with a finite pixel value"
                     .to_string(),
             });
+        }
+        if !self.handles.is_empty() {
+            if self.handles.len() != n {
+                return Err(DocError::Invalid {
+                    code: "bad-path-handles",
+                    message: format!("a path has {n} points but {} handles; handles must be one per point or none", self.handles.len()),
+                    hint: "give every point four numbers [in_x, in_y, out_x, out_y], or clear them with set-prop shape.handles []".to_string(),
+                });
+            }
+            if self.handles.iter().any(|h| h.iter().any(|v| !v.is_finite())) {
+                return Err(DocError::Invalid {
+                    code: "bad-path-handles",
+                    message: "path handle values must be finite numbers".to_string(),
+                    hint: "replace the NaN or infinite handle value with a finite pixel offset".to_string(),
+                });
+            }
         }
         if self.closed && self.color.is_some() && n < 3 {
             return Err(DocError::Invalid {
@@ -1087,6 +1147,7 @@ impl Doc {
                     gradient: None,
                     stroke: None,
                     points: Vec::new(),
+                    handles: Vec::new(),
                     closed: false,
                 }),
                 mattes: None,
@@ -1164,6 +1225,7 @@ impl Doc {
                 samples: default_samples(),
                 layers,
                 camera: None,
+                look: None,
             },
         );
         Doc {
@@ -1411,10 +1473,33 @@ impl Doc {
                     out.push("look scale steps must be between 2 and 16".into());
                 }
             }
+            if let Some(look) = &c.look {
+                if look.scale.base <= 0.0 || look.scale.ratio <= 1.0 || !(2..=16).contains(&look.scale.steps) {
+                    out.push(format!("comp `{id}` has a look with an invalid type scale (base > 0, ratio > 1, steps 2 to 16)"));
+                }
+            }
             let mut seen = std::collections::BTreeSet::new();
             for l in &c.layers {
                 if !seen.insert(l.id.clone()) {
                     out.push(format!("comp `{id}` has duplicate layer id `{}`", l.id));
+                }
+                // A transform value of the wrong shape would only fail at render: name it here.
+                for (leaf, prop) in [
+                    ("transform.position", &l.transform.position),
+                    ("transform.scale", &l.transform.scale),
+                    ("transform.rotation", &l.transform.rotation),
+                    ("transform.z", &l.transform.z),
+                ] {
+                    let (Some(p), Some(shape)) = (prop, crate::prop::transform_shape(leaf)) else {
+                        continue;
+                    };
+                    if let Some(bad) = p.shape_mismatch(shape) {
+                        out.push(format!(
+                            "comp `{id}` layer `{}`: `{leaf}` must be {}, got {bad}",
+                            l.id,
+                            shape.describe()
+                        ));
+                    }
                 }
                 if l.duration <= 0.0 {
                     out.push(format!("layer `{}` has no duration", l.id));
@@ -1556,6 +1641,26 @@ impl Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_solid_with_a_gradient_needs_no_color_and_a_bare_solid_does_not_read() {
+        let gradient_only: Solid = serde_json::from_value(json!({
+            "gradient": {"kind": "linear", "angle": 90, "stops": [
+                {"at": 0, "color": "#0a0e18"}, {"at": 1, "color": "#1b2a4a"}
+            ]}
+        }))
+        .expect("a gradient fills the solid without a colour");
+        assert_eq!(gradient_only.color, Rgba::parse("#0a0e18").unwrap(), "the first stop stands in");
+        assert!(gradient_only.gradient.is_some());
+
+        // A solid that has a colour serializes exactly as before: colour first, gradient only when set.
+        let plain: Solid = serde_json::from_value(json!({"color": "#ff0055"})).unwrap();
+        assert_eq!(serde_json::to_value(&plain).unwrap(), json!({"color": "#ff0055"}));
+
+        let neither = serde_json::from_value::<Solid>(json!({})).unwrap_err().to_string();
+        assert!(neither.contains("needs a color"), "{neither}");
+    }
 
     #[test]
     fn a_comp_layer_needs_a_real_source() {
@@ -1947,6 +2052,7 @@ mod tests {
                 gradient: None,
                 stroke: None,
                 points: Vec::new(),
+                handles: Vec::new(),
                 closed: false,
             });
             c.layers.push(layer);

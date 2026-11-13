@@ -96,6 +96,7 @@ pub fn doc_schema() -> Value {
                     "duration": {"type": "number", "exclusiveMinimum": 0, "description": "seconds"},
                     "shutter": {"type": "number", "minimum": 0, "maximum": 360, "description": "shutter angle in degrees; 180 is film default, 0 disables motion blur"},
                     "samples": {"type": "integer", "minimum": 2, "maximum": 64, "description": "subframe samples when shutter > 0"},
+                    "look": {"type": "object", "description": "this comp's own look, the same shape as the document look; absent means the document look. Set with set-prop comp:<id>/look"},
                     "layers": {"type": "array", "items": {"$ref": "#/$defs/layer"}}
                 }
             },
@@ -155,7 +156,8 @@ pub fn doc_schema() -> Value {
                             "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
                             "color": {"$ref": "#/$defs/colour", "description": "the fill; omit for a stroke-only shape"},
                             "radius": {"type": "number", "description": "a rect's corner radius, which rounds its fill and stroke; for a path, each corner is rounded by it, clamped to half the shorter edge beside the corner"},
-                            "points": {"type": "array", "description": "path only: vertices as [x, y] in pixels from the layer box top-left; straight segments, no curves; at least 2 (3 when closed and filled); set whole with set-prop shape.points", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+                            "points": {"type": "array", "description": "path only: vertices as [x, y] in pixels from the layer box top-left; at least 2 (3 when closed and filled); a segment is straight unless a handle curves it; set whole with set-prop shape.points", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+                            "handles": {"type": "array", "description": "path only: curve handles, one [in_x, in_y, out_x, out_y] per point or none ([] = straight); offsets in pixels relative to the point; the segment from point i to i+1 is a cubic Bezier when point i has a non-zero out handle or point i+1 a non-zero in handle, with control points p_i + out_i and p_(i+1) + in_(i+1); set whole with set-prop shape.handles", "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
                             "closed": {"type": "boolean", "description": "path only: join the last point back to the first; a closed path fills its polygon, and an open one fills as if closed"},
                             "gradient": {"$ref": "#/$defs/gradient"},
                             "stroke": {"type": "object", "description": "an outline centred on the edge; width 0 draws nothing", "properties": {
