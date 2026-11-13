@@ -470,3 +470,52 @@ fn keyframed_media_time_ramps_reverses_and_freezes() {
     assert_eq!(freeze.source_seconds(0.5, &doc).unwrap(), 1.0);
     assert_eq!(freeze.source_seconds(1.5, &doc).unwrap(), 1.0);
 }
+
+/// The source seconds a renderer samples for each frame of a layer starting at `start`,
+/// using the same instants the frame loop uses (`doc.frame_time`).
+fn sampled_source(doc: &Doc, opts: &MediaOpts, start: f64, frames: std::ops::Range<u32>) -> Vec<f64> {
+    frames
+        .map(|f| opts.source_seconds(doc.frame_time(f) - start, doc).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_reverse_plays_source_frames_backwards_frame_by_frame() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        time: Some(Prop::keyframed(
+            vec![
+                Keyframe { t: 0.0, v: json!(4.0) },
+                Keyframe { t: 2.0, v: json!(0.0) },
+            ],
+            None,
+        )),
+        ..MediaOpts::default()
+    };
+    let fps = doc.fps.as_f64();
+    let frames = 0..(2.0 * fps) as u32;
+    let s = sampled_source(&doc, &opts, 0.0, frames.clone());
+    assert!((s[0] - 4.0).abs() < 1e-9);
+    assert!(s.windows(2).all(|w| w[1] < w[0]), "reverse must step backwards: {s:?}");
+    let last = *s.last().unwrap();
+    assert!(last >= 0.0 && last < 0.1, "ends near the clip start: {last}");
+}
+
+#[test]
+fn a_freeze_samples_one_source_instant_for_every_held_frame() {
+    let doc = Doc::starter();
+    let opts = MediaOpts {
+        time: Some(Prop::keyframed(
+            vec![
+                Keyframe { t: 0.0, v: json!(1.5) },
+                Keyframe { t: 1.0, v: json!(1.5) },
+                Keyframe { t: 2.0, v: json!(3.0) },
+            ],
+            Some("hold".into()),
+        )),
+        ..MediaOpts::default()
+    };
+    let fps = doc.fps.as_f64();
+    let held = sampled_source(&doc, &opts, 0.0, 0..(0.9 * fps) as u32);
+    assert!(held.iter().all(|&s| s == 1.5), "hold keeps one source time: {held:?}");
+}
