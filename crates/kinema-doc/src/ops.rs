@@ -218,6 +218,34 @@ pub struct AppliedResult {
 }
 
 /// Translate a kinema path into a JSON pointer against the serialised document.
+/// Refuses a layer transform value of the wrong shape (a scalar `transform.scale`, say), naming
+/// the comp, layer and property and the shape it needs. Other paths are checked by their parsers.
+pub fn check_prop_shape(path: &str, value: &Prop) -> Result<(), DocError> {
+    let leaf = path.rsplit('/').next().unwrap_or("");
+    let Some(shape) = crate::prop::transform_shape(leaf) else {
+        return Ok(());
+    };
+    let Some(bad) = value.shape_mismatch(shape) else {
+        return Ok(());
+    };
+    let seg = |prefix: &str| {
+        path.split('/')
+            .find_map(|s| s.strip_prefix(prefix))
+            .unwrap_or("?")
+            .to_string()
+    };
+    Err(DocError::Invalid {
+        code: "invalid-prop",
+        message: format!(
+            "comp `{}` layer `{}`: `{leaf}` must be {}, got {bad}",
+            seg("comp:"),
+            seg("layer:"),
+            shape.describe()
+        ),
+        hint: format!("write `{leaf}` as {}, or as a keyframed track of those", shape.describe()),
+    })
+}
+
 pub fn pointer_for(doc: &Doc, path: &str) -> Result<String, DocError> {
     let mut ptr = String::new();
     let mut comp: Option<String> = None;
@@ -601,6 +629,7 @@ impl Doc {
         match op {
             Op::SetProp { path, value, .. } => {
                 let ptr = pointer_for(self, path)?;
+                check_prop_shape(path, value)?;
                 let mut v = serde_json::to_value(&*self)?;
                 // Most properties are optional and omitted when they are at their default:
                 // a layer with no scale track is `"transform": {}`. A recipe that animates one
@@ -1260,6 +1289,52 @@ mod tests {
             state(&doc),
             before,
             "a refused op leaves the document alone"
+        );
+    }
+
+    #[test]
+    fn a_scalar_scale_is_refused_at_apply_with_the_layer_and_shape() {
+        let mut doc = Doc::starter();
+        let before = state(&doc);
+        let op = Op::SetProp {
+            path: "comp:main/layer:bg/transform.scale".into(),
+            value: Prop::constant(json!(1.7)),
+            reason: String::new(),
+        };
+        let err = doc.apply(&op).unwrap_err().to_json();
+        assert_eq!(err["code"], "invalid-prop");
+        let message = err["message"].as_str().unwrap();
+        assert!(message.contains("layer `bg`"), "{message}");
+        assert!(message.contains("transform.scale"), "{message}");
+        assert!(message.contains("a pair [x, y] of numbers"), "{message}");
+        assert_eq!(state(&doc), before, "a refused op leaves the document alone");
+
+        // A keyframed scalar is refused too, and a pair is accepted.
+        let kf_scalar = Op::SetProp {
+            path: "comp:main/layer:bg/transform.scale".into(),
+            value: Prop {
+                kf: Some(vec![crate::prop::Keyframe { t: 0.0, v: json!(1.0) }]),
+                ..Prop::empty()
+            },
+            reason: String::new(),
+        };
+        assert_eq!(doc.apply(&kf_scalar).unwrap_err().to_json()["code"], "invalid-prop");
+        doc.apply(&op_on("comp:main/layer:bg/transform.scale", json!([1.7, 1.7])))
+            .expect("a pair is the right shape");
+        // A scalar z is the right shape for depth.
+        doc.apply(&op_on("comp:main/layer:bg/transform.z", json!(300.0)))
+            .expect("depth is a number");
+    }
+
+    #[test]
+    fn validate_names_a_wrong_shape_already_in_the_document() {
+        let mut doc = Doc::starter();
+        let layer = doc.comps.get_mut("main").unwrap().layers.iter_mut().find(|l| l.id == "bg").unwrap();
+        layer.transform.scale = Some(Prop::constant(json!(1.7)));
+        let problems = doc.validate();
+        assert!(
+            problems.iter().any(|p| p.contains("layer `bg`") && p.contains("transform.scale")),
+            "{problems:?}"
         );
     }
 

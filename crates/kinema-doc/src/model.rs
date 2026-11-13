@@ -1416,6 +1416,24 @@ impl Doc {
                 if !seen.insert(l.id.clone()) {
                     out.push(format!("comp `{id}` has duplicate layer id `{}`", l.id));
                 }
+                // A transform value of the wrong shape would only fail at render: name it here.
+                for (leaf, prop) in [
+                    ("transform.position", &l.transform.position),
+                    ("transform.scale", &l.transform.scale),
+                    ("transform.rotation", &l.transform.rotation),
+                    ("transform.z", &l.transform.z),
+                ] {
+                    let (Some(p), Some(shape)) = (prop, crate::prop::transform_shape(leaf)) else {
+                        continue;
+                    };
+                    if let Some(bad) = p.shape_mismatch(shape) {
+                        out.push(format!(
+                            "comp `{id}` layer `{}`: `{leaf}` must be {}, got {bad}",
+                            l.id,
+                            shape.describe()
+                        ));
+                    }
+                }
                 if l.duration <= 0.0 {
                     out.push(format!("layer `{}` has no duration", l.id));
                 }

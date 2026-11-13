@@ -167,6 +167,59 @@ impl Prop {
     }
 }
 
+/// The shape a numeric property must have. It is checked where the value is written, so a wrong
+/// shape is refused at `apply` rather than failing later at render.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    Number,
+    Pair,
+}
+
+impl Shape {
+    pub fn describe(self) -> &'static str {
+        match self {
+            Shape::Number => "a number",
+            Shape::Pair => "a pair [x, y] of numbers",
+        }
+    }
+
+    fn fits(self, v: &Value) -> bool {
+        match self {
+            Shape::Number => v.as_f64().is_some(),
+            Shape::Pair => v
+                .as_array()
+                .is_some_and(|a| a.len() == 2 && a.iter().all(|x| x.as_f64().is_some())),
+        }
+    }
+}
+
+/// The shape a layer transform property must have, by its path leaf (`transform.scale`).
+pub fn transform_shape(leaf: &str) -> Option<Shape> {
+    match leaf {
+        "transform.position" | "transform.scale" => Some(Shape::Pair),
+        "transform.rotation" | "transform.z" => Some(Shape::Number),
+        _ => None,
+    }
+}
+
+impl Prop {
+    /// The first constant or keyframe value that does not have `want`'s shape. Expressions and
+    /// links only resolve at render, so they are not checked here.
+    pub fn shape_mismatch(&self, want: Shape) -> Option<String> {
+        if let Some(v) = &self.value {
+            if !want.fits(v) {
+                return Some(v.to_string());
+            }
+        }
+        if let Some(kf) = &self.kf {
+            if let Some(k) = kf.iter().find(|k| !want.fits(&k.v)) {
+                return Some(k.v.to_string());
+            }
+        }
+        None
+    }
+}
+
 impl Default for Prop {
     fn default() -> Self {
         Prop::empty()
