@@ -450,6 +450,53 @@ Sound is not retimed. The mixer plays files at real speed, so `kin check` report
 `RETIME-AUDIO` when a retimed clip has sound. Mute the clip or detach its sound and cut it by
 hand. Only video layers can be retimed.
 
+## Compositions as layers: `kin compose`
+
+A composition written with `@kinema/compose` (React and three.js, see
+`packages/compose/README.md`) can be a layer. It is not a second timeline. Kinema bakes it
+once to a PNG sequence with alpha, records the frames and digests on a `compose` asset, and a
+video layer samples that asset like any clip. Retime, speed, loop, masks, mattes, motion blur,
+modifiers and the camera all apply to it, because it is an ordinary clip to the engine.
+
+```
+kin compose list packages/compose/examples/apple-insert.tsx
+kin compose add packages/compose/examples/apple-insert.tsx --comp apple-insert --as shot \
+    --into main --layer shot --at 0 -o ops.json      # emits set-asset and insert-layer; changes nothing
+kin apply --ops ops.json
+kin compose bake --project . shot                    # renders every frame with a transparent background
+kin render --project . --frame 30 -o frame.png       # kin render never starts Chrome
+```
+
+The bake is the explicit, cacheable step. It writes the frames to a content-addressed
+directory under `.kinema/cache/compose/`, named by the source and props digests, and records
+the bake's manifest digest on the asset. A second `bake` with nothing changed is a no-op: it
+renders nothing and leaves the document alone. `--force` bakes again. A layer samples frame
+`round(seconds * fps)`, clamped to the sequence, where the seconds come from the layer's
+`media.time`, speed and offset as for video.
+
+Requirements: Bun on `PATH` (or `KINEMA_BUN`), and a system Google Chrome or Microsoft Edge
+(or `KINEMA_CHROME`) for `bake`. Kinema never installs Bun and never downloads a browser.
+`kin compose list` and `add` need Bun only.
+
+Typed errors, each with a hint and `fix_op` null:
+
+- `bun-missing`: Bun is not on `PATH` and `KINEMA_BUN` is not set. The hint gives the install
+  line.
+- `no-chrome`: the renderer found no Chrome or Edge.
+- `compose-not-baked`: the layer samples a compose asset with no bake, or a missing frame.
+  The hint is the exact `kin compose bake --project <dir> <asset>` command.
+- `compose-stale`: the bake's `manifest.json` no longer hashes to the digest the asset
+  recorded. The hint is the same bake command.
+- `compose-missing` and `entry-missing` name a renderer or entry that is not where expected.
+
+`kin check` reports `COMPOSE-STALE` (advisory) when a bake is missing, incomplete or changed.
+It reads the document and the project folder only: file existence and the manifest hash. It
+does not know whether the composition's source has changed since the bake. Only `kin compose
+bake` checks that, by running `kc info` under Bun, so bake again after editing a component.
+
+Not built: a live preview of a composition inside the editor, a `Video` component for playing
+a clip inside a composition, and props that animate across time (props are fixed for a bake).
+
 ## Assets: what is measured, what is not
 
 `kin assets verify` measures each asset's file digest, whether it decodes (PNG, JPEG,
