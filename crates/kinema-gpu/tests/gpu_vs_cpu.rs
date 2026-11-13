@@ -308,6 +308,8 @@ fn rect_layer(
         radius: kinema_doc::Prop::number(0.0),
         gradient: None,
         stroke: None,
+        points: Vec::new(),
+        closed: false,
     });
     l
 }
@@ -605,4 +607,33 @@ fn stroked_shape_matches_cpu() {
         data: got.pixels,
     };
     check("stroked ellipse, round cap, trimmed", &cpu, &got);
+}
+
+#[test]
+fn rounded_path_matches_cpu() {
+    let g = require_gpu!();
+    // A filled, rounded play button with a trimmed round-capped stroke over its outline.
+    let mut l = rect_layer("play", [120.0, 80.0], Rgba::opaque(0, 0, 0), vec![]);
+    let shape = l.shape.as_mut().expect("shape");
+    shape.kind = kinema_doc::ShapeKind::Path;
+    shape.color = Some(kinema_doc::Prop::constant(json!("#e0a020")));
+    shape.radius = kinema_doc::Prop::number(10.0);
+    shape.points = vec![[10.0, 8.0], [110.0, 40.0], [10.0, 72.0]];
+    shape.closed = true;
+    shape.stroke = Some(kinema_doc::Stroke {
+        width: kinema_doc::Prop::number(4.0),
+        color: kinema_doc::Prop::constant(json!("#3cc8b4")),
+        trim_start: kinema_doc::Prop::number(0.0),
+        trim_end: kinema_doc::Prop::number(0.7),
+        cap: kinema_doc::StrokeCap::Round,
+    });
+    let doc = one_layer_doc(vec![l], [256, 144]);
+    let cpu = cpu_pixels(&doc, 256, 144);
+    let got = kinema_gpu::render_pixels(g, &doc, "main", 0, 1.0).expect("gpu render");
+    let got = Canvas {
+        width: got.width,
+        height: got.height,
+        data: got.pixels,
+    };
+    check("rounded path, filled and trimmed outline", &cpu, &got);
 }

@@ -1304,6 +1304,24 @@ fn draw_layer(
             if fill.is_none() && outline.is_none() {
                 return Ok(false);
             }
+            if shape.kind == kinema_doc::ShapeKind::Path {
+                let radius = shape
+                    .radius_at(t, doc)
+                    .map_err(|e| RenderError::Doc(e.to_string()))?
+                    * scale;
+                draw_path(
+                    canvas,
+                    shape,
+                    [bx, by, bw, bh],
+                    scale,
+                    radius,
+                    fill,
+                    outline.as_ref(),
+                    alpha,
+                    mode,
+                )?;
+                return Ok(true);
+            }
             if let Some(color) = fill {
                 // A rect's corner radius rounds its fill too. Zero keeps the exact-area rectangle.
                 let r = shape
@@ -1418,6 +1436,48 @@ fn draw_layer(
         }
     }
     Ok(true)
+}
+
+/// Draw a path shape: its fill as a non-zero polygon, then its outline. `bbox` is the layer box
+/// in canvas pixels; the path's points are offsets from its top-left, scaled like the box.
+#[allow(clippy::too_many_arguments)]
+fn draw_path(
+    canvas: &mut Canvas,
+    shape: &kinema_doc::Shape,
+    bbox: [f64; 4],
+    scale: f64,
+    radius: f64,
+    fill: Option<Rgba>,
+    outline: Option<&shape::Outline>,
+    alpha: f64,
+    mode: Blend,
+) -> Result<(), RenderError> {
+    shape
+        .check_path()
+        .map_err(|e| RenderError::Doc(e.to_string()))?;
+    let [bx, by, bw, bh] = bbox;
+    let pts: Vec<[f64; 2]> = shape
+        .points
+        .iter()
+        .map(|p| [bx + p[0] * scale, by + p[1] * scale])
+        .collect();
+    if let Some(color) = fill {
+        // The fill follows the same rounded outline as the stroke, so the two never disagree.
+        let ring = shape::path_ring(&pts, shape.closed, radius);
+        match &shape.gradient {
+            Some(g) => {
+                let proj = g.projector(bx, by, bw, bh);
+                shape::fill_polygon(canvas, &ring, alpha, mode, &|px, py| {
+                    shaded(g, proj.at(px as f64 + 0.5, py as f64 + 0.5), px, py)
+                })
+            }
+            None => shape::fill_polygon(canvas, &ring, alpha, mode, &|_, _| color),
+        }
+    }
+    if let Some(o) = outline {
+        shape::stroke_path(canvas, &pts, shape.closed, o, alpha, mode);
+    }
+    Ok(())
 }
 
 /// The outline a shape's stroke asks for at `t`, scaled to the render. `None` when it draws
@@ -1921,6 +1981,8 @@ mod tests {
             radius: kinema_doc::Prop::number(0.0),
             gradient: None,
             stroke: None,
+            points: Vec::new(),
+            closed: false,
         });
         l
     }
@@ -1934,6 +1996,8 @@ mod tests {
             radius: kinema_doc::Prop::number(0.0),
             gradient: None,
             stroke: None,
+            points: Vec::new(),
+            closed: false,
         });
         l
     }

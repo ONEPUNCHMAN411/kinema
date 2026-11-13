@@ -53,15 +53,53 @@ pub fn stroke_box(
     }
     let closed = t0 <= 0.0 && t1 >= 1.0;
     let ring = outline(o.kind, x, y, w, h, o.radius);
-    let pts = if closed { ring } else { trim(&ring, t0, t1) };
+    let pts = if closed { ring } else { trim(&ring, true, t0, t1) };
+    stroke_polyline(canvas, &pts, closed, o, alpha, mode);
+}
+
+/// Stroke a path through `pts`, in canvas pixels. `closed` joins the last vertex to the first.
+/// A path's corners are rounded by `o.radius` first, then trimmed by arc length over its
+/// perimeter, so a trim of `[0, 0.5]` draws half of the outline whatever its shape.
+#[allow(clippy::too_many_arguments)]
+pub fn stroke_path(
+    canvas: &mut Canvas,
+    pts: &[[f64; 2]],
+    closed: bool,
+    o: &Outline,
+    alpha: f64,
+    mode: Blend,
+) {
+    let (t0, t1) = (o.trim[0].clamp(0.0, 1.0), o.trim[1].clamp(0.0, 1.0));
+    if !(o.width.is_finite() && o.width > 0.0) || t1 <= t0 || pts.len() < 2 {
+        return;
+    }
+    let ring = path_ring(pts, closed, o.radius);
+    let whole = t0 <= 0.0 && t1 >= 1.0;
+    if whole {
+        stroke_polyline(canvas, &ring, closed, o, alpha, mode);
+    } else {
+        let cut = trim(&ring, closed, t0, t1);
+        stroke_polyline(canvas, &cut, false, o, alpha, mode);
+    }
+}
+
+/// Stroke an already built polyline. `closed` joins its last point to its first; an open one
+/// finishes at both ends with the outline's cap.
+fn stroke_polyline(
+    canvas: &mut Canvas,
+    pts: &[[f64; 2]],
+    closed: bool,
+    o: &Outline,
+    alpha: f64,
+    mode: Blend,
+) {
     if pts.len() < 2 {
         return;
     }
-
     let hw = o.width / 2.0;
     let reach = hw + 1.0;
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    for p in &pts {
+    for p in pts {
         min_x = min_x.min(p[0]);
         min_y = min_y.min(p[1]);
         max_x = max_x.max(p[0]);
@@ -182,7 +220,7 @@ pub fn stroke_box(
 /// The closed outline of a box, clockwise on screen. A rect starts at its top-left corner and
 /// an ellipse at its top. Consecutive duplicate points are dropped.
 fn outline(kind: ShapeKind, x: f64, y: f64, w: f64, h: f64, radius: f64) -> Vec<[f64; 2]> {
-    let mut pts: Vec<[f64; 2]> = match kind {
+    let pts: Vec<[f64; 2]> = match kind {
         ShapeKind::Ellipse => {
             let (cx, cy, rx, ry) = (x + w / 2.0, y + h / 2.0, w / 2.0, h / 2.0);
             // Ramanujan's approximation of the perimeter sets the sample count.
@@ -195,6 +233,7 @@ fn outline(kind: ShapeKind, x: f64, y: f64, w: f64, h: f64, radius: f64) -> Vec<
                 })
                 .collect()
         }
+        ShapeKind::Path => Vec::new(),
         ShapeKind::Rect => {
             let r = radius.clamp(0.0, w.min(h) / 2.0);
             let (x1, y1) = (x + w, y + h);
@@ -217,8 +256,14 @@ fn outline(kind: ShapeKind, x: f64, y: f64, w: f64, h: f64, radius: f64) -> Vec<
             pts
         }
     };
+    tidy(pts, true)
+}
+
+/// Drop consecutive duplicate points. A closed ring also loses a last point that repeats its
+/// first, since the closing segment already draws it.
+fn tidy(mut pts: Vec<[f64; 2]>, closed: bool) -> Vec<[f64; 2]> {
     pts.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9);
-    while pts.len() > 1 {
+    while closed && pts.len() > 1 {
         let (first, last) = (pts[0], pts[pts.len() - 1]);
         if (first[0] - last[0]).abs() < 1e-9 && (first[1] - last[1]).abs() < 1e-9 {
             pts.pop();
@@ -229,11 +274,13 @@ fn outline(kind: ShapeKind, x: f64, y: f64, w: f64, h: f64, radius: f64) -> Vec<
     pts
 }
 
-/// The part of a closed ring between `t0` and `t1` of its length, as an open polyline.
-fn trim(ring: &[[f64; 2]], t0: f64, t1: f64) -> Vec<[f64; 2]> {
+/// The part between `t0` and `t1` of a polyline's length, as an open polyline. A closed ring
+/// has its closing segment counted and wraps; an open one ends where it ends.
+fn trim(ring: &[[f64; 2]], closed: bool, t0: f64, t1: f64) -> Vec<[f64; 2]> {
     let n = ring.len();
+    let segs = if closed { n } else { n.saturating_sub(1) };
     let seg = |i: usize| (ring[i], ring[(i + 1) % n]);
-    let total: f64 = (0..n)
+    let total: f64 = (0..segs)
         .map(|i| {
             let (p, q) = seg(i);
             (q[0] - p[0]).hypot(q[1] - p[1])
@@ -242,7 +289,7 @@ fn trim(ring: &[[f64; 2]], t0: f64, t1: f64) -> Vec<[f64; 2]> {
     let (a, b) = (t0 * total, t1 * total);
     let mut out: Vec<[f64; 2]> = Vec::new();
     let mut s = 0.0;
-    for i in 0..n {
+    for i in 0..segs {
         let (p, q) = seg(i);
         let len = (q[0] - p[0]).hypot(q[1] - p[1]);
         if len <= 0.0 {
@@ -262,6 +309,129 @@ fn trim(ring: &[[f64; 2]], t0: f64, t1: f64) -> Vec<[f64; 2]> {
         s = end;
     }
     out
+}
+
+/// The outline of a path, in canvas pixels, with each corner rounded by `radius`. A closed path
+/// rounds every vertex. An open path keeps its two ends sharp, since they are not corners.
+/// Edges are straight: curves are not part of a path.
+pub fn path_ring(pts: &[[f64; 2]], closed: bool, radius: f64) -> Vec<[f64; 2]> {
+    let n = pts.len();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let corner = closed || (i > 0 && i + 1 < n);
+        if corner {
+            out.extend(round_corner(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], radius));
+        } else {
+            out.push(pts[i]);
+        }
+    }
+    tidy(out, closed)
+}
+
+/// The points that replace the corner `p` between `prev` and `next`: an arc tangent to both
+/// edges, of radius `radius` where the edges allow it. The tangent length is clamped to half the
+/// shorter edge beside the corner, so a short edge never folds over itself. A corner that is
+/// straight, or doubles back, is returned unchanged.
+fn round_corner(prev: [f64; 2], p: [f64; 2], next: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
+    let a = [prev[0] - p[0], prev[1] - p[1]];
+    let b = [next[0] - p[0], next[1] - p[1]];
+    let (la, lb) = (a[0].hypot(a[1]), b[0].hypot(b[1]));
+    if !(radius > 0.0) || la <= 0.0 || lb <= 0.0 {
+        return vec![p];
+    }
+    let (u1, u2) = ([a[0] / la, a[1] / la], [b[0] / lb, b[1] / lb]);
+    let theta = (u1[0] * u2[0] + u1[1] * u2[1]).clamp(-1.0, 1.0).acos();
+    if theta >= PI - 1e-9 || theta <= 1e-9 {
+        return vec![p];
+    }
+    let half = theta / 2.0;
+    let d = (radius / half.tan()).min(la.min(lb) / 2.0);
+    let rc = d * half.tan();
+    let dc = d / half.cos();
+    let (bx, by) = (u1[0] + u2[0], u1[1] + u2[1]);
+    let bl = bx.hypot(by);
+    let c = [p[0] + bx / bl * dc, p[1] + by / bl * dc];
+    let t1 = [p[0] + u1[0] * d, p[1] + u1[1] * d];
+    let t2 = [p[0] + u2[0] * d, p[1] + u2[1] * d];
+    let a1 = (t1[1] - c[1]).atan2(t1[0] - c[0]);
+    let mut sweep = (t2[1] - c[1]).atan2(t2[0] - c[0]) - a1;
+    while sweep > PI {
+        sweep -= 2.0 * PI;
+    }
+    while sweep < -PI {
+        sweep += 2.0 * PI;
+    }
+    let steps = ((rc * sweep.abs() / STEP).ceil() as usize).clamp(1, 4096);
+    (0..=steps)
+        .map(|k| {
+            let ang = a1 + sweep * k as f64 / steps as f64;
+            [c[0] + rc * ang.cos(), c[1] + rc * ang.sin()]
+        })
+        .collect()
+}
+
+/// Fill the polygon through `pts`, in canvas pixels, with the non-zero winding rule. An open
+/// path is filled as if its last point joined its first. The coverage of a pixel is its signed
+/// distance to the nearest edge, negative inside, so the boundary is anti-aliased without
+/// supersampling. `paint` gives each pixel's colour, as for `fill_rounded_rect`.
+pub fn fill_polygon(
+    canvas: &mut Canvas,
+    pts: &[[f64; 2]],
+    alpha: f64,
+    mode: Blend,
+    paint: &dyn Fn(u32, u32) -> kinema_doc::Rgba,
+) {
+    let n = pts.len();
+    if n < 3 {
+        return;
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in pts {
+        min_x = min_x.min(p[0]);
+        min_y = min_y.min(p[1]);
+        max_x = max_x.max(p[0]);
+        max_y = max_y.max(p[1]);
+    }
+    let rx0 = (min_x.floor() as i64 - 1).max(0);
+    let ry0 = (min_y.floor() as i64 - 1).max(0);
+    let rx1 = (max_x.ceil() as i64 + 1).min(canvas.width as i64);
+    let ry1 = (max_y.ceil() as i64 + 1).min(canvas.height as i64);
+    for py in ry0..ry1 {
+        for px in rx0..rx1 {
+            let c = [px as f64 + 0.5, py as f64 + 0.5];
+            let mut winding = 0i32;
+            let mut d2 = f64::MAX;
+            for k in 0..n {
+                let (a, b) = (pts[k], pts[(k + 1) % n]);
+                // The crossing rule: an upward edge with the pixel on its left adds one, a
+                // downward edge with the pixel on its right takes one away.
+                let side = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+                if a[1] <= c[1] {
+                    if b[1] > c[1] && side > 0.0 {
+                        winding += 1;
+                    }
+                } else if b[1] <= c[1] && side < 0.0 {
+                    winding -= 1;
+                }
+                let e = [b[0] - a[0], b[1] - a[1]];
+                let l2 = e[0] * e[0] + e[1] * e[1];
+                let u = if l2 > 0.0 {
+                    (((c[0] - a[0]) * e[0] + (c[1] - a[1]) * e[1]) / l2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let q = [a[0] + e[0] * u - c[0], a[1] + e[1] * u - c[1]];
+                d2 = d2.min(q[0] * q[0] + q[1] * q[1]);
+            }
+            let d = d2.sqrt();
+            let signed = if winding != 0 { -d } else { d };
+            let coverage = (0.5 - signed).clamp(0.0, 1.0);
+            if coverage > 0.0 {
+                let (ux, uy) = (px as u32, py as u32);
+                canvas.composite(ux, uy, paint(ux, uy), coverage * alpha, mode);
+            }
+        }
+    }
 }
 
 fn lerp(p: [f64; 2], q: [f64; 2], u: f64) -> [f64; 2] {
@@ -347,6 +517,76 @@ mod tests {
         assert_eq!(alpha_at(&c, 10, 30), 255, "the left edge midpoint is painted");
         assert_eq!(alpha_at(&c, 30, 10), 255, "the top edge midpoint is painted");
         assert_eq!(alpha_at(&c, 30, 30), 255, "the centre is painted");
+    }
+
+    /// Fill a path the way the renderer does: its rounded outline, then the polygon.
+    fn fill_path(c: &mut Canvas, pts: &[[f64; 2]], closed: bool, radius: f64) {
+        let ring = path_ring(pts, closed, radius);
+        fill_polygon(c, &ring, 1.0, Blend::Normal, &|_, _| Rgba::opaque(255, 0, 0));
+    }
+
+    fn path_outline(width: f64, trim: [f64; 2]) -> Outline {
+        Outline {
+            kind: ShapeKind::Path,
+            radius: 0.0,
+            width,
+            color: Rgba::opaque(255, 0, 0),
+            trim,
+            cap: StrokeCap::Butt,
+        }
+    }
+
+    #[test]
+    fn a_rounded_play_button_is_full_inside_and_cut_at_its_tip() {
+        let mut c = canvas();
+        // A triangle with a sharp tip at (54, 32). With radius 8 the tip is an arc centred near
+        // x 37, so the pixel at x 52 lies inside the sharp triangle but outside the rounded one.
+        let play = [[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]];
+        fill_path(&mut c, &play, true, 8.0);
+        assert_eq!(alpha_at(&c, 25, 32), 255, "the inside is painted");
+        assert_eq!(alpha_at(&c, 52, 32), 0, "past the rounded tip, the sharp tip would paint it");
+        assert_eq!(alpha_at(&c, 5, 32), 0, "outside the triangle, to the left");
+    }
+
+    #[test]
+    fn an_oversized_radius_is_clamped_and_leaves_a_painted_shape() {
+        let mut c = canvas();
+        let play = [[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]];
+        fill_path(&mut c, &play, true, 500.0);
+        assert_eq!(alpha_at(&c, 25, 32), 255, "the body survives a radius far past the edges");
+    }
+
+    #[test]
+    fn a_closed_path_fills_its_polygon_and_nothing_outside_it() {
+        let mut c = canvas();
+        let square = [[10.0, 10.0], [30.0, 10.0], [30.0, 30.0], [10.0, 30.0]];
+        fill_path(&mut c, &square, true, 0.0);
+        assert_eq!(alpha_at(&c, 20, 20), 255, "inside");
+        assert_eq!(alpha_at(&c, 10, 10), 255, "the sharp corner is painted to its point");
+        assert_eq!(alpha_at(&c, 5, 5), 0, "outside");
+        assert_eq!(alpha_at(&c, 35, 20), 0, "outside, to the right");
+    }
+
+    #[test]
+    fn an_open_path_strokes_its_line_and_fills_nothing() {
+        let mut c = canvas();
+        let line = [[5.0, 32.0], [59.0, 32.0]];
+        stroke_path(&mut c, &line, false, &path_outline(4.0, [0.0, 1.0]), 1.0, Blend::Normal);
+        assert_eq!(alpha_at(&c, 30, 32), 255, "on the line");
+        assert_eq!(alpha_at(&c, 30, 20), 0, "well off the line");
+        assert_eq!(alpha_at(&c, 3, 32), 0, "the butt end stops at x 5, so x 3 is clear");
+    }
+
+    #[test]
+    fn a_half_trim_on_a_closed_path_draws_half_its_perimeter() {
+        let mut c = canvas();
+        // The perimeter is 80 px, clockwise from (10,10): the top edge then the right edge.
+        let square = [[10.0, 10.0], [30.0, 10.0], [30.0, 30.0], [10.0, 30.0]];
+        stroke_path(&mut c, &square, true, &path_outline(2.0, [0.0, 0.5]), 1.0, Blend::Normal);
+        assert_eq!(alpha_at(&c, 20, 10), 255, "the top edge is drawn");
+        assert_eq!(alpha_at(&c, 30, 20), 255, "the right edge is drawn");
+        assert_eq!(alpha_at(&c, 20, 30), 0, "the bottom edge is past the half");
+        assert_eq!(alpha_at(&c, 10, 20), 0, "and so is the left edge");
     }
 
     #[test]
@@ -464,6 +704,8 @@ mod doc_tests {
             radius: Prop::number(0.0),
             gradient: None,
             stroke,
+            points: Vec::new(),
+            closed: false,
         });
         let c = doc.comps.get_mut("main").unwrap();
         c.size = [320, 180];
@@ -564,6 +806,107 @@ mod doc_tests {
         // the length ends at the bottom: the right rim is drawn and the left rim is not.
         assert_eq!(px(&out, 178, 90)[3], 255, "the right rim is drawn");
         assert_eq!(px(&out, 142, 90)[3], 0, "the left rim is trimmed away");
+    }
+
+    /// A path in a 100x100 box, which `doc_with` centres at canvas (110, 40).
+    fn path_doc(
+        points: Vec<[f64; 2]>,
+        closed: bool,
+        fill: Option<&str>,
+        stroke: Option<Stroke>,
+        radius: f64,
+    ) -> Doc {
+        let mut doc = doc_with(ShapeKind::Path, fill, stroke);
+        let s = doc.comps.get_mut("main").unwrap().layers[0]
+            .shape
+            .as_mut()
+            .unwrap();
+        s.size = Prop::constant(json!([100.0, 100.0]));
+        s.points = points;
+        s.closed = closed;
+        s.radius = Prop::number(radius);
+        doc
+    }
+
+    /// A play button: a triangle with a sharp tip at local (54, 32).
+    fn play_points() -> Vec<[f64; 2]> {
+        vec![[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]]
+    }
+
+    #[test]
+    fn a_path_shape_fills_and_strokes_on_the_canvas() {
+        let s = stroke(Prop::number(4.0), BLUE);
+        let doc = path_doc(play_points(), true, Some(RED), Some(s), 8.0);
+        let out = render_frame(&doc, "main", 0, 1.0).unwrap();
+        let body = px(&out, 125, 72);
+        assert_eq!([body[0], body[3]], [255, 255], "the body, local (15, 32), is red and opaque");
+        assert_eq!(px(&out, 162, 72)[3], 0, "past the rounded tip, local (52, 32)");
+    }
+
+    #[test]
+    fn a_rounded_trimmed_round_capped_path_renders_to_identical_bytes_twice() {
+        let s = Stroke {
+            width: Prop::number(4.0),
+            color: Prop::constant(json!(BLUE)),
+            trim_start: Prop::number(0.0),
+            trim_end: Prop::number(0.5),
+            cap: StrokeCap::Round,
+        };
+        let doc = path_doc(play_points(), true, Some(RED), Some(s), 8.0);
+        let a = render_frame(&doc, "main", 0, 1.0).unwrap();
+        let b = render_frame(&doc, "main", 0, 1.0).unwrap();
+        assert_eq!(a.pixels, b.pixels);
+    }
+
+    #[test]
+    fn path_points_are_set_whole_and_a_bad_set_leaves_the_document_unchanged() {
+        let mut doc = doc_with(ShapeKind::Path, Some(RED), None);
+        let path = "comp:main/layer:ring/shape.points";
+        doc.apply(&Op::SetProp {
+            path: path.into(),
+            value: serde_json::from_value(json!([[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]])).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        let shape = doc.comps["main"].layers[0].shape.clone().unwrap();
+        assert_eq!(shape.points.len(), 3);
+        let before = serde_json::to_value(&doc).unwrap();
+        let err = doc
+            .apply(&Op::SetProp {
+                path: path.into(),
+                value: serde_json::from_value(json!([[1.0, 2.0]])).unwrap(),
+                reason: "test".into(),
+            })
+            .unwrap_err();
+        assert!(
+            matches!(err, kinema_doc::DocError::Invalid { code: "bad-path-points", .. }),
+            "{err}"
+        );
+        assert_eq!(serde_json::to_value(&doc).unwrap(), before);
+    }
+
+    #[test]
+    fn invalid_paths_are_refused_with_their_own_codes() {
+        let code = |points: Vec<[f64; 2]>, closed: bool, fill: Option<&str>| {
+            let mut s = doc_with(ShapeKind::Path, fill, None).comps["main"].layers[0]
+                .shape
+                .clone()
+                .unwrap();
+            s.points = points;
+            s.closed = closed;
+            match s.check_path() {
+                Ok(()) => None,
+                Err(kinema_doc::DocError::Invalid { code, .. }) => Some(code),
+                Err(other) => panic!("{other}"),
+            }
+        };
+        assert_eq!(code(vec![[1.0, 2.0]], false, None), Some("bad-path-points"));
+        assert_eq!(code(vec![], false, None), Some("bad-path-points"));
+        assert_eq!(code(vec![[f64::NAN, 0.0], [1.0, 1.0]], false, None), Some("bad-path-coords"));
+        assert_eq!(code(vec![[0.0, 0.0], [f64::INFINITY, 1.0]], true, None), Some("bad-path-coords"));
+        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], true, Some(RED)), Some("bad-path-fill"));
+        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], true, None), None, "a stroke-only ring of 2 is valid");
+        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], false, Some(RED)), None, "an open 2-point fill is valid");
     }
 
     #[test]
