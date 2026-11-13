@@ -454,6 +454,119 @@ fn add(argv: &[String], pos: &[String]) -> R {
     }))
 }
 
+/// The whole path: add, apply, bake, a no-op re-bake, and deterministic renders. It needs Bun and a
+/// browser. Where either is missing it says so and passes without running, so `cargo test` stays
+/// green on a machine without them.
+#[cfg(test)]
+mod end_to_end {
+    use super::*;
+
+    const CHROME_PATHS: [&str; 5] = [
+        "C:/Program Files/Google/Chrome/Application/chrome.exe",
+        "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+        "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium",
+    ];
+
+    fn repo_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+    }
+
+    /// Why the end-to-end test cannot run here, or None when it can.
+    fn skip_reason() -> Option<String> {
+        if locate_bun(std::env::var_os("KINEMA_BUN"), std::env::var_os("PATH")).is_err() {
+            return Some("bun is not on PATH and KINEMA_BUN is not set".into());
+        }
+        if locate_kc().is_err() {
+            return Some("packages/compose/bin/kc.ts was not found".into());
+        }
+        let chrome = std::env::var_os("KINEMA_CHROME")
+            .map(PathBuf::from)
+            .into_iter()
+            .chain(CHROME_PATHS.iter().map(PathBuf::from))
+            .any(|p| p.is_file());
+        if !chrome {
+            return Some("no Chrome or Edge was found (set KINEMA_CHROME to run it)".into());
+        }
+        None
+    }
+
+    /// Removes the scaled copy when the test ends, however it ends.
+    struct Scaled(PathBuf);
+
+    impl Drop for Scaled {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+
+    /// The example scaled to 320 by 180 and 6 frames, so it bakes in seconds. The copy sits beside
+    /// the example so its imports of react and three resolve from the package's node_modules.
+    fn small_example(name: &str) -> Scaled {
+        let dir = repo_root().join("packages").join("compose").join("examples");
+        let text = fs::read_to_string(dir.join("apple-insert.tsx"))
+            .unwrap()
+            .replace("width={1280}", "width={320}")
+            .replace("height={720}", "height={180}")
+            .replace("durationInFrames={150}", "durationInFrames={6}");
+        assert!(text.contains("durationInFrames={6}"), "the example changed shape; update the scaling in this test");
+        let file = dir.join(format!(".e2e-{name}-{}.tsx", std::process::id()));
+        fs::write(&file, text).unwrap();
+        Scaled(file)
+    }
+
+    fn run(args: &[&str]) -> R {
+        let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        crate::dispatch(&argv)
+    }
+
+    #[test]
+    fn a_composition_bakes_renders_deterministically_and_rebakes_as_a_no_op() {
+        if let Some(reason) = skip_reason() {
+            eprintln!("skipping the compose end-to-end test: {reason}");
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("kin-e2e-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let project_dir = root.join("project");
+        fs::create_dir_all(&project_dir).unwrap();
+        Project::at(project_dir.clone()).save(&Doc::starter()).unwrap();
+        let proj = project_dir.display().to_string();
+        let scaled = small_example("apple-small");
+        let entry = scaled.0.display().to_string();
+        let ops_file = root.join("ops.json").display().to_string();
+
+        let added = run(&[
+            "compose", "add", &entry, "--comp", "apple-insert", "--as", "shot", "--into", "main", "--layer", "shot", "--at", "0",
+            "--project", &proj, "-o", &ops_file,
+        ])
+        .expect("compose add");
+        assert_eq!(added["count"], 2, "{added}");
+        let applied = run(&["apply", "--ops", &ops_file, "--project", &proj]).expect("apply the add");
+        assert_eq!(applied["ok"], true, "{applied}");
+
+        let baked = run(&["compose", "bake", "--project", &proj, "shot"]).expect("first bake");
+        assert_eq!(baked["baked"], true, "{baked}");
+        assert_eq!(baked["frames"], 6, "{baked}");
+
+        let again = run(&["compose", "bake", "--project", &proj, "shot"]).expect("second bake");
+        assert_eq!(again["reused"], true, "a bake with nothing changed must not render again: {again}");
+        assert_eq!(again["doc_hash"], baked["doc_hash"], "a no-op bake must not change the document");
+
+        let render = |name: &str, frame: &str| -> String {
+            let png = root.join(name).display().to_string();
+            let out = run(&["render", "--project", &proj, "--frame", frame, "-o", &png]).expect("render");
+            out["sha256"].as_str().expect("render reports sha256").to_string()
+        };
+        let first = render("first.png", "2");
+        assert_eq!(first, render("second.png", "2"), "the same frame must hash the same across runs");
+        assert_ne!(first, render("other.png", "0"), "two frames that sample different baked frames must differ");
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
