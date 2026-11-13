@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./three": "./src/three/index.ts",
+    "./runtime": "./src/runtime/browser.tsx",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -28,6 +29,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "0.178.0",
     "bun-types": "^1.4.4",
     "typescript": "^5.8.0"
   }
