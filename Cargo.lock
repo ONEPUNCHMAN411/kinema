@@ -769,6 +769,7 @@ dependencies = [
  "kinema-net",
  "kinema-palette",
  "kinema-raster",
+ "kinema-ref",
  "kinema-taste",
  "kinema-templates",
  "kinema-text",
@@ -874,6 +875,20 @@ dependencies = [
  "kinema-doc",
  "kinema-media",
  "kinema-text",
+ "png",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-ref"
+version = "0.1.0"
+dependencies = [
+ "kinema-audio",
+ "kinema-doc",
+ "kinema-encode",
+ "kinema-media",
+ "kinema-palette",
+ "kinema-raster",
  "png",
  "serde_json",
 ]

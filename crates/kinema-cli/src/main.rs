@@ -1,3 +1,4 @@
+#![recursion_limit = "512"]
 //! `kin` — every surface is a tool call, a schema or a checkable result.
 //!
 //! Output is JSON on stdout for every verb. Failures print the same
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 
 mod assets;
 mod cache;
+mod ref_cmd;
 mod video;
 
 type R = Result<Value, Value>;
@@ -170,6 +172,7 @@ fn dispatch(argv: &[String]) -> R {
         "audio" => cmd_audio(argv),
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
+        "ref" => ref_cmd::cmd_ref(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -249,6 +252,10 @@ fn capabilities() -> Value {
             {"name": "moves list", "summary": "the native 2D motion vocabulary: 13 recipes with family, duration range, easing, stage count, hold and shutter", "args": ["--family <family>"]},
             {"name": "moves show", "summary": "one recipe in full: stages, notes, rig hint and the limits it is honest about", "args": ["<id>"]},
             {"name": "moves apply", "summary": "turn a recipe into absolute set-prop keyframe ops for the layers named, one parallax factor per plane; it reads the document and emits ops, and kin apply --ops writes them", "args": ["<id>", "--comp <id>", "--targets <layer>[:<parallax>],...", "--at <seconds>", "--duration <seconds>", "--intensity <f>", "-o <ops.json>", "--expect-version <n>"]},
+            {"name": "ref probe", "summary": "decode a reference video, measure cuts, graphic inserts, camera motion, energy, palettes and audio, and write reference.json plus labelled contact sheets; a measurement, never an edit", "args": ["<video>", "--out <dir>", "--max-seconds <s>", "--fps-sample <n>", "--sheet-every <s>"]},
+            {"name": "ref diff", "summary": "compare a render with a reference: cut alignment, shot durations, energy correlation, OKLab palette distance, insert-vs-cut mismatch; scores and findings with fix hints", "args": ["<reference.json|video>", "<render.mp4|render.json>", "--tolerance <s>"]},
+            {"name": "ref acquire", "summary": "print the exact yt-dlp commands and a provenance skeleton for a reference URL; runs nothing", "args": ["<url>", "--out <dir>"]},
+            {"name": "ref doctor", "summary": "report whether yt-dlp is on PATH and the exact install commands; installs nothing", "args": []},
             {"name": "undo", "summary": "replay the journal's inverses", "args": ["--steps <n>", "--dry-run"]},
             {"name": "verify", "summary": "check a sequence manifest against disk, and with --render against a fresh render", "args": ["--manifest <file>", "--render"]},
             {"name": "diff", "summary": "what changed since a document, and which frames it invalidates", "args": ["--from <doc.json>", "--comp <id>"]},
@@ -3018,6 +3025,9 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--family",
         "--targets",
         "--intensity",
+        "--max-seconds",
+        "--fps-sample",
+        "--sheet-every",
     ];
     let mut out = Vec::new();
     let mut i = 0;
@@ -3532,7 +3542,7 @@ mod tests {
 
         // The motion vocabulary is part of the surface too, and the entry must agree
         // with the library it advertises.
-        for name in ["moves list", "moves show", "moves apply"] {
+        for name in ["moves list", "moves show", "moves apply", "ref probe", "ref diff", "ref acquire", "ref doctor"] {
             assert!(
                 verbs.iter().any(|v| v["name"] == name),
                 "capabilities has no `{name}`"
