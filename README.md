@@ -305,7 +305,9 @@ sits, and its bbox is the nested comp's size. A comp that contains itself is an 
 the delete-layer that breaks it, not a stack overflow. Nested comps render without the
 parent's motion blur, because shutter belongs to the comp being rendered.
 
-Detectors live in this build, twenty of them. `kin check --fix` applies every remedy to a
+Detectors live in this build, twenty of them. `kin check` checks every comp in the document and
+tags each finding with its `comp`; `kin check --comp <id>` checks one, and an unknown id is an
+error that lists the comps that exist. `kin check --fix` applies every remedy to a
 fixpoint: remedies are measured against one snapshot, so CHROMA's remedy and READ's can
 disagree, and only re-measuring after each step settles it.
 

@@ -239,7 +239,7 @@ fn capabilities() -> Value {
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
-            {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id)", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
             {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
             {"name": "license", "summary": "show an asset's licence datablock in plain language, or set it through the journaled set-asset op; unknown SPDX ids are refused with the accepted list", "args": ["<asset-id>", "--spdx <id>", "--credit <text>", "--url <url>", "--author <name>", "--attribution-required"]},
@@ -1521,7 +1521,16 @@ fn cmd_verify(argv: &[String]) -> R {
 fn cmd_check(argv: &[String]) -> R {
     let project = Project::open(argv)?;
     let mut doc = project.load()?;
-    let comp = get(argv, "--comp").unwrap_or("main").to_string();
+    // Every comp by default, one with --comp. An unknown id is a typed not-found whose hint
+    // lists the comps that exist, so a typo cannot pass as a clean check.
+    let scope = get(argv, "--comp").unwrap_or("all").to_string();
+    let comps: Vec<String> = match get(argv, "--comp") {
+        Some(id) => {
+            doc.comp(id).map_err(|e| doc_err(&e))?;
+            vec![id.to_string()]
+        }
+        None => doc.comps.keys().cloned().collect(),
+    };
     let frame = get(argv, "--frame").and_then(|s| s.parse::<u32>().ok());
 
     // Fixes are computed against one snapshot, so a batch of them can fight: the remedy
@@ -1535,7 +1544,7 @@ fn cmd_check(argv: &[String]) -> R {
 
     let mut fixes = Vec::new();
     let mut conflict = Value::Null;
-    if has(argv, "--fix") {
+    for comp in comps.iter().filter(|_| has(argv, "--fix")) {
         let max: usize = get(argv, "--max-steps")
             .map(|s| s.parse())
             .transpose()
@@ -1568,8 +1577,19 @@ fn cmd_check(argv: &[String]) -> R {
         }
     }
 
-    let mut found = checks::run_with(&doc, &comp, frame, Some(decode));
-    found.extend(checks::compose::compose_stale(&doc, &comp, &project.dir));
+    // Each finding carries the comp it was found in, so a multi-comp check says where a defect is.
+    let mut found = Vec::new();
+    let mut defects = Vec::new();
+    for comp in &comps {
+        let mut here = checks::run_with(&doc, comp, frame, Some(decode));
+        here.extend(checks::compose::compose_stale(&doc, comp, &project.dir));
+        for d in &here {
+            let mut j = d.to_json();
+            j["comp"] = json!(comp);
+            defects.push(j);
+        }
+        found.extend(here);
+    }
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);
@@ -1581,13 +1601,14 @@ fn cmd_check(argv: &[String]) -> R {
         "ok": errors == 0,
         "version": doc.version,
         "doc_hash": deps::hash_doc(&doc),
-        "comp": comp,
+        "comp": scope,
+        "comps": comps,
         "errors": errors,
         "warnings": warnings,
         "counts": counts,
         "fixed": if has(argv, "--fix") { json!(fixes) } else { Value::Null },
         "fix_conflict": conflict,
-        "defects": found.iter().map(|d| d.to_json()).collect::<Vec<_>>(),
+        "defects": defects,
         "note": if found.is_empty() { Value::Null } else { json!("every defect carries a fix_op you can apply with `kin apply`") },
     }))
 }
@@ -3432,6 +3453,37 @@ mod tests {
 
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0, "{check}");
+    }
+
+    #[test]
+    fn check_covers_every_comp_and_names_an_unknown_one() {
+        let root = scratch("check-all-comps");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        let ops_path = format!("{root}/second.json");
+        fs::write(
+            &ops_path,
+            json!([{"op": "create-comp", "comp": "second", "duration": 1.0, "reason": "a second comp"}]).to_string(),
+        )
+        .unwrap();
+        call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
+
+        // The default check covers every comp and says so.
+        let all = call(&["check", "--project", &root]).unwrap();
+        assert_eq!(all["comp"], "all", "{all}");
+        assert_eq!(all["comps"], json!(["main", "second"]), "{all}");
+
+        // --comp restricts to one comp, and the shape is still the one a single comp had.
+        let one = call(&["check", "--project", &root, "--comp", "second"]).unwrap();
+        assert_eq!(one["comp"], "second", "{one}");
+        assert_eq!(one["comps"], json!(["second"]), "{one}");
+        assert_eq!(one["ok"], true, "{one}");
+
+        // An unknown comp is a typed error that lists the comps that do exist.
+        let unknown = call(&["check", "--project", &root, "--comp", "nope"]).unwrap_err();
+        assert_eq!(unknown["ok"], false, "{unknown}");
+        let hint = unknown["error"]["hint"].as_str().unwrap_or_default();
+        assert!(hint.contains("main") && hint.contains("second"), "the hint lists the valid ids: {unknown}");
     }
 
     #[test]
