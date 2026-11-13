@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod assets;
 mod cache;
 mod video;
 
@@ -165,6 +166,7 @@ fn dispatch(argv: &[String]) -> R {
         "verify" => cmd_verify(argv),
         "diff" => cmd_diff(argv),
         "asset" | "assets" => cmd_asset(argv),
+        "license" | "licence" => assets::cmd_license(argv),
         "audio" => cmd_audio(argv),
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
@@ -230,7 +232,9 @@ fn capabilities() -> Value {
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
             {"name": "check", "summary": "run craft detectors", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
-            {"name": "credits", "summary": "licence roll-up and release gate", "args": []},
+            {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
+            {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
+            {"name": "license", "summary": "show an asset's licence datablock in plain language, or set it through the journaled set-asset op; unknown SPDX ids are refused with the accepted list", "args": ["<asset-id>", "--spdx <id>", "--credit <text>", "--url <url>", "--author <name>", "--attribution-required"]},
             {"name": "asset add", "summary": "record an asset, its digest and its licence", "args": ["<file>", "--spdx <id>", "--source-url <url>", "--author <name>", "--kind <kind>", "--id <id>"]},
             {"name": "audio info", "summary": "measure a WAV: duration, sample peak, RMS, BS.1770 integrated LUFS, clipping, DC, silence; unmeasured quantities are named as such", "args": ["<file.wav|asset-id>", "--project <dir>"]},
             {"name": "audio hear", "summary": "one bounded bundle: true peak, per-second LUFS, LRA, bands, noise floor, hum, width, mono-compat, onsets; VAD, diarisation, words, tempo, key, sections, reverb are named as not measured", "args": ["<file.wav>"]},
@@ -297,6 +301,17 @@ fn capabilities() -> Value {
             "shared": "reservations and cooldowns are file-locked and shared by every kin process using the same state directory",
             "retry": "Retry-After is a floor; otherwise capped exponential backoff with full jitter, 6 attempts by default",
             "not_built": "this build makes no HTTP requests: kin net reserves a slot and plans a wait, then the agent makes the request",
+        },
+        "assets": {
+            "verbs": ["kin assets verify [<asset-id>...] [--min-width N] [--min-height N] [--need-alpha] [--max-duration S]"],
+            "measures": ["file digest", "decode (PNG, JPEG, BMP stills; MP4 frames on Windows)", "pixel size and cover scale per comp", "alpha coverage", "flat, near-black and near-white frames", "exact duplicates", "near duplicates (difference hash, 5 bits)", "licence record and credit", "unused assets"],
+            "not_measured": assets::NOT_MEASURED,
+            "not_measured_note": "absent rather than estimated; a finding never claims a fact the build did not measure",
+        },
+        "license": {
+            "verbs": ["kin license <asset-id>", "kin license <asset-id> --spdx <id> [--credit <text>] [--url <url>] [--author <name>] [--attribution-required]"],
+            "accepted_spdx": assets::ACCEPTED_SPDX,
+            "writes": "the set-asset op, journaled and invertible",
         },
         "moves": {
             "count": kinema_moves::moves().len(),
@@ -654,7 +669,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -1566,12 +1581,22 @@ fn cmd_credits(argv: &[String]) -> R {
         }));
     }
     let release_ok = entries.iter().all(|e| e["release_ok"] == json!(true));
-    Ok(json!({
+    let mut out = json!({
         "ok": true,
         "assets": entries,
         "release_ok": release_ok,
         "note": "a release render refuses unknown licences and missing credits",
-    }))
+    });
+    // With --emit the same report is also written to credits.json and credits.txt.
+    if let Some(dir) = get(argv, "--emit") {
+        let extra = assets::emit_credits(Path::new(dir), &doc, &out)?;
+        if let Some(keys) = extra.as_object() {
+            for (k, v) in keys {
+                out[k.as_str()] = v.clone();
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn cmd_undo(argv: &[String]) -> R {
@@ -2753,6 +2778,11 @@ fn cmd_net(argv: &[String]) -> R {
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
+    if sub == "verify" {
+        let project = Project::open(argv)?;
+        let doc = project.load()?;
+        return assets::verify(&project, &doc, argv, pos.get(2..).unwrap_or(&[]));
+    }
     if sub != "add" {
         return Err(not_implemented("assets"));
     }
@@ -2822,6 +2852,7 @@ fn cmd_asset(argv: &[String]) -> R {
             derivatives_ok: derivatives,
             share_alike,
             model_release: has(argv, "--model-release"),
+            credit: None,
         }),
     };
     let op = Op::SetAsset {
@@ -2974,6 +3005,15 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--cap-ms",
         "--retry-after",
         "--max-attempts",
+        "--min-width",
+        "--min-height",
+        "--max-duration",
+        "--spdx",
+        "--credit",
+        "--url",
+        "--author",
+        "--source-url",
+        "--emit",
         "--seed",
         "--family",
         "--targets",
@@ -3474,6 +3514,21 @@ mod tests {
         assert_eq!(c["tiers"]["strict"]["available"], true);
         assert_eq!(c["tiers"]["gpu"]["select"], "kin render --tier gpu");
         assert_eq!(c["tiers"]["fast"]["available"], false);
+
+        // Asset verification and licences are part of the surface, and say what they skip.
+        for name in ["assets verify", "license", "credits"] {
+            assert!(
+                verbs.iter().any(|v| v["name"] == name),
+                "capabilities has no `{name}`"
+            );
+        }
+        assert!(c["assets"]["not_measured"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("watermarks")));
+        assert_eq!(c["license"]["accepted_spdx"].as_array().unwrap().len(), assets::ACCEPTED_SPDX.len());
+        assert!(c["license"]["accepted_spdx"].as_array().unwrap().contains(&json!("CC0-1.0")));
 
         // The motion vocabulary is part of the surface too, and the entry must agree
         // with the library it advertises.

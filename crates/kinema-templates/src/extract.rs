@@ -100,6 +100,7 @@ pub fn save_from_reported(
             derivatives_ok: false,
             share_alike: false,
             model_release: false,
+            credit: None,
         },
         params: pr.params,
         slots: BTreeMap::new(),

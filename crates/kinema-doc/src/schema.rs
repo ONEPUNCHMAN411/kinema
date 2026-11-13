@@ -218,7 +218,8 @@ pub fn doc_schema() -> Value {
                     "commercial_ok": {"type": "boolean"},
                     "derivatives_ok": {"type": "boolean"},
                     "share_alike": {"type": "boolean"},
-                    "model_release": {"type": "boolean"}
+                    "model_release": {"type": "boolean"},
+                    "credit": {"type": "string", "description": "the credit text when the licence requires attribution"}
                 }
             },
             "colour": {

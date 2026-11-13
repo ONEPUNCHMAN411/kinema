@@ -28,3 +28,6 @@ kinema-raster.workspace = true
 kinema-gpu.workspace = true
 kinema-checks.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+png = "0.17"

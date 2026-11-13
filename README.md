@@ -352,6 +352,10 @@ kin render --project demo --frame 30 -o demo/f30.png
 kin check --project demo         # craft defects with fix_op remedies
 kin check --project demo --fix   # apply them until nothing fixable is left
 kin credits --project demo       # licence summary and release gate
+kin credits --project demo --emit out/   # also writes credits.json, credits.txt, end_slate_required
+kin assets verify --project demo --min-width 1920 --need-alpha   # measure every asset
+kin license hero --project demo  # the licence in plain language and its credit line
+kin license hero --project demo --spdx CC-BY-4.0 --url https://example.test --author "Jane"
 kin audio info tone.wav              # peak, RMS, integrated LUFS, clipping, silence
 kin audio hear tone.wav              # the bounded analysis bundle
 kin render --project demo --frames all -o demo.mp4   # a video, with the comp's audio mixed in
@@ -383,6 +387,17 @@ Every verb prints JSON. Errors carry `code`, `message`, `hint`, `fix_op` and `do
 ```json
 {"ok":false,"error":{"code":"version-conflict","message":"document is at version 4, you expected 0","hint":"rebase: reload with `kin probe`, re-read the value, and retry with the current version","fix_op":null,"doc":"docs/PLAN.md#contract"}}
 ```
+
+## Assets: what is measured, what is not
+
+`kin assets verify` measures each asset's file digest, whether it decodes (PNG, JPEG,
+BMP stills; video frames on Windows only), pixel size and the cover scale it would need
+in each comp (the layer's own scale is not applied), alpha coverage, flat, near-black and
+near-white frames, exact duplicates and near duplicates (64-bit difference hash, within 5
+bits), the licence record and whether any layer uses it. Its JSON carries a `not_measured`
+list: burned-in text, watermarks, NSFW content, licence URL resolution (no network), and
+whether an asset fits the scene. Those are never estimated. `kin license` sets the licence
+through the journaled set-asset op and refuses SPDX ids it cannot describe.
 
 ## Build
 
