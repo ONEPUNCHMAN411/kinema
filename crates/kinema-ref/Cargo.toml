@@ -13,3 +13,6 @@ kinema-raster.workspace = true
 kinema-audio.workspace = true
 png.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+kinema-encode.workspace = true
