@@ -498,7 +498,7 @@ fn a_reverse_plays_source_frames_backwards_frame_by_frame() {
     assert!((s[0] - 4.0).abs() < 1e-9);
     assert!(s.windows(2).all(|w| w[1] < w[0]), "reverse must step backwards: {s:?}");
     let last = *s.last().unwrap();
-    assert!(last >= 0.0 && last < 0.1, "ends near the clip start: {last}");
+    assert!((0.0..0.1).contains(&last), "ends near the clip start: {last}");
 }
 
 #[test]
