@@ -1550,7 +1550,7 @@ fn cmd_check(argv: &[String]) -> R {
             .transpose()
             .map_err(|_| usage("--max-steps expects an integer"))?
             .unwrap_or(20);
-        let report = checks::fixpoint_with(&doc, &comp, frame, max, Some(decode))
+        let report = checks::fixpoint_with(&doc, comp, frame, max, Some(decode))
             .map_err(|e| doc_err(&e))?;
         for step in &report.steps {
             project.append_journal(&json!({
