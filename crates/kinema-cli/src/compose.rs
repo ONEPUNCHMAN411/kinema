@@ -148,14 +148,39 @@ fn absolute_entry(entry: &str) -> Result<PathBuf, Value> {
     }
 }
 
-/// The entry as an asset records it: relative to the project when it lives inside it.
+/// The entry as an asset records it: relative to the project when it is reachable from it, with
+/// `..` where it lives beside or above the project. Only a path on another drive stays absolute,
+/// because no relative path can reach it. A moved project or checkout then still bakes.
 fn stored_entry(project: &Path, abs: &Path) -> String {
     if let (Ok(root), Ok(full)) = (fs::canonicalize(project), fs::canonicalize(abs)) {
-        if let Ok(rel) = full.strip_prefix(&root) {
+        if let Some(rel) = relative_to(&root, &full) {
             return rel.to_string_lossy().replace('\\', "/");
         }
     }
     abs.to_string_lossy().to_string()
+}
+
+/// `target` relative to `base`, or None when the two share no root (another drive).
+fn relative_to(base: &Path, target: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let b: Vec<Component> = base.components().collect();
+    let t: Vec<Component> = target.components().collect();
+    let root_of = |c: &[Component]| matches!(c.first(), Some(Component::Prefix(_) | Component::RootDir));
+    if root_of(&b) != root_of(&t) || (root_of(&b) && b.first() != t.first()) {
+        return None;
+    }
+    let common = b.iter().zip(&t).take_while(|(x, y)| x == y).count();
+    let mut out = PathBuf::new();
+    for _ in common..b.len() {
+        out.push("..");
+    }
+    for c in &t[common..] {
+        out.push(c.as_os_str());
+    }
+    if out.as_os_str().is_empty() {
+        out.push(".");
+    }
+    Some(out)
 }
 
 /// The entry an asset points at, resolved against its project.
@@ -383,6 +408,27 @@ fn layer_for(layer_id: &str, asset_id: &str, at: f64, asset: &Asset) -> Layer {
     layer
 }
 
+/// The ops that place a composition layer in a comp. A layer already there with the same id is
+/// replaced in the same apply: a journaled delete, then the insert. Without the delete, the insert
+/// fails as a duplicate and the first add's layer stays.
+fn place_ops(existing: bool, into: &str, layer_name: &str, comp: &str, layer: Layer) -> Vec<Op> {
+    let mut ops = Vec::new();
+    if existing {
+        ops.push(Op::DeleteLayer {
+            comp: into.to_string(),
+            layer: layer_name.to_string(),
+            reason: format!("replace layer `{layer_name}` with composition `{comp}`"),
+        });
+    }
+    ops.push(Op::InsertLayer {
+        comp: into.to_string(),
+        index: None,
+        layer: Box::new(layer),
+        reason: format!("place composition `{comp}` as layer `{layer_name}`"),
+    });
+    ops
+}
+
 fn add(argv: &[String], pos: &[String]) -> R {
     let (Some(entry), Some(comp)) = (pos.get(2), get(argv, "--comp")) else {
         return Err(usage(USAGE));
@@ -421,16 +467,13 @@ fn add(argv: &[String], pos: &[String]) -> R {
         let at = flag_f64(argv, "--at")?.unwrap_or(0.0);
         let layer_name = get(argv, "--layer").map(str::to_string).unwrap_or_else(|| id.clone());
         let layer = layer_for(&layer_name, &id, at, &asset);
-        let reason = format!("place composition `{comp}` as layer `{layer_name}`");
-        ops.push(
-            serde_json::to_value(Op::InsertLayer {
-                comp: into.to_string(),
-                index: None,
-                layer: Box::new(layer),
-                reason,
-            })
-            .map_err(|e| typed("compose-failed", e.to_string(), "report this as a bug"))?,
-        );
+        let existing = doc
+            .comps
+            .get(into)
+            .is_some_and(|c| c.layers.iter().any(|l| l.id == layer_name));
+        for op in place_ops(existing, into, &layer_name, comp, layer) {
+            ops.push(serde_json::to_value(op).map_err(|e| typed("compose-failed", e.to_string(), "report this as a bug"))?);
+        }
         layer_id = Some(layer_name);
     }
 
@@ -629,7 +672,7 @@ mod tests {
     }
 
     #[test]
-    fn stored_entries_are_relative_inside_the_project_and_absolute_outside_it() {
+    fn stored_entries_are_relative_inside_the_project_and_reachable_from_it() {
         let root = std::env::temp_dir().join(format!("kin-entry-{}", std::process::id()));
         let src = root.join("src");
         fs::create_dir_all(&src).unwrap();
@@ -637,13 +680,55 @@ mod tests {
         fs::write(&inside, "export {};\n").unwrap();
         assert_eq!(stored_entry(&root, &inside), "src/apple.tsx");
 
+        // A sibling of the project is stored with `..`, and it resolves back to the same file.
         let elsewhere = std::env::temp_dir().join(format!("kin-entry-other-{}", std::process::id()));
         fs::create_dir_all(&elsewhere).unwrap();
         let outside = elsewhere.join("apple.tsx");
         fs::write(&outside, "export {};\n").unwrap();
-        assert!(!stored_entry(&root, &outside).starts_with("src/"));
+        let stored = stored_entry(&root, &outside);
+        assert!(stored.starts_with("../"), "{stored}");
+        assert_eq!(
+            fs::canonicalize(project_entry(&root, &stored)).unwrap(),
+            fs::canonicalize(&outside).unwrap()
+        );
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&elsewhere);
+    }
+
+    #[test]
+    fn relative_paths_go_up_only_as_far_as_needed_and_stop_at_a_drive() {
+        let base = Path::new("/work/demo/project");
+        assert_eq!(relative_to(base, Path::new("/work/demo/project/src/a.tsx")).unwrap(), PathBuf::from("src/a.tsx"));
+        assert_eq!(
+            relative_to(base, Path::new("/work/demo/packages/compose/examples/insert.tsx")).unwrap(),
+            PathBuf::from("../packages/compose/examples/insert.tsx")
+        );
+        assert_eq!(relative_to(base, Path::new("/elsewhere/x.tsx")).unwrap(), PathBuf::from("../../../elsewhere/x.tsx"));
+        // A different drive has no relative path; the caller keeps it absolute.
+        if cfg!(windows) {
+            assert!(relative_to(Path::new("C:/a/b"), Path::new("D:/a/x.tsx")).is_none());
+        }
+    }
+
+    #[test]
+    fn a_second_add_into_the_same_layer_replaces_it_in_one_apply() {
+        let mut doc = kinema_doc::Doc::starter();
+        let layer = doc.comps["main"].layers.iter().find(|l| l.id == "bg").unwrap().clone();
+
+        // The first add into an empty id is a plain insert.
+        let fresh = place_ops(false, "main", "bg", "apple-insert", layer.clone());
+        assert_eq!(fresh.len(), 1);
+
+        // A second add finds the layer and replaces it: a delete, then the insert, both journaled.
+        let replaced = place_ops(true, "main", "bg", "apple-insert", layer.clone());
+        assert_eq!(replaced.len(), 2);
+        assert!(matches!(replaced[0], Op::DeleteLayer { .. }));
+        assert!(matches!(replaced[1], Op::InsertLayer { .. }));
+        for op in &replaced {
+            doc.apply(op).expect("the replacement applies");
+        }
+        let bgs = doc.comps["main"].layers.iter().filter(|l| l.id == "bg").count();
+        assert_eq!(bgs, 1, "one layer with that id after the replacement");
     }
 
     #[test]
