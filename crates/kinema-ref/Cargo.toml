@@ -1,0 +1,14 @@
+[package]
+name = "kinema-ref"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-doc.workspace = true
+kinema-palette.workspace = true
+kinema-media.workspace = true
+kinema-audio.workspace = true
+png.workspace = true
+serde_json.workspace = true
