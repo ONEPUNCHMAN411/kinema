@@ -27,6 +27,13 @@ const PIXEL_CHANGED: i32 = 40;
 const TILE_CHANGED: f64 = 6.0;
 /// A hard cut must change at least this share of pixels.
 const CUT_CHANGED: f64 = 0.30;
+/// A cut must also hold over a window: the frames this many seconds before and after the
+/// candidate must differ the way two shots do. A flash that returns to the same background
+/// (a dip, an object-level transition) is not a cut.
+const CUT_WINDOW_S: f64 = 0.5;
+/// Across that window at least this many of the 144 tiles must change (half of them):
+/// a real cut replaces the frame, an object entering a stable background does not.
+const CUT_WINDOW_TILES: usize = 72;
 /// At least 60% of tiles changed means the whole frame changed.
 const GLOBAL_TILES: usize = 86;
 /// Fewer changed tiles than this is not a localized change.
@@ -143,6 +150,9 @@ pub struct Analysis {
     pub cuts: Vec<Cut>,
     /// The shot ladder: every run in time order, cut rows included.
     pub segments: Vec<Segment>,
+    /// Connected changed-tile regions in each frame's transition (0 when still). Feeds the
+    /// motion gate's moving-layer proxy.
+    pub regions_per_frame: Vec<usize>,
 }
 
 /// One frame reduced to a thumbnail. Keeps colour for palettes and a luma histogram.
@@ -228,6 +238,7 @@ impl Analyzer {
                 cut_threshold: 0.0,
                 cuts: Vec::new(),
                 segments: Vec::new(),
+                regions_per_frame: Vec::new(),
             };
         }
 
@@ -239,10 +250,14 @@ impl Analyzer {
             .min(0.8);
 
         // Candidate cuts. Two adjacent candidates collapse to the stronger one.
+        let window = frames_for(CUT_WINDOW_S, fps).max(1);
         let mut is_cut = vec![false; n];
         for j in 1..n {
             let p = self.pairs[j];
             if p.hist < cut_threshold || p.changed < CUT_CHANGED {
+                continue;
+            }
+            if !self.holds_across(j, window, cut_threshold) {
                 continue;
             }
             if is_cut[j - 1] {
@@ -385,6 +400,7 @@ impl Analyzer {
             });
         }
 
+        let regions_per_frame: Vec<usize> = (0..n).map(|f| self.pair_at(f).regions).collect();
         Analysis {
             opts,
             frames: n,
@@ -392,7 +408,19 @@ impl Analyzer {
             cut_threshold,
             cuts,
             segments,
+            regions_per_frame,
         }
+    }
+
+    /// True when the frames `window` before and after `j` differ the way two shots do:
+    /// histogram distance over the threshold, a share of changed pixels over the cut
+    /// minimum and a changed area covering half the tiles.
+    fn holds_across(&self, j: usize, window: usize, threshold: f64) -> bool {
+        let n = self.thumbs.len();
+        let a = j.saturating_sub(window);
+        let b = (j + window).min(n - 1).max(j);
+        let p = pair(&self.thumbs[a], &self.thumbs[b]);
+        p.hist >= threshold && p.changed >= CUT_CHANGED && p.changed_tiles >= CUT_WINDOW_TILES
     }
 
     /// Frame 0 has no transition of its own, so it reports the first one.
@@ -856,6 +884,43 @@ mod tests {
         let a = run(&frames);
         assert!(a.cuts.is_empty(), "a fade must not read as a cut: {:?}", a.cuts);
         assert!(kinds(&a).contains(&"fade"), "{:?}", kinds(&a));
+        assert_partition(&a);
+    }
+
+    #[test]
+    fn an_object_entering_a_dark_background_is_not_a_cut() {
+        // A dark frame, then a light object covering a third of the frame enters and stays.
+        // The pixels change enough to be a candidate, but the background holds and the
+        // change covers fewer than half the tiles.
+        let mut frames: Vec<Image> = vec![solid(160, 90, [16, 16, 16]); 20];
+        for _ in 0..30 {
+            let mut f = solid(160, 90, [16, 16, 16]);
+            paint(&mut f, 20, 25, 120, 40, [255, 255, 255]);
+            frames.push(f);
+        }
+        let a = run(&frames);
+        assert!(a.cuts.is_empty(), "an object on a dark background is not a cut: {:?}", a.cuts);
+        assert_partition(&a);
+    }
+
+    #[test]
+    fn a_flash_that_returns_to_the_same_background_is_not_a_cut() {
+        // Black, a three-frame grey flash over the whole frame, then black again.
+        let mut frames = vec![solid(160, 90, [16, 16, 16]); 15];
+        frames.extend(vec![solid(160, 90, [128, 128, 128]); 3]);
+        frames.extend(vec![solid(160, 90, [16, 16, 16]); 15]);
+        let a = run(&frames);
+        assert!(a.cuts.is_empty(), "a dip to the same background is not a cut: {:?}", a.cuts);
+        assert_partition(&a);
+    }
+
+    #[test]
+    fn a_cut_from_a_textured_frame_to_white_is_still_a_cut() {
+        let mut frames = vec![texture(160, 90, 0); 20];
+        frames.extend(vec![solid(160, 90, [255, 255, 255]); 20]);
+        let a = run(&frames);
+        assert_eq!(a.cuts.len(), 1, "{:?}", a.cuts);
+        assert_eq!(a.cuts[0].frame, 20);
         assert_partition(&a);
     }
 
