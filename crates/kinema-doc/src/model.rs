@@ -234,6 +234,9 @@ pub enum ShapeKind {
     #[default]
     Rect,
     Ellipse,
+    /// A polyline of straight segments through `points`, filled non-zero and stroked as an outline.
+    /// Curves are not part of this kind: a path is points and straight edges only.
+    Path,
 }
 
 /// A shape's geometry and paint, every number of it addressable.
@@ -262,6 +265,15 @@ pub struct Shape {
     /// creates it; `shape.stroke.width` and its siblings are then addressable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke: Option<Stroke>,
+    /// A path's vertices, `[x, y]` in pixels from the layer box's top-left, the same space as `size`.
+    /// Read only by `kind: path`; a document with no path never writes it. Set it whole with
+    /// `set-prop shape.points`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[f64; 2]>,
+    /// Whether a path's last vertex joins its first. A closed path is a ring; the fill needs it closed
+    /// in spirit, but an open path that is filled is closed for the fill, as in SVG.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub closed: bool,
 }
 
 /// An outline centred on the shape's edge. A width of zero, the default, draws nothing.
@@ -343,6 +355,46 @@ impl Shape {
     pub fn radius_at(&self, t: f64, doc: &Doc) -> Result<f64, EvalError> {
         Ok(self.radius.eval_f64(t, doc)?.max(0.0))
     }
+
+    /// Checks a path's vertices. Only `kind: path` is checked; anything else passes.
+    ///
+    /// A path needs two vertices, every coordinate finite, and three when it is closed and
+    /// filled, since a two-vertex closed fill encloses nothing.
+    pub fn check_path(&self) -> Result<(), DocError> {
+        if self.kind != ShapeKind::Path {
+            return Ok(());
+        }
+        let n = self.points.len();
+        if n < 2 {
+            return Err(DocError::Invalid {
+                code: "bad-path-points",
+                message: format!("a path needs at least 2 points, has {n}"),
+                hint: "give the path at least two [x, y] points, in pixels from the box's top-left"
+                    .to_string(),
+            });
+        }
+        if self.points.iter().any(|p| !p[0].is_finite() || !p[1].is_finite()) {
+            return Err(DocError::Invalid {
+                code: "bad-path-coords",
+                message: "path points must be finite numbers".to_string(),
+                hint: "replace the NaN or infinite coordinate with a finite pixel value"
+                    .to_string(),
+            });
+        }
+        if self.closed && self.color.is_some() && n < 3 {
+            return Err(DocError::Invalid {
+                code: "bad-path-fill",
+                message: format!("a closed filled path needs at least 3 points, has {n}"),
+                hint: "add a third point, or clear the fill with set-prop shape.color null"
+                    .to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -844,6 +896,8 @@ impl Doc {
                     radius: Prop::number(4.0),
                     gradient: None,
                     stroke: None,
+                    points: Vec::new(),
+                    closed: false,
                 }),
                 mattes: None,
                 modifiers: vec![],
@@ -1103,6 +1157,11 @@ impl Doc {
                 }
                 if l.kind == LayerKind::Shape && l.shape.is_none() {
                     out.push(format!("shape layer `{}` has no shape block", l.id));
+                }
+                if let Some(s) = &l.shape {
+                    if let Err(e) = s.check_path() {
+                        out.push(format!("layer `{}` path: {e}", l.id));
+                    }
                 }
                 if l.kind == LayerKind::Comp {
                     match &l.source {
@@ -1618,6 +1677,8 @@ mod tests {
                 ),
                 gradient: None,
                 stroke: None,
+                points: Vec::new(),
+                closed: false,
             });
             c.layers.push(layer);
         }

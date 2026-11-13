@@ -151,10 +151,12 @@ pub fn doc_schema() -> Value {
                         "type": "object",
                         "required": ["size"],
                         "properties": {
-                            "kind": {"enum": ["rect", "ellipse"]},
+                            "kind": {"enum": ["rect", "ellipse", "path"], "description": "rect and ellipse fill their size box; path is the points list below, filled non-zero and stroked as an outline"},
                             "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
                             "color": {"$ref": "#/$defs/colour", "description": "the fill; omit for a stroke-only shape"},
-                            "radius": {"type": "number"},
+                            "radius": {"type": "number", "description": "a rect's corner radius, which rounds its fill and stroke; for a path, each corner is rounded by it, clamped to half the shorter edge beside the corner"},
+                            "points": {"type": "array", "description": "path only: vertices as [x, y] in pixels from the layer box top-left; straight segments, no curves; at least 2 (3 when closed and filled); set whole with set-prop shape.points", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+                            "closed": {"type": "boolean", "description": "path only: join the last point back to the first; a closed path fills its polygon, and an open one fills as if closed"},
                             "gradient": {"$ref": "#/$defs/gradient"},
                             "stroke": {"type": "object", "description": "an outline centred on the edge; width 0 draws nothing", "properties": {
                                 "width": {"type": "number", "minimum": 0, "description": "pixels"},

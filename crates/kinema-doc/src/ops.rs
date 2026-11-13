@@ -574,6 +574,11 @@ impl Doc {
     /// Apply one op, returning its inverse. The version is bumped exactly once.
     pub fn apply(&mut self, op: &Op) -> Result<AppliedResult, DocError> {
         let inverse = inverse_of(self, op)?;
+        if let Op::InsertLayer { layer, .. } = op {
+            if let Some(shape) = &layer.shape {
+                shape.check_path()?;
+            }
+        }
         match op {
             Op::SetProp { path, value, .. } => {
                 let ptr = pointer_for(self, path)?;
@@ -602,6 +607,13 @@ impl Doc {
                 })?;
                 *slot = serde_json::to_value(value)?;
                 let next: Doc = serde_json::from_value(v)?;
+                for c in next.comps.values() {
+                    for l in &c.layers {
+                        if let Some(shape) = &l.shape {
+                            shape.check_path()?;
+                        }
+                    }
+                }
                 if created && serde_json::to_value(&next)?.pointer(&ptr).is_none() {
                     return Err(DocError::NotFound {
                         path: path.to_string(),

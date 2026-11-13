@@ -1,0 +1,17 @@
+[
+  {"op": "create-comp", "comp": "reel", "size": [480, 270], "duration": 3.0, "reason": "a circle grows, becomes a ring that draws on, then a play button fades in",
+   "layers": [
+     {"id": "dot", "kind": "shape", "start": 0.0, "duration": 3.0,
+      "transform": {}, "opacity": {"kf": [[1.0, 1.0], [1.1, 0.0]]}, "blend": "normal",
+      "shape": {"kind": "ellipse", "size": {"kf": [[0.0, [0.0, 0.0]], [1.0, [120.0, 120.0]]]}, "color": "#4c8fff"}},
+     {"id": "ring", "kind": "shape", "start": 0.0, "duration": 3.0,
+      "transform": {}, "opacity": 1.0, "blend": "normal",
+      "shape": {"kind": "ellipse", "size": [120.0, 120.0],
+                "stroke": {"width": 8.0, "color": "#4c8fff", "trim_start": 0.0,
+                           "trim_end": {"kf": [[1.0, 0.0], [2.0, 1.0]]}, "cap": "round"}}},
+     {"id": "play", "kind": "shape", "start": 0.0, "duration": 3.0,
+      "transform": {}, "opacity": {"kf": [[2.0, 0.0], [2.6, 1.0]]}, "blend": "normal",
+      "shape": {"kind": "path", "size": [120.0, 120.0], "color": "#4c8fff", "radius": 10.0,
+                "points": [[40.0, 30.0], [90.0, 60.0], [40.0, 90.0]], "closed": true}}
+   ]}
+]
