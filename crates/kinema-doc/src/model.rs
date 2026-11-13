@@ -406,6 +406,11 @@ pub struct Shape {
     /// `set-prop shape.points`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<[f64; 2]>,
+    /// A path's curve handles, one per point or none: `[in_x, in_y, out_x, out_y]`, the tangent offsets
+    /// of that point in pixels, relative to it. A segment is a cubic Bezier when either end has a
+    /// handle on its side. Read only by `kind: path`; set it whole with `set-prop shape.handles`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handles: Vec<[f64; 4]>,
     /// Whether a path's last vertex joins its first. A closed path is a ring; the fill needs it closed
     /// in spirit, but an open path that is filled is closed for the fill, as in SVG.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -516,6 +521,22 @@ impl Shape {
                 hint: "replace the NaN or infinite coordinate with a finite pixel value"
                     .to_string(),
             });
+        }
+        if !self.handles.is_empty() {
+            if self.handles.len() != n {
+                return Err(DocError::Invalid {
+                    code: "bad-path-handles",
+                    message: format!("a path has {n} points but {} handles; handles must be one per point or none", self.handles.len()),
+                    hint: "give every point four numbers [in_x, in_y, out_x, out_y], or clear them with set-prop shape.handles []".to_string(),
+                });
+            }
+            if self.handles.iter().any(|h| h.iter().any(|v| !v.is_finite())) {
+                return Err(DocError::Invalid {
+                    code: "bad-path-handles",
+                    message: "path handle values must be finite numbers".to_string(),
+                    hint: "replace the NaN or infinite handle value with a finite pixel offset".to_string(),
+                });
+            }
         }
         if self.closed && self.color.is_some() && n < 3 {
             return Err(DocError::Invalid {
@@ -1126,6 +1147,7 @@ impl Doc {
                     gradient: None,
                     stroke: None,
                     points: Vec::new(),
+                    handles: Vec::new(),
                     closed: false,
                 }),
                 mattes: None,
@@ -2030,6 +2052,7 @@ mod tests {
                 gradient: None,
                 stroke: None,
                 points: Vec::new(),
+                handles: Vec::new(),
                 closed: false,
             });
             c.layers.push(layer);

@@ -61,9 +61,25 @@ pub fn stroke_box(
 /// A path's corners are rounded by `o.radius` first, then trimmed by arc length over its
 /// perimeter, so a trim of `[0, 0.5]` draws half of the outline whatever its shape.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub fn stroke_path(
     canvas: &mut Canvas,
     pts: &[[f64; 2]],
+    closed: bool,
+    o: &Outline,
+    alpha: f64,
+    mode: Blend,
+) {
+    let corners = default_corners(pts.len(), closed);
+    stroke_path_with(canvas, pts, &corners, closed, o, alpha, mode);
+}
+
+/// [`stroke_path`] for a polyline from [`flatten_path`], where only the flagged vertices are corners.
+#[allow(clippy::too_many_arguments)]
+pub fn stroke_path_with(
+    canvas: &mut Canvas,
+    pts: &[[f64; 2]],
+    corners: &[bool],
     closed: bool,
     o: &Outline,
     alpha: f64,
@@ -73,7 +89,7 @@ pub fn stroke_path(
     if !(o.width.is_finite() && o.width > 0.0) || t1 <= t0 || pts.len() < 2 {
         return;
     }
-    let ring = path_ring(pts, closed, o.radius);
+    let ring = path_ring_with(pts, corners, closed, o.radius);
     let whole = t0 <= 0.0 && t1 >= 1.0;
     if whole {
         stroke_polyline(canvas, &ring, closed, o, alpha, mode);
@@ -314,18 +330,130 @@ fn trim(ring: &[[f64; 2]], closed: bool, t0: f64, t1: f64) -> Vec<[f64; 2]> {
 /// The outline of a path, in canvas pixels, with each corner rounded by `radius`. A closed path
 /// rounds every vertex. An open path keeps its two ends sharp, since they are not corners.
 /// Edges are straight: curves are not part of a path.
+#[cfg(test)]
 pub fn path_ring(pts: &[[f64; 2]], closed: bool, radius: f64) -> Vec<[f64; 2]> {
+    let corners = default_corners(pts.len(), closed);
+    path_ring_with(pts, &corners, closed, radius)
+}
+
+/// Which vertices of a straight path are corners: every vertex of a ring, and an open path's
+/// interior vertices. Its two ends are not corners, as in [`path_ring`].
+#[cfg(test)]
+fn default_corners(n: usize, closed: bool) -> Vec<bool> {
+    (0..n).map(|i| closed || (i > 0 && i + 1 < n)).collect()
+}
+
+/// [`path_ring`] with the corners given: a vertex rounds only when `corners[i]` is set.
+pub fn path_ring_with(
+    pts: &[[f64; 2]],
+    corners: &[bool],
+    closed: bool,
+    radius: f64,
+) -> Vec<[f64; 2]> {
     let n = pts.len();
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
-        let corner = closed || (i > 0 && i + 1 < n);
-        if corner {
+        if corners[i] {
             out.extend(round_corner(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], radius));
         } else {
             out.push(pts[i]);
         }
     }
     tidy(out, closed)
+}
+
+/// The flatness a curved segment is split to, in canvas pixels: no point of the polyline lies
+/// further than this from the curve.
+pub const CURVE_TOLERANCE: f64 = 0.1;
+
+/// Flatten a path with curves into a polyline, in canvas pixels. `pts` are the anchors, and
+/// `handles[i]` is anchor `i`'s tangent offsets `[in_x, in_y, out_x, out_y]` in the same pixels,
+/// relative to the anchor. The segment from anchor `i` to `i + 1` is a cubic when either end
+/// has a handle on that side, with control points `p_i + out_i` and `p_{i+1} + in_{i+1}`; else
+/// it is a straight edge. An empty `handles` means no curves.
+///
+/// Returns the vertices and, for each, whether it is a corner that a radius may round: an anchor
+/// whose two segments are straight, and not an end of an open path. Curve interiors are never
+/// corners. A straight path flattens to its own points with the same corners as [`path_ring`].
+pub fn flatten_path(
+    pts: &[[f64; 2]],
+    handles: &[[f64; 4]],
+    closed: bool,
+) -> (Vec<[f64; 2]>, Vec<bool>) {
+    let n = pts.len();
+    let zero = [0.0f64; 4];
+    let h = |i: usize| if handles.is_empty() { zero } else { handles[i] };
+    let segs = if closed { n } else { n.saturating_sub(1) };
+    // A segment `j` is curved when either of its ends has a handle on its side.
+    let curved: Vec<bool> = (0..segs)
+        .map(|j| {
+            let (a, b) = (h(j), h((j + 1) % n));
+            a[2] != 0.0 || a[3] != 0.0 || b[0] != 0.0 || b[1] != 0.0
+        })
+        .collect();
+    let mut out = Vec::with_capacity(n);
+    let mut corner = Vec::with_capacity(n);
+    for i in 0..n {
+        let ends_in = closed || i > 0;
+        let starts_out = closed || i + 1 < n;
+        let in_straight = !ends_in || !curved[(i + n - 1) % n];
+        let out_straight = !starts_out || !curved[i];
+        out.push(pts[i]);
+        corner.push((closed || (i > 0 && i + 1 < n)) && in_straight && out_straight);
+        if starts_out && curved[i] {
+            let p0 = pts[i];
+            let c1 = [p0[0] + h(i)[2], p0[1] + h(i)[3]];
+            let q = (i + 1) % n;
+            let p3 = pts[q];
+            let c2 = [p3[0] + h(q)[0], p3[1] + h(q)[1]];
+            let mut seg = Vec::new();
+            flatten_cubic(p0, c1, c2, p3, 0, &mut seg);
+            // The end point is the next anchor's own vertex, so it is not repeated here.
+            seg.pop();
+            for v in seg {
+                out.push(v);
+                corner.push(false);
+            }
+        }
+    }
+    (out, corner)
+}
+
+/// Split a cubic by de Casteljau until its control points lie within [`CURVE_TOLERANCE`] of its
+/// chord, pushing each flat piece's end point in order. `p3` is always the last one pushed.
+fn flatten_cubic(
+    p0: [f64; 2],
+    c1: [f64; 2],
+    c2: [f64; 2],
+    p3: [f64; 2],
+    depth: u32,
+    out: &mut Vec<[f64; 2]>,
+) {
+    if depth >= 18 || (dist_to_chord(c1, p0, p3) <= CURVE_TOLERANCE && dist_to_chord(c2, p0, p3) <= CURVE_TOLERANCE) {
+        out.push(p3);
+        return;
+    }
+    let m01 = lerp(p0, c1, 0.5);
+    let m12 = lerp(c1, c2, 0.5);
+    let m23 = lerp(c2, p3, 0.5);
+    let a = lerp(m01, m12, 0.5);
+    let b = lerp(m12, m23, 0.5);
+    let m = lerp(a, b, 0.5);
+    flatten_cubic(p0, m01, a, m, depth + 1, out);
+    flatten_cubic(m, b, m23, p3, depth + 1, out);
+}
+
+/// The distance from `p` to the segment `a` to `b`; to `a` when the two coincide.
+fn dist_to_chord(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let e = [b[0] - a[0], b[1] - a[1]];
+    let l2 = e[0] * e[0] + e[1] * e[1];
+    let u = if l2 > 0.0 {
+        (((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let q = [a[0] + e[0] * u - p[0], a[1] + e[1] * u - p[1]];
+    (q[0] * q[0] + q[1] * q[1]).sqrt()
 }
 
 /// The points that replace the corner `p` between `prev` and `next`: an arc tangent to both
@@ -705,6 +833,7 @@ mod doc_tests {
             gradient: None,
             stroke,
             points: Vec::new(),
+            handles: Vec::new(),
             closed: false,
         });
         let c = doc.comps.get_mut("main").unwrap();
@@ -978,5 +1107,200 @@ mod doc_tests {
         assert_eq!(s["width"], json!(2.0));
         assert_eq!(s["color"], json!(BLUE));
         assert_eq!(s["cap"], json!("butt"));
+    }
+}
+
+#[cfg(test)]
+mod curve_tests {
+    use super::flatten_path;
+    use crate::{render_frame, RenderOutput};
+    use kinema_doc::{Doc, Op};
+    use serde_json::{json, Value};
+
+    /// Kappa: the control distance that makes a cubic quarter circle of radius 1.
+    const KAPPA: f64 = 0.552_284_749_8;
+
+    /// A circle of radius 50 in a 100 x 100 box, as four cubics with their tangents.
+    fn circle_points() -> (Vec<[f64; 2]>, Vec<[f64; 4]>) {
+        let k = KAPPA * 50.0;
+        let pts = vec![[100.0, 50.0], [50.0, 100.0], [0.0, 50.0], [50.0, 0.0]];
+        let handles = vec![
+            [0.0, -k, 0.0, k],
+            [k, 0.0, -k, 0.0],
+            [0.0, k, 0.0, -k],
+            [-k, 0.0, k, 0.0],
+        ];
+        (pts, handles)
+    }
+
+    fn circle_doc(shape: Value) -> Doc {
+        serde_json::from_value(json!({"comps": {"main": {
+            "size": [320, 180], "duration": 1.0, "shutter": 0.0,
+            "layers": [{
+                "id": "s", "kind": "shape", "start": 0.0, "duration": 1.0,
+                "transform": {"position": [160.0, 90.0]},
+                "shape": shape
+            }]
+        }}}))
+        .expect("doc parses")
+    }
+
+    fn render(doc: &Doc) -> RenderOutput {
+        render_frame(doc, "main", 0, 1.0).expect("render")
+    }
+
+    fn alpha_map(out: &RenderOutput) -> Vec<u8> {
+        (0..out.width * out.height).map(|i| out.pixels[(i * 4 + 3) as usize]).collect()
+    }
+
+    #[test]
+    fn four_cubics_flatten_onto_a_true_circle_within_the_tolerance() {
+        let (pts, handles) = circle_points();
+        let (poly, corners) = flatten_path(&pts, &handles, true);
+        assert!(poly.len() > 16, "curves are subdivided, got {} vertices", poly.len());
+        for p in &poly {
+            let r = (p[0] - 50.0).hypot(p[1] - 50.0);
+            assert!((r - 50.0).abs() <= 0.1, "vertex {p:?} is {r} from the centre");
+        }
+        assert!(corners.iter().all(|c| !c), "no vertex of a curved ring is a corner");
+    }
+
+    #[test]
+    fn a_straight_path_flattens_to_itself_with_the_path_ring_corners() {
+        let pts = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]];
+        let (poly, corners) = flatten_path(&pts, &[], false);
+        assert_eq!(poly, pts);
+        assert_eq!(corners, vec![false, true, false], "an open path's ends are not corners");
+    }
+
+    #[test]
+    fn a_curved_circle_fills_within_a_fraction_of_a_pixel_of_a_true_ellipse() {
+        let (pts, handles) = circle_points();
+        let curved = circle_doc(json!({
+            "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
+            "points": pts, "handles": handles, "closed": true
+        }));
+        let ellipse = circle_doc(json!({"kind": "ellipse", "size": [100.0, 100.0], "color": "#ff0000"}));
+        let (a, b) = (alpha_map(&render(&curved)), alpha_map(&render(&ellipse)));
+        let painted = b.iter().filter(|&&v| v > 127).count() as f64;
+        let differ = a
+            .iter()
+            .zip(&b)
+            .filter(|(x, y)| (**x as i32 - **y as i32).abs() > 128)
+            .count() as f64;
+        assert!(painted > 7000.0, "the ellipse paints a disc, got {painted}");
+        assert!(differ / painted < 0.02, "{differ} of {painted} disc pixels differ from the ellipse");
+    }
+
+    #[test]
+    fn a_trim_over_a_curved_outline_draws_about_half_its_length() {
+        let (pts, handles) = circle_points();
+        let ink = |trim_end: f64| {
+            let doc = circle_doc(json!({
+                "kind": "path", "size": [100.0, 100.0], "points": pts, "handles": handles,
+                "closed": true,
+                "stroke": {"width": 6.0, "color": "#0000ff", "trim_start": 0.0, "trim_end": trim_end}
+            }));
+            alpha_map(&render(&doc)).iter().map(|&v| v as f64).sum::<f64>()
+        };
+        let (whole, half) = (ink(1.0), ink(0.5));
+        let ratio = half / whole;
+        assert!((0.45..=0.55).contains(&ratio), "a half trim draws {ratio:.3} of the whole ring");
+    }
+
+    /// Whether `p` is inside the polygon by the non-zero rule, the rule the fill uses.
+    fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
+        let mut w = 0i32;
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            let side = (b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1]);
+            if a[1] <= p[1] && b[1] > p[1] && side > 0.0 {
+                w += 1;
+            } else if b[1] <= p[1] && a[1] > p[1] && side < 0.0 {
+                w -= 1;
+            }
+        }
+        w != 0
+    }
+
+    fn distance_to_edges(poly: &[[f64; 2]], p: [f64; 2]) -> f64 {
+        (0..poly.len())
+            .map(|k| {
+                let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+                let e = [b[0] - a[0], b[1] - a[1]];
+                let l2 = (e[0] * e[0] + e[1] * e[1]).max(1e-12);
+                let u = (((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / l2).clamp(0.0, 1.0);
+                (a[0] + e[0] * u - p[0]).hypot(a[1] + e[1] * u - p[1])
+            })
+            .fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn a_closed_curved_blob_fills_with_no_seams_inside_it() {
+        // Six anchors around a lumpy outline; each handle is tangent to the outline.
+        let tau = std::f64::consts::TAU;
+        let pts: Vec<[f64; 2]> = (0..6)
+            .map(|i| {
+                let a = i as f64 / 6.0 * tau;
+                let r = if i % 2 == 0 { 42.0 } else { 34.0 };
+                [50.0 + r * a.cos(), 50.0 + r * a.sin()]
+            })
+            .collect();
+        let handles: Vec<[f64; 4]> = (0..6)
+            .map(|i| {
+                let a = i as f64 / 6.0 * tau;
+                let (tx, ty) = (-a.sin() * 9.0, a.cos() * 9.0);
+                [-tx, -ty, tx, ty]
+            })
+            .collect();
+        let doc = circle_doc(json!({
+            "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
+            "points": pts, "handles": handles, "closed": true
+        }));
+        let out = render(&doc);
+        // The layer box is centred at (160, 90), so its top-left is (110, 40).
+        let (poly, _) = flatten_path(&pts, &handles, true);
+        let canvas: Vec<[f64; 2]> = poly.iter().map(|p| [p[0] + 110.0, p[1] + 40.0]).collect();
+        let mut checked = 0;
+        for y in 40..140u32 {
+            for x in 110..210u32 {
+                let c = [x as f64 + 0.5, y as f64 + 0.5];
+                if inside(&canvas, c) && distance_to_edges(&canvas, c) > 1.5 {
+                    checked += 1;
+                    let a = out.pixels[((y * out.width + x) * 4 + 3) as usize];
+                    assert_eq!(a, 255, "a seam at ({x}, {y}) inside the blob");
+                }
+            }
+        }
+        assert!(checked > 1000, "the blob has interior to check, got {checked}");
+    }
+
+    #[test]
+    fn handles_are_set_whole_and_a_malformed_set_leaves_the_document_unchanged() {
+        let mut doc = circle_doc(json!({
+            "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
+            "points": [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]], "closed": true
+        }));
+        let path = "comp:main/layer:s/shape.handles";
+        doc.apply(&Op::SetProp {
+            path: path.into(),
+            value: serde_json::from_value(json!([[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 5.0, 0.0], [0.0, 0.0, 0.0, 0.0]])).unwrap(),
+            reason: "test".into(),
+        })
+        .unwrap();
+        assert_eq!(doc.comps["main"].layers[0].shape.as_ref().unwrap().handles.len(), 3);
+        let before = serde_json::to_value(&doc).unwrap();
+        let err = doc
+            .apply(&Op::SetProp {
+                path: path.into(),
+                value: serde_json::from_value(json!([[0.0, 0.0, 0.0, 0.0]])).unwrap(),
+                reason: "test".into(),
+            })
+            .unwrap_err();
+        assert!(
+            matches!(err, kinema_doc::DocError::Invalid { code: "bad-path-handles", .. }),
+            "{err}"
+        );
+        assert_eq!(serde_json::to_value(&doc).unwrap(), before);
     }
 }

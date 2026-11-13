@@ -178,6 +178,7 @@ fn dispatch(argv: &[String]) -> R {
         "retime" => cmd_retime(argv),
         "compose" => compose::cmd_compose(argv),
         "camera" => cmd_camera(argv),
+        "shape" => cmd_shape(argv),
         other => Err(not_implemented(other)),
     }
 }
@@ -389,7 +390,7 @@ fn capabilities() -> Value {
         "layer_kinds": ["solid", "text", "shape", "image", "video", "audio", "comp", "adjustment"],
         "layer_kinds_notes": {
             "image": "PNG, JPEG (EXIF orientation applied) and BMP; fit is contain, cover, fill or none",
-            "shape": "rect, ellipse or path; a rect's radius rounds its fill and stroke; a stroke takes width, color, trim_start and trim_end (0 to 1 of the outline) and cap butt or round; a path takes points (straight edges, pixels from the box top-left) and closed, with set-prop shape.points setting the whole list",
+            "shape": "rect, ellipse or path; a rect's radius rounds its fill and stroke; a stroke takes width, color, trim_start and trim_end (0 to 1 of the outline) and cap butt or round; a path takes points (pixels from the box top-left), handles (optional per-point curve tangents) and closed; set-prop shape.points and shape.handles set the whole lists",
             "video": "frame-accurate through Windows Media Foundation; on other platforms a video layer fails with media-unavailable",
             "audio": "draws nothing; carries a role (dialogue, bed, sfx), trim, fades and a file offset for the mix",
             "source": "image, video and audio layers name an asset in `source`; a comp layer names a comp",
@@ -2261,6 +2262,65 @@ fn required_f64(argv: &[String], name: &str) -> Result<f64, Value> {
 
 /// `kin camera create|push|explode`: 2.5D camera moves as ops. Nothing is written here. The
 /// emitted ops go through `kin apply`, where they are journalled and undoable like any edit.
+/// `kin shape svg "<path data>" --comp <comp> --layer <id> [--no-fit] [-o <ops.json>]`: turn SVG
+/// path data (M L H V C S Q T Z, absolute or relative, one subpath) into a path layer's points,
+/// handles and closed flag, as set-prop ops. The path is fitted to a box of its own size unless
+/// `--no-fit`, which keeps its coordinates as written.
+fn cmd_shape(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    const USAGE: &str = "kin shape svg \"<path data>\" --comp <comp> --layer <id> [--no-fit] [-o <ops.json>]";
+    if pos.get(1).map(String::as_str) != Some("svg") {
+        return Err(usage(USAGE));
+    }
+    let Some(d) = pos.get(2).cloned() else {
+        return Err(usage(USAGE));
+    };
+    let (Some(comp), Some(layer)) = (get(argv, "--comp"), get(argv, "--layer")) else {
+        return Err(usage(USAGE));
+    };
+    let parsed = kinema_doc::svg_path::parse_svg_path(&d).map_err(|e| doc_err(&e))?;
+    let fit = !argv.iter().any(|a| a == "--no-fit");
+    let (path, size) = if fit {
+        let (f, s) = parsed.fitted();
+        (f, Some(s))
+    } else {
+        (parsed, None)
+    };
+    let base = format!("comp:{comp}/layer:{layer}/shape");
+    let mut ops: Vec<Value> = vec![
+        json!({"op": "set-prop", "path": format!("{base}.points"), "value": path.points,
+               "reason": format!("svg path: {} anchors", path.points.len())}),
+        json!({"op": "set-prop", "path": format!("{base}.handles"), "value": path.handles,
+               "reason": "svg path: curve handles (empty when the path is straight)"}),
+        json!({"op": "set-prop", "path": format!("{base}.closed"), "value": path.closed,
+               "reason": "svg path: closed when the data ends with Z"}),
+    ];
+    if let Some(s) = size {
+        ops.push(json!({"op": "set-prop", "path": format!("{base}.size"), "value": s,
+                        "reason": "fit the layer box to the path"}));
+    }
+    let count = ops.len();
+    let out = get(argv, "-o").or_else(|| get(argv, "--out"));
+    if let Some(p) = out {
+        let p = PathBuf::from(p);
+        fs::write(&p, serde_json::to_string_pretty(&ops).unwrap_or_default().as_bytes())
+            .map_err(|e| io_err(&p, &e))?;
+    }
+    Ok(json!({
+        "ok": true,
+        "verb": "shape svg",
+        "comp": comp,
+        "layer": layer,
+        "anchors": path.points.len(),
+        "curved": !path.handles.is_empty(),
+        "closed": path.closed,
+        "count": count,
+        "ops": ops,
+        "out": out,
+        "next": "kin apply --ops <file|-> writes these; the path shape must already exist as kind path",
+    }))
+}
+
 fn cmd_camera(argv: &[String]) -> R {
     let pos = positionals(argv);
     let verb = pos.get(1).map(String::as_str).unwrap_or("");
