@@ -717,7 +717,11 @@ fn draw_at(
     // layer that refers to it instead of drawing itself.
     let sources = matte_sources(c);
 
-    for layer in &c.layers {
+    // With a camera this is far-to-near by depth; without one it is the layer order.
+    for layer in doc
+        .paint_order(comp, t)
+        .map_err(|e| RenderError::Doc(e.to_string()))?
+    {
         if !(t >= layer.start && t < layer.start + layer.duration) {
             continue;
         }
@@ -733,6 +737,11 @@ fn draw_at(
             .eval_layer(comp, layer, t)
             .map_err(|e| RenderError::Doc(e.to_string()))?;
         let alpha = ev.opacity;
+        // A layer behind the camera lens has no picture on the image plane.
+        if ev.camera_depth.is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR) {
+            skipped.insert(layer.id.clone());
+            continue;
+        }
 
         // An adjustment layer is not a picture: it grades everything already drawn beneath
         // it, inside its own box. Painting it would hide what it is meant to change.
@@ -1283,10 +1292,16 @@ fn draw_layer(
                 Some(s) => (s.color, s.gradient.as_ref()),
                 None => (Rgba::BLACK, None),
             };
-            let (w, h) = (canvas.width as f64, canvas.height as f64);
+            // A solid covers the whole frame, unless a camera has placed it: then it is the
+            // projected box, so a plane pushed back or pulled forward shrinks or grows.
+            let (x, y, w, h) = if doc.comp(parent).is_ok_and(|c| c.camera.is_some()) {
+                (bx, by, bw, bh)
+            } else {
+                (0.0, 0.0, canvas.width as f64, canvas.height as f64)
+            };
             match gradient {
-                Some(g) => canvas.fill_rect_gradient(0.0, 0.0, w, h, g, alpha, mode),
-                None => canvas.fill_rect(0.0, 0.0, w, h, color, alpha, mode),
+                Some(g) => canvas.fill_rect_gradient(x, y, w, h, g, alpha, mode),
+                None => canvas.fill_rect(x, y, w, h, color, alpha, mode),
             }
         }
         LayerKind::Shape => {

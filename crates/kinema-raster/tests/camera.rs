@@ -1,0 +1,155 @@
+//! The 2.5D camera on the CPU tier: projection, parallax, behind-lens clipping and depth order.
+//!
+//! Every comp here is 400 x 400. The default focal length is 1.2 x width = 480, and the default
+//! camera sits 480 in front of the comp plane, so a layer at z = 480 is 960 from the lens and
+//! draws at half scale.
+
+use kinema_doc::Doc;
+use kinema_raster::{render_frame, RenderOutput};
+use serde_json::{json, Value};
+
+fn rect(id: &str, pos: [f64; 2], size: [f64; 2], z: f64, color: &str) -> Value {
+    json!({
+        "id": id, "kind": "shape", "start": 0.0, "duration": 2.0,
+        "transform": {"position": pos, "z": z},
+        "shape": {"kind": "rect", "size": size, "color": color}
+    })
+}
+
+fn background() -> Value {
+    json!({"id": "bg", "kind": "solid", "start": 0.0, "duration": 2.0, "solid": {"color": "#000000"}})
+}
+
+fn doc_with(camera: Option<Value>, layers: Vec<Value>) -> Doc {
+    let mut comp = json!({"size": [400, 400], "duration": 2.0, "shutter": 0.0, "layers": layers});
+    if let Some(cam) = camera {
+        comp["camera"] = cam;
+    }
+    serde_json::from_value(json!({"comps": {"main": comp}})).expect("doc parses")
+}
+
+fn render(doc: &Doc) -> RenderOutput {
+    render_frame(doc, "main", 0, 1.0).expect("render")
+}
+
+fn at(out: &RenderOutput, x: u32, y: u32) -> [u8; 4] {
+    let i = ((y * out.width + x) * 4) as usize;
+    [out.pixels[i], out.pixels[i + 1], out.pixels[i + 2], out.pixels[i + 3]]
+}
+
+fn is_red(p: [u8; 4]) -> bool {
+    p[0] > 200 && p[1] < 60 && p[2] < 60
+}
+
+fn is_blue(p: [u8; 4]) -> bool {
+    p[2] > 200 && p[0] < 60 && p[1] < 60
+}
+
+/// The mean x and y of the pixels that `pred` accepts, or None when there are none.
+fn centroid(out: &RenderOutput, pred: fn([u8; 4]) -> bool) -> Option<(f64, f64)> {
+    let (mut sx, mut sy, mut n) = (0.0, 0.0, 0.0);
+    for y in 0..out.height {
+        for x in 0..out.width {
+            if pred(at(out, x, y)) {
+                sx += x as f64 + 0.5;
+                sy += y as f64 + 0.5;
+                n += 1.0;
+            }
+        }
+    }
+    (n > 0.0).then(|| (sx / n, sy / n))
+}
+
+#[test]
+fn a_camera_at_its_defaults_with_layers_on_the_plane_renders_like_no_camera() {
+    let layers = vec![
+        background(),
+        rect("red", [200.0, 200.0], [100.0, 100.0], 0.0, "#ff0000"),
+        rect("blue", [300.0, 120.0], [40.0, 40.0], 0.0, "#0000ff"),
+    ];
+    let without = render(&doc_with(None, layers.clone()));
+    let with = render(&doc_with(Some(json!({})), layers));
+    assert_eq!(with.pixels, without.pixels, "a flat comp at the default lens is unchanged");
+}
+
+#[test]
+fn a_layer_at_twice_the_lens_distance_draws_at_half_scale() {
+    // z = 480 is 960 from the lens; 480 / 960 = 0.5, so the 100 px square becomes 50 px.
+    let doc = doc_with(
+        Some(json!({})),
+        vec![rect("red", [200.0, 200.0], [100.0, 100.0], 480.0, "#ff0000")],
+    );
+    let out = render(&doc);
+    assert!(is_red(at(&out, 224, 200)), "inside the half-scale edge");
+    assert!(!is_red(at(&out, 227, 200)), "outside the half-scale edge");
+    assert!(!is_red(at(&out, 200, 150)), "a full-scale edge would have been red here");
+}
+
+#[test]
+fn moving_the_camera_sideways_shifts_near_layers_more_than_far_ones() {
+    let layers = vec![
+        rect("near", [120.0, 200.0], [40.0, 40.0], 0.0, "#ff0000"),
+        rect("far", [280.0, 200.0], [40.0, 40.0], 480.0, "#0000ff"),
+    ];
+    let still = render(&doc_with(Some(json!({"position": [200.0, 200.0, -480.0]})), layers.clone()));
+    let moved = render(&doc_with(Some(json!({"position": [240.0, 200.0, -480.0]})), layers));
+
+    let (rx0, _) = centroid(&still, is_red).expect("near layer drawn");
+    let (rx1, _) = centroid(&moved, is_red).expect("near layer drawn");
+    let (bx0, _) = centroid(&still, is_blue).expect("far layer drawn");
+    let (bx1, _) = centroid(&moved, is_blue).expect("far layer drawn");
+
+    let near_shift = rx1 - rx0;
+    let far_shift = bx1 - bx0;
+    // The camera moves 40 px right. A plane at the comp plane moves 40 px, and a plane at half
+    // scale moves 20 px: that is parallax.
+    assert!((near_shift + 40.0).abs() < 1.5, "near shift was {near_shift}");
+    assert!((far_shift + 20.0).abs() < 1.5, "far shift was {far_shift}");
+    assert!(near_shift.abs() > far_shift.abs() * 1.5);
+}
+
+#[test]
+fn a_layer_behind_the_lens_is_not_drawn_and_is_reported_skipped() {
+    // z = -1000 is 520 behind the lens at z = -480: it is behind the camera.
+    let doc = doc_with(
+        Some(json!({})),
+        vec![
+                rect("ghost", [200.0, 200.0], [100.0, 100.0], -1000.0, "#00ff00"),
+        ],
+    );
+    let out = render(&doc);
+    let green = (0..out.height)
+        .flat_map(|y| (0..out.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let p = at(&out, x, y);
+            p[1] > 200 && p[0] < 60 && p[2] < 60
+        })
+        .count();
+    assert_eq!(green, 0, "nothing of the layer is on the image plane");
+    assert!(out.skipped.iter().any(|s| s == "ghost"), "skipped: {:?}", out.skipped);
+}
+
+#[test]
+fn a_camera_paints_far_to_near_whatever_the_layer_order() {
+    // The near red square is listed first. Layer order would paint the far blue one over it;
+    // depth order paints the blue first, so the red one is on top.
+    let layers = vec![
+        rect("near", [200.0, 200.0], [100.0, 100.0], 0.0, "#ff0000"),
+        rect("far", [200.0, 200.0], [100.0, 100.0], 480.0, "#0000ff"),
+    ];
+    let with = render(&doc_with(Some(json!({})), layers.clone()));
+    assert!(is_red(at(&with, 200, 200)), "the nearer layer is on top");
+
+    let without = render(&doc_with(None, layers));
+    assert!(is_blue(at(&without, 200, 200)), "without a camera the layer order is kept");
+}
+
+#[test]
+fn equal_depth_layers_keep_their_layer_order() {
+    let layers = vec![
+        rect("first", [200.0, 200.0], [100.0, 100.0], 0.0, "#ff0000"),
+        rect("second", [200.0, 200.0], [100.0, 100.0], 0.0, "#0000ff"),
+    ];
+    let out = render(&doc_with(Some(json!({})), layers));
+    assert!(is_blue(at(&out, 200, 200)), "ties keep layer order, so the later one is on top");
+}

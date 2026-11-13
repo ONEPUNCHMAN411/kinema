@@ -128,7 +128,11 @@ fn draw_into(
     let mut drawn = Vec::new();
     let mut skipped = BTreeSet::new();
 
-    for layer in &c.layers {
+    // The same paint order as the CPU tier: far to near when the comp has a camera.
+    for layer in doc
+        .paint_order(comp, t)
+        .map_err(|e| RenderError::Doc(e.to_string()))?
+    {
         if !(t >= layer.start && t < layer.start + layer.duration) {
             continue;
         }
@@ -144,6 +148,11 @@ fn draw_into(
             .eval_layer(comp, layer, t)
             .map_err(|e| RenderError::Doc(e.to_string()))?;
         let alpha = ev.opacity;
+        // Behind the camera lens: not drawn, and reported as skipped, as the CPU tier does.
+        if ev.camera_depth.is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR) {
+            skipped.insert(layer.id.clone());
+            continue;
+        }
         let [bx, by, bw, bh] = ev.bbox;
         let bbox = [bx * scale, by * scale, bw * scale, bh * scale];
 
@@ -469,6 +478,51 @@ mod tests {
             (off_by_more_than_two as f64) < (channels as f64) * 0.01,
             "{off_by_more_than_two} of {channels} channels differ by more than 2"
         );
+    }
+
+    /// A 2.5D camera comp: the projected layers, the far-to-near order and the behind-lens skip
+    /// come from the same code on both tiers, so the CPU and GPU frames must agree.
+    #[test]
+    fn a_camera_comp_matches_the_cpu_tier() {
+        let gpu = match Gpu::new() {
+            Ok(g) => g,
+            Err(e) => {
+                eprintln!("skipped: this machine has no usable GPU adapter ({e})");
+                return;
+            }
+        };
+        let doc: Doc = serde_json::from_value(serde_json::json!({"comps": {"main": {
+            "size": [400, 400], "duration": 2.0, "shutter": 0.0, "camera": {},
+            "layers": [
+                {"id": "far", "kind": "shape", "start": 0.0, "duration": 2.0,
+                 "transform": {"position": [200.0, 200.0], "z": 480.0},
+                 "shape": {"kind": "rect", "size": [100.0, 100.0], "color": "#0000ff"}},
+                {"id": "near", "kind": "shape", "start": 0.0, "duration": 2.0,
+                 "transform": {"position": [160.0, 200.0], "z": 0.0},
+                 "shape": {"kind": "rect", "size": [100.0, 100.0], "color": "#ff0000"}},
+                {"id": "ghost", "kind": "shape", "start": 0.0, "duration": 2.0,
+                 "transform": {"position": [200.0, 200.0], "z": -1000.0},
+                 "shape": {"kind": "rect", "size": [100.0, 100.0], "color": "#00ff00"}}
+            ]}}}))
+        .unwrap();
+        let cpu = kinema_raster::render_pixels(&doc, "main", 0, 1.0).unwrap();
+        let gpu_out = crate::render_pixels(&gpu, &doc, "main", 0, 1.0).unwrap();
+
+        assert_eq!(cpu.skipped, gpu_out.skipped);
+        assert_eq!(cpu.skipped, vec!["ghost".to_string()]);
+        let ids = |o: &kinema_raster::RenderOutput| {
+            o.layers.iter().map(|l| l.id.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&cpu), ids(&gpu_out));
+        assert_eq!(ids(&cpu), vec!["far".to_string(), "near".to_string()]);
+        let worst = cpu
+            .pixels
+            .iter()
+            .zip(&gpu_out.pixels)
+            .map(|(a, b)| (*a as i32 - *b as i32).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(worst <= 4, "CPU and GPU frames differ by {worst} levels");
     }
 
     #[test]
