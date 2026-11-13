@@ -26,7 +26,12 @@ const SCALE_LIMIT: f64 = 0.30;
 
 /// Whether two layers show the same subject: image, video or comp layers naming one source.
 fn same_subject(a: &Layer, b: &Layer) -> bool {
-    let media = |l: &Layer| matches!(l.kind, LayerKind::Image | LayerKind::Video | LayerKind::Comp);
+    let media = |l: &Layer| {
+        matches!(
+            l.kind,
+            LayerKind::Image | LayerKind::Video | LayerKind::Comp
+        )
+    };
     media(a) && media(b) && a.source.is_some() && a.source == b.source
 }
 

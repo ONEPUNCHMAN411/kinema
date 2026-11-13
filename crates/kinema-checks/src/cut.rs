@@ -155,8 +155,8 @@ pub(crate) fn cut_timing(doc: &Doc, comp: &str, decode: loud::Decoder, out: &mut
 
 #[cfg(test)]
 mod tests {
-    use crate::loud::testkit::{doc_with, sine, stub};
     use super::*;
+    use crate::loud::testkit::{doc_with, sine, stub};
     use kinema_doc::{AudioRole, Layer};
 
     /// A visual layer that is not audio, spanning `start..start+duration`.

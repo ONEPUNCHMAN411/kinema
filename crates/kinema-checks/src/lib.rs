@@ -6,9 +6,9 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
-pub mod loud;
 mod cut;
 mod jump;
+pub mod loud;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
@@ -691,7 +691,11 @@ fn banding(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         if !flat && !sparse {
             continue;
         }
-        let reason = if flat { "flat run in a ramp" } else { "too few codes per 100 px" };
+        let reason = if flat {
+            "flat run in a ramp"
+        } else {
+            "too few codes per 100 px"
+        };
         out.push(Defect {
             code: "BANDING",
             severity: "warn",
@@ -926,7 +930,7 @@ fn title_safe(
         .transform
         .position
         .as_ref()
-        .map_or(true, |p| p.kf.is_none() && p.expr.is_none());
+        .is_none_or(|p| p.kf.is_none() && p.expr.is_none());
     let fix_op = (fits && static_pos).then(|| {
         set_prop(
             format!("comp:{comp}/layer:{}/transform.position", layer.id),
@@ -951,9 +955,15 @@ fn title_safe(
             "fits_safe_area": fits,
         }),
         hint: if fits {
-            format!("`{}` sits outside the title-safe area (the middle 90%); shift it inside", layer.id)
+            format!(
+                "`{}` sits outside the title-safe area (the middle 90%); shift it inside",
+                layer.id
+            )
         } else {
-            format!("`{}` is larger than the title-safe area and cannot fit; shorten or split it", layer.id)
+            format!(
+                "`{}` is larger than the title-safe area and cannot fit; shorten or split it",
+                layer.id
+            )
         },
         fix_op,
     });
@@ -974,10 +984,12 @@ fn over_busy_media(
     let centre = [ev.bbox[0] + ev.bbox[2] / 2.0, ev.bbox[1] + ev.bbox[3] / 2.0];
     for below in c.layers[..index].iter().rev() {
         let covers = || {
-            doc.eval_layer(comp, below, layer.start).ok().is_some_and(|e| {
-                let [x, y, w, h] = e.bbox;
-                centre[0] >= x && centre[0] <= x + w && centre[1] >= y && centre[1] <= y + h
-            })
+            doc.eval_layer(comp, below, layer.start)
+                .ok()
+                .is_some_and(|e| {
+                    let [x, y, w, h] = e.bbox;
+                    centre[0] >= x && centre[0] <= x + w && centre[1] >= y && centre[1] <= y + h
+                })
         };
         match below.kind {
             LayerKind::Solid => return,
@@ -1060,8 +1072,14 @@ fn palette(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
     for layer in &c.layers {
         let gradients = [
-            ("solid.gradient", layer.solid.as_ref().and_then(|s| s.gradient.as_ref())),
-            ("shape.gradient", layer.shape.as_ref().and_then(|s| s.gradient.as_ref())),
+            (
+                "solid.gradient",
+                layer.solid.as_ref().and_then(|s| s.gradient.as_ref()),
+            ),
+            (
+                "shape.gradient",
+                layer.shape.as_ref().and_then(|s| s.gradient.as_ref()),
+            ),
         ];
         for (field, g) in gradients.into_iter().filter_map(|(f, g)| g.map(|g| (f, g))) {
             let hues: Vec<f64> = g
@@ -1843,7 +1861,10 @@ mod tests {
             .expect("a red-green-blue ramp is a rainbow");
         assert!(rainbow.evidence["hue_span_deg"].as_f64().unwrap() >= 120.0);
 
-        g.stops = vec![stop(0.0, rgb(0xff, 0x00, 0x00)), stop(1.0, rgb(0x00, 0x00, 0xff))];
+        g.stops = vec![
+            stop(0.0, rgb(0xff, 0x00, 0x00)),
+            stop(1.0, rgb(0x00, 0x00, 0xff)),
+        ];
         doc.comps.get_mut("main").unwrap().layers[0]
             .solid
             .as_mut()

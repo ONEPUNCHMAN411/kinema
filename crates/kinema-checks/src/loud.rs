@@ -208,7 +208,9 @@ pub(crate) fn loud(doc: &Doc, comp: &str, decode: Decoder, out: &mut Vec<Defect>
                     "deviation_lu": round2(dev),
                     "tolerance_lu": DIALOGUE_TOLERANCE_LU,
                 }),
-                format!("dialogue measures {d:.1} LUFS; {target} LUFS is the target for this platform"),
+                format!(
+                    "dialogue measures {d:.1} LUFS; {target} LUFS is the target for this platform"
+                ),
                 Some(set_prop(
                     format!("comp:{comp}/layer:{}/audio.gain_db", first.layer),
                     json!(first.gain_db - dev),
@@ -265,13 +267,10 @@ pub(crate) fn loud(doc: &Doc, comp: &str, decode: Decoder, out: &mut Vec<Defect>
 
     if let Some(tp) = all_bus.as_ref().and_then(track_true_peak_dbtp) {
         if tp > CEILING_DBTP {
-            let loudest = placed
-                .iter()
-                .max_by(|a, b| {
-                    a.tp
-                        .unwrap_or(f64::MIN)
-                        .total_cmp(&b.tp.unwrap_or(f64::MIN))
-                });
+            let loudest = placed.iter().max_by(|a, b| {
+                a.tp.unwrap_or(f64::MIN)
+                    .total_cmp(&b.tp.unwrap_or(f64::MIN))
+            });
             if let Some(loudest) = loudest {
                 let over = tp - CEILING_DBTP + TRUE_PEAK_MARGIN_DB;
                 out.push(finding(
@@ -283,7 +282,9 @@ pub(crate) fn loud(doc: &Doc, comp: &str, decode: Decoder, out: &mut Vec<Defect>
                         "value": round2(tp),
                         "ceiling_dbtp": CEILING_DBTP,
                     }),
-                    format!("the timeline peaks at {tp:.2} dBTP; the ceiling is {CEILING_DBTP} dBTP"),
+                    format!(
+                        "the timeline peaks at {tp:.2} dBTP; the ceiling is {CEILING_DBTP} dBTP"
+                    ),
                     Some(set_prop(
                         format!("comp:{comp}/layer:{}/audio.gain_db", loudest.layer),
                         json!(loudest.gain_db - over),
@@ -297,8 +298,8 @@ pub(crate) fn loud(doc: &Doc, comp: &str, decode: Decoder, out: &mut Vec<Defect>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::testkit::{doc_with, sine, stub};
+    use super::*;
 
     fn loud_of(doc: &Doc, decode: Decoder) -> Vec<Defect> {
         let mut out = Vec::new();
@@ -343,7 +344,10 @@ mod tests {
         apply_fix(&mut doc, fix);
         let gain = doc.comps["main"].layers[0].audio.as_ref().unwrap().gain_db;
         // About -20 LUFS, and -16 is the nearer target, so the lift is about 4 dB.
-        assert!(gain > 3.0 && gain < 5.0, "gain {gain} should lift -20 toward -16");
+        assert!(
+            gain > 3.0 && gain < 5.0,
+            "gain {gain} should lift -20 toward -16"
+        );
         assert!(
             !loud_of(&doc, d)
                 .iter()
@@ -359,7 +363,10 @@ mod tests {
             ("bg", AudioRole::Bed, "bg", 0.0, 3.0),
         ]);
         // Dialogue near -14 LUFS; the bed is 4 LU under it.
-        let decode = stub(vec![("vo", 0.2, 3.0), ("bg", 0.2 * 10f64.powf(-4.0 / 20.0), 3.0)]);
+        let decode = stub(vec![
+            ("vo", 0.2, 3.0),
+            ("bg", 0.2 * 10f64.powf(-4.0 / 20.0), 3.0),
+        ]);
         let d: Decoder = &decode;
         let found = loud_of(&doc, d);
         let bed = found
@@ -426,73 +433,74 @@ pub(crate) mod testkit {
     use kinema_audio::SampleFormat;
     use kinema_doc::{AudioClip, Doc, Layer};
 
-/// A stereo 1 kHz sine at peak amplitude `amp`, `seconds` long.
-pub(crate) fn sine(amp: f64, seconds: f64) -> Wav {
-    let rate = 48_000u32;
-    let frames = (seconds * f64::from(rate)) as usize;
-    let mut samples = Vec::with_capacity(frames * 2);
-    for n in 0..frames {
-        let t = n as f64 / f64::from(rate);
-        let v = (amp * (std::f64::consts::TAU * 1000.0 * t).sin()) as f32;
-        samples.push(v);
-        samples.push(v);
+    /// A stereo 1 kHz sine at peak amplitude `amp`, `seconds` long.
+    pub(crate) fn sine(amp: f64, seconds: f64) -> Wav {
+        let rate = 48_000u32;
+        let frames = (seconds * f64::from(rate)) as usize;
+        let mut samples = Vec::with_capacity(frames * 2);
+        for n in 0..frames {
+            let t = n as f64 / f64::from(rate);
+            let v = (amp * (std::f64::consts::TAU * 1000.0 * t).sin()) as f32;
+            samples.push(v);
+            samples.push(v);
+        }
+        Wav {
+            sample_rate: rate,
+            channels: 2,
+            bits: 32,
+            format: SampleFormat::Float,
+            samples,
+        }
     }
-    Wav {
-        sample_rate: rate,
-        channels: 2,
-        bits: 32,
-        format: SampleFormat::Float,
-        samples,
-    }
-}
 
-/// Stub decoder: each asset id maps to (peak amplitude, seconds of audio).
-pub(crate) fn stub(table: Vec<(&'static str, f64, f64)>) -> impl Fn(&Asset) -> Result<Wav, String> {
-    move |a: &Asset| {
-        table
-            .iter()
-            .find(|t| t.0 == a.id)
-            .map(|t| sine(t.1, t.2))
-            .ok_or_else(|| format!("no stub for {}", a.id))
+    /// Stub decoder: each asset id maps to (peak amplitude, seconds of audio).
+    pub(crate) fn stub(
+        table: Vec<(&'static str, f64, f64)>,
+    ) -> impl Fn(&Asset) -> Result<Wav, String> {
+        move |a: &Asset| {
+            table
+                .iter()
+                .find(|t| t.0 == a.id)
+                .map(|t| sine(t.1, t.2))
+                .ok_or_else(|| format!("no stub for {}", a.id))
+        }
     }
-}
 
-/// A 3 s comp holding only the given audio layers: (layer id, role, asset, start, length).
-pub(crate) fn doc_with(layers: &[(&str, AudioRole, &str, f64, f64)]) -> Doc {
-    let mut doc = Doc::starter();
-    let base = doc.comps["main"].layers[0].clone();
-    let mut out: Vec<Layer> = Vec::new();
-    for (id, role, asset, start, duration) in layers {
-        let mut l: Layer = base.clone();
-        l.id = (*id).into();
-        l.kind = LayerKind::Audio;
-        l.solid = None;
-        l.shape = None;
-        l.text = None;
-        l.source = Some((*asset).into());
-        l.audio = Some(AudioClip {
-            role: *role,
-            ..AudioClip::default()
-        });
-        l.start = *start;
-        l.duration = *duration;
-        out.push(l);
-        doc.assets.insert(
-            (*asset).into(),
-            Asset {
-                id: (*asset).into(),
-                kind: "audio".into(),
-                path: format!("{asset}.wav"),
-                digest: String::new(),
-                licence: None,
-                media: None,
-            },
-        );
+    /// A 3 s comp holding only the given audio layers: (layer id, role, asset, start, length).
+    pub(crate) fn doc_with(layers: &[(&str, AudioRole, &str, f64, f64)]) -> Doc {
+        let mut doc = Doc::starter();
+        let base = doc.comps["main"].layers[0].clone();
+        let mut out: Vec<Layer> = Vec::new();
+        for (id, role, asset, start, duration) in layers {
+            let mut l: Layer = base.clone();
+            l.id = (*id).into();
+            l.kind = LayerKind::Audio;
+            l.solid = None;
+            l.shape = None;
+            l.text = None;
+            l.source = Some((*asset).into());
+            l.audio = Some(AudioClip {
+                role: *role,
+                ..AudioClip::default()
+            });
+            l.start = *start;
+            l.duration = *duration;
+            out.push(l);
+            doc.assets.insert(
+                (*asset).into(),
+                Asset {
+                    id: (*asset).into(),
+                    kind: "audio".into(),
+                    path: format!("{asset}.wav"),
+                    digest: String::new(),
+                    licence: None,
+                    media: None,
+                },
+            );
+        }
+        let comp = doc.comps.get_mut("main").unwrap();
+        comp.layers = out;
+        comp.duration = 3.0;
+        doc
     }
-    let comp = doc.comps.get_mut("main").unwrap();
-    comp.layers = out;
-    comp.duration = 3.0;
-    doc
-}
-
 }
