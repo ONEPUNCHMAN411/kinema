@@ -307,6 +307,7 @@ fn rect_layer(
         color: Some(kinema_doc::Prop::constant(json!(color.to_hex()))),
         radius: kinema_doc::Prop::number(0.0),
         gradient: None,
+        stroke: None,
     });
     l
 }
@@ -577,4 +578,31 @@ fn timing_1920x1080_eight_full_layers() {
     eprintln!("TIMING 1920x1080, 8 full-canvas composite layers:");
     eprintln!("  CPU composite_at x8 (this build's profile): {cpu_ms:.1} ms");
     eprintln!("  GPU upload + 8 composites + readback:       {gpu_ms:.1} ms");
+}
+
+/// A stroke-only ring with a trim, drawn on both tiers. The GPU tier draws a shape's own
+/// pixels through the same CPU path as the CPU tier, so the outline must match exactly.
+#[test]
+fn stroked_shape_matches_cpu() {
+    let g = require_gpu!();
+    let mut l = rect_layer("ring", [120.0, 80.0], Rgba::opaque(0, 0, 0), vec![]);
+    let shape = l.shape.as_mut().expect("shape");
+    shape.kind = kinema_doc::ShapeKind::Ellipse;
+    shape.color = None;
+    shape.stroke = Some(kinema_doc::Stroke {
+        width: kinema_doc::Prop::number(6.0),
+        color: kinema_doc::Prop::constant(json!("#3cc8b4")),
+        trim_start: kinema_doc::Prop::number(0.1),
+        trim_end: kinema_doc::Prop::number(0.8),
+        cap: kinema_doc::StrokeCap::Round,
+    });
+    let doc = one_layer_doc(vec![l], [256, 144]);
+    let cpu = cpu_pixels(&doc, 256, 144);
+    let got = kinema_gpu::render_pixels(g, &doc, "main", 0, 1.0).expect("gpu render");
+    let got = Canvas {
+        width: got.width,
+        height: got.height,
+        data: got.pixels,
+    };
+    check("stroked ellipse, round cap, trimmed", &cpu, &got);
 }

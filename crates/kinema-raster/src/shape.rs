@@ -1,0 +1,581 @@
+//! Shape outlines: a rect or an ellipse stroked with an anti-aliased coverage field.
+//!
+//! The outline is a closed polyline. A rect's corners are arcs and an ellipse is a ring, both
+//! subdivided at a fixed chord of [`STEP`] pixels, so one document always gives the same bytes.
+//! A trim cuts that polyline by arc length. The stroke is then the union of a rectangle along
+//! each segment and a round join disc at each vertex, anti-aliased from the distance to the
+//! segment, so the edge needs no supersampling.
+//!
+//! The joins are the subtle part. A vertex disc only counts for the half-plane beyond the
+//! vertex along an adjacent segment: a point behind a vertex on both sides is not stroke, even
+//! when it is within half the width of the vertex. Without that rule, a butt cut would be
+//! refilled by the disc at the next vertex, which sits a fraction of a pixel further along.
+//! At an open end a butt cap admits nothing beyond the cut (its own edge is anti-aliased by
+//! the segment's distance to the cut), and a round cap admits the whole disc.
+
+use crate::Canvas;
+use kinema_doc::{Blend, Rgba, ShapeKind, StrokeCap};
+use std::f64::consts::{FRAC_PI_2, PI};
+
+/// Chord length of the subdivision, in pixels.
+const STEP: f64 = 0.5;
+
+/// A stroke, already evaluated at the frame's time and scaled to the render.
+#[derive(Debug, Clone, Copy)]
+pub struct Outline {
+    pub kind: ShapeKind,
+    /// A rect's corner radius in pixels. An ellipse has no corners and ignores it.
+    pub radius: f64,
+    /// Width in pixels, centred on the outline.
+    pub width: f64,
+    pub color: Rgba,
+    /// The drawn part of the outline, as fractions of its length, `[start, end]`.
+    pub trim: [f64; 2],
+    pub cap: StrokeCap,
+}
+
+/// Stroke the outline of the box `[x, y, w, h]`, in canvas pixels, at `alpha`.
+#[allow(clippy::too_many_arguments)]
+pub fn stroke_box(
+    canvas: &mut Canvas,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    o: &Outline,
+    alpha: f64,
+    mode: Blend,
+) {
+    let (t0, t1) = (o.trim[0].clamp(0.0, 1.0), o.trim[1].clamp(0.0, 1.0));
+    let positive = |v: f64| v.is_finite() && v > 0.0;
+    if !positive(o.width) || !positive(w) || !positive(h) || t1 <= t0 {
+        return;
+    }
+    let closed = t0 <= 0.0 && t1 >= 1.0;
+    let ring = outline(o.kind, x, y, w, h, o.radius);
+    let pts = if closed { ring } else { trim(&ring, t0, t1) };
+    if pts.len() < 2 {
+        return;
+    }
+
+    let hw = o.width / 2.0;
+    let reach = hw + 1.0;
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in &pts {
+        min_x = min_x.min(p[0]);
+        min_y = min_y.min(p[1]);
+        max_x = max_x.max(p[0]);
+        max_y = max_y.max(p[1]);
+    }
+    // The region of the canvas this stroke can touch, clamped to the canvas.
+    let rx0 = ((min_x - reach).floor() as i64).max(0);
+    let ry0 = ((min_y - reach).floor() as i64).max(0);
+    let rx1 = ((max_x + reach).ceil() as i64).min(canvas.width as i64);
+    let ry1 = ((max_y + reach).ceil() as i64).min(canvas.height as i64);
+    if rx1 <= rx0 || ry1 <= ry0 {
+        return;
+    }
+    let (rw, rh) = ((rx1 - rx0) as usize, (ry1 - ry0) as usize);
+    let mut cov = vec![0.0f64; rw * rh];
+
+    let n = pts.len();
+    let segs = if closed { n } else { n - 1 };
+    // The unit direction of each segment, or `None` for a zero-length one, which draws nothing.
+    let dirs: Vec<Option<[f64; 2]>> = (0..segs)
+        .map(|k| {
+            let (p, q) = (pts[k], pts[(k + 1) % n]);
+            let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+            let len = dx.hypot(dy);
+            (len > 0.0).then(|| [dx / len, dy / len])
+        })
+        .collect();
+
+    for k in 0..segs {
+        let Some(u) = dirs[k] else { continue };
+        let p = pts[k];
+        let q = pts[(k + 1) % n];
+        let len = (q[0] - p[0]).hypot(q[1] - p[1]);
+        // The segments either side of each end. An open end has nothing beyond it.
+        let prev = if closed {
+            dirs[(k + segs - 1) % segs]
+        } else if k > 0 {
+            dirs[k - 1]
+        } else {
+            None
+        };
+        let next = if closed {
+            dirs[(k + 1) % segs]
+        } else if k + 1 < segs {
+            dirs[k + 1]
+        } else {
+            None
+        };
+        let round = o.cap == StrokeCap::Round;
+        let open_start = !closed && k == 0;
+        let open_end = !closed && k + 1 == segs;
+        let butt_start = open_start && !round;
+        let butt_end = open_end && !round;
+
+        let bx0 = (p[0].min(q[0]) - reach).floor() as i64;
+        let by0 = (p[1].min(q[1]) - reach).floor() as i64;
+        let bx1 = (p[0].max(q[0]) + reach).ceil() as i64 + 1;
+        let by1 = (p[1].max(q[1]) + reach).ceil() as i64 + 1;
+        for py in by0.max(ry0)..by1.min(ry1) {
+            for px in bx0.max(rx0)..bx1.min(rx1) {
+                let c = [px as f64 + 0.5 - p[0], py as f64 + 0.5 - p[1]];
+                let s = c[0] * u[0] + c[1] * u[1];
+                let v = if s < 0.0 {
+                    // Beyond the start: only the join at `p` reaches here. It counts on the
+                    // far side of `p` along the previous segment, or it is a round cap.
+                    let reaches = match prev {
+                        Some(a) => c[0] * a[0] + c[1] * a[1] >= 0.0,
+                        None => open_start && round,
+                    };
+                    if !reaches {
+                        continue;
+                    }
+                    (hw - c[0].hypot(c[1]) + 0.5).clamp(0.0, 1.0)
+                } else if s > len {
+                    // Beyond the end: the join at `q`, which lies beyond it along this segment.
+                    let reaches = next.is_some() || (open_end && round);
+                    if !reaches {
+                        continue;
+                    }
+                    let d = [px as f64 + 0.5 - q[0], py as f64 + 0.5 - q[1]];
+                    (hw - d[0].hypot(d[1]) + 0.5).clamp(0.0, 1.0)
+                } else {
+                    // Alongside the segment: the body, with a butt cut at an open end.
+                    let e = [c[0] - u[0] * s, c[1] - u[1] * s];
+                    let mut v = (hw - e[0].hypot(e[1]) + 0.5).clamp(0.0, 1.0);
+                    if butt_start {
+                        v *= (s + 0.5).clamp(0.0, 1.0);
+                    }
+                    if butt_end {
+                        v *= (len - s + 0.5).clamp(0.0, 1.0);
+                    }
+                    v
+                };
+                let idx = (py - ry0) as usize * rw + (px - rx0) as usize;
+                if v > cov[idx] {
+                    cov[idx] = v;
+                }
+            }
+        }
+    }
+
+    for iy in 0..rh {
+        for ix in 0..rw {
+            let c = cov[iy * rw + ix];
+            if c > 0.0 {
+                canvas.composite(
+                    (rx0 + ix as i64) as u32,
+                    (ry0 + iy as i64) as u32,
+                    o.color,
+                    c * alpha,
+                    mode,
+                );
+            }
+        }
+    }
+}
+
+/// The closed outline of a box, clockwise on screen. A rect starts at its top-left corner and
+/// an ellipse at its top. Consecutive duplicate points are dropped.
+fn outline(kind: ShapeKind, x: f64, y: f64, w: f64, h: f64, radius: f64) -> Vec<[f64; 2]> {
+    let mut pts: Vec<[f64; 2]> = match kind {
+        ShapeKind::Ellipse => {
+            let (cx, cy, rx, ry) = (x + w / 2.0, y + h / 2.0, w / 2.0, h / 2.0);
+            // Ramanujan's approximation of the perimeter sets the sample count.
+            let perimeter = PI * (3.0 * (rx + ry) - ((3.0 * rx + ry) * (rx + 3.0 * ry)).sqrt());
+            let n = ((perimeter / STEP).ceil() as usize).clamp(16, 8192);
+            (0..n)
+                .map(|i| {
+                    let th = -FRAC_PI_2 + 2.0 * PI * i as f64 / n as f64;
+                    [cx + rx * th.cos(), cy + ry * th.sin()]
+                })
+                .collect()
+        }
+        ShapeKind::Rect => {
+            let r = radius.clamp(0.0, w.min(h) / 2.0);
+            let (x1, y1) = (x + w, y + h);
+            let n = ((r * FRAC_PI_2 / STEP).ceil() as usize).clamp(1, 4096);
+            // Corner centres with the angle each arc starts at: top-left, top-right,
+            // bottom-right, bottom-left. The arcs run clockwise on screen.
+            let corners = [
+                ([x + r, y + r], PI),
+                ([x1 - r, y + r], -FRAC_PI_2),
+                ([x1 - r, y1 - r], 0.0),
+                ([x + r, y1 - r], FRAC_PI_2),
+            ];
+            let mut pts = Vec::with_capacity(4 * (n + 1));
+            for (c, a0) in corners {
+                for i in 0..=n {
+                    let a = a0 + FRAC_PI_2 * i as f64 / n as f64;
+                    pts.push([c[0] + r * a.cos(), c[1] + r * a.sin()]);
+                }
+            }
+            pts
+        }
+    };
+    pts.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9);
+    while pts.len() > 1 {
+        let (first, last) = (pts[0], pts[pts.len() - 1]);
+        if (first[0] - last[0]).abs() < 1e-9 && (first[1] - last[1]).abs() < 1e-9 {
+            pts.pop();
+        } else {
+            break;
+        }
+    }
+    pts
+}
+
+/// The part of a closed ring between `t0` and `t1` of its length, as an open polyline.
+fn trim(ring: &[[f64; 2]], t0: f64, t1: f64) -> Vec<[f64; 2]> {
+    let n = ring.len();
+    let seg = |i: usize| (ring[i], ring[(i + 1) % n]);
+    let total: f64 = (0..n)
+        .map(|i| {
+            let (p, q) = seg(i);
+            (q[0] - p[0]).hypot(q[1] - p[1])
+        })
+        .sum();
+    let (a, b) = (t0 * total, t1 * total);
+    let mut out: Vec<[f64; 2]> = Vec::new();
+    let mut s = 0.0;
+    for i in 0..n {
+        let (p, q) = seg(i);
+        let len = (q[0] - p[0]).hypot(q[1] - p[1]);
+        if len <= 0.0 {
+            continue;
+        }
+        let end = s + len;
+        if out.is_empty() && a <= end {
+            out.push(lerp(p, q, ((a - s) / len).clamp(0.0, 1.0)));
+        }
+        if !out.is_empty() {
+            if end >= b {
+                out.push(lerp(p, q, ((b - s) / len).clamp(0.0, 1.0)));
+                break;
+            }
+            out.push(q);
+        }
+        s = end;
+    }
+    out
+}
+
+fn lerp(p: [f64; 2], q: [f64; 2], u: f64) -> [f64; 2] {
+    [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn canvas() -> Canvas {
+        Canvas::new(64, 64)
+    }
+
+    fn alpha_at(c: &Canvas, x: u32, y: u32) -> u8 {
+        c.data[(y as usize * c.width as usize + x as usize) * 4 + 3]
+    }
+
+    fn ring(kind: ShapeKind, width: f64, trim: [f64; 2], cap: StrokeCap) -> Outline {
+        Outline {
+            kind,
+            radius: 0.0,
+            width,
+            color: Rgba::opaque(255, 0, 0),
+            trim,
+            cap,
+        }
+    }
+
+    #[test]
+    fn rect_ring_paints_its_edge_and_not_its_inside_or_outside() {
+        let mut c = canvas();
+        // A 40x40 box at (10,10), a 4 px ring centred on its edge: the edge is x=10 and x=50.
+        let o = ring(ShapeKind::Rect, 4.0, [0.0, 1.0], StrokeCap::Butt);
+        stroke_box(&mut c, 10.0, 10.0, 40.0, 40.0, &o, 1.0, Blend::Normal);
+        assert_eq!(alpha_at(&c, 10, 30), 255, "on the left edge");
+        assert_eq!(alpha_at(&c, 49, 30), 255, "on the right edge");
+        assert_eq!(
+            alpha_at(&c, 30, 30),
+            0,
+            "inside the box, away from the ring"
+        );
+        assert_eq!(alpha_at(&c, 3, 30), 0, "outside, beyond the half width");
+    }
+
+    #[test]
+    fn ellipse_ring_paints_its_rim() {
+        let mut c = canvas();
+        let o = ring(ShapeKind::Ellipse, 4.0, [0.0, 1.0], StrokeCap::Butt);
+        stroke_box(&mut c, 8.0, 8.0, 48.0, 48.0, &o, 1.0, Blend::Normal);
+        assert_eq!(alpha_at(&c, 8, 32), 255, "left rim");
+        assert_eq!(alpha_at(&c, 32, 32), 0, "centre");
+    }
+
+    #[test]
+    fn a_half_trim_paints_only_half_of_an_ellipse() {
+        let mut c = canvas();
+        // From the top, clockwise through the right side: the right half is drawn, the left is not.
+        let o = ring(ShapeKind::Ellipse, 4.0, [0.0, 0.5], StrokeCap::Butt);
+        stroke_box(&mut c, 8.0, 8.0, 48.0, 48.0, &o, 1.0, Blend::Normal);
+        assert_eq!(alpha_at(&c, 55, 32), 255, "right rim is drawn");
+        assert_eq!(alpha_at(&c, 8, 32), 0, "left rim is trimmed away");
+    }
+
+    #[test]
+    fn round_and_butt_caps_differ_at_a_trim_end() {
+        let draw = |cap| {
+            let mut c = canvas();
+            let o = ring(ShapeKind::Ellipse, 6.0, [0.0, 0.25], cap);
+            stroke_box(&mut c, 8.0, 8.0, 48.0, 48.0, &o, 1.0, Blend::Normal);
+            c
+        };
+        let (butt, round) = (draw(StrokeCap::Butt), draw(StrokeCap::Round));
+        let count = |c: &Canvas| c.data.chunks(4).filter(|px| px[3] > 0).count();
+        assert!(
+            count(&round) > count(&butt),
+            "a round cap adds ink past the end"
+        );
+        // The butt cut sits at the top of the ellipse, so the pixel just behind it stays clear.
+        assert_eq!(
+            alpha_at(&butt, 30, 8),
+            0,
+            "a butt cut admits nothing behind the start"
+        );
+        assert_eq!(
+            alpha_at(&round, 30, 8),
+            255,
+            "a round cap reaches behind the start"
+        );
+        assert_ne!(butt.data, round.data);
+    }
+
+    #[test]
+    fn rendering_twice_gives_identical_bytes() {
+        let o = ring(ShapeKind::Rect, 3.0, [0.1, 0.8], StrokeCap::Round);
+        let (mut a, mut b) = (canvas(), canvas());
+        stroke_box(&mut a, 5.5, 6.25, 37.0, 29.0, &o, 0.7, Blend::Normal);
+        stroke_box(&mut b, 5.5, 6.25, 37.0, 29.0, &o, 0.7, Blend::Normal);
+        assert_eq!(a.data, b.data);
+    }
+}
+
+/// Stroke through the whole pipeline: a document, its evaluator, set-prop and the renderer.
+#[cfg(test)]
+mod doc_tests {
+    use crate::{render_frame, RenderOutput};
+    use kinema_doc::model::Layer;
+    use kinema_doc::{
+        Blend, Doc, Keyframe, LayerKind, Op, Prop, Shape, ShapeKind, Stroke, StrokeCap, Transform,
+    };
+    use serde_json::json;
+
+    fn layer(id: &str, kind: LayerKind) -> Layer {
+        Layer {
+            id: id.into(),
+            kind,
+            start: 0.0,
+            duration: 4.0,
+            transform: Transform::default(),
+            opacity: Prop::number(1.0),
+            blend: Blend::Normal,
+            solid: None,
+            text: None,
+            shape: None,
+            mattes: None,
+            modifiers: vec![],
+            source: None,
+            media: None,
+            audio: None,
+            masks: Vec::new(),
+        }
+    }
+
+    /// A 320x180 comp holding one 40x40 shape layer `ring`, centred: its box is x 140..180, y 70..110.
+    fn doc_with(kind: ShapeKind, fill: Option<&str>, stroke: Option<Stroke>) -> Doc {
+        let mut doc = Doc::starter();
+        let mut ring = layer("ring", LayerKind::Shape);
+        ring.shape = Some(Shape {
+            kind,
+            size: Prop::constant(json!([40.0, 40.0])),
+            color: fill.map(|c| Prop::constant(json!(c))),
+            radius: Prop::number(0.0),
+            gradient: None,
+            stroke,
+        });
+        let c = doc.comps.get_mut("main").unwrap();
+        c.size = [320, 180];
+        c.duration = 4.0;
+        c.shutter = 0.0;
+        c.layers = vec![ring];
+        doc
+    }
+
+    fn stroke(width: Prop, color: &str) -> Stroke {
+        Stroke {
+            width,
+            color: Prop::constant(json!(color)),
+            trim_start: Prop::number(0.0),
+            trim_end: Prop::number(1.0),
+            cap: StrokeCap::Butt,
+        }
+    }
+
+    fn px(out: &RenderOutput, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * out.width + x) * 4) as usize;
+        [
+            out.pixels[i],
+            out.pixels[i + 1],
+            out.pixels[i + 2],
+            out.pixels[i + 3],
+        ]
+    }
+
+    const BLUE: &str = "#0000ff";
+    const RED: &str = "#ff0000";
+
+    #[test]
+    fn a_stroke_only_shape_has_an_outline_and_no_fill() {
+        let doc = doc_with(ShapeKind::Rect, None, Some(stroke(Prop::number(4.0), BLUE)));
+        let out = render_frame(&doc, "main", 0, 1.0).unwrap();
+        assert_eq!(
+            px(&out, 140, 90),
+            [0, 0, 255, 255],
+            "on the left edge, in the stroke colour"
+        );
+        assert_eq!(px(&out, 160, 90)[3], 0, "the inside has no fill");
+        assert_eq!(px(&out, 136, 90)[3], 0, "outside the half width is clear");
+    }
+
+    #[test]
+    fn the_stroke_composes_over_the_fill() {
+        let doc = doc_with(
+            ShapeKind::Rect,
+            Some(RED),
+            Some(stroke(Prop::number(4.0), BLUE)),
+        );
+        let out = render_frame(&doc, "main", 0, 1.0).unwrap();
+        assert_eq!(px(&out, 160, 90), [255, 0, 0, 255], "the fill shows inside");
+        assert_eq!(
+            px(&out, 140, 90),
+            [0, 0, 255, 255],
+            "the stroke sits over it"
+        );
+    }
+
+    #[test]
+    fn an_animated_width_changes_the_pixels_across_frames() {
+        let width = Prop::keyframed(
+            vec![
+                Keyframe {
+                    t: 0.0,
+                    v: json!(0.0),
+                },
+                Keyframe {
+                    t: 2.0,
+                    v: json!(8.0),
+                },
+            ],
+            Some("linear".into()),
+        );
+        let doc = doc_with(ShapeKind::Rect, None, Some(stroke(width, BLUE)));
+        let fps = doc.fps.as_f64();
+        let at_start = render_frame(&doc, "main", 0, 1.0).unwrap();
+        let at_end = render_frame(&doc, "main", (2.0 * fps).round() as u32, 1.0).unwrap();
+        // Width 0 draws nothing; width 8 covers x 136..144 around the left edge at x=140.
+        assert_eq!(px(&at_start, 138, 90)[3], 0, "no stroke at frame 0");
+        assert_eq!(
+            px(&at_end, 138, 90),
+            [0, 0, 255, 255],
+            "a wide stroke at the end"
+        );
+        assert_ne!(at_start.pixels, at_end.pixels);
+    }
+
+    #[test]
+    fn a_trim_draws_only_the_fraction_of_the_outline_asked_for() {
+        let mut s = stroke(Prop::number(4.0), BLUE);
+        s.trim_end = Prop::number(0.5);
+        let doc = doc_with(ShapeKind::Ellipse, None, Some(s));
+        let out = render_frame(&doc, "main", 0, 1.0).unwrap();
+        // The ellipse is inscribed in x 140..180, y 70..110. Clockwise from the top, half
+        // the length ends at the bottom: the right rim is drawn and the left rim is not.
+        assert_eq!(px(&out, 178, 90)[3], 255, "the right rim is drawn");
+        assert_eq!(px(&out, 142, 90)[3], 0, "the left rim is trimmed away");
+    }
+
+    #[test]
+    fn a_stroked_document_renders_to_identical_bytes_twice() {
+        let s = stroke(Prop::number(3.0), BLUE);
+        let doc = doc_with(ShapeKind::Ellipse, Some(RED), Some(s));
+        let a = render_frame(&doc, "main", 0, 1.0).unwrap();
+        let b = render_frame(&doc, "main", 0, 1.0).unwrap();
+        assert_eq!(a.pixels, b.pixels);
+    }
+
+    #[test]
+    fn a_stroke_is_created_by_set_prop_and_its_fields_are_reachable() {
+        let mut doc = doc_with(ShapeKind::Rect, None, None);
+        let set = |doc: &mut Doc, path: &str, value: serde_json::Value| {
+            doc.apply(&Op::SetProp {
+                path: path.into(),
+                value: serde_json::from_value(value).unwrap(),
+                reason: "test".into(),
+            })
+            .unwrap();
+        };
+        set(
+            &mut doc,
+            "comp:main/layer:ring/shape.stroke",
+            json!({"width": 4.0, "color": BLUE}),
+        );
+        set(
+            &mut doc,
+            "comp:main/layer:ring/shape.stroke.width",
+            json!(8.0),
+        );
+        set(
+            &mut doc,
+            "comp:main/layer:ring/shape.stroke.trim_end",
+            json!(0.5),
+        );
+        set(
+            &mut doc,
+            "comp:main/layer:ring/shape.stroke.cap",
+            json!("round"),
+        );
+        let s = doc.comps["main"].layers[0]
+            .shape
+            .as_ref()
+            .unwrap()
+            .stroke
+            .as_ref()
+            .unwrap();
+        assert_eq!(s.width_at(0.0, &doc).unwrap(), 8.0);
+        assert_eq!(s.trim_at(0.0, &doc).unwrap(), [0.0, 0.5]);
+        assert_eq!(s.cap, StrokeCap::Round);
+        assert_eq!(s.color_at(0.0, &doc).unwrap().to_hex(), BLUE);
+    }
+
+    #[test]
+    fn a_shape_without_a_stroke_has_no_stroke_key_on_the_wire() {
+        let doc = doc_with(ShapeKind::Rect, Some(RED), None);
+        let v = serde_json::to_value(&doc).unwrap();
+        let shape = &v["comps"]["main"]["layers"][0]["shape"];
+        assert!(shape.get("stroke").is_none(), "{shape}");
+        let with = doc_with(
+            ShapeKind::Rect,
+            Some(RED),
+            Some(stroke(Prop::number(2.0), BLUE)),
+        );
+        let v = serde_json::to_value(&with).unwrap();
+        let s = &v["comps"]["main"]["layers"][0]["shape"]["stroke"];
+        assert_eq!(s["width"], json!(2.0));
+        assert_eq!(s["color"], json!(BLUE));
+        assert_eq!(s["cap"], json!("butt"));
+    }
+}
