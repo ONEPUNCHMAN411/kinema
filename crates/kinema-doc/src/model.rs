@@ -317,12 +317,47 @@ fn default_opacity() -> Prop {
     Prop::number(1.0)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Solid {
     pub color: Rgba,
     /// When present, it fills the layer instead of `color`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<Gradient>,
+}
+
+impl<'de> Deserialize<'de> for Solid {
+    /// `color` is optional when a gradient is present: the first stop stands in for it, so a
+    /// gradient-only solid reads as before. Neither a colour nor a gradient is an error.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(default)]
+            color: Option<Rgba>,
+            #[serde(default)]
+            gradient: Option<Gradient>,
+        }
+        let raw = Raw::deserialize(d)?;
+        let color = match (raw.color, raw.gradient.as_ref()) {
+            (Some(c), _) => c,
+            (None, Some(g)) => match g.stops.first() {
+                Some(s) => s.color,
+                None => {
+                    return Err(serde::de::Error::custom(
+                        "a solid's gradient needs at least one stop, or give the solid a color",
+                    ))
+                }
+            },
+            (None, None) => {
+                return Err(serde::de::Error::custom(
+                    "a solid needs a color, or a gradient to fill it",
+                ))
+            }
+        };
+        Ok(Solid {
+            color,
+            gradient: raw.gradient,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1574,6 +1609,26 @@ impl Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_solid_with_a_gradient_needs_no_color_and_a_bare_solid_does_not_read() {
+        let gradient_only: Solid = serde_json::from_value(json!({
+            "gradient": {"kind": "linear", "angle": 90, "stops": [
+                {"at": 0, "color": "#0a0e18"}, {"at": 1, "color": "#1b2a4a"}
+            ]}
+        }))
+        .expect("a gradient fills the solid without a colour");
+        assert_eq!(gradient_only.color, Rgba::parse("#0a0e18").unwrap(), "the first stop stands in");
+        assert!(gradient_only.gradient.is_some());
+
+        // A solid that has a colour serializes exactly as before: colour first, gradient only when set.
+        let plain: Solid = serde_json::from_value(json!({"color": "#ff0055"})).unwrap();
+        assert_eq!(serde_json::to_value(&plain).unwrap(), json!({"color": "#ff0055"}));
+
+        let neither = serde_json::from_value::<Solid>(json!({})).unwrap_err().to_string();
+        assert!(neither.contains("needs a color"), "{neither}");
+    }
 
     #[test]
     fn a_comp_layer_needs_a_real_source() {
