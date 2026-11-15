@@ -16,8 +16,8 @@
  *
  * Light and haze: the Shanghai riverside HDRI lights the scene (image based light) and is also the
  * visible sky behind it. One warm key light from the upper left casts soft shadows (PCF soft, 2048
- * map, the shadow box sized for the avenue). Fog runs from 60 to 260 m into the paper colour, so the
- * far end of the avenue dissolves into a light haze instead of black.
+ * map, the shadow box sized for the avenue). Fog runs from 40 to 220 m into the HDRI's own horizon
+ * colour, and the far ground is unlit in that colour, so the city meets the sky with no band.
  *
  * Motion: the camera is the rig (rigAt). The key light drifts slowly in azimuth over the whole beat,
  * so the frame keeps moving through the final hold.
@@ -31,12 +31,17 @@ import { rigAt, studioLighting } from '../../src/three/index.ts';
 import { COLOR } from '../flagship-v2/tokens.ts';
 import { BEAT6_RIG } from './beat6-rig.ts';
 
-/** The light haze: the fog colour. The film's paper colour. */
+/** The film's paper colour: the composition background (the HDRI covers it everywhere the scene draws). */
 export const HAZE = COLOR.paper;
-const GROUND_COLOR = '#3A3E46';
-/** Fog: no haze up to 60 m, fully paper at 260 m (the avenue is about 150 m long). */
-const FOG_NEAR = 60;
-const FOG_FAR = 260;
+/**
+ * The HDRI's horizon colour in linear light: the mean of the equirect rows 43 to 49 percent down
+ * (rows 440 to 502 of 1024 in shanghai_riverside_2k.hdr). Measured from the file, not picked by eye.
+ * The fog and the far ground use it, so the city dissolves into the sky's own horizon.
+ */
+const HORIZON_LINEAR: readonly [number, number, number] = [0.684, 0.7442, 0.7385];
+/** Fog: no haze up to 40 m, the horizon colour at 220 m (the city edge is about 80 m from the avenue). */
+const FOG_NEAR = 40;
+const FOG_FAR = 220;
 /** A road or plaza: a flat mesh under 2.5 m high and at least 8 m across in x and z. */
 const FLAT_MAX_HEIGHT = 2.5;
 const FLAT_MIN_SPAN = 8;
@@ -103,7 +108,8 @@ function keyPosition(frame: number): [number, number, number] {
 
 /** Built once per mount: HDRI light with soft shadows, fog, the ground, and the city. */
 export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, assets: CityAssets): void {
-  scene.fog = new THREE.Fog(new THREE.Color(HAZE), FOG_NEAR, FOG_FAR);
+  const horizon = new THREE.Color().setRGB(...HORIZON_LINEAR);
+  scene.fog = new THREE.Fog(horizon, FOG_NEAR, FOG_FAR);
   // The HDRI is the visible backdrop: the real sky behind the towers.
   scene.background = assets.hdr;
   const lighting = studioLighting(scene, renderer, assets.hdr, {
@@ -123,15 +129,15 @@ export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, as
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   lighting.key.name = KEY_NAME;
 
+  // Unlit and in the horizon colour, with fog on: the far plane is fully fogged and meets the HDRI
+  // horizon with no band. It sits just under the model's lowest point (about -0.7 m, the plazas).
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(1200, 1200),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(GROUND_COLOR), roughness: 0.95, metalness: 0 }),
+    new THREE.MeshBasicMaterial({ color: horizon, fog: true }),
   );
   ground.name = GROUND_NAME;
   ground.rotation.x = -Math.PI / 2;
-  // Just under the model's lowest point (about -0.7 m, the flat plazas).
   ground.position.set(0, -0.8, 0);
-  ground.receiveShadow = true;
   scene.add(ground);
 
   sanitiseMaterials(assets.city);
