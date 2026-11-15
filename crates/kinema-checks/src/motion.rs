@@ -82,7 +82,7 @@ fn track_checks(
     let fps = doc.fps.as_f64();
     let t0 = kfs.iter().map(|k| k.t).fold(f64::INFINITY, f64::min);
     let t1 = kfs.iter().map(|k| k.t).fold(f64::NEG_INFINITY, f64::max);
-    if !(t1 > t0) {
+    if t1 <= t0 {
         return;
     }
     let times = frame_times(t0, t1, fps);
@@ -346,7 +346,7 @@ fn strobe(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         };
         let t0 = kfs.iter().map(|k| k.t).fold(f64::INFINITY, f64::min);
         let t1 = kfs.iter().map(|k| k.t).fold(f64::NEG_INFINITY, f64::max);
-        if !(t1 > t0) {
+        if t1 <= t0 {
             continue;
         }
         let times = frame_times(t0, t1, fps);

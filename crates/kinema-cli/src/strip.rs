@@ -94,7 +94,7 @@ pub fn cmd(argv: &[String]) -> R {
     let w = cols as u32 * tw + (cols as u32 - 1) * GUTTER;
     let h = rows as u32 * th + (rows as u32 - 1) * GUTTER;
     let mut canvas = raster::Canvas::new(w, h);
-    for px in canvas.data.chunks_exact_mut(4) {
+    for px in canvas.data.as_chunks_mut::<4>().0 {
         px.copy_from_slice(&[32, 32, 32, 255]);
     }
     for (i, (fw, fh, px)) in thumbs.iter().enumerate() {
@@ -172,7 +172,7 @@ fn parse_range(s: &str) -> Result<(i64, i64), Value> {
 /// Mean Rec. 709 luma of straight RGBA pixels, from 0 (black) to 1 (white).
 fn mean_luma(px: &[u8]) -> f64 {
     let n = (px.len() / 4).max(1) as f64;
-    px.chunks_exact(4)
+    px.as_chunks::<4>().0.iter()
         .map(|p| (0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])) / 255.0)
         .sum::<f64>()
         / n
@@ -180,7 +180,7 @@ fn mean_luma(px: &[u8]) -> f64 {
 
 /// A frame is blank when every pixel is the same colour.
 fn is_flat(px: &[u8]) -> bool {
-    px.len() >= 4 && px.chunks_exact(4).all(|p| p == &px[..4])
+    px.len() >= 4 && px.as_chunks::<4>().0.iter().all(|p| p == &px[..4])
 }
 
 fn round4(x: f64) -> f64 {
