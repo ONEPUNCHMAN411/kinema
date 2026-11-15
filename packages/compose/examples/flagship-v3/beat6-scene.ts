@@ -14,6 +14,12 @@
  * and the plazas) matte asphalt, and clamps every other surface to a dielectric with a roughness
  * floor and no clear coat or transmission. The textures are kept.
  *
+ * Extent: the district is a finite block, about 167 x 151 m, and its buildings only stand between
+ * z -41 and z +44; the strips beyond are empty ground. Flown at 40 m the camera would see the model's
+ * far edge, so the district is repeated past the camera (tileDistrict): copies that abut the built
+ * half or mirror it, deep enough that the fog closes over them before the last one ends. Nothing
+ * beyond about 220 m is drawn at all, so the repetition reads as a city, not as a loop.
+ *
  * Light and haze: the Shanghai riverside HDRI lights the scene (image based light) and is also the
  * visible sky behind it. One warm key light from the upper left casts soft shadows (PCF soft, 2048
  * map, the shadow box sized for the avenue). Fog runs from 40 to 220 m into the HDRI's own horizon
@@ -42,6 +48,31 @@ const HORIZON_LINEAR: readonly [number, number, number] = [0.684, 0.7442, 0.7385
 /** Fog: no haze up to 40 m, the horizon colour at 220 m (the city edge is about 80 m from the avenue). */
 const FOG_NEAR = 40;
 const FOG_FAR = 220;
+/** The district's footprint in metres, measured from its glTF node boxes (x -89.7 to 77.1). */
+const DISTRICT_WIDTH = 166.8;
+/** The district's built depth: its buildings stand between z -41 and z +44 (85 m of the 151 m file). */
+const DISTRICT_BUILT_DEPTH = 85;
+/**
+ * Copies of the district that continue it past the camera, each placed relative to the original:
+ * spin mirrors a copy about its own origin (so its built half faces back down the avenue), z is the
+ * offset along the avenue and x the offset across it. A copy shifted by the built depth picks up
+ * where the original's buildings end; side copies sit at its edge. Every copy keeps a few metres of
+ * clearance, so no two sets of buildings interpenetrate and no two facades end up exactly coplanar
+ * (a coplanar pair would z-fight); the gaps read as cross streets.
+ */
+const DISTRICT_CLEARANCE = 3;
+const COPY_Z_STEP = DISTRICT_BUILT_DEPTH + DISTRICT_CLEARANCE;
+const DISTRICT_COPIES: readonly { readonly x: number; readonly z: number; readonly spin: boolean }[] = [
+  { x: 0, z: -COPY_Z_STEP, spin: true },
+  { x: 0, z: -2 * COPY_Z_STEP, spin: true },
+  { x: -(DISTRICT_WIDTH + DISTRICT_CLEARANCE), z: -COPY_Z_STEP, spin: false },
+  { x: DISTRICT_WIDTH + DISTRICT_CLEARANCE, z: -COPY_Z_STEP, spin: false },
+];
+/**
+ * Each copy sits a few centimetres above the last. The file's roads and plazas are flat at y = 0, so
+ * coincident ground from two copies would z-fight; a hand's width of lift cannot be seen at 80 m.
+ */
+const COPY_LIFT = 0.2;
 /** A road or plaza: a flat mesh under 2.5 m high and at least 8 m across in x and z. */
 const FLAT_MAX_HEIGHT = 2.5;
 const FLAT_MIN_SPAN = 8;
@@ -106,6 +137,32 @@ function keyPosition(frame: number): [number, number, number] {
   return [-30 + 2.5 * Math.sin(phase), 42, 18 + 1.5 * Math.cos(phase)];
 }
 
+/**
+ * Repeat the sanitised district into the distance, one `<THREE.Object3D>` clone per entry in
+ * DISTRICT_COPIES, and return them. Geometry and materials are shared with the original (three
+ * clones the node tree, not the buffers), so this costs draw calls, not memory. Copies receive no
+ * shadows: the key light's shadow box only covers the original's block, and 2000 shadow casters
+ * outside it would be paid for and never seen.
+ */
+export function tileDistrict(scene: THREE.Scene, root: THREE.Object3D): THREE.Object3D[] {
+  const copies: THREE.Object3D[] = [];
+  for (const [index, copy] of DISTRICT_COPIES.entries()) {
+    const clone = root.clone(true);
+    clone.name = `${root.name || 'b6-district'}-${index + 1}`;
+    clone.position.set(copy.x, COPY_LIFT * (index + 1), copy.z);
+    if (copy.spin) clone.rotation.y = Math.PI;
+    clone.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        node.castShadow = false;
+        node.receiveShadow = false;
+      }
+    });
+    scene.add(clone);
+    copies.push(clone);
+  }
+  return copies;
+}
+
 /** Built once per mount: HDRI light with soft shadows, fog, the ground, and the city. */
 export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, assets: CityAssets): void {
   const horizon = new THREE.Color().setRGB(...HORIZON_LINEAR);
@@ -148,6 +205,7 @@ export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, as
     }
   });
   scene.add(assets.city);
+  tileDistrict(scene, assets.city);
 }
 
 /** Per-frame: the camera pose from the rig and the key light's drift. Pure function of the frame. */
