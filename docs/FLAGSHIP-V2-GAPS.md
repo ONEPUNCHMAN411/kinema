@@ -172,3 +172,39 @@ Gates, as checked for beats 1-2:
 - Gate 4 (type): beat 3 numerals 340 px, labels and card titles 44 px; beat 4 headline 150 px. All text inside the 90% box. Contrast: ink on paper about 17:1; paper on ink about 17:1; cobalt tint on ink about 7:1.
 - Gate 5 (determinism): `kc still` of beat 3 frame 110 twice gives the same sha256 (`93ba54ad...` before the card-drift change; after it, two runs gave `fe5dcf10ba39576c3573f264501878d6721bc47bcfafbba4028ed696f31a8d36` and `fe5dcf10ba39576c3573f264501878d6721bc47bcfafbba4028ed696f31a8d36`). Beat 4 frame 150 twice: `56013211bc29d6ae6c0512bfc01cb79b7346439a71a6bde76c0f021137708c7e` both times.
 - Gate 6 (final film): not reached; beats 5 to 7 do not exist and there is no audio.
+
+## Tooling gaps found while building beats 5-7 (wave 3)
+
+### G20. `kin compose list|add|bake` silently use the main checkout's renderer (high, worked around)
+- Command: `kin compose list <worktree>/packages/compose/examples/flagship-v2/beat5.tsx` run from a scratch project.
+- Result: `ok: true` with `compositions: []` for every beat, so `compose add` fails with
+  `compose-composition-not-found` and `apply` then fails with `unknown-asset`. The binary finds
+  `packages/compose/bin/kc.ts` by walking up from the binary (the main checkout), not from the entry file.
+- Workaround: `export KINEMA_COMPOSE_KC=<worktree>/packages/compose/bin/kc.ts` before every `kin compose` call.
+- Suggested fix: resolve kc.ts from the entry's own checkout, or print the resolved renderer path in the
+  JSON; and make an empty composition list an error, not `ok: true`.
+
+### G21. `kin ref motion` takes only a video, so a beat cannot be probed on its own (medium, worked around)
+- Command: `kin ref motion <beat>.mp4 --max-seconds 4 --fps-sample 10`.
+- Workaround: `FLAGSHIP_BAKED=5 bun assemble.ts` in a scratch project (other beats stay placeholders),
+  `kin apply`, then `kin render --project . --frames 900-1139 -o b5.mp4`. This takes about 90 s.
+- Suggested fix: `kc render --transparent` output or `kin compose render <asset> -o beat.mp4`, so a beat
+  is measured directly; or let `kin ref motion` take a PNG sequence directory.
+
+### G22. Still rendering needs the worktree's kc, and `kc still` prints JSON with a sha256 (low)
+- Result: `bun bin/kc.ts still ... --out x.png` prints `{ bytes, sha256 }`. Determinism is checked by
+  comparing two runs' sha256 (beat 5, frame 150: identical). Fine, but the output is verbose; a `--quiet`
+  flag would make gate 5 a one-line shell check.
+
+### G23. `kin ref motion` moving-layer proxy undercounts large graphics (low, open)
+- Command: `kin ref motion b6.mp4` and `kin ref motion b7b.mp4` (beats 6 and 7).
+- Result: the proxy (mean connected changed-tile regions per sample, 16x9 grid) reads 1.13 for beat 6 and
+  0.56 for beat 7, although each frame has several independent moving parts. A full-frame flood or a
+  single large hit is one connected region, so the proxy cannot see layer count.
+- Suggested fix: count moving layers from the comp (per-layer changed area) instead of the pixels, or
+  report the number of changed regions at a finer tile size next to the current figure.
+
+### G24. Stage background cannot change within a beat without a remount (low)
+- Result: beat 6 and beat 7 change the Stage background per hit or at the flood, so the root uses `key`
+  on `Stage` (beat 6) or a conditional background (beat 7). Works and stays pure, but is an ad hoc pattern.
+- Suggested fix: a `Stage` that accepts a per-frame background function, documented in the README.
