@@ -38,6 +38,7 @@ pub struct Run {
     pub size: f64,
     pub colour: String,
     pub first_frame: u32,
+    pub last_frame: u32,
     pub small: bool,
     pub allow_mixed: Option<String>,
 }
@@ -118,6 +119,7 @@ pub fn parse_runs(manifest: &Value) -> Option<Vec<Run>> {
             size: r.get("size").and_then(Value::as_f64).unwrap_or(0.0),
             colour: r.get("colour").and_then(Value::as_str).unwrap_or("").into(),
             first_frame: r.get("first_frame").and_then(Value::as_u64).unwrap_or(0) as u32,
+            last_frame: r.get("last_frame").and_then(Value::as_u64).unwrap_or(u32::MAX as u64) as u32,
             small: r.get("small").and_then(Value::as_bool).unwrap_or(false),
             allow_mixed: r.get("allow_mixed").and_then(Value::as_str).map(str::to_string),
         });
@@ -139,12 +141,31 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
     for r in runs {
         blocks.entry(r.block.as_str()).or_default().push(r);
     }
-    for (block, members) in blocks {
-        if members.iter().any(|r| r.allow_mixed.is_some()) {
+    for (block, all) in blocks {
+        if all.iter().any(|r| r.allow_mixed.is_some()) {
             continue;
         }
+        // Only runs that are on screen at the same time can mix: the same node showing a paper
+        // counter in one hit and an ink counter in the next is not one block of mixed type.
+        let mut keep = vec![false; all.len()];
+        for i in 0..all.len() {
+            for j in (i + 1)..all.len() {
+                let (a, b) = (all[i], all[j]);
+                if a.first_frame <= b.last_frame && b.first_frame <= a.last_frame {
+                    keep[i] = true;
+                    keep[j] = true;
+                }
+            }
+        }
+        let members: Vec<&Run> = all.iter().zip(&keep).filter(|(_, k)| **k).map(|(r, _)| *r).collect();
+        if members.len() < 2 {
+            continue;
+        }
+        // Code and terminal text carries syntax colours by design: a block set entirely in a
+        // monospace face may differ in colour.
+        let all_mono = members.iter().all(|r| is_mono(&r.family));
         let families = distinct(members.iter().map(|r| r.family.to_lowercase()));
-        let colours = distinct(members.iter().map(|r| r.colour.clone()));
+        let colours = if all_mono { 1 } else { distinct(members.iter().map(|r| r.colour.clone())) };
         let italic = members.iter().any(|r| r.italic);
         let roman = members.iter().any(|r| !r.italic);
         let lo = members.iter().map(|r| r.weight).min().unwrap_or(0);
@@ -194,6 +215,12 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
             });
         }
     }
+}
+
+/// A monospace face: code, terminal and counter text.
+fn is_mono(family: &str) -> bool {
+    let f = family.to_lowercase();
+    ["mono", "code", "courier", "consolas", "menlo"].iter().any(|k| f.contains(k))
 }
 
 fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> usize {
@@ -377,6 +404,23 @@ mod tests {
         assert!(codes(&found).contains(&"TYPE-ITALIC-EMPHASIS"));
         // PT Serif ships italic at 400 only, so the serif italic itself is in the bundle.
         assert!(!found.iter().any(|d| d.code == "TYPE-FAKE"));
+        let _ = std::fs::remove_dir_all(&project);
+    }
+
+    #[test]
+    fn colours_that_never_share_a_frame_and_syntax_colours_in_mono_are_not_mixed() {
+        // The same node shows ink in one hit and paper in the next: never on screen together.
+        let early = run("counter", "19", "Kinema Lato", 700, "normal", "#111214", 300.0)
+            .replace("\"last_frame\":0", "\"last_frame\":10");
+        let late = run("counter", "19", "Kinema Lato", 700, "normal", "#F4F2ED", 300.0)
+            .replace("\"first_frame\":0", "\"first_frame\":20")
+            .replace("\"last_frame\":0", "\"last_frame\":30");
+        // A code line with syntax colours, all in Space Mono, on screen together.
+        let kw = run("code", "kin", "Kinema Space Mono", 400, "normal", "#9DB4FF", 40.0);
+        let arg = run("code", "demo", "Kinema Space Mono", 400, "normal", "#E8EBF2", 40.0);
+        let (project, doc) = project_with("co-visible", &[early, late, kw, arg], 1920);
+        let found = text_defects(&doc, "main", &project);
+        assert!(!codes(&found).contains(&"TYPE-MIXED-RUN"), "{found:?}");
         let _ = std::fs::remove_dir_all(&project);
     }
 
