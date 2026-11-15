@@ -45,15 +45,22 @@ export function readText(): TextReadResult {
   const pieces: Piece[] = [];
   // Text nodes in document order, so "A<b>B</b>C" reads A, B, C and not A C, B.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // A hidden leaf breaks the run: text on either side of it is not one piece.
+  let hidden = false;
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const own = node.nodeValue ?? '';
     const el = node.parentElement;
     if (own.length === 0 || el === null) continue;
     const leaf = describeLeaf(el, root, own);
-    if (leaf === null) continue;
+    if (leaf === null) {
+      hidden = true;
+      continue;
+    }
     const last = pieces[pieces.length - 1];
     // A blank leaf (the space between two styled spans) joins the piece before it in the same block.
-    if (last !== undefined && last.block === leaf.block && (sameStyle(last, leaf) || isBlank(own))) {
+    const joins = last !== undefined && !hidden && last.block === leaf.block && (sameStyle(last, leaf) || isBlank(own));
+    hidden = false;
+    if (joins) {
       last.text += own;
       last.bbox = unite(last.bbox, leaf.bbox);
     } else {
