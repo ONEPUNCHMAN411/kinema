@@ -569,3 +569,126 @@ fn round3(v: f64) -> f64 {
 fn round4(v: f64) -> f64 {
     (v * 10000.0).round() / 10000.0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SIZES: [[u32; 2]; 2] = [[1920, 1080], [1080, 1920]];
+
+    /// Every transition's two sides move at the same speed at every sampled instant, and the
+    /// opacity runs at the same rate, on a landscape and a portrait comp.
+    #[test]
+    fn every_transition_pairs_at_equal_speed() {
+        for t in transitions() {
+            for size in SIZES {
+                let out = recipe_rates(t, Side::Out, size, SAMPLES).unwrap();
+                let inn = recipe_rates(t, Side::In, size, SAMPLES).unwrap();
+                let (speed, opacity) = match_errors(&out, &inn);
+                assert!(
+                    speed < 0.02,
+                    "{} at {:?}: speed differs by {speed:.4} of the peak",
+                    t.id,
+                    size
+                );
+                assert!(
+                    opacity < 0.02,
+                    "{} at {:?}: opacity rate differs by {opacity:.4} of the peak",
+                    t.id,
+                    size
+                );
+            }
+        }
+    }
+
+    /// The speed profile is bell-shaped: it starts and ends at rest, rises to one maximum and
+    /// falls, and has no jump between neighbouring samples.
+    #[test]
+    fn every_side_is_a_bell_shaped_speed_profile() {
+        for t in transitions() {
+            for side in [Side::Out, Side::In] {
+                let r: Vec<f64> = recipe_rates(t, side, [1920, 1080], SAMPLES)
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.0)
+                    .collect();
+                let peak = r.iter().copied().fold(0.0_f64, f64::max);
+                assert!(peak > 0.0, "{} moves nothing", t.id);
+                assert!(r[0] < 0.01 * peak, "{} starts moving at {}", t.id, r[0]);
+                assert!(
+                    r[r.len() - 1] < 0.01 * peak,
+                    "{} ends moving at {}",
+                    t.id,
+                    r[r.len() - 1]
+                );
+                let top = r
+                    .iter()
+                    .enumerate()
+                    .fold(0usize, |best, (i, v)| if *v > r[best] { i } else { best });
+                for i in 1..=top {
+                    assert!(r[i] >= r[i - 1] - 1e-6 * peak, "{} dips before its peak", t.id);
+                }
+                for i in top + 1..r.len() {
+                    assert!(r[i] <= r[i - 1] + 1e-6 * peak, "{} rises after its peak", t.id);
+                }
+                for w in r.windows(3) {
+                    let second = (w[2] - 2.0 * w[1] + w[0]).abs();
+                    assert!(second < peak, "{} has a jump of {second} at peak {peak}", t.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn durations_and_defaults_are_in_range() {
+        for t in transitions() {
+            assert!(t.duration[0] >= 0.2 && t.duration[1] <= 0.6, "{}", t.id);
+            assert!(
+                t.default_duration >= t.duration[0] && t.default_duration <= t.duration[1],
+                "{} default outside its range",
+                t.id
+            );
+        }
+        let push = find_transition("push-left").unwrap();
+        assert_eq!(push.duration, [0.25, 0.5]);
+        assert_eq!(push.default_duration, 0.4);
+    }
+
+    #[test]
+    fn the_shipped_library_passes_vet() {
+        let problems = vet_transitions(transitions());
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+
+    #[test]
+    fn vet_refuses_a_pair_that_cannot_match() {
+        let mut bad = transitions().to_vec();
+        bad[0].inn.pop();
+        bad[1].stack = "sideways".into();
+        bad[2].out[0].opacity = 2.0;
+        bad[3].duration = [0.5, 0.25];
+        let problems = vet_transitions(&bad).join("\n");
+        assert!(problems.contains("out and in must share"), "{problems}");
+        assert!(problems.contains("stack must be"), "{problems}");
+        assert!(problems.contains("opacity outside"), "{problems}");
+        assert!(problems.contains("duration must be"), "{problems}");
+    }
+
+    #[test]
+    fn a_move_may_not_write_opacity() {
+        let mut lib = crate::moves().to_vec();
+        lib[0].stages[0].opacity = 0.5;
+        let problems = crate::vet(&lib).join("\n");
+        assert!(problems.contains("opacity is written only by transitions"), "{problems}");
+    }
+
+    #[test]
+    fn the_scale_through_and_cross_dolly_sides_change_by_equal_amounts() {
+        for id in ["scale-through", "cross-dolly"] {
+            let t = find_transition(id).unwrap();
+            let d_out = t.out.last().unwrap().scale - t.out[0].scale;
+            let d_in = t.inn.last().unwrap().scale - t.inn[0].scale;
+            assert!((d_out.abs() - d_in.abs()).abs() < 1e-9, "{id}: {d_out} vs {d_in}");
+        }
+    }
+}

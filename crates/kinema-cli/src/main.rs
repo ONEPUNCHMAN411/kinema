@@ -19,6 +19,7 @@ mod cache;
 mod compose;
 mod ref_cmd;
 mod retime;
+mod transitions;
 mod video;
 
 type R = Result<Value, Value>;
@@ -174,6 +175,7 @@ fn dispatch(argv: &[String]) -> R {
         "audio" => cmd_audio(argv),
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
+        "transitions" | "transition" => transitions::dispatch(argv),
         "ref" => ref_cmd::cmd_ref(argv),
         "retime" => cmd_retime(argv),
         "compose" => compose::cmd_compose(argv),
@@ -257,6 +259,9 @@ fn capabilities() -> Value {
             {"name": "template apply", "summary": "instantiate a template as ops with overrides and an instance link; kin apply --ops changes the document", "args": ["<template.json>", "--comp <id>", "--at <seconds>", "--instance <id>", "--set name=value", "-o <ops.json>"]},
             {"name": "moves list", "summary": "the native 2D motion vocabulary: 13 recipes with family, duration range, easing, stage count, hold and shutter", "args": ["--family <family>"]},
             {"name": "moves show", "summary": "one recipe in full: stages, notes, rig hint and the limits it is honest about", "args": ["<id>"]},
+            {"name": "transitions list", "summary": "the pair recipes: an exit on the outgoing shot and an entrance on the incoming one, with duration range, overlap, shutter and stacking", "args": []},
+            {"name": "transitions show", "summary": "one transition in full: the out and in stages, the ease and the notes", "args": ["<id>"]},
+            {"name": "transitions apply", "summary": "write both sides of a cut as one pair of set-prop ops with the same ease, so both shots move at the same speed; reports the measured speeds in a continuity block and refuses a mismatch", "args": ["<id>", "--comp <id>", "--out <layer>", "--in <layer>", "--at <seconds>", "--duration <seconds>", "-o <ops.json>", "--expect-version <n>"]},
             {"name": "moves apply", "summary": "turn a recipe into absolute set-prop keyframe ops for the layers named, one parallax factor per plane; it reads the document and emits ops, and kin apply --ops writes them", "args": ["<id>", "--comp <id>", "--targets <layer>[:<parallax>],...", "--at <seconds>", "--duration <seconds>", "--intensity <f>", "-o <ops.json>", "--expect-version <n>"]},
             {"name": "ref probe", "summary": "decode a reference video, measure cuts, graphic inserts, camera motion, energy, palettes and audio, and write reference.json plus labelled contact sheets; a measurement, never an edit", "args": ["<video>", "--out <dir>", "--max-seconds <s>", "--fps-sample <n>", "--sheet-every <s>"]},
             {"name": "ref motion", "summary": "gate a video's motion: mean energy (0..1), per-second energy, static spans of 0.3 s or more, the longest dead stretch after a tolerated final hold, a moving-layer proxy and a pass/fail verdict per criterion; a measurement, never an edit", "args": ["<video>", "--max-seconds <s>", "--fps-sample <n>", "--max-static <s>", "--min-energy <e>", "--tolerate-end-hold <s>"]},
@@ -339,6 +344,16 @@ fn capabilities() -> Value {
             "verbs": ["kin camera create <comp> [--focal <px>] [-o ops.json]", "kin camera push <comp> --from-z <z> --to-z <z> --at <s> --duration <s> [--ease <e>] [-o ops.json]", "kin camera explode <comp> --spread <px> [--at <s> --duration <s> --ease <e>] [-o ops.json]"],
             "ops": ["set-camera", "set-prop comp:<id>/camera.<field>", "set-prop comp:<id>/layer:<id>/transform.z"],
             "doc": "README.md#25d-camera",
+        },
+        "transitions": {
+            "count": kinema_moves::transition::transitions().len(),
+            "ids": kinema_moves::transition::transitions().iter().map(|t| t.id.clone()).collect::<Vec<_>>(),
+            "verbs": ["kin transitions list", "kin transitions show <id>", "kin transitions apply <id> --comp <id> --out <layer> --in <layer> --at <s> [--duration <s>] [-o ops.json]"],
+            "pairs": "each transition is an exit on the outgoing shot and an entrance on the incoming shot, on one ease, so both move at the same edge speed",
+            "continuity": "apply reports the measured peak and boundary speeds of both sides and speed_match_error; it refuses at 0.02 or more",
+            "shutter": "the shutter is comp-wide: apply raises the comp to the recipe value and never lowers it",
+            "limits": ["the incoming layer must start at or before the cut, because set-prop cannot move a layer start", "the outgoing layer must run through the whole window", "one ease per property track: a chained track takes the ease of its latest transition"],
+            "doc": kinema_moves::MOVE_DOC,
         },
         "moves": {
             "count": kinema_moves::moves().len(),
@@ -713,7 +728,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "compose", "camera", "ref", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
