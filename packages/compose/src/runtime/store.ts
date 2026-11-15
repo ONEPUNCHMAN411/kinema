@@ -27,6 +27,8 @@ export interface RuntimeStore {
   props: Record<string, unknown>;
   /** Base URL that relative `<Img src>` values resolve against. */
   assetBase: string | undefined;
+  /** Base URL of the entry folder served over HTTP (for XHR/fetch loaders). Undefined outside a bake. */
+  assetServer: string | undefined;
   /** When non-null, `<Audio>` appends its placements here. */
   audio: Map<string, AudioPlacement> | null;
 }
@@ -37,6 +39,7 @@ export const store: RuntimeStore = {
   frame: 0,
   props: {},
   assetBase: undefined,
+  assetServer: undefined,
   audio: null,
 };
 

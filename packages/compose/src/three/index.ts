@@ -16,3 +16,17 @@ export {
   type Vec3,
 } from './rig.ts';
 export { accumulateSubframe, resolveAverage, subframeTimes } from './shutter.ts';
+export {
+  assetUrl,
+  createAssetCache,
+  loadGltf,
+  loadHdr,
+  normaliseModel,
+  shadowCatcher,
+  studioLighting,
+  useGltf,
+  useHdr,
+  type AssetCache,
+  type StudioLighting,
+  type StudioLightingOptions,
+} from './studio.ts';
