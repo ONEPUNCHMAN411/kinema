@@ -15,7 +15,7 @@ export {
   type TimeProfile,
   type Vec3,
 } from './rig.ts';
-export { accumulateSubframe, resolveAverage, subframeTimes } from './shutter.ts';
+export { accumulateSubframe, apertureOffsets, resolveAverage, subframeTimes } from './shutter.ts';
 export {
   assetUrl,
   createAssetCache,

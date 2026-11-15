@@ -27,3 +27,27 @@ export function resolveAverage(acc: Float32Array, count: number, out: Uint8Array
     out[i] = Math.min(255, Math.floor(acc[i]! * inv + 0.5));
   }
 }
+
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+/**
+ * Lens offsets for depth of field: `samples` points on a disc of radius `aperture` (world units),
+ * in the camera plane. A golden-angle spiral (Vogel) gives an even spread with no randomness. The
+ * points come in opposite pairs, so the set is centrally symmetric and its mean is exactly zero;
+ * an odd count adds the centre. Aperture 0 gives every sample at the centre.
+ */
+export function apertureOffsets(samples: number, aperture: number): Array<[number, number]> {
+  const n = Math.max(1, Math.floor(samples));
+  if (!(aperture > 0)) return Array.from({ length: n }, () => [0, 0] as [number, number]);
+  const pairs = Math.floor(n / 2);
+  const out: Array<[number, number]> = [];
+  for (let k = 0; k < pairs; k += 1) {
+    const r = aperture * Math.sqrt((k + 0.5) / pairs);
+    const t = k * GOLDEN_ANGLE;
+    const x = r * Math.cos(t);
+    const y = r * Math.sin(t);
+    out.push([x, y], [-x, -y]);
+  }
+  if (n % 2 === 1) out.push([0, 0]);
+  return out;
+}
