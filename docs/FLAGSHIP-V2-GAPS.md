@@ -126,3 +126,26 @@ Gates, as checked for beats 1-2:
 - Gate 5 (determinism): `kc still` of beat 2 frame 150 and beat 1 frame 90, twice each, gives the
   same sha256 both times.
 - Gate 6 (final film): not reached. Beats 3-7 do not exist yet, and the preview has no audio.
+
+## Tooling gaps found while building beats 5-7 (wave 3)
+
+### G20. `kin compose list|add|bake` silently use the main checkout's renderer (high, worked around)
+- Command: `kin compose list <worktree>/packages/compose/examples/flagship-v2/beat5.tsx` run from a scratch project.
+- Result: `ok: true` with `compositions: []` for every beat, so `compose add` fails with
+  `compose-composition-not-found` and `apply` then fails with `unknown-asset`. The binary finds
+  `packages/compose/bin/kc.ts` by walking up from the binary (the main checkout), not from the entry file.
+- Workaround: `export KINEMA_COMPOSE_KC=<worktree>/packages/compose/bin/kc.ts` before every `kin compose` call.
+- Suggested fix: resolve kc.ts from the entry's own checkout, or print the resolved renderer path in the
+  JSON; and make an empty composition list an error, not `ok: true`.
+
+### G21. `kin ref motion` takes only a video, so a beat cannot be probed on its own (medium, worked around)
+- Command: `kin ref motion <beat>.mp4 --max-seconds 4 --fps-sample 10`.
+- Workaround: `FLAGSHIP_BAKED=5 bun assemble.ts` in a scratch project (other beats stay placeholders),
+  `kin apply`, then `kin render --project . --frames 900-1139 -o b5.mp4`. This takes about 90 s.
+- Suggested fix: `kc render --transparent` output or `kin compose render <asset> -o beat.mp4`, so a beat
+  is measured directly; or let `kin ref motion` take a PNG sequence directory.
+
+### G22. Still rendering needs the worktree's kc, and `kc still` prints JSON with a sha256 (low)
+- Result: `bun bin/kc.ts still ... --out x.png` prints `{ bytes, sha256 }`. Determinism is checked by
+  comparing two runs' sha256 (beat 5, frame 150: identical). Fine, but the output is verbose; a `--quiet`
+  flag would make gate 5 a one-line shell check.
