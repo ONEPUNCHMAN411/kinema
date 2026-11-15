@@ -1,6 +1,6 @@
 /**
  * Flagship v3, beat 6: a hero shot of a real camera (Poly Haven "Camera_01", CC0) on a studio HDRI
- * ("studio_small_09", CC0), at 4.0 s, comp id `v3-beat6`.
+ * ("studio_small_09", CC0), at 4.0 s, comp id `v3-beat6-hero` (the skyline beat 6 is beat6.tsx).
  *
  * The model lies on a shadow catcher over a paper ground, lit only by the HDRI and one soft key
  * light (src/three/studio.ts). One camera move runs on the camera rig (src/three/rig.ts): a 3.4 s
@@ -139,5 +139,5 @@ function Beat6() {
 }
 
 export default function Root() {
-  return <Composition id="v3-beat6" width={WIDTH} height={HEIGHT} fps={FPS} durationInFrames={DURATION} component={Beat6} />;
+  return <Composition id="v3-beat6-hero" width={WIDTH} height={HEIGHT} fps={FPS} durationInFrames={DURATION} component={Beat6} />;
 }
