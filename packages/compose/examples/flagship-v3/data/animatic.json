@@ -1,0 +1,144 @@
+{
+  "beats": [
+    {
+      "claim": "A film starts as one command.",
+      "duration": 3.5,
+      "frame": 105,
+      "id": "b1-hook",
+      "index": 0,
+      "placeholder": true,
+      "proof": {
+        "kind": "artifact",
+        "ref": "data/01-kin-new.json",
+        "what": "A terminal types kin new film; the real JSON result prints; a blank 1080p frame with timecode 00:00:00 appears."
+      },
+      "role": "hook",
+      "start": 0
+    },
+    {
+      "claim": "Every change is a typed, reversible op.",
+      "duration": 5,
+      "frame": 360,
+      "id": "b2-action",
+      "index": 1,
+      "placeholder": true,
+      "proof": {
+        "kind": "cause-effect",
+        "ref": "data/02-apply-5-tile.json",
+        "what": "Code window of real kin apply ops: each line commits and its object appears on the stage card; one op is undone by its inverse."
+      },
+      "role": "action",
+      "start": 3.5
+    },
+    {
+      "claim": "The engine checks its own work.",
+      "duration": 4.5,
+      "frame": 645,
+      "id": "b3-check",
+      "index": 2,
+      "placeholder": true,
+      "proof": {
+        "kind": "cause-effect",
+        "ref": "data/03-check-before.json",
+        "what": "A real kin check on a project with a broken join: TRANS-ONESIDED and TRANS-STROBE, then the fix op and the findings go down."
+      },
+      "role": "proof",
+      "start": 8.5
+    },
+    {
+      "claim": "Same input, same pixels.",
+      "duration": 4,
+      "frame": 900,
+      "id": "b4-hash",
+      "index": 3,
+      "placeholder": true,
+      "proof": {
+        "kind": "number",
+        "ref": "data/04-sha256sum.txt",
+        "what": "The same frame rendered twice: two real sha256 strings, which match."
+      },
+      "role": "proof",
+      "start": 13
+    },
+    {
+      "claim": "Transitions are velocity-matched pairs.",
+      "duration": 4.5,
+      "frame": 1155,
+      "id": "b5-transition",
+      "index": 4,
+      "placeholder": true,
+      "proof": {
+        "kind": "artifact",
+        "ref": "data/05-transitions-apply-push-left.json",
+        "what": "A real push-left: two shots slide as one strip; the real speed curve draws on, and speed_match_error 0.0 appears."
+      },
+      "role": "proof",
+      "start": 17
+    },
+    {
+      "claim": "Cameras follow smooth, checkable paths.",
+      "duration": 3.5,
+      "frame": 1395,
+      "id": "b6-camera",
+      "index": 5,
+      "placeholder": true,
+      "proof": {
+        "kind": "artifact",
+        "ref": "data/06-rig-kinematics.json",
+        "what": "A 3D fly-through on the camera rig; an inset plots the real per-frame camera speed from validateRig."
+      },
+      "role": "proof",
+      "start": 21.5
+    },
+    {
+      "claim": "Motion for agents.",
+      "duration": 3,
+      "frame": 1590,
+      "id": "b7-cta",
+      "index": 6,
+      "placeholder": true,
+      "proof": {
+        "kind": "artifact",
+        "ref": "data/01-kin-new.json",
+        "what": "Wordmark Kinema, the line Motion for agents., and the command kin new film once more; a calm 1.0 s hold."
+      },
+      "role": "cta",
+      "start": 25
+    }
+  ],
+  "columns": 4,
+  "comp": "main",
+  "next": "view the PNG to sign off the beats; placeholder tiles have no comp content yet",
+  "ok": true,
+  "out": "animatic.png",
+  "scale": 0.25,
+  "sha256": "c11c54bcc065488b162cb3927452e4d137eeb4980b8b6a1871856e635a6182d6",
+  "size": [
+    1932,
+    544
+  ],
+  "tile": [
+    480,
+    270
+  ],
+  "totals": {
+    "beat_seconds": 28,
+    "beats": 7,
+    "placeholders": 7,
+    "real_share": 1,
+    "roles": {
+      "action": 1,
+      "cta": 1,
+      "hook": 1,
+      "problem": 0,
+      "proof": 4
+    },
+    "share_by_proof": {
+      "artifact": 0.518,
+      "cause-effect": 0.339,
+      "comparison": 0,
+      "none": 0,
+      "number": 0.143
+    }
+  }
+}

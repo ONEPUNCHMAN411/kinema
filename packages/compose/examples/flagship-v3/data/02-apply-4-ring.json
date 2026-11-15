@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "layer": "ring",
+        "op": "delete-layer",
+        "reason": "undo of: beat 2: line 4 commits the ring (stroke only, no fill)"
+      },
+      "op": "insert-layer",
+      "reason": "beat 2: line 4 commits the ring (stroke only, no fill)",
+      "version": 7
+    }
+  ],
+  "doc_hash": "34326f2611742cc2755c2222ed96632b3ff45ffcbfdaa318d4674d33769083ed",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 7
+}

@@ -1,0 +1,96 @@
+{
+  "at": 1,
+  "comp": "main",
+  "continuity": {
+    "in": {
+      "at_end_px_s": 2.8,
+      "at_start_px_s": 3.8,
+      "peak_opacity_per_s": 0,
+      "peak_px_s": 16087.9
+    },
+    "limit": 0.02,
+    "opacity_match_error": 0,
+    "out": {
+      "at_end_px_s": 2.8,
+      "at_start_px_s": 3.8,
+      "peak_opacity_per_s": 0,
+      "peak_px_s": 16087.9
+    },
+    "speed_match_error": 0
+  },
+  "count": 2,
+  "doc": "docs/PLAN.md#motion-moves",
+  "doc_hash": "2636d8c0675c0e1c45d09acbc88f13dec7f65f223cc04ad77466cb6804a81d89",
+  "duration": 0.4,
+  "ease": "bezier(0.65,0,0.25,1)",
+  "end": 1.4,
+  "family": "transition",
+  "id": "push-left",
+  "incoming": "shot-b",
+  "incoming_above_outgoing": true,
+  "next": "kin apply --ops <file|-> writes these; each op carries a reason and an inverse, and the transition does not mutate the document by itself",
+  "ok": true,
+  "ops": [
+    {
+      "op": "set-prop",
+      "path": "comp:main/layer:shot-a/transform.position",
+      "reason": "transition push-left: exit of shot-a (position)",
+      "value": {
+        "ease": "bezier(0.65,0,0.25,1)",
+        "kf": [
+          [
+            1,
+            [
+              960,
+              540
+            ]
+          ],
+          [
+            1.4,
+            [
+              -960,
+              540
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "op": "set-prop",
+      "path": "comp:main/layer:shot-b/transform.position",
+      "reason": "transition push-left: entrance of shot-b (position)",
+      "value": {
+        "ease": "bezier(0.65,0,0.25,1)",
+        "kf": [
+          [
+            1,
+            [
+              2880,
+              540
+            ]
+          ],
+          [
+            1.4,
+            [
+              960,
+              540
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "out_file": "push-apply.json",
+  "outgoing": "shot-a",
+  "overlap_frames": 6,
+  "shutter": {
+    "after": 180,
+    "before": 180,
+    "note": "the document has one shutter per comp, so it rises to the recipe for the whole comp and never falls",
+    "scope": "comp"
+  },
+  "sound": "soft whoosh under the seam",
+  "stack": "any",
+  "title": "Push left",
+  "version": 6
+}

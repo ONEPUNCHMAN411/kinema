@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "layer": "play-tile",
+        "op": "delete-layer",
+        "reason": "undo of: beat 2: line 5 commits the play tile"
+      },
+      "op": "insert-layer",
+      "reason": "beat 2: line 5 commits the play tile",
+      "version": 8
+    }
+  ],
+  "doc_hash": "ac5942164e8b4450788c69f7b124190cc2983a4416f5e1730647de8b207afd28",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 8
+}

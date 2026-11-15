@@ -1,0 +1,51 @@
+{
+  "bytes": 63878,
+  "comp": "main",
+  "frame": 120,
+  "frame_hash": "9b27afe92ed15dfe795fb517f4b32e78087fbef41d73f60be7998a44599f17ed",
+  "layers": [
+    {
+      "id": "bg",
+      "kind": "solid",
+      "matte": null,
+      "opacity": 1
+    },
+    {
+      "id": "stage",
+      "kind": "shape",
+      "matte": null,
+      "opacity": 1
+    },
+    {
+      "id": "square",
+      "kind": "shape",
+      "matte": null,
+      "opacity": 1
+    },
+    {
+      "id": "circle",
+      "kind": "shape",
+      "matte": null,
+      "opacity": 1
+    },
+    {
+      "id": "play-tile",
+      "kind": "shape",
+      "matte": null,
+      "opacity": 1
+    }
+  ],
+  "matte_sources": [],
+  "ok": true,
+  "out": "frame-a.png",
+  "samples": 8,
+  "scale": 1,
+  "sha256": "c22c2c4938a0004187dc0d837de398d7718a364cae41e07e71d20bee691f48ef",
+  "size": [
+    1920,
+    1080
+  ],
+  "skipped": [],
+  "tier": "strict",
+  "timecode": "00:00:02:00"
+}
