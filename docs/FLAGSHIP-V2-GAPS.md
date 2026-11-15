@@ -254,3 +254,39 @@ Gates, as checked for beats 1-2:
   2.8 dB, phase cancellation in mono); voices are panned instead.
 - Suggested tooling: `kin audio hear` could report onset times against a video's visual events so
   alignment can be asserted instead of derived by hand (see G26).
+
+### G29. Transitions are a pair: an exit and an entrance on one speed (closes G5, G6 for `kin new`)
+- Command: `kin transitions apply whip-left --comp main --out <layer-a> --in <layer-b> --at <s> --duration 0.3 -o ops.json`
+  (or `push-left`, `scale-through`, `cross-dolly`, and the other pairs in `kin transitions list`).
+- What changed: a transition is two stage lists over one window, `out` for the outgoing shot and `in`
+  for the incoming one, paired by index on one ease. Both shots therefore move at the same edge speed
+  at every instant. `apply` writes whole tracks for both layers, keeps the keys of an earlier transition
+  outside its window (so an entrance survives a later exit on the same layer), and refuses a speed
+  mismatch at 0.02 or more. The flagship's beat joins now use `whip-left` pairs (`build.sh`, `build.ps1`).
+- Measured on the ops themselves, through the document's own keyframe evaluator, 1920x1080, 200 samples:
+  - `push-left`, 0.4 s: both sides peak at 13,709 px/s; the speed at the cut and at the end is 3.8 px/s
+    on each side; `speed_match_error` 0.0; opacity rate error 0.0.
+  - `whip-left`, 0.3 s: both sides peak at 31,925 px/s; 3.3 px/s at the cut and the end on each side;
+    `speed_match_error` 0.0. The sharper ease peaks at 5.0 times the average speed, against 2.9 for the push.
+  - All eight transitions match within 0.02 on landscape and portrait (unit tests); each side is a single
+    bell with no jump between samples.
+- Shutter: the document has one shutter per comp, not one per layer or per window. A whip raises the comp
+  to 360 for the whole comp and never lowers it. Consequence for the flagship: the whole film's comp
+  shutter becomes 360 once the whips are applied, not only at the whips. Check a still away from a whip
+  before judging the film.
+- G5 (`whip-left` is an exit only): closed. The incoming shot now moves with the outgoing one, and both
+  are on screen for the whole window.
+- G6 (new comps default to shutter 0): closed for `kin new`. The starter already writes `comp main`
+  with shutter 180 (checked on a fresh project). The `create-comp` op still defaults to 0 (`ops.rs`);
+  it was not changed, because the request was for `kin new` and that op is used by other verbs.
+- Limits, stated where the tool checks them:
+  - `set-prop` cannot move a layer's start, so the incoming layer must already start at or before the
+    cut. The overlap is the window itself: both shots must be on screen for the whole window, and the
+    window must hold at least `overlap_frames` frames. A refusal names the layer and its start.
+  - `scale-through` and `cross-dolly` need the incoming layer above the outgoing one (`stack: in-above`);
+    the apply refuses otherwise. `whip` and `push` do not care about the stack.
+  - One ease per property track: a chained track takes the ease of its latest transition. Keys after the
+    window are kept at their values, so a track that already has keys after the cut is not re-derived.
+  - Stage now carries an opacity multiplier. Moves refuse it in `vet`, because only transitions write opacity.
+- Not done: the flagship build was not run (the request was to change the script and type-check it). The
+  rendered film, its stills and its sound were not checked, and the 360 shutter is unseen on the film.
