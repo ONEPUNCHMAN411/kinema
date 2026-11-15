@@ -149,3 +149,16 @@ Gates, as checked for beats 1-2:
 - Result: `bun bin/kc.ts still ... --out x.png` prints `{ bytes, sha256 }`. Determinism is checked by
   comparing two runs' sha256 (beat 5, frame 150: identical). Fine, but the output is verbose; a `--quiet`
   flag would make gate 5 a one-line shell check.
+
+### G23. `kin ref motion` moving-layer proxy undercounts large graphics (low, open)
+- Command: `kin ref motion b6.mp4` and `kin ref motion b7b.mp4` (beats 6 and 7).
+- Result: the proxy (mean connected changed-tile regions per sample, 16x9 grid) reads 1.13 for beat 6 and
+  0.56 for beat 7, although each frame has several independent moving parts. A full-frame flood or a
+  single large hit is one connected region, so the proxy cannot see layer count.
+- Suggested fix: count moving layers from the comp (per-layer changed area) instead of the pixels, or
+  report the number of changed regions at a finer tile size next to the current figure.
+
+### G24. Stage background cannot change within a beat without a remount (low)
+- Result: beat 6 and beat 7 change the Stage background per hit or at the flood, so the root uses `key`
+  on `Stage` (beat 6) or a conditional background (beat 7). Works and stays pure, but is an ad hoc pattern.
+- Suggested fix: a `Stage` that accepts a per-frame background function, documented in the README.
