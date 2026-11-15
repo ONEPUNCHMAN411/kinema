@@ -932,6 +932,10 @@ pub struct ComposeAsset {
     pub props_digest: String,
     #[serde(default)]
     pub manifest_digest: String,
+    /// The blake3 of the bake's text-manifest.json: the type drawn on the sampled frames. Empty
+    /// for a bake made before text was recorded, which `kin check` reads as "text unknown".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text_manifest_digest: String,
 }
 
 /// The facts about a media file that can be read without decoding it all.

@@ -238,6 +238,11 @@ fn manifest_digest(dir: &Path) -> Option<String> {
     fs::read(dir.join("manifest.json")).ok().map(|bytes| deps::hash_bytes(&bytes))
 }
 
+/// The blake3 of a bake's text manifest, when it has one. Empty means "text unknown".
+fn text_manifest_digest(dir: &Path) -> String {
+    fs::read(dir.join(kinema_checks::text::TEXT_MANIFEST_FILE)).ok().map(|bytes| deps::hash_bytes(&bytes)).unwrap_or_default()
+}
+
 fn frames_complete(dir: &Path, frames: u32) -> bool {
     (0..frames).all(|i| dir.join(format!("frame-{i:06}.png")).is_file())
 }
@@ -288,6 +293,8 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         && c.frames == frames
         && !c.manifest_digest.is_empty()
         && manifest_digest(&target).as_deref() == Some(c.manifest_digest.as_str())
+        && !c.text_manifest_digest.is_empty()
+        && text_manifest_digest(&target) == c.text_manifest_digest
         && frames_complete(&target, frames);
     if intact && !force {
         return Ok(json!({
@@ -312,6 +319,7 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         "--out".into(),
         target.display().to_string(),
         "--transparent".into(),
+        "--text-manifest".into(),
     ];
     if !c.props.is_empty() {
         args.push("--props".into());
@@ -321,6 +329,14 @@ fn bake(argv: &[String], pos: &[String]) -> R {
     let digest = manifest_digest(&target).ok_or_else(|| {
         typed("compose-failed", "kc finished without writing manifest.json", "run kc render by hand to see why")
     })?;
+    let text_digest = text_manifest_digest(&target);
+    if text_digest.is_empty() {
+        return Err(typed(
+            "compose-failed",
+            "kc finished without writing text-manifest.json",
+            "run kc render --text-manifest by hand to see why",
+        ));
+    }
     let written = rendered["frames"].as_u64().unwrap_or(0) as u32;
     if written != frames || !frames_complete(&target, frames) {
         return Err(typed(
@@ -344,6 +360,7 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         source_digest: source.clone(),
         props_digest: props_digest.clone(),
         manifest_digest: digest.clone(),
+        text_manifest_digest: text_digest.clone(),
     });
     let reason = format!("bake composition `{}` into {frames} frames", c.comp);
     let op = Op::SetAsset { asset: next, reason: reason.clone() };
@@ -361,6 +378,7 @@ fn bake(argv: &[String], pos: &[String]) -> R {
     Ok(json!({
         "ok": true, "asset": id, "baked": true, "reused": false,
         "bake_dir": bake_rel, "frames": frames, "manifest_digest": digest,
+        "text_manifest_digest": text_digest,
         "source_digest": source, "props_digest": props_digest,
         "version": doc.version, "doc_hash": deps::hash_doc(&doc),
     }))
@@ -390,6 +408,7 @@ fn asset_from_info(id: &str, comp: &str, stored: &str, props: &Value, info: &Val
             source_digest: source,
             props_digest,
             manifest_digest: String::new(),
+            text_manifest_digest: String::new(),
         }),
         media: None,
     })

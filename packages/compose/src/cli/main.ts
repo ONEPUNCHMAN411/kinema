@@ -14,7 +14,7 @@ export const USAGE = `kc: Kinema composition runtime
 
   kc list   <entry.tsx>
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
 
@@ -27,7 +27,7 @@ interface Parsed {
 }
 
 /** Flags that take no value: `--transparent` never swallows the next token. */
-const BOOLEAN_FLAGS = new Set(['transparent', 'help']);
+const BOOLEAN_FLAGS = new Set(['transparent', 'help', 'text-manifest']);
 
 export function parseArgs(argv: string[]): Parsed {
   const positional: string[] = [];
@@ -166,6 +166,7 @@ export async function main(argv: string[]): Promise<number> {
           outDir: required(flags, 'out'),
           props: parseProps(flags.get('props')),
           transparent: flags.has('transparent'),
+          textManifest: flags.has('text-manifest'),
           ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
         });
         process.stdout.write(

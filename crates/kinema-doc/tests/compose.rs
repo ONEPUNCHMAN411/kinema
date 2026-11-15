@@ -22,6 +22,7 @@ fn compose_asset(manifest_digest: &str) -> Asset {
             source_digest: "src".into(),
             props_digest: "prp".into(),
             manifest_digest: manifest_digest.into(),
+            text_manifest_digest: String::new(),
         }),
         media: None,
     }

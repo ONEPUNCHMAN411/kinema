@@ -492,6 +492,7 @@ mod compose_identity_tests {
                     source_digest: "s".into(),
                     props_digest: "p".into(),
                     manifest_digest: manifest_digest.into(),
+                    text_manifest_digest: String::new(),
                 }),
                 media: None,
             },

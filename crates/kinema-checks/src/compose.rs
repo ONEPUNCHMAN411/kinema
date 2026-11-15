@@ -4,9 +4,10 @@
 //! This detector sees the document and the project folder. It does not read pixels and it runs
 //! no process. It checks that the asset recorded a bake at all, that the bake's manifest.json is
 //! there and still hashes to the manifest digest the asset recorded (a small JSON file, read
-//! once per bake), and that every frame the asset names exists (file existence). It cannot see
-//! whether the composition's source has changed since the bake: that needs `kc info` under Bun,
-//! so `kin compose bake` is the check for source edits.
+//! once per bake), and that every frame the asset names exists (file existence). When the bake
+//! recorded a text manifest it checks that file the same way. A bake with no text digest is
+//! "text unknown" and passes. It cannot see whether the composition's source has changed since
+//! the bake: that needs `kc info` under Bun, so `kin compose bake` is the check for source edits.
 
 use crate::Defect;
 use kinema_doc::{ComposeAsset, Doc, LayerKind};
@@ -74,6 +75,14 @@ fn stale_reason(project: &Path, compose: &ComposeAsset) -> Option<(&'static str,
     if blake3::hash(&manifest).to_hex().as_str() != compose.manifest_digest {
         return Some(("manifest-digest-changed", 0));
     }
+    if !compose.text_manifest_digest.is_empty() {
+        let Ok(text) = std::fs::read(dir.join(crate::text::TEXT_MANIFEST_FILE)) else {
+            return Some(("text-manifest-missing", 0));
+        };
+        if blake3::hash(&text).to_hex().as_str() != compose.text_manifest_digest {
+            return Some(("text-manifest-digest-changed", 0));
+        }
+    }
     let missing = (0..compose.frames)
         .filter(|i| !dir.join(format!("frame-{i:06}.png")).is_file())
         .count() as u32;
@@ -107,6 +116,7 @@ mod tests {
                     source_digest: "s".into(),
                     props_digest: "p".into(),
                     manifest_digest: manifest_digest.into(),
+                    text_manifest_digest: String::new(),
                 }),
                 media: None,
             },

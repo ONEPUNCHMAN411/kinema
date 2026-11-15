@@ -10,6 +10,7 @@ pub mod compose;
 mod cut;
 mod jump;
 pub mod loud;
+pub mod text;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
