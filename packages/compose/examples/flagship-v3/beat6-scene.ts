@@ -1,153 +1,211 @@
 /**
- * Flagship v3, beat 6 three.js scene: a street of matte slabs under fog, flown through once on the
- * beat 6 rig (beat6-rig.ts). Built from the conventions of flagship-v2/beat4-scene.ts, not edited.
+ * Flagship v3, beat 6 three.js scene: one real city district, "Full Gameready City Buildings
+ * [retextured]" by mortalityrexotable (CC-BY-4.0, Sketchfab uid 5fad2351e34f4c069a2eec45cce0824c),
+ * loaded as a single glTF object by beat6.tsx through studio.ts. The model is not merged or
+ * instanced: its own node tree is the scene. Its files are fetched by assets/fetch_sketchfab.py into
+ * assets/city/nyc_avenue/ (see assets/CREDITS.json).
  *
- * Layout: two rows of slabs run back from the camera along z, with a street of about 3.5 units
- * between the rows. Slab heights come in blocks (a skyline, not noise) with a little jitter; widths
- * and depths vary per slab. The slab bases sit on a ground plane at GROUND_Y, the camera's eye is
- * about 1.1 to 1.25 units above the street, so the walls rise past the frame edges on both sides.
+ * The model is in metres with its ground at y = 0. Its long axis runs along z (about 151 m), with
+ * towers on both sides of the avenue. The camera flies along that axis on the beat 6 rig
+ * (beat6-rig.ts).
  *
- * Light and depth: a warm key light from the upper left front casts soft shadows (PCF soft map)
- * onto the slabs and the ground; a cool hemisphere fill gives the warm/cool split; fog runs from
- * the ink background at 9 units to fully ink at 62, so the far rows dissolve into the background.
- * Slabs take four matte tones (paper, sand, cool grey, slate), so they do not read as one flat grey.
+ * Materials: the source file has a few surfaces with no metalness given (the glTF default is 1, so
+ * they reflect the HDRI like water) and near-zero roughness. setupScene makes flat ground (the road
+ * and the plazas) matte asphalt, and clamps every other surface to a dielectric with a roughness
+ * floor and no clear coat or transmission. The textures are kept.
  *
- * Motion: the camera is the rig (rigAt). The key light drifts a little in azimuth over the whole
- * beat (the secondary drift), so the frame keeps moving through the 0.5 s hold. Slab matrices are
- * fixed, set once in setupScene.
+ * Extent: the district is a finite block, about 167 x 151 m, and its buildings only stand between
+ * z -41 and z +44; the strips beyond are empty ground. Flown at 40 m the camera would see the model's
+ * far edge, so the district is repeated past the camera (tileDistrict): copies that abut the built
+ * half or mirror it, deep enough that the fog closes over them before the last one ends. Nothing
+ * beyond about 220 m is drawn at all, so the repetition reads as a city, not as a loop.
  *
- * Determinism: the layout comes from a fixed hash, and every transform is a pure function of the
- * frame. The same frame always produces the same matrices.
+ * Light and haze: the Shanghai riverside HDRI lights the scene (image based light) and is also the
+ * visible sky behind it. One warm key light from the upper left casts soft shadows (PCF soft, 2048
+ * map, the shadow box sized for the avenue). Fog runs from 40 to 220 m into the HDRI's own horizon
+ * colour, and the far ground is unlit in that colour, so the city meets the sky with no band.
+ *
+ * Motion: the camera is the rig (rigAt). The key light drifts slowly in azimuth over the whole beat,
+ * so the frame keeps moving through the final hold.
+ *
+ * Determinism: every value is a pure function of the frame and of the loaded file.
  */
 
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { ThreeFrameContext } from '../../src/three/index.ts';
-import { rigAt } from '../../src/three/index.ts';
+import { rigAt, studioLighting } from '../../src/three/index.ts';
 import { COLOR } from '../flagship-v2/tokens.ts';
 import { BEAT6_RIG } from './beat6-rig.ts';
 
-/** World y of the street floor, and the base of every slab. */
-const GROUND_Y = -1.6;
-const ROWS = 26;
-const ROW_STEP = 2.2;
-/** Column centres from the street edge outward, on each side (world x). */
-const SIDE_COLS: readonly number[] = [2.6, 4.9, 7.2, 9.5];
-
-const TONES: readonly THREE.Color[] = [
-  new THREE.Color(COLOR.paper),
-  new THREE.Color('#D8C9B0'),
-  new THREE.Color('#AEB6C6'),
-  new THREE.Color('#4E5566'),
+/** The film's paper colour: the composition background (the HDRI covers it everywhere the scene draws). */
+export const HAZE = COLOR.paper;
+/**
+ * The HDRI's horizon colour in linear light: the mean of the equirect rows 43 to 49 percent down
+ * (rows 440 to 502 of 1024 in shanghai_riverside_2k.hdr). Measured from the file, not picked by eye.
+ * The fog and the far ground use it, so the city dissolves into the sky's own horizon.
+ */
+const HORIZON_LINEAR: readonly [number, number, number] = [0.684, 0.7442, 0.7385];
+/** Fog: no haze up to 40 m, the horizon colour at 220 m (the city edge is about 80 m from the avenue). */
+const FOG_NEAR = 40;
+const FOG_FAR = 220;
+/** The district's footprint in metres, measured from its glTF node boxes (x -89.7 to 77.1). */
+const DISTRICT_WIDTH = 166.8;
+/** The district's built depth: its buildings stand between z -41 and z +44 (85 m of the 151 m file). */
+const DISTRICT_BUILT_DEPTH = 85;
+/**
+ * Copies of the district that continue it past the camera, each placed relative to the original:
+ * spin mirrors a copy about its own origin (so its built half faces back down the avenue), z is the
+ * offset along the avenue and x the offset across it. A copy shifted by the built depth picks up
+ * where the original's buildings end; side copies sit at its edge. Every copy keeps a few metres of
+ * clearance, so no two sets of buildings interpenetrate and no two facades end up exactly coplanar
+ * (a coplanar pair would z-fight); the gaps read as cross streets.
+ */
+const DISTRICT_CLEARANCE = 3;
+const COPY_Z_STEP = DISTRICT_BUILT_DEPTH + DISTRICT_CLEARANCE;
+const DISTRICT_COPIES: readonly { readonly x: number; readonly z: number; readonly spin: boolean }[] = [
+  { x: 0, z: -COPY_Z_STEP, spin: true },
+  { x: 0, z: -2 * COPY_Z_STEP, spin: true },
+  { x: -(DISTRICT_WIDTH + DISTRICT_CLEARANCE), z: -COPY_Z_STEP, spin: false },
+  { x: DISTRICT_WIDTH + DISTRICT_CLEARANCE, z: -COPY_Z_STEP, spin: false },
 ];
+/**
+ * Each copy sits a few centimetres above the last. The file's roads and plazas are flat at y = 0, so
+ * coincident ground from two copies would z-fight; a hand's width of lift cannot be seen at 80 m.
+ */
+const COPY_LIFT = 0.2;
+/** A road or plaza: a flat mesh under 2.5 m high and at least 8 m across in x and z. */
+const FLAT_MAX_HEIGHT = 2.5;
+const FLAT_MIN_SPAN = 8;
+/** Matte asphalt for the flat ground. */
+const ASPHALT_ROUGHNESS = 0.9;
+/** Other surfaces: a roughness floor and a metalness ceiling. */
+const SURFACE_ROUGHNESS_FLOOR = 0.5;
+const SURFACE_METALNESS_CEILING = 0.1;
 
-const SLAB_NAME = 'b6-slabs';
-const GROUND_NAME = 'b6-ground';
 const KEY_NAME = 'b6-key';
+const GROUND_NAME = 'b6-ground';
 
-/** Deterministic hash in [0, 1). A fixed sine hash: same input, same output, every run. */
-function unit(n: number): number {
-  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
-  return x - Math.floor(x);
+/** The loaded model and the HDRI. */
+export interface CityAssets {
+  city: THREE.Object3D;
+  hdr: THREE.Texture;
 }
 
-export interface Slab {
-  x: number;
-  z: number;
-  /** Height in world units; the base sits on GROUND_Y. */
-  h: number;
-  /** Footprint across x and z. */
-  sx: number;
-  sz: number;
-  tone: 0 | 1 | 2 | 3;
+/** Counts from sanitiseMaterials, for checks and the report. */
+export interface MaterialFix {
+  /** Materials set to matte asphalt (flat ground meshes). */
+  asphalt: number;
+  /** Materials clamped to a dielectric surface. */
+  clamped: number;
 }
 
-/** The slabs, fixed for the beat. Each row is one depth step; each side has the same columns. */
-export const SLABS: readonly Slab[] = (() => {
-  const out: Slab[] = [];
-  let cell = 0;
-  for (let row = 0; row < ROWS; row += 1) {
-    const z0 = -2.5 - row * ROW_STEP - unit(row * 13 + 5) * 0.5;
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < SIDE_COLS.length; k += 1) {
-        cell += 1;
-        if (unit(cell * 3 + 1) < 0.18) continue; // a gap now and then, so the walls are not a wall
-        // One cluster height per block of four rows and one column pair; each slab jitters around it.
-        const block = Math.floor(row / 4) * 9 + k * 2 + (side > 0 ? 1 : 0);
-        const base = 2.2 + 3.8 * unit(block * 37 + 1);
-        const h = Math.max(1.6, base + (unit(cell * 11) - 0.5) * 1.6);
-        const x = side * (SIDE_COLS[k]! + (unit(cell * 5) - 0.5) * 0.3);
-        const sx = 0.9 + 0.5 * unit(cell * 23);
-        const sz = 0.9 + 0.7 * unit(cell * 29);
-        const u = unit(cell * 19);
-        const tone = u < 0.35 ? 0 : u < 0.55 ? 1 : u < 0.8 ? 2 : 3;
-        out.push({ x, z: z0, h, sx, sz, tone });
+/**
+ * Fix the surfaces of a loaded city in place: flat ground becomes matte asphalt (roughness 0.9,
+ * metalness 0); every other surface is clamped to metalness at most 0.1 and roughness at least 0.5.
+ * Transmission and clear coat are switched off everywhere. Textures are not touched. Idempotent.
+ */
+export function sanitiseMaterials(root: THREE.Object3D): MaterialFix {
+  root.updateMatrixWorld(true);
+  const fix: MaterialFix = { asphalt: 0, clamped: 0 };
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const size = new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+    const flat = size.y < FLAT_MAX_HEIGHT && size.x >= FLAT_MIN_SPAN && size.z >= FLAT_MIN_SPAN;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) {
+      const m = material as THREE.MeshStandardMaterial & { transmission?: number; clearcoat?: number };
+      if (!('metalness' in m)) continue;
+      if (flat) {
+        m.roughness = ASPHALT_ROUGHNESS;
+        m.metalness = 0;
+        fix.asphalt += 1;
+      } else {
+        m.metalness = Math.min(m.metalness, SURFACE_METALNESS_CEILING);
+        m.roughness = Math.max(m.roughness, SURFACE_ROUGHNESS_FLOOR);
+        fix.clamped += 1;
       }
+      if ('transmission' in m) m.transmission = 0;
+      if ('clearcoat' in m) m.clearcoat = 0;
     }
-  }
-  return out;
-})();
+  });
+  return fix;
+}
 
-/** Key light azimuth drift, around its rest position. Slow: one cycle over 420 frames. */
+/** Key light position: a slow drift around its rest direction (about 35 degrees up). One cycle over 420 frames. */
 function keyPosition(frame: number): [number, number, number] {
   const phase = (2 * Math.PI * frame) / 420;
-  return [-7 + 1.0 * Math.sin(phase), 11, 5 + 0.6 * Math.cos(phase)];
+  return [-30 + 2.5 * Math.sin(phase), 42, 18 + 1.5 * Math.cos(phase)];
 }
 
-/** Built once per mount: fog, lights with soft shadows, the ground and the slab matrices and colours. */
-export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
-  scene.fog = new THREE.Fog(new THREE.Color(COLOR.ink), 9, 62);
+/**
+ * Repeat the sanitised district into the distance, one `<THREE.Object3D>` clone per entry in
+ * DISTRICT_COPIES, and return them. Geometry and materials are shared with the original (three
+ * clones the node tree, not the buffers), so this costs draw calls, not memory. Copies receive no
+ * shadows: the key light's shadow box only covers the original's block, and 2000 shadow casters
+ * outside it would be paid for and never seen.
+ */
+export function tileDistrict(scene: THREE.Scene, root: THREE.Object3D): THREE.Object3D[] {
+  const copies: THREE.Object3D[] = [];
+  for (const [index, copy] of DISTRICT_COPIES.entries()) {
+    const clone = root.clone(true);
+    clone.name = `${root.name || 'b6-district'}-${index + 1}`;
+    clone.position.set(copy.x, COPY_LIFT * (index + 1), copy.z);
+    if (copy.spin) clone.rotation.y = Math.PI;
+    clone.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        node.castShadow = false;
+        node.receiveShadow = false;
+      }
+    });
+    scene.add(clone);
+    copies.push(clone);
+  }
+  return copies;
+}
 
-  renderer.shadowMap.enabled = true;
-  // Plain PCF, not PCFSoft: the bake renders on SwiftShader (CPU), and a seek must finish in 120 s.
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+/** Built once per mount: HDRI light with soft shadows, fog, the ground, and the city. */
+export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, assets: CityAssets): void {
+  const horizon = new THREE.Color().setRGB(...HORIZON_LINEAR);
+  scene.fog = new THREE.Fog(horizon, FOG_NEAR, FOG_FAR);
+  // The HDRI is the visible backdrop: the real sky behind the towers.
+  scene.background = assets.hdr;
+  const lighting = studioLighting(scene, renderer, assets.hdr, {
+    envIntensity: 0.9,
+    exposure: 1,
+    keyIntensity: 2.4,
+    keyColor: 0xffe6c4,
+    keyPosition: keyPosition(0),
+    shadowMapSize: 2048,
+    shadowExtent: 80,
+    shadowBias: -0.0005,
+    shadowNormalBias: 0.05,
+  });
+  // The key sits about 55 m from the origin; reach the far side of the avenue with the shadow box.
+  lighting.key.shadow.camera.far = 200;
+  lighting.key.shadow.camera.updateProjectionMatrix();
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  lighting.key.name = KEY_NAME;
 
-  // Cool sky over a dark street for the fill; one warm key from the upper left front.
-  scene.add(new THREE.HemisphereLight(0xbfd0ee, 0x2a2e37, 0.7));
-  const key = new THREE.DirectionalLight(0xffe6c4, 2.6);
-  key.name = KEY_NAME;
-  key.position.set(...keyPosition(0));
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  const cam = key.shadow.camera;
-  cam.left = -16;
-  cam.right = 16;
-  cam.top = 16;
-  cam.bottom = -16;
-  cam.near = 1;
-  cam.far = 60;
-  key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
-  scene.add(key);
-
-  // The street floor: a mid slate, lighter than the ink fog, so the slab shadows read on it.
+  // Unlit and in the horizon colour, with fog on: the far plane is fully fogged and meets the HDRI
+  // horizon with no band. It sits just under the model's lowest point (about -0.7 m, the plazas).
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color('#262A33'), roughness: 1, metalness: 0 }),
+    new THREE.PlaneGeometry(1200, 1200),
+    new THREE.MeshBasicMaterial({ color: horizon, fog: true }),
   );
   ground.name = GROUND_NAME;
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, GROUND_Y, -60);
-  ground.receiveShadow = true;
+  ground.position.set(0, -0.8, 0);
   scene.add(ground);
 
-  const geometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.08);
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
-  const mesh = new THREE.InstancedMesh(geometry, material, SLABS.length);
-  mesh.name = SLAB_NAME;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  const dummy = new THREE.Object3D();
-  SLABS.forEach((slab, i) => {
-    dummy.position.set(slab.x, GROUND_Y + slab.h / 2, slab.z);
-    dummy.scale.set(slab.sx, slab.h, slab.sz);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-    mesh.setColorAt(i, TONES[slab.tone]!);
+  sanitiseMaterials(assets.city);
+  assets.city.traverse((node) => {
+    if (node instanceof THREE.Mesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+    }
   });
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  scene.add(mesh);
+  scene.add(assets.city);
+  tileDistrict(scene, assets.city);
 }
 
 /** Per-frame: the camera pose from the rig and the key light's drift. Pure function of the frame. */
