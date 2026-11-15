@@ -1,0 +1,4 @@
+[test]
+# Pin every test render to SwiftShader. Unset KINEMA_GL now means auto (use the GPU when the machine
+# has one), so without this the pixel expectations would move with whatever GPU is installed.
+preload = ["./test/pin-software-gl.ts"]

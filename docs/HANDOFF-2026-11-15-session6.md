@@ -2,6 +2,28 @@
 
 Read in this order: HANDOFF-2026-11-15-session4.md (contracts, gotchas), session5 (decisions), this file (what changed since), then FLAGSHIP-V3.md and docs/calibration/ROUND1.md.
 
+## Session 6b: what changed after the handoff above was written
+
+Everything above is the state at the end of the session; this section is what happened next, in the same sitting.
+
+1. **Beat 6 is merged** (`84fc63e`, merge of `track/v3-beat6-assets`). The in-flight agent's work was good except the
+   horizon: past the model's last building the frame was a flat pale plain, because the district is finite (167 x 151 m,
+   buildings only between z -41 and +44). `tileDistrict` in `beat6-scene.ts` now repeats the sanitised district into
+   four copies (two mirrored along the avenue, one on each side), 3 m clear of each other so no facades are coplanar and
+   the gaps read as cross streets, each 0.2 m higher than the last so the flat roads never z-fight. The fog closes over
+   them by 220 m. Stills at frames 0, 60, 120, 180, 209 show city to the horizon on all five. 10 frames baked in 17 s on
+   the GPU, about 1.5 s a frame (0.43 s before the copies). The city assets are gitignored; they are in the main
+   checkout's `flagship-v3/assets/city/` too.
+2. **GPU is now the default bake path** (next step 2, done). `KINEMA_GL` unset or `auto` probes the page's WebGL
+   renderer and keeps the GPU only if it is real hardware (`isSoftwareRenderer`), otherwise relaunches on software; an
+   explicit `software`/`gpu` never falls back. The bake's `manifest.json` now has `gl: {requested, mode, renderer}`
+   (this run: `ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU ... D3D11)`), so a bake says which renderer made its
+   pixels. Tests pin software through `bunfig.toml` + `test/pin-software-gl.ts`. Verified: 154 compose tests, tsc clean,
+   `cargo test` 760 passed 0 failed with bakes on the GPU. **Not verified:** the auto -> software fallback itself (this
+   machine has a GPU; only the predicate is unit-tested).
+3. Left alone: v3 beats 1 to 5 and 7, `kin check`/`kin ref motion` on rebuild4, audio, worktree cleanup (`v3c` is now
+   disposable, along with the rest of the list in next step 6).
+
 ## TL;DR
 - main is at the commit that added this file (previous: 7ee9ae6 calibration docs). Nothing is pushed. main has: glTF/DOF merge, v3 wave 1 (capture data, story), a procedural beat 6 skyline (murky, to be replaced), the session 5 handoff, calibration round 1.
 - No agent is running now. The last one (beat 6 on the real city model) finished: beat 6 on a real downloaded city model, worktree `kinema-wt/v3c`, branch `track/v3-beat6-assets` (agent id afdc3e1551644026d). The user said let it finish what it has and then stop. Its work is NOT merged. See "In flight".

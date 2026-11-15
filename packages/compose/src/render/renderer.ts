@@ -2,9 +2,10 @@
  * Headless frame renderer: bundles the entry, loads it in Chrome through puppeteer-core,
  * seeks frame by frame and screenshots each one. Output is a PNG per frame plus a manifest.
  *
- * Determinism: frames are a pure function of (entry, composition, props, frame). The page
+ * Determinism: frames are a pure function of (entry, composition, props, frame, GL). The page
  * is a fresh profile, the viewport is exactly the composition size at device scale 1, and
- * the manifest holds no wall-clock values. The same request yields the same bytes.
+ * the manifest holds no wall-clock values. The same request on the same renderer yields the same
+ * bytes, and the manifest records which renderer that was (KINEMA_GL; unset means auto).
  */
 
 import { createHash } from 'node:crypto';
@@ -47,6 +48,12 @@ export interface Manifest {
   schema: typeof MANIFEST_SCHEMA;
   tool: { name: string; version: string };
   chrome: { version: string };
+  /**
+   * The GL that made these pixels: what was asked for, what was used, and the renderer string the
+   * page reported (for example "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Direct3D11, D3D11)"). Two
+   * bakes on different renderers are not pixel-identical, so the bake says which one it is.
+   */
+  gl: { requested: GlMode; mode: ResolvedGlMode; renderer: string };
   entry: string;
   composition: VideoConfig;
   props: Record<string, unknown>;
@@ -110,6 +117,7 @@ interface Session {
   timeoutMs: number | undefined;
   transparent: boolean;
   digests: { source: string; props: string };
+  gl: { requested: GlMode; mode: ResolvedGlMode; renderer: string };
 }
 
 const COMMON_LAUNCH_ARGS = [
@@ -125,22 +133,37 @@ const COMMON_LAUNCH_ARGS = [
 ];
 
 /**
- * Which GL the bake page renders with. software: SwiftShader on the CPU (the deterministic default for
- * the golden tests). gpu: ANGLE on D3D11, the machine's GPU. auto: gpu when KINEMA_GL is set to auto,
- * otherwise software until a GPU bake has been verified on this machine.
+ * Which GL the bake page renders with. software: SwiftShader on the CPU. gpu: ANGLE on D3D11, the
+ * machine's GPU. auto: the GPU when a page on this machine reports a hardware renderer, software
+ * when it does not. Unset means auto, so a bake uses the GPU when the machine has one; the golden
+ * and pixel tests pin software (see bunfig.toml).
  */
 export type GlMode = 'software' | 'gpu' | 'auto';
 
-/** The GL mode from KINEMA_GL (software, gpu or auto). Unset means auto, which resolves to software. */
+/** A mode with auto settled: the one a browser was actually launched with. */
+export type ResolvedGlMode = Exclude<GlMode, 'auto'>;
+
+/** The GL mode from KINEMA_GL (software, gpu or auto). Unset or empty means auto: probe for a GPU. */
 export function glModeFromEnv(env: NodeJS.ProcessEnv): GlMode {
   const raw = env.KINEMA_GL;
-  if (raw === undefined || raw === '' || raw === 'auto') return 'software';
+  if (raw === undefined || raw === '' || raw === 'auto') return 'auto';
   if (raw === 'software' || raw === 'gpu') return raw;
   throw new KinemaComposeError('BAD_ARGS', `KINEMA_GL must be software, gpu or auto, got "${raw}"`);
 }
 
+/**
+ * True when a WebGL renderer string names a CPU rasteriser: SwiftShader (the software GL Chrome
+ * bundles), llvmpipe or Mesa's softpipe, or the Windows basic display adapter. No WebGL at all (an
+ * empty string) is not a usable GPU either.
+ */
+export function isSoftwareRenderer(name: string): boolean {
+  const trimmed = name.trim();
+  if (trimmed === '') return true;
+  return /swiftshader|llvmpipe|softpipe|software rasterizer|basic render|microsoft basic/i.test(trimmed);
+}
+
 /** Chrome launch arguments for a GL mode. */
-export function glLaunchArgs(mode: Exclude<GlMode, 'auto'>): string[] {
+export function glLaunchArgs(mode: ResolvedGlMode): string[] {
   return mode === 'software'
     ? [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : [...COMMON_LAUNCH_ARGS, '--use-angle=d3d11', '--enable-gpu-rasterization'];
@@ -173,6 +196,70 @@ function toError(json: KinemaErrorJSON): KinemaComposeError {
   return new KinemaComposeError(json.code, json.message, { hint: json.hint });
 }
 
+/** A browser that started, with the GL it settled on. */
+interface OpenedBrowser {
+  browser: Browser;
+  mode: ResolvedGlMode;
+  renderer: string;
+}
+
+/** The unmasked WebGL renderer string, or '' when the page has no WebGL at all. */
+async function probeRenderer(browser: Browser): Promise<string> {
+  const page = await browser.newPage();
+  try {
+    return (await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+      if (gl === null) return '';
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const name: unknown = info === null ? gl.getParameter(gl.RENDERER) : gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      return typeof name === 'string' ? name : String(name);
+    })) as string;
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
+/** Launch Chrome in one GL mode and read the renderer it got. Closes the browser if the probe fails. */
+async function openBrowser(
+  executablePath: string,
+  profile: string,
+  mode: ResolvedGlMode,
+  timeout: number,
+): Promise<OpenedBrowser> {
+  const browser = await puppeteer.launch({
+    executablePath,
+    headless: true,
+    userDataDir: profile,
+    args: glLaunchArgs(mode),
+    protocolTimeout: timeout,
+  });
+  try {
+    return { browser, mode, renderer: await probeRenderer(browser) };
+  } catch (cause) {
+    await browser.close().catch(() => undefined);
+    throw cause;
+  }
+}
+
+/**
+ * The browser for one session. An explicit mode is taken as given: if a machine asked for the GPU and
+ * the GPU is broken, that is an error and not a silent slow bake. Auto asks the page which renderer
+ * it got and keeps the GPU only if that is real hardware, otherwise launches again on software.
+ */
+async function launchForSession(executablePath: string, profile: string, timeout: number): Promise<OpenedBrowser> {
+  const requested = glModeFromEnv(process.env);
+  if (requested !== 'auto') return openBrowser(executablePath, profile, requested, timeout);
+  try {
+    const gpu = await openBrowser(executablePath, profile, 'gpu', timeout);
+    if (!isSoftwareRenderer(gpu.renderer)) return gpu;
+    await gpu.browser.close().catch(() => undefined);
+  } catch {
+    // no usable GPU here: the software launch below is the answer, not a failure
+  }
+  return openBrowser(executablePath, profile, 'software', timeout);
+}
+
 async function openSession(
   entry: string,
   compositionId: string,
@@ -201,19 +288,15 @@ async function openSession(
       '</style></head><body><div id="kc-root"></div><script src="bundle.js"></script></body></html>',
   );
 
-  let browser: Browser;
+  const protocolTimeout = protocolTimeoutMs(process.env);
+  let opened: OpenedBrowser;
   try {
-    browser = await puppeteer.launch({
-      executablePath: chrome.path,
-      headless: true,
-      userDataDir: profile,
-      args: glLaunchArgs(glModeFromEnv(process.env) === 'gpu' ? 'gpu' : 'software'),
-      protocolTimeout: protocolTimeoutMs(process.env),
-    });
+    opened = await launchForSession(chrome.path, profile, protocolTimeout);
   } catch (cause) {
     await rm(scratch, { recursive: true, force: true });
     throw new KinemaComposeError('LAUNCH_FAILED', `Chrome at ${chrome.path} did not start: ${(cause as Error).message}`, { cause });
   }
+  const browser = opened.browser;
 
   const digests = { source: await sourceDigest(loaded.absolutePath), props: propsDigest(props ?? {}) };
   const session: Session = {
@@ -228,6 +311,7 @@ async function openSession(
     timeoutMs,
     transparent,
     digests,
+    gl: { requested: glModeFromEnv(process.env), mode: opened.mode, renderer: opened.renderer },
   };
   try {
     const page = await browser.newPage();
@@ -374,6 +458,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       schema: MANIFEST_SCHEMA,
       tool: { name: TOOL_NAME, version: VERSION },
       chrome: { version: session.chromeVersion },
+      gl: session.gl,
       entry: session.entryBasename,
       composition: session.config,
       props: session.props,
