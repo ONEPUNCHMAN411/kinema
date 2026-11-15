@@ -1,143 +1,116 @@
 /**
- * Flagship v3, beat 6: a hero shot of a real camera (Poly Haven "Camera_01", CC0) on a studio HDRI
- * ("studio_small_09", CC0), at 4.0 s, comp id `v3-beat6`.
+ * Flagship v3, beat 6: "Cameras follow smooth, checkable paths." A 3.5 s fly-through (comp id
+ * `v3-beat6`, 210 frames at 60 fps) down a street of matte slabs (beat6-scene.ts) on the beat 6 rig
+ * (beat6-rig.ts): a 180 frame push with a minimum-jerk time profile, no roll, then a 30 frame hold.
  *
- * The model lies on a shadow catcher over a paper ground, lit only by the HDRI and one soft key
- * light (src/three/studio.ts). One camera move runs on the camera rig (src/three/rig.ts): a 3.4 s
- * push that bends in from the right to the front-left of the body, with a minimum-jerk time profile,
- * no roll, and a damped look-at, then holds for the last 0.6 s. The shutter is 180 degrees and the
- * lens is shallow: `aperture` sets the lens radius and `focus` follows the rig's distance to the
- * camera body, so the body stays sharp while the lens front and the back of the body soften.
+ * No headline over the scene. A small inset (560 by 260 px, bottom right, 48 px from the edges) is
+ * a paper panel that plots the real per-frame camera speed from data/06-rig-kinematics.json, the
+ * file rig-kinematics.ts writes from the same rig. The cobalt line draws on in step with the camera
+ * move, a dim line marks the speed limit, and a cobalt dot rides the line's head. The text is read
+ * from that file too: the peak speed, the speed limit and the number of rig problems (mint square
+ * when there are none).
  *
- * Headline: "Sharp where it counts." in Lato bold, ink on paper (about 17 to 1), set top left and
- * clear of the model. One cobalt bar under the headline draws in once the title has settled.
+ * Three layers move on their own clocks: the camera (the rig), the inset line (linear in frames,
+ * so the x axis is time), and a secondary drift (the key light's slow azimuth sway, which keeps the
+ * frame moving through the final hold).
  *
- * Determinism: every value is a pure function of the frame. The rig, the lens offsets and the
- * shadow map depend only on inputs; nothing reads a clock or Math.random.
+ * Determinism: every value is a pure function of the frame and of the captured JSON.
  */
 
 import { Composition, useFrame } from '../../src/index.ts';
-import {
-  normaliseModel,
-  rigAt,
-  shadowCatcher,
-  studioLighting,
-  ThreeCanvas,
-  useGltf,
-  useHdr,
-  type RigConfig,
-  type ThreeFrameContext,
-  type Vec3,
-} from '../../src/three/index.ts';
+import { ThreeCanvas } from '../../src/three/index.ts';
 import { BrandFonts } from '../flagship-v2/fonts.ts';
-import { DrawPath, FrameSvg, MaskText, Stage, ramp } from '../flagship-v2/components/index.ts';
-import { COLOR, EASE, FPS, HEIGHT, TYPE, WIDTH, sec } from '../flagship-v2/tokens.ts';
+import { DrawPath, FrameSvg, Stage } from '../flagship-v2/components/index.ts';
+import { COLOR, FONT, FPS, HEIGHT, TYPE, WIDTH } from '../flagship-v2/tokens.ts';
+import { BEAT6_DURATION, BEAT6_MOVE_FRAMES, BEAT6_RIG } from './beat6-rig.ts';
+import { setupScene, updateScene } from './beat6-scene.ts';
+import rigData from './data/06-rig-kinematics.json';
 
-const DURATION = sec(4.0); // 240 frames
-const MOVE_FRAMES = sec(3.4); // 204 frames of push, then a hold
-const TITLE_AT = sec(2.4); // 144: the headline starts once the camera has nearly stopped
-const TITLE_LINES = ['Sharp where', 'it counts.'];
+/** The inset: a paper panel at the bottom right, 48 px in from the frame edges. */
+const INSET = { x: WIDTH - 48 - 560, y: HEIGHT - 48 - 260, w: 560, h: 260 } as const;
+/** The plot inside the inset: x from the left margin across, y from the limit line down to zero. */
+const PLOT = {
+  left: INSET.x + 28,
+  width: 504,
+  zeroY: INSET.y + 236,
+  /** Pixels per world unit per second: the limit line sits at PLOT.height above zero. */
+  scale: 124 / BEAT6_RIG.maxSpeed,
+} as const;
+const LIMIT_Y = PLOT.zeroY - BEAT6_RIG.maxSpeed * PLOT.scale;
 
-const MODEL_SRC = 'assets/Camera_01/Camera_01.gltf';
-const HDR_SRC = 'assets/studio_small_09_2k.hdr';
-/**
- * Longest side of the whole asset after normalising, in world units. The strap loop is the longest
- * part, so the body itself is a little under half of this.
- */
-const MODEL_SIZE = 3.0;
-/** Turn about the vertical axis, so the camera is seen three-quarter and not end on. */
-const MODEL_YAW = -0.9;
-/** The camera body's centre after normalising (the glTF bounds, scaled): the focus target. */
-const BODY: Vec3 = [0, 0.45, 0];
-/** Lens radius in world units. Shallow: about 10 pixels of circle of confusion for half a unit off focus. */
-const APERTURE = 0.18;
+const SPEED: readonly number[] = rigData.speed;
+const PEAK = rigData.peak_speed.toFixed(2);
+const PROBLEMS = rigData.problems.length;
 
-/** The camera path. It starts wide and to the right, bends in, and ends straight in front of the body. */
-const PATH: Vec3[] = [
-  [0.6, 1.0, 10.0],
-  [0.0, 0.95, 7.0],
-  [-0.2, 0.9, 4.4],
-];
-
-/** The camera rig for beat 6: one push, a 28 degree lens, no roll, and a damped look-at. */
-const RIG: RigConfig = {
-  path: PATH,
-  fps: FPS,
-  start: 0,
-  moveFrames: MOVE_FRAMES,
-  skew: 0.1,
-  lookAhead: 4.4,
-  // A small downward aim: the model sits in the lower middle, clear of the headline and its bar.
-  aimOffset: [0, -0.3, 0],
-  lookHalfLife: 0.25,
-  fov: 28,
-  maxSpeed: 5,
-  maxAccel: 5,
-};
-
-/** Focus distance: from the camera to the body centre, so the body is sharp at every frame. */
-function focusAt(frame: number): number {
-  const p = rigAt(frame, RIG).position;
-  return Math.hypot(p[0] - BODY[0], p[1] - BODY[1], p[2] - BODY[2]);
+/** Plot x for a frame: the move's frames span the plot width, so the line ends where the push ends. */
+function plotX(frame: number): number {
+  return PLOT.left + (Math.min(frame, BEAT6_MOVE_FRAMES) / BEAT6_MOVE_FRAMES) * PLOT.width;
 }
 
-function updateCamera({ camera, frame }: ThreeFrameContext): void {
-  const pose = rigAt(frame, RIG);
-  camera.fov = pose.fov;
-  camera.position.set(...pose.position);
-  camera.up.set(...pose.up);
-  camera.lookAt(...pose.target);
-  camera.updateProjectionMatrix();
+/** Plot y for the captured speed at a frame (speed[i] is the step from frame i to i + 1). */
+function plotY(frame: number): number {
+  const v = SPEED[Math.min(frame, SPEED.length - 1)] ?? 0;
+  return PLOT.zeroY - v * PLOT.scale;
 }
+
+/** The whole speed line as an SVG path, from frame 0 to the end of the push. */
+function speedPath(): string {
+  const parts: string[] = [];
+  for (let i = 0; i <= BEAT6_MOVE_FRAMES; i += 1) {
+    parts.push(`${i === 0 ? 'M' : 'L'} ${plotX(i).toFixed(2)} ${plotY(i).toFixed(2)}`);
+  }
+  return parts.join(' ');
+}
+
+const SPEED_PATH = speedPath();
+
+const TEXT_BOX = { position: 'absolute', fontFamily: FONT.mono, fontSize: TYPE.code, lineHeight: 1, color: COLOR.ink, whiteSpace: 'nowrap' } as const;
 
 function Beat6() {
   const frame = useFrame();
-  const gltf = useGltf(MODEL_SRC);
-  const hdr = useHdr(HDR_SRC);
-  // The bar under the headline draws in after the title has settled: the emphasis is the bar.
-  const bar = ramp(frame, TITLE_AT + 24, 30, EASE.inOut);
-  const ready = gltf !== undefined && hdr !== undefined;
+  // The line draws in step with the push: its length is the frame's share of the move.
+  const draw = Math.min(1, Math.max(0, frame / BEAT6_MOVE_FRAMES));
+  const headX = plotX(frame);
+  const headY = plotY(frame);
   return (
     <>
       <BrandFonts />
-      <Stage background={COLOR.paper}>
-        {ready ? (
-          <ThreeCanvas
-            camera={{ fov: RIG.fov, near: 0.05, far: 60 }}
-            setup={(scene, renderer) => {
-              studioLighting(scene, renderer, hdr, { exposure: 1, keyIntensity: 2.2, keyPosition: [3, 6, 4] });
-              const model = normaliseModel(gltf, MODEL_SIZE);
-              model.rotation.y = MODEL_YAW;
-              scene.add(model);
-              shadowCatcher(scene, 0, 12, 0.3);
-            }}
-            update={updateCamera}
-            shutter={180}
-            samples={16}
-            aperture={APERTURE}
-            focus={focusAt}
-          />
-        ) : null}
-        <div data-block="title" style={{ display: 'contents' }}>
-          <MaskText
-            lines={TITLE_LINES}
-            start={TITLE_AT}
-            stagger={2}
-            duration={18}
-            size={TYPE.title}
-            color={COLOR.ink}
-            left={120}
-            top={120}
-          />
-        </div>
+      <Stage background={COLOR.ink}>
+        <ThreeCanvas
+          camera={{ fov: BEAT6_RIG.fov, near: 0.05, far: 120 }}
+          setup={setupScene}
+          update={updateScene}
+          shutter={180}
+          samples={4}
+        />
         <FrameSvg width={WIDTH} height={HEIGHT}>
-          <DrawPath d="M 116 440 C 300 432, 520 446, 760 438" progress={bar} stroke={COLOR.cobalt} width={10} />
+          <rect x={INSET.x} y={INSET.y} width={INSET.w} height={INSET.h} fill={COLOR.paper} />
+          <line x1={PLOT.left} y1={PLOT.zeroY} x2={PLOT.left + PLOT.width} y2={PLOT.zeroY} stroke={COLOR.ink} strokeWidth={2} />
+          <line
+            x1={PLOT.left}
+            y1={LIMIT_Y}
+            x2={PLOT.left + PLOT.width}
+            y2={LIMIT_Y}
+            stroke={COLOR.dim}
+            strokeWidth={3}
+            strokeDasharray="12 10"
+          />
+          <DrawPath d={SPEED_PATH} progress={draw} stroke={COLOR.cobalt} width={6} />
+          <circle cx={headX} cy={headY} r={9} fill={COLOR.cobalt} />
+          <rect x={PLOT.left + PLOT.width - 278} y={INSET.y + 22} width={16} height={16} fill={PROBLEMS === 0 ? COLOR.mint : COLOR.coral} />
         </FrameSvg>
+        <div style={{ ...TEXT_BOX, left: PLOT.left, top: INSET.y + 18, fontWeight: 700 }}>{`peak ${PEAK}`}</div>
+        <div style={{ ...TEXT_BOX, left: PLOT.left + PLOT.width - 244, top: INSET.y + 18 }}>
+          {`${PROBLEMS} problem${PROBLEMS === 1 ? '' : 's'}`}
+        </div>
+        <div style={{ ...TEXT_BOX, left: PLOT.left, width: PLOT.width, textAlign: 'right', top: INSET.y + 66 }}>
+          {`limit ${BEAT6_RIG.maxSpeed.toFixed(1)}`}
+        </div>
       </Stage>
     </>
   );
 }
 
 export default function Root() {
-  return <Composition id="v3-beat6" width={WIDTH} height={HEIGHT} fps={FPS} durationInFrames={DURATION} component={Beat6} />;
+  return <Composition id="v3-beat6" width={WIDTH} height={HEIGHT} fps={FPS} durationInFrames={BEAT6_DURATION} component={Beat6} />;
 }

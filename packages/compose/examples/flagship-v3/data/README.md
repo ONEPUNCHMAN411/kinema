@@ -27,7 +27,7 @@ Op inputs are in `../ops/`, and `../ops.ts` is the JSON helper. The 06 file is w
 | 04-sha256sum.txt | 4 | `sha256sum` of the two PNG files: both `e4c1fc67...`. These are file hashes; kin's `sha256` field is a different value (see the gaps log) | `sha256sum` |
 | 05-transitions-show-push-left.json | 5 | The push-left recipe: entrance and exit keyframes, ease `bezier(0.65,0,0.25,1)`, 0.4 s, 6 overlap frames | `kin transitions show push-left` |
 | 05-transitions-apply-push-left.json | 5 | The apply result for a push at 1.0 s on two shots: `continuity` with `speed_match_error` 0, `opacity_match_error` 0, `peak_px_s` 16087.9; shutter 180 | `kin transitions apply push-left --project push` |
-| 06-rig-kinematics.json | 6 | Beat 6 camera rig at 60 fps over 240 frames: `ok: true`, no problems, peak speed 3.455 world units per second, peak acceleration 3.310, peak jerk 6.948, `speed` per frame (239 values) | `bun rig-kinematics.ts` (calls `kinematics` and `validateRig` in `src/three/rig.ts`) |
+| 06-rig-kinematics.json | 6 | Skyline beat 6 camera rig (`beat6-rig.ts`) at 60 fps over 210 frames (180 move, 30 hold): `ok: true`, no problems, peak speed 4.464 world units per second, peak acceleration 4.847, `speed` per frame (209 values) | `bun rig-kinematics.ts` (calls `kinematics` and `validateRig` in `src/three/rig.ts` on `BEAT6_RIG`) |
 | story.json | story | The seven beats as `kin story show` returns them (times in seconds) | `story.sh` |
 | story-check.json | story | `kin story check`: 7 beats, 0 errors, 0 warnings | `story.sh` |
 | animatic.json, animatic.png | story | `kin animatic` on the story project (28.0 s comp, no content): seven grey placeholder tiles | `story.sh` |
