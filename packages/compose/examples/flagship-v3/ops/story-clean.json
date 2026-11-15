@@ -1,0 +1,5 @@
+[
+  {"op":"delete-layer","comp":"main","layer":"title","reason":"story project: no starter content, so the animatic shows placeholders, not fake frames"},
+  {"op":"delete-layer","comp":"main","layer":"accent","reason":"story project: no starter content"},
+  {"op":"delete-layer","comp":"main","layer":"bg","reason":"story project: no starter content"}
+]

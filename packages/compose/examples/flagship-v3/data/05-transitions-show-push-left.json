@@ -1,0 +1,69 @@
+{
+  "doc": "docs/PLAN.md#motion-moves",
+  "ok": true,
+  "transition": {
+    "default_duration": 0.4,
+    "duration": [
+      0.25,
+      0.5
+    ],
+    "ease": "bezier(0.65,0,0.25,1)",
+    "family": "transition",
+    "id": "push-left",
+    "in": [
+      {
+        "at": 0,
+        "opacity": 1,
+        "pos": [
+          1920,
+          0
+        ],
+        "rotation": 0,
+        "scale": 1
+      },
+      {
+        "at": 1,
+        "opacity": 1,
+        "pos": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": 1
+      }
+    ],
+    "notes": [
+      "The seam between the shots travels with the strip, so the join is at the same speed on both sides.",
+      "Use it for a change of place or a change of subject, not for a continuous move."
+    ],
+    "out": [
+      {
+        "at": 0,
+        "opacity": 1,
+        "pos": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "scale": 1
+      },
+      {
+        "at": 1,
+        "opacity": 1,
+        "pos": [
+          -1920,
+          0
+        ],
+        "rotation": 0,
+        "scale": 1
+      }
+    ],
+    "overlap_frames": 6,
+    "shutter": 180,
+    "sound": "soft whoosh under the seam",
+    "stack": "any",
+    "summary": "Both shots slide left as one strip: the outgoing shot leaves and the incoming shot arrives at the same speed.",
+    "title": "Push left",
+    "when": "A clean cut between two shots that share a left-to-right story direction."
+  }
+}

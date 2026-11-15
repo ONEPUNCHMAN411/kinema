@@ -1,0 +1,185 @@
+{
+  "comp": "main",
+  "comps": [
+    "main"
+  ],
+  "counts": {
+    "SHUTTER": 3,
+    "TRANS-ONESIDED": 1,
+    "TRANS-STROBE": 3
+  },
+  "defects": [
+    {
+      "at": {
+        "comp": "main",
+        "frame": 60
+      },
+      "code": "SHUTTER",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 80,
+        "shutter_deg": 0,
+        "threshold": 1.5
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "moves above 1.5 px per frame strobe without motion blur; a 180 degree shutter is the film default",
+      "layer": "shot-a",
+      "severity": "warn"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 180
+      },
+      "code": "SHUTTER",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 106.67,
+        "shutter_deg": 0,
+        "threshold": 1.5
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "moves above 1.5 px per frame strobe without motion blur; a 180 degree shutter is the film default",
+      "layer": "shot-b",
+      "severity": "warn"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 180
+      },
+      "code": "SHUTTER",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 106.67,
+        "shutter_deg": 0,
+        "threshold": 1.5
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "moves above 1.5 px per frame strobe without motion blur; a 180 degree shutter is the film default",
+      "layer": "shot-c",
+      "severity": "warn"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 72
+      },
+      "code": "TRANS-ONESIDED",
+      "comp": "main",
+      "evidence": {
+        "boundary_s": 1.2,
+        "entrance": "shot-b",
+        "exit": "shot-a",
+        "moving": "shot-a",
+        "still": "shot-b",
+        "window_s": [
+          1,
+          1.4
+        ]
+      },
+      "fix_op": null,
+      "hint": "only one shot moves through the join: a whip that leaves a still shot, or a slide onto nothing. Give both shots a move in the same window at one speed, as transitions apply does",
+      "layer": "shot-a",
+      "severity": "error"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 71
+      },
+      "code": "TRANS-STROBE",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 267.17,
+        "shutter_deg": 0,
+        "threshold": 60,
+        "threshold_1080p": 60
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "this move is faster than the frame can hold without blur, and the shutter is too short to integrate it: it strobes at delivery. Set the comp shutter to 180 degrees, or 360 for a whip",
+      "layer": "shot-a",
+      "severity": "warn"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 189
+      },
+      "code": "TRANS-STROBE",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 359.65,
+        "shutter_deg": 0,
+        "threshold": 60,
+        "threshold_1080p": 60
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "this move is faster than the frame can hold without blur, and the shutter is too short to integrate it: it strobes at delivery. Set the comp shutter to 180 degrees, or 360 for a whip",
+      "layer": "shot-b",
+      "severity": "warn"
+    },
+    {
+      "at": {
+        "comp": "main",
+        "frame": 189
+      },
+      "code": "TRANS-STROBE",
+      "comp": "main",
+      "evidence": {
+        "fps": 60,
+        "pixels_per_frame": 359.65,
+        "shutter_deg": 0,
+        "threshold": 60,
+        "threshold_1080p": 60
+      },
+      "fix_op": {
+        "op": "set-prop",
+        "path": "comp:main/shutter",
+        "reason": "integrate the exposure with a 180 degree shutter",
+        "value": 180
+      },
+      "hint": "this move is faster than the frame can hold without blur, and the shutter is too short to integrate it: it strobes at delivery. Set the comp shutter to 180 degrees, or 360 for a whip",
+      "layer": "shot-c",
+      "severity": "warn"
+    }
+  ],
+  "doc_hash": "bd91eda9c38688dd158d13b364e140ce5d344bfa5e121dab56789b88d4910a5d",
+  "errors": 1,
+  "fix_conflict": null,
+  "fixed": null,
+  "note": "every defect carries a fix_op you can apply with `kin apply`",
+  "ok": false,
+  "version": 10,
+  "warnings": 6
+}

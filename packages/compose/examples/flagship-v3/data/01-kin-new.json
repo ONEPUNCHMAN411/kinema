@@ -1,0 +1,13 @@
+{
+  "comp": "main",
+  "doc": "film\\doc.json",
+  "doc_hash": "dd7f99f4f0b5a28f359da39d6840967c6fb5cd4b03a8712bf5b4d1340ee57743",
+  "next": [
+    "kin render --project <dir> --frame 0 -o frame0.png",
+    "kin apply --project <dir> --ops ops.json",
+    "kin check --project <dir> --fix"
+  ],
+  "ok": true,
+  "project": "film",
+  "version": 0
+}

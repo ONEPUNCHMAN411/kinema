@@ -1,0 +1,3 @@
+[
+  {"op":"insert-layer","comp":"main","layer":{"id":"ring","kind":"shape","start":0.0,"duration":5.0,"transform":{"position":[1460,530]},"shape":{"kind":"ellipse","size":[256,256],"stroke":{"width":12,"color":"#F4F2ED"}}},"reason":"beat 2: line 4 commits the ring (stroke only, no fill)"}
+]

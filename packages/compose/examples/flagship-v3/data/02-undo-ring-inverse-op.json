@@ -1,0 +1,8 @@
+[
+  {
+    "comp": "main",
+    "layer": "ring",
+    "op": "delete-layer",
+    "reason": "undo of: beat 2: line 4 commits the ring (stroke only, no fill)"
+  }
+]

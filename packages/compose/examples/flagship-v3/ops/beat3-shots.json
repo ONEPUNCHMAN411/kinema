@@ -1,0 +1,5 @@
+[
+  {"op":"insert-layer","comp":"main","layer":{"id":"shot-a","kind":"solid","start":0.0,"duration":1.4,"solid":{"color":"#1A1C20"}},"reason":"beat 3: outgoing shot of the push-left join"},
+  {"op":"insert-layer","comp":"main","layer":{"id":"shot-b","kind":"solid","start":1.0,"duration":3.0,"solid":{"color":"#8B8F98"}},"reason":"beat 3: incoming shot of the push, outgoing shot of the whip"},
+  {"op":"insert-layer","comp":"main","layer":{"id":"shot-c","kind":"solid","start":2.8,"duration":2.5,"solid":{"color":"#F4F2ED"}},"reason":"beat 3: incoming shot of the whip-left join"}
+]

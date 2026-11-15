@@ -1,0 +1,8 @@
+[
+  {
+    "op": "set-prop",
+    "path": "comp:main/shutter",
+    "reason": "transition whip-left: a 360 degree shutter for the window; the shutter is comp-wide, so it rises to the recipe and never falls",
+    "value": 360
+  }
+]

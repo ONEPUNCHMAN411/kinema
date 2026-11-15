@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "layer": "square",
+        "op": "delete-layer",
+        "reason": "undo of: beat 2: line 2 commits the square"
+      },
+      "op": "insert-layer",
+      "reason": "beat 2: line 2 commits the square",
+      "version": 5
+    }
+  ],
+  "doc_hash": "6f50704f59dfbd350618cc87523c2b3c40942dfa0d7210862124bd30b688a79d",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 5
+}

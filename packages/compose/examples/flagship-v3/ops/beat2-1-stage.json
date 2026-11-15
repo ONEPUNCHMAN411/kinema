@@ -1,0 +1,3 @@
+[
+  {"op":"insert-layer","comp":"main","layer":{"id":"stage","kind":"shape","start":0.0,"duration":5.0,"transform":{"position":[1460,530]},"shape":{"kind":"rect","size":[720,600],"color":"#F4F2ED","radius":24}},"reason":"beat 2: the stage card the objects land on"}
+]

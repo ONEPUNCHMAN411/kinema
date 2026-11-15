@@ -1,0 +1,3 @@
+[
+  {"op":"set-prop","path":"comp:main/shutter","value":0,"reason":"beat 3: the broken project runs a shutter-0 comp, so a whip strobes"}
+]

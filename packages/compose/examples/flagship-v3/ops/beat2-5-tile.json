@@ -1,0 +1,3 @@
+[
+  {"op":"insert-layer","comp":"main","layer":{"id":"play-tile","kind":"shape","start":0.0,"duration":5.0,"transform":{"position":[1400,470]},"shape":{"kind":"path","size":[120,120],"color":"#2B50FF","points":[[36,24],[36,96],[96,60]],"closed":true}},"reason":"beat 2: line 5 commits the play tile"}
+]

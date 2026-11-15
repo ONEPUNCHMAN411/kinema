@@ -1,0 +1,20 @@
+{
+  "bytes": 47637,
+  "comp": "main",
+  "frame": 0,
+  "frame_hash": "eeae9a17d991618618e41f56589c3ccf78464964ff57be933839b24d3f24ea0c",
+  "layers": [],
+  "matte_sources": [],
+  "ok": true,
+  "out": "frame0.png",
+  "samples": 8,
+  "scale": 1,
+  "sha256": "4ea01b52f4a5c1b5ebe8722a7bb741adcdd2b8ed7fcd2ef8b78a6523996e5803",
+  "size": [
+    1920,
+    1080
+  ],
+  "skipped": [],
+  "tier": "strict",
+  "timecode": "00:00:00:00"
+}

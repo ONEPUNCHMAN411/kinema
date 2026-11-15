@@ -1,0 +1,49 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "index": 4,
+        "layer": {
+          "blend": "normal",
+          "duration": 5,
+          "id": "ring",
+          "kind": "shape",
+          "opacity": 1,
+          "shape": {
+            "kind": "ellipse",
+            "radius": 0,
+            "size": [
+              256,
+              256
+            ],
+            "stroke": {
+              "cap": "butt",
+              "color": "#F4F2ED",
+              "trim_end": 1,
+              "trim_start": 0,
+              "width": 12
+            }
+          },
+          "start": 0,
+          "transform": {
+            "position": [
+              1460,
+              530
+            ]
+          }
+        },
+        "op": "insert-layer",
+        "reason": "undo of: undo of: beat 2: line 4 commits the ring (stroke only, no fill)"
+      },
+      "op": "delete-layer",
+      "reason": "undo of: beat 2: line 4 commits the ring (stroke only, no fill)",
+      "version": 9
+    }
+  ],
+  "doc_hash": "ade49ca2f7f569de73485efe393d636a1a6ed1a9335568623a4fdba60db6884e",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 9
+}

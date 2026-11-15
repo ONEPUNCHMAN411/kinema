@@ -1,0 +1,40 @@
+[
+  {
+    "op": "set-prop",
+    "path": "comp:main/layer:shot-b/transform.position",
+    "reason": "transition push-left: entrance of shot-b (position)",
+    "value": {
+      "ease": "bezier(0.65,0,0.25,1)",
+      "kf": [
+        [
+          1,
+          [
+            2880,
+            540
+          ]
+        ],
+        [
+          1.4,
+          [
+            960,
+            540
+          ]
+        ],
+        [
+          3,
+          [
+            960,
+            540
+          ]
+        ],
+        [
+          3.3,
+          [
+            -960,
+            540
+          ]
+        ]
+      ]
+    }
+  }
+]

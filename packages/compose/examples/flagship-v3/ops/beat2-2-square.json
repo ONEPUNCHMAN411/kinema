@@ -1,0 +1,3 @@
+[
+  {"op":"insert-layer","comp":"main","layer":{"id":"square","kind":"shape","start":0.0,"duration":5.0,"transform":{"position":[1460,530]},"shape":{"kind":"rect","size":[300,300],"color":"#2B50FF","radius":56}},"reason":"beat 2: line 2 commits the square"}
+]

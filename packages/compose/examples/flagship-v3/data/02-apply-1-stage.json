@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "layer": "stage",
+        "op": "delete-layer",
+        "reason": "undo of: beat 2: the stage card the objects land on"
+      },
+      "op": "insert-layer",
+      "reason": "beat 2: the stage card the objects land on",
+      "version": 4
+    }
+  ],
+  "doc_hash": "9a8a679b4dc2776609dbb39526b1e9778923c6cbfb250a29b36ba47fd5a4ec37",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 4
+}

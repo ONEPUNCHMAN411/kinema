@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "inverse": {
+        "comp": "main",
+        "layer": "circle",
+        "op": "delete-layer",
+        "reason": "undo of: beat 2: line 3 commits the circle"
+      },
+      "op": "insert-layer",
+      "reason": "beat 2: line 3 commits the circle",
+      "version": 6
+    }
+  ],
+  "doc_hash": "f79c809e98120c39994b3696e26df59f82c74bad0555c68cc1eaad381b3a3ed5",
+  "dry_run": false,
+  "ok": true,
+  "problems": [],
+  "version": 6
+}
