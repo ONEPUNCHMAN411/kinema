@@ -92,6 +92,11 @@ def main():
         hdr = json.loads(get(f"{API}/files/{asset}"))["hdri"]["2k"]["hdr"]
         entry = {"asset": asset, **meta(asset), "files": [fetch_file(hdr["url"], rel, hdr.get("md5"), pins)]}
         credits.append(entry)
+    # Keep entries this script does not fetch (the Sketchfab city, see fetch_sketchfab.py).
+    own = {asset for asset, _ in MODELS} | {asset for asset, _ in HDRIS}
+    if os.path.exists(os.path.join(HERE, "CREDITS.json")):
+        with open(os.path.join(HERE, "CREDITS.json"), encoding="utf-8") as handle:
+            credits += [e for e in json.load(handle) if e.get("asset") not in own]
     with open(os.path.join(HERE, "CREDITS.json"), "w", encoding="utf-8") as handle:
         json.dump(credits, handle, indent=1)
         handle.write("\n")

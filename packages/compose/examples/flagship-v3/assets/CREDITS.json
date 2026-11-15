@@ -1,344 +1,877 @@
 [
- {
-  "asset": "Camera_01",
-  "author": "Rajil Jose Macatangay",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/Camera_01",
-  "files": [
-   {
-    "file": "Camera_01/Camera_01.gltf",
-    "bytes": 9886,
-    "sha256": "2240f4af4d7666c4abb14b3edc17f0fb68626932a32c6dc93314b998f97c8490",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/Camera_01/Camera_01_2k.gltf"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_body_nor_gl_2k.jpg",
-    "bytes": 910229,
-    "sha256": "be9ccc8a41060d515b196cdf6cba2a6caac4f818dd5e45a44d824d5b79954e10",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_nor_gl_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_lens_body_diff_2k.jpg",
-    "bytes": 320526,
-    "sha256": "f6ceac4d482dc1dd117a1502c4cf4d1546f24d29e06b04df51cce856be3d5e53",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_diff_2k.jpg"
-   },
-   {
-    "file": "Camera_01/Camera_01.bin",
-    "bytes": 845028,
-    "sha256": "d3d2c78458a4823bc9821c2ba3994c95d15b044c7a1444ba089b163f74c3fcf2",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/Camera_01/Camera_01.bin"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_lens_body_nor_gl_2k.jpg",
-    "bytes": 490882,
-    "sha256": "27dec8a2bc83cfb7c191d5947af4b9eb521396bd8e58ff4fdc3671562525afec",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_nor_gl_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_strap_nor_gl_2k.jpg",
-    "bytes": 808423,
-    "sha256": "ceaf3ad4703db227e8036d9d7eec6b6ed64dcf60d28cb9d167ffba23c83c1495",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_nor_gl_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_strap_arm_2k.jpg",
-    "bytes": 570823,
-    "sha256": "35d1642705d1b5133deef8622790366d6a6f7fb503bcb2d5443ebfe1b023dece",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_arm_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_lens_body_arm_2k.jpg",
-    "bytes": 538324,
-    "sha256": "9a1df61eee9800037cd56dde898f85db5300c334cf4818536caa1b626ef28bce",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_arm_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_strap_diff_2k.jpg",
-    "bytes": 412207,
-    "sha256": "e17f8a521c30fec4561c08cac93b3986a83609c6ec692a5a421e287566aa53e1",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_diff_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_body_diff_2k.jpg",
-    "bytes": 535199,
-    "sha256": "09c74009499752fd16f7b8d1ae0eda01887caaecaf967cd70ee9eb0e208cbeba",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_diff_2k.jpg"
-   },
-   {
-    "file": "Camera_01/textures/Camera_01_body_arm_2k.jpg",
-    "bytes": 746442,
-    "sha256": "8bc0bf066da00a3710490109016256935f428cce472d53c9f4068ee0d7b83170",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_arm_2k.jpg"
-   }
-  ]
- },
- {
-  "asset": "modular_urban_apartments_facade",
-  "author": "James Ray Cock",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
-  "files": [
-   {
-    "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.gltf",
-    "bytes": 270799,
-    "sha256": "ce1ef4af29b37ca558ca05c29f0b1cc65d5a51dd66627f9d979b5ffc948b5333",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_2k.jpg",
-    "bytes": 2559719,
-    "sha256": "c34c3eb081a60a8d5daacc217bdca889c945225be79b272135abd08fb6b8aa85",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_diff_2k.jpg",
-    "bytes": 1991640,
-    "sha256": "9fa34f2f5c1c421f700b16bd21e143d34c0b5e65423b8d7b5203d2b8761594e4",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_diff_2k.jpg",
-    "bytes": 2238064,
-    "sha256": "56189b59a07675924e8c82d2aa963f861c60191fef337e29cca8f09b47767f72",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg",
-    "bytes": 3427345,
-    "sha256": "eef1cf6efafd3cb92a23d382d09db5817f51dd3f1c09b5785e192bf4561e70c5",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_diff_2k.jpg",
-    "bytes": 2198191,
-    "sha256": "6446a76c4b45a88101f2ba14723ca53f5f2269721249461fcff4c666914b626a",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg",
-    "bytes": 4895944,
-    "sha256": "582ac0de84d07e45d467ac898d2c14492db2258d06fbeba65644c25a346564ec",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_arm_2k.jpg",
-    "bytes": 2352206,
-    "sha256": "0658b150074321691cdd81e04d0c42966034f45f4c74b501ec497a29c4144375",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_arm_2k.jpg",
-    "bytes": 2887047,
-    "sha256": "bab306cc2a40a9f699e5c33fd97e0f3a4ac1817e71afa47518861fb452011e86",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_diff_2k.jpg",
-    "bytes": 2013153,
-    "sha256": "0fe0a7ef75c49a7f4f16699b6bfe99f8455f384aefe256d5d0f568fd730c4a26",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg",
-    "bytes": 3610799,
-    "sha256": "cecff1160db9801e7c7d7eb2be4cae63cc883f8e1af9e496a0025a0776610813",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_nor_gl_2k.jpg",
-    "bytes": 2064585,
-    "sha256": "8c3cfb763c1343eed3082ba5f256f9d9c80775f6199aca9dc6434843e7b7a9dd",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_arm_2k.jpg",
-    "bytes": 2748860,
-    "sha256": "8573bb7a15e809f635aa71fb0348355f93195394f1788bf05ea68ca4daa2e887",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
-    "bytes": 8168772,
-    "sha256": "f041e71b6bd31864f20dd64d3a82519454a603c300686161e0349ff44f838bf2",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin"
-   }
-  ]
- },
- {
-  "asset": "modular_factory_facade",
-  "author": "James Ray Cock",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/modular_factory_facade",
-  "files": [
-   {
-    "file": "city/modular_factory_facade/modular_factory_facade.gltf",
-    "bytes": 372666,
-    "sha256": "f659bc368b07878202dbacca63bc60c8150bb61a3ede4869b540864e4dcb1e48",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_factory_facade/modular_factory_facade_2k.gltf"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_diff_2k.jpg",
-    "bytes": 2537009,
-    "sha256": "bc4e041d46829466f8a7cb45b2b84f26e6cd7a41464b89590423d7ba65075c6d",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_nor_gl_2k.jpg",
-    "bytes": 3471100,
-    "sha256": "a31341b4b1329bb2c27ce74da866aa56b359a5a60fcddbc6cd5be0029e410611",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_nor_gl_2k.jpg",
-    "bytes": 2099914,
-    "sha256": "4c885d8170310e9b26c80780458eee000dcb67ea057cb14b782d10e835b2a698",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_nor_gl_2k.jpg",
-    "bytes": 3235785,
-    "sha256": "d42a8cbcffe9a08d4fea5d12dbac82da0622efa49ad083361eead5b94927a086",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_arm_2k.jpg",
-    "bytes": 3129201,
-    "sha256": "3c70a0bb5e9f4d46183bebe5494d7665a775ea13c428af0dcea2fc29c950d48f",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_diff_2k.jpg",
-    "bytes": 2189076,
-    "sha256": "83722741c6bbdfafd285b6f5d0a2913c133d91b11705fb684d526a6695da0537",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_nor_gl_2k.jpg",
-    "bytes": 3717593,
-    "sha256": "1f43fa78247a60f4f06096c95df26b95b94727167e917a18962963b2993eb650",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_arm_2k.jpg",
-    "bytes": 2567917,
-    "sha256": "dc313e13bd12687bd8827b5e439c1ea2b56fbc883d935f26132b44781a21be14",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_nor_gl_2k.jpg",
-    "bytes": 2675074,
-    "sha256": "7d66b69bf4715555085b1d3c0f95fc2e28f325d8a1ab7a68d1078dca7db7ab04",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_arm_2k.jpg",
-    "bytes": 2542492,
-    "sha256": "0efc9b69568cf6b13bb22256edf8bec347fbc0ac5496d5736c8dc3eb69e800dd",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_diff_2k.jpg",
-    "bytes": 2316599,
-    "sha256": "2ca66aa0a753ab7fb6dcf605ec64a90fe116d6271719b20ee1a2069b568d2edd",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_arm_2k.jpg",
-    "bytes": 2628673,
-    "sha256": "07af095d6ecb4966ec029968ff7b0d111de8b2e1910bbea168dc9c958a4da3d1",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_arm_2k.jpg",
-    "bytes": 3333067,
-    "sha256": "963ececefba6c4a104a32258e611f250ea1f715fba747f7a0a640b7e4603f1b6",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_arm_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_diff_2k.jpg",
-    "bytes": 2081334,
-    "sha256": "1189acbe5ed4ecaccda9ec40f0a4a4a454016a22dbab0f18d3bdb61a01d9821a",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_diff_2k.jpg"
-   },
-   {
-    "file": "city/modular_factory_facade/modular_factory_facade.bin",
-    "bytes": 6269260,
-    "sha256": "12702fb065a838695e0621e1aac3947af92d32c439fb965c8b0563ad691fed70",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_factory_facade/modular_factory_facade.bin"
-   },
-   {
-    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_diff_2k.jpg",
-    "bytes": 4421090,
-    "sha256": "02204a7971f406dcd2b6e1e3bc90e5656c5749a4417cfd5977dc7dfa5042a5d4",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_diff_2k.jpg"
-   }
-  ]
- },
- {
-  "asset": "street_lamp_01",
-  "author": "Josh Dean",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/street_lamp_01",
-  "files": [
-   {
-    "file": "city/street_lamp_01/street_lamp_01.gltf",
-    "bytes": 6419,
-    "sha256": "d4f1c69cc433a5ee4b51035d6df3a0f1aaa2584ca6305bd2c02c93505e707f3e",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/street_lamp_01/street_lamp_01_2k.gltf"
-   },
-   {
-    "file": "city/street_lamp_01/textures/street_lamp_01_nor_gl_2k.jpg",
-    "bytes": 1827395,
-    "sha256": "b63b40563939f3f1b2bb2bd45525f184c9d71d124020414d2f6dd0e8671e7611",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_nor_gl_2k.jpg"
-   },
-   {
-    "file": "city/street_lamp_01/textures/street_lamp_01_diff_2k.jpg",
-    "bytes": 993834,
-    "sha256": "c50a25bb68902c9e5909160924f615b4c58f31600e175c6aa976cc7b623ce41c",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_diff_2k.jpg"
-   },
-   {
-    "file": "city/street_lamp_01/textures/street_lamp_01_arm_2k.jpg",
-    "bytes": 2332682,
-    "sha256": "dadbbf2c75473587e6023d3555f81ea4fcb899976405c61aada539c6078e24e2",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_arm_2k.jpg"
-   },
-   {
-    "file": "city/street_lamp_01/street_lamp_01.bin",
-    "bytes": 748908,
-    "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401",
-    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin"
-   }
-  ]
- },
- {
-  "asset": "studio_small_09",
-  "author": "Sergej Majboroda",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/studio_small_09",
-  "files": [
-   {
-    "file": "studio_small_09_2k.hdr",
-    "bytes": 6312947,
-    "sha256": "36724313c0fc66dab126ff90f081b85a0b1ef47be65eda1417bd20b033f0573f",
-    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/studio_small_09_2k.hdr"
-   }
-  ]
- },
- {
-  "asset": "shanghai_riverside",
-  "author": "Alex Radosnov",
-  "licence": "CC0-1.0",
-  "source": "https://polyhaven.com/a/shanghai_riverside",
-  "files": [
-   {
-    "file": "city/shanghai_riverside_2k.hdr",
-    "bytes": 6407854,
-    "sha256": "2d555d8f0529a000ee9ebcb72b0b7b08d55aad05eff8f1c55e047ce3b9129cf0",
-    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/shanghai_riverside_2k.hdr"
-   }
-  ]
- }
+  {
+    "asset": "Camera_01",
+    "author": "Rajil Jose Macatangay",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/Camera_01",
+    "files": [
+      {
+        "file": "Camera_01/Camera_01.gltf",
+        "bytes": 9886,
+        "sha256": "2240f4af4d7666c4abb14b3edc17f0fb68626932a32c6dc93314b998f97c8490",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/Camera_01/Camera_01_2k.gltf"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_body_nor_gl_2k.jpg",
+        "bytes": 910229,
+        "sha256": "be9ccc8a41060d515b196cdf6cba2a6caac4f818dd5e45a44d824d5b79954e10",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_nor_gl_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_lens_body_diff_2k.jpg",
+        "bytes": 320526,
+        "sha256": "f6ceac4d482dc1dd117a1502c4cf4d1546f24d29e06b04df51cce856be3d5e53",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_diff_2k.jpg"
+      },
+      {
+        "file": "Camera_01/Camera_01.bin",
+        "bytes": 845028,
+        "sha256": "d3d2c78458a4823bc9821c2ba3994c95d15b044c7a1444ba089b163f74c3fcf2",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/Camera_01/Camera_01.bin"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_lens_body_nor_gl_2k.jpg",
+        "bytes": 490882,
+        "sha256": "27dec8a2bc83cfb7c191d5947af4b9eb521396bd8e58ff4fdc3671562525afec",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_nor_gl_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_strap_nor_gl_2k.jpg",
+        "bytes": 808423,
+        "sha256": "ceaf3ad4703db227e8036d9d7eec6b6ed64dcf60d28cb9d167ffba23c83c1495",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_nor_gl_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_strap_arm_2k.jpg",
+        "bytes": 570823,
+        "sha256": "35d1642705d1b5133deef8622790366d6a6f7fb503bcb2d5443ebfe1b023dece",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_arm_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_lens_body_arm_2k.jpg",
+        "bytes": 538324,
+        "sha256": "9a1df61eee9800037cd56dde898f85db5300c334cf4818536caa1b626ef28bce",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_lens_body_arm_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_strap_diff_2k.jpg",
+        "bytes": 412207,
+        "sha256": "e17f8a521c30fec4561c08cac93b3986a83609c6ec692a5a421e287566aa53e1",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_strap_diff_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_body_diff_2k.jpg",
+        "bytes": 535199,
+        "sha256": "09c74009499752fd16f7b8d1ae0eda01887caaecaf967cd70ee9eb0e208cbeba",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_diff_2k.jpg"
+      },
+      {
+        "file": "Camera_01/textures/Camera_01_body_arm_2k.jpg",
+        "bytes": 746442,
+        "sha256": "8bc0bf066da00a3710490109016256935f428cce472d53c9f4068ee0d7b83170",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Camera_01/Camera_01_body_arm_2k.jpg"
+      }
+    ]
+  },
+  {
+    "asset": "modular_urban_apartments_facade",
+    "author": "James Ray Cock",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
+    "files": [
+      {
+        "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.gltf",
+        "bytes": 270799,
+        "sha256": "ce1ef4af29b37ca558ca05c29f0b1cc65d5a51dd66627f9d979b5ffc948b5333",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_2k.jpg",
+        "bytes": 2559719,
+        "sha256": "c34c3eb081a60a8d5daacc217bdca889c945225be79b272135abd08fb6b8aa85",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_diff_2k.jpg",
+        "bytes": 1991640,
+        "sha256": "9fa34f2f5c1c421f700b16bd21e143d34c0b5e65423b8d7b5203d2b8761594e4",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_diff_2k.jpg",
+        "bytes": 2238064,
+        "sha256": "56189b59a07675924e8c82d2aa963f861c60191fef337e29cca8f09b47767f72",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg",
+        "bytes": 3427345,
+        "sha256": "eef1cf6efafd3cb92a23d382d09db5817f51dd3f1c09b5785e192bf4561e70c5",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_diff_2k.jpg",
+        "bytes": 2198191,
+        "sha256": "6446a76c4b45a88101f2ba14723ca53f5f2269721249461fcff4c666914b626a",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg",
+        "bytes": 4895944,
+        "sha256": "582ac0de84d07e45d467ac898d2c14492db2258d06fbeba65644c25a346564ec",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_arm_2k.jpg",
+        "bytes": 2352206,
+        "sha256": "0658b150074321691cdd81e04d0c42966034f45f4c74b501ec497a29c4144375",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_arm_2k.jpg",
+        "bytes": 2887047,
+        "sha256": "bab306cc2a40a9f699e5c33fd97e0f3a4ac1817e71afa47518861fb452011e86",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_diff_2k.jpg",
+        "bytes": 2013153,
+        "sha256": "0fe0a7ef75c49a7f4f16699b6bfe99f8455f384aefe256d5d0f568fd730c4a26",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg",
+        "bytes": 3610799,
+        "sha256": "cecff1160db9801e7c7d7eb2be4cae63cc883f8e1af9e496a0025a0776610813",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_nor_gl_2k.jpg",
+        "bytes": 2064585,
+        "sha256": "8c3cfb763c1343eed3082ba5f256f9d9c80775f6199aca9dc6434843e7b7a9dd",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_arm_2k.jpg",
+        "bytes": 2748860,
+        "sha256": "8573bb7a15e809f635aa71fb0348355f93195394f1788bf05ea68ca4daa2e887",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
+        "bytes": 8168772,
+        "sha256": "f041e71b6bd31864f20dd64d3a82519454a603c300686161e0349ff44f838bf2",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin"
+      }
+    ]
+  },
+  {
+    "asset": "modular_factory_facade",
+    "author": "James Ray Cock",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/modular_factory_facade",
+    "files": [
+      {
+        "file": "city/modular_factory_facade/modular_factory_facade.gltf",
+        "bytes": 372666,
+        "sha256": "f659bc368b07878202dbacca63bc60c8150bb61a3ede4869b540864e4dcb1e48",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_factory_facade/modular_factory_facade_2k.gltf"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_diff_2k.jpg",
+        "bytes": 2537009,
+        "sha256": "bc4e041d46829466f8a7cb45b2b84f26e6cd7a41464b89590423d7ba65075c6d",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_nor_gl_2k.jpg",
+        "bytes": 3471100,
+        "sha256": "a31341b4b1329bb2c27ce74da866aa56b359a5a60fcddbc6cd5be0029e410611",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_nor_gl_2k.jpg",
+        "bytes": 2099914,
+        "sha256": "4c885d8170310e9b26c80780458eee000dcb67ea057cb14b782d10e835b2a698",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_nor_gl_2k.jpg",
+        "bytes": 3235785,
+        "sha256": "d42a8cbcffe9a08d4fea5d12dbac82da0622efa49ad083361eead5b94927a086",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_arm_2k.jpg",
+        "bytes": 3129201,
+        "sha256": "3c70a0bb5e9f4d46183bebe5494d7665a775ea13c428af0dcea2fc29c950d48f",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_diff_2k.jpg",
+        "bytes": 2189076,
+        "sha256": "83722741c6bbdfafd285b6f5d0a2913c133d91b11705fb684d526a6695da0537",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_nor_gl_2k.jpg",
+        "bytes": 3717593,
+        "sha256": "1f43fa78247a60f4f06096c95df26b95b94727167e917a18962963b2993eb650",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_arm_2k.jpg",
+        "bytes": 2567917,
+        "sha256": "dc313e13bd12687bd8827b5e439c1ea2b56fbc883d935f26132b44781a21be14",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_nor_gl_2k.jpg",
+        "bytes": 2675074,
+        "sha256": "7d66b69bf4715555085b1d3c0f95fc2e28f325d8a1ab7a68d1078dca7db7ab04",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_arm_2k.jpg",
+        "bytes": 2542492,
+        "sha256": "0efc9b69568cf6b13bb22256edf8bec347fbc0ac5496d5736c8dc3eb69e800dd",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_diff_2k.jpg",
+        "bytes": 2316599,
+        "sha256": "2ca66aa0a753ab7fb6dcf605ec64a90fe116d6271719b20ee1a2069b568d2edd",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_arm_2k.jpg",
+        "bytes": 2628673,
+        "sha256": "07af095d6ecb4966ec029968ff7b0d111de8b2e1910bbea168dc9c958a4da3d1",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_arm_2k.jpg",
+        "bytes": 3333067,
+        "sha256": "963ececefba6c4a104a32258e611f250ea1f715fba747f7a0a640b7e4603f1b6",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_arm_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_diff_2k.jpg",
+        "bytes": 2081334,
+        "sha256": "1189acbe5ed4ecaccda9ec40f0a4a4a454016a22dbab0f18d3bdb61a01d9821a",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_diff_2k.jpg"
+      },
+      {
+        "file": "city/modular_factory_facade/modular_factory_facade.bin",
+        "bytes": 6269260,
+        "sha256": "12702fb065a838695e0621e1aac3947af92d32c439fb965c8b0563ad691fed70",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_factory_facade/modular_factory_facade.bin"
+      },
+      {
+        "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_diff_2k.jpg",
+        "bytes": 4421090,
+        "sha256": "02204a7971f406dcd2b6e1e3bc90e5656c5749a4417cfd5977dc7dfa5042a5d4",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_diff_2k.jpg"
+      }
+    ]
+  },
+  {
+    "asset": "street_lamp_01",
+    "author": "Josh Dean",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "files": [
+      {
+        "file": "city/street_lamp_01/street_lamp_01.gltf",
+        "bytes": 6419,
+        "sha256": "d4f1c69cc433a5ee4b51035d6df3a0f1aaa2584ca6305bd2c02c93505e707f3e",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/street_lamp_01/street_lamp_01_2k.gltf"
+      },
+      {
+        "file": "city/street_lamp_01/textures/street_lamp_01_nor_gl_2k.jpg",
+        "bytes": 1827395,
+        "sha256": "b63b40563939f3f1b2bb2bd45525f184c9d71d124020414d2f6dd0e8671e7611",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_nor_gl_2k.jpg"
+      },
+      {
+        "file": "city/street_lamp_01/textures/street_lamp_01_diff_2k.jpg",
+        "bytes": 993834,
+        "sha256": "c50a25bb68902c9e5909160924f615b4c58f31600e175c6aa976cc7b623ce41c",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_diff_2k.jpg"
+      },
+      {
+        "file": "city/street_lamp_01/textures/street_lamp_01_arm_2k.jpg",
+        "bytes": 2332682,
+        "sha256": "dadbbf2c75473587e6023d3555f81ea4fcb899976405c61aada539c6078e24e2",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_arm_2k.jpg"
+      },
+      {
+        "file": "city/street_lamp_01/street_lamp_01.bin",
+        "bytes": 748908,
+        "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin"
+      }
+    ]
+  },
+  {
+    "asset": "studio_small_09",
+    "author": "Sergej Majboroda",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/studio_small_09",
+    "files": [
+      {
+        "file": "studio_small_09_2k.hdr",
+        "bytes": 6312947,
+        "sha256": "36724313c0fc66dab126ff90f081b85a0b1ef47be65eda1417bd20b033f0573f",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/studio_small_09_2k.hdr"
+      }
+    ]
+  },
+  {
+    "asset": "shanghai_riverside",
+    "author": "Alex Radosnov",
+    "licence": "CC0-1.0",
+    "source": "https://polyhaven.com/a/shanghai_riverside",
+    "files": [
+      {
+        "file": "city/shanghai_riverside_2k.hdr",
+        "bytes": 6407854,
+        "sha256": "2d555d8f0529a000ee9ebcb72b0b7b08d55aad05eff8f1c55e047ce3b9129cf0",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/shanghai_riverside_2k.hdr"
+      }
+    ]
+  },
+  {
+    "asset": "city/nyc_avenue",
+    "title": "Full Gameready City Buildings [retextured]",
+    "author": "mortalityrexotable (https://sketchfab.com/mortalityrexotable)",
+    "licence": "CC-BY-4.0",
+    "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+    "uid": "5fad2351e34f4c069a2eec45cce0824c",
+    "viewerUrl": "https://sketchfab.com/3d-models/5fad2351e34f4c069a2eec45cce0824c",
+    "source": "https://sketchfab.com/3d-models/5fad2351e34f4c069a2eec45cce0824c",
+    "attribution": "This work is based on \"Full Gameready City Buildings [retextured]\" (https://sketchfab.com/3d-models/full-gameready-city-buildings-retextured-5fad2351e34f4c069a2eec45cce0824c) by mortalityrexotable (https://sketchfab.com/mortalityrexotable) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "files": [
+      {
+        "file": "city/nyc_avenue/license.txt",
+        "bytes": 824,
+        "sha256": "b565d8c15ef046ad8b4f318a421a26b3484b31160ca4778bacf6cf7c73036082"
+      },
+      {
+        "file": "city/nyc_avenue/scene.bin",
+        "bytes": 55083648,
+        "sha256": "72af33ef534d9b020f29467f4080575d0bd37810a60b1edb462758715c9db46a"
+      },
+      {
+        "file": "city/nyc_avenue/scene.gltf",
+        "bytes": 393747,
+        "sha256": "72c0af5607f25eff67bafcb512c84ff520ac7d350110117c3745700361a0a587"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_0_baseColor.jpeg",
+        "bytes": 173956,
+        "sha256": "25fa3d7db9337f1bd80c5e1bfe744c907e1e7f00da2b45265899007ddab52ef4"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_10_baseColor.jpeg",
+        "bytes": 24390,
+        "sha256": "10cf7b7140e29bbff1029b18e7c47ec103046356afd21ae9ba0fdd1ba094bb29"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_11_baseColor.jpeg",
+        "bytes": 11425,
+        "sha256": "030d1e634144357af0edc6ad0f99d20df53c749a0283db3bbd8f8d6e69109a70"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_12_baseColor.jpeg",
+        "bytes": 553043,
+        "sha256": "baaa4bc78972fb5162ea34178c4e61d82e26f276ca778b642aafb376fe844c95"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_13_baseColor.jpeg",
+        "bytes": 115794,
+        "sha256": "d7717bba0ca21a0f45a77dcb3b5e293b6c02dd0e576580553a5c3cadce11aaa3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_14_baseColor.jpeg",
+        "bytes": 40545,
+        "sha256": "3b2be3946014907929c700b4aa66b5f28747a68817ccffc25449751fc8abe5f7"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_15_baseColor.jpeg",
+        "bytes": 112043,
+        "sha256": "9ed50a5a1cd6fd9cfb12ab9f90e8041a6ac9cfc0547b4a7779ed5b465bc1c4ca"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_16_baseColor.jpeg",
+        "bytes": 29160,
+        "sha256": "b69b38ffd9cd9b088b56ee00acc81c47dd677b755d9bb0f0463a19c6a0a3d0dc"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_17_baseColor.jpeg",
+        "bytes": 50147,
+        "sha256": "1eb9b86b1f92112459f33692df3ba7709d9b687e84280c016337629e934529cf"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_18_baseColor.jpeg",
+        "bytes": 133169,
+        "sha256": "653df28e9b8d59b7f7ba915a1141f06e66e00a19953ec23a3cd8c07251dfe37b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_19_baseColor.jpeg",
+        "bytes": 32312,
+        "sha256": "428e13917a20629fad2383dcefe013daf2599fec01ae3f88ea262ebd62b5e7ad"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_1_baseColor.jpeg",
+        "bytes": 55393,
+        "sha256": "9d12ee4f8b2bdcdec4ccc8e5366867e1edb994192c37abb8b4ead6c0c0b6ab6b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_20_baseColor.jpeg",
+        "bytes": 33097,
+        "sha256": "1fd466fb2b311fbf848510c6f42fa90d8990e89df01607069847991c43395f57"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_21_baseColor.jpeg",
+        "bytes": 122858,
+        "sha256": "5a1044a23f3dce925245b19bcbfdb0b4dbc106b016d890cf9b6e7c632fd931fe"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_22_baseColor.jpeg",
+        "bytes": 274281,
+        "sha256": "4e53ab62f827d3344e129e77e9ba81b2638c9c18ce170c007d0f97b8ada45ac7"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_23_baseColor.jpeg",
+        "bytes": 14016,
+        "sha256": "6df1eacb8948906e4c89f02110b0a8b0854ee595345451ea2d1a1f7d13cccea9"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_24_baseColor.jpeg",
+        "bytes": 232337,
+        "sha256": "dbab2715742925a2a33d3a7c57453455e4636d4bbe7614e0dbef55ad466359f2"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_25_baseColor.jpeg",
+        "bytes": 373307,
+        "sha256": "ab9c6f13faffe4d504228467faae3c8ca7b1b39a69613af1284e3bbd64177cbe"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_26_baseColor.jpeg",
+        "bytes": 644775,
+        "sha256": "e399f088a48be8acd06182eb44f65dbe398da8e0431f68e6092606ca7e1c1da1"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_27_baseColor.jpeg",
+        "bytes": 117463,
+        "sha256": "3e112daa45b545916f14a5edb9b64cf68410af0e5b4683f7c46dedd95c68989c"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_28_baseColor.jpeg",
+        "bytes": 170420,
+        "sha256": "dc7b1ebf0c84484225c0bfa5f56f6c07dea615ec21ea01ae282a20a8fe147705"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_29_baseColor.jpeg",
+        "bytes": 32674,
+        "sha256": "fbc90913c78948c72337c521ea3ece2731d9bef919ba42dc7b60a05566d40ca3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_2_baseColor.jpeg",
+        "bytes": 394899,
+        "sha256": "d38e92143875ffd02ff97d0559c1b023735f72a4df0c7d647a5f331d6a3e6d23"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_30_baseColor.jpeg",
+        "bytes": 155424,
+        "sha256": "c912ab0c44b4dec0d4ce95b43a6893d0da2246dc8dd896d05315f623d6c86338"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_31_baseColor.jpeg",
+        "bytes": 59112,
+        "sha256": "c555dd7e8695ea9fdf4ee8480e7d2c27ff81e49fdc9b010e9701b880a1248750"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_32_baseColor.jpeg",
+        "bytes": 33901,
+        "sha256": "6b8def59b232954540fb4579860052717555bdcbe9ed5f763785178c7b7eab04"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_33_baseColor.jpeg",
+        "bytes": 133836,
+        "sha256": "0b87f89c283a7e3bbd8dafd423bbb2ce52ff6bf046d51b4f914e3c2349c38cfe"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_34_baseColor.jpeg",
+        "bytes": 75309,
+        "sha256": "0483d259542217a42d0bd02978db047d1f18f79b075b8db463273e089ffb4aa4"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_35_baseColor.jpeg",
+        "bytes": 27396,
+        "sha256": "eaf1f776b67a8935ea2b4c4a3ca7895bb2c060236c8b377bcdee95bbcb690c49"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_36_baseColor.jpeg",
+        "bytes": 23555,
+        "sha256": "88a0d8abf4f1740bdea43d4de92d6144965c6e4618380bfe75e5e26dfdd459b3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_37_baseColor.jpeg",
+        "bytes": 65100,
+        "sha256": "79c7c17235631131bdb7c5b4ff802034904f0b9b34ef665fd6757377d231f666"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_38_baseColor.jpeg",
+        "bytes": 236355,
+        "sha256": "c7bcb49433711de5fafb40a94a076ed9bde6ac7734c2cded9fa594e7ab65cfcb"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_39_baseColor.jpeg",
+        "bytes": 150504,
+        "sha256": "58c98c0ad3fd69080b62b19318aeecbe83b80ee271f80bb723f88fba2a296f19"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_3_baseColor.jpeg",
+        "bytes": 382014,
+        "sha256": "9a7233d0eaf3b9f41944fd15015951463ebb63d5a15745f668b1dc79f1be1d0b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_40_baseColor.jpeg",
+        "bytes": 42810,
+        "sha256": "b36e82305864d3658c22ff1736304a18a1c3535fbe1ad8713af26e67eef88c39"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_41_baseColor.jpeg",
+        "bytes": 66047,
+        "sha256": "b098d837cec70efaff2872a21d446509596b4d29bdd3f015d53cb242d424ea3d"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_42_baseColor.jpeg",
+        "bytes": 122883,
+        "sha256": "8092555a2386b6e7c311825009fba740494858e2dd505ae661bbbf6eadd441dc"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_43_baseColor.jpeg",
+        "bytes": 553494,
+        "sha256": "f31c758c5862833cb42f0f9a3c211c355c7335457f24bd6cf9e8b4c9118dd1fe"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_44_baseColor.jpeg",
+        "bytes": 150477,
+        "sha256": "9a4e7314670870c5f4ee8ef3e7f2670ed29a6e2e725c4a403dec51449733be6c"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_45_baseColor.jpeg",
+        "bytes": 440772,
+        "sha256": "edbdb0ad8e8076de591e162a0a7825ba71ae9e2df29e1217bc5b9fea8cfdc1e3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_46_baseColor.jpeg",
+        "bytes": 114071,
+        "sha256": "a25ce3097fd1d4e7a66c1c4187443917ab353243775ea0fe25d73ddc25570b85"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_47_baseColor.jpeg",
+        "bytes": 11286,
+        "sha256": "1896188fabb5686e6c75c489ce19cb5c16a22db59e6c60b2290e3797c1d71804"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_48_baseColor.jpeg",
+        "bytes": 124754,
+        "sha256": "b0734a7b27c6d407a099a66a6c9a8ec1efa3b9848c4799d6b4f7fedd67b39bd5"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_49_baseColor.jpeg",
+        "bytes": 128600,
+        "sha256": "750b9bb699ee570d24844e1d7451969d281331cea8b19a27ca7d9b276b1f8a51"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_4_baseColor.jpeg",
+        "bytes": 111623,
+        "sha256": "a2a9b702190a007f574fd11eb47e999e4b355a95085d25d55090ff7d259b1a76"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_50_baseColor.jpeg",
+        "bytes": 57040,
+        "sha256": "b216c66bf0120c4317bc0a83fe1b1c1adc3ec41e3f568c6f4c2a47a97fb642e6"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_51_baseColor.jpeg",
+        "bytes": 42555,
+        "sha256": "8521f025e986fda265743de531155422c57267bd009fc5138f583b808ab56aa2"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_52_baseColor.jpeg",
+        "bytes": 158428,
+        "sha256": "3b88a5487d0d6d8cb631003a70defc0d6ab4601ab9c0224bb3630fbec37e8806"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_53_baseColor.jpeg",
+        "bytes": 43599,
+        "sha256": "0fafaf14bd48d2cb31f56a80fad1ed0806c459ab69d17c3ac9ec64561db269e8"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_54_baseColor.jpeg",
+        "bytes": 108008,
+        "sha256": "0a4391ef87daa8bfa51d199de95a6e21c91ef3fd42563a6eb514d12e2e77d09f"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_55_baseColor.jpeg",
+        "bytes": 113582,
+        "sha256": "0328fcc643ffeeb7356f8f833984dae56096778949042cd17df74cd66fede376"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_56_baseColor.jpeg",
+        "bytes": 174713,
+        "sha256": "c99b9bb64f60f85fcbeae1a114fc09d2735a409e83e41e2ac4b68614a9baaeeb"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_57_baseColor.jpeg",
+        "bytes": 76790,
+        "sha256": "484a75c471316e75fd3c22f65b771e83852730d09391649460b7cff0bc2457e3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_58_baseColor.jpeg",
+        "bytes": 163243,
+        "sha256": "03bfd57b718e5825e2a27c878a73698a1a30b9a446ef0628627304dc7349adfb"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_59_baseColor.jpeg",
+        "bytes": 103450,
+        "sha256": "c31c04b0ac3dbc78ccfcf668f8ee08a8b1f848143d3cd17ac98a69f109f02f75"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_5_baseColor.jpeg",
+        "bytes": 87160,
+        "sha256": "012b55897ff99e805ea35c4e7b2bd7152c4091163f53e48201156291c577163b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_60_baseColor.jpeg",
+        "bytes": 117623,
+        "sha256": "ac2cc5f6e307e71f2b58e863fad38e439c394eaea9002146202bef86e1b5fa96"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_61_baseColor.jpeg",
+        "bytes": 11361,
+        "sha256": "d3f0665216973762368831287444aebc880539ce957bca3794414df7c3182283"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_62_baseColor.jpeg",
+        "bytes": 97068,
+        "sha256": "e17851594aa9fa89cd90c8dd431bee7ccb46573e06f43bfaa4ba7fa9dcf08748"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_63_baseColor.jpeg",
+        "bytes": 159857,
+        "sha256": "a827954b239095560b8f58c2f3a270b8d9b8caa8bf5755495b5f4423f1c2de65"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_64_baseColor.jpeg",
+        "bytes": 152550,
+        "sha256": "a6eb098e04be6cd5df5822d23ba1d8ab471423d3e4cdb6425e41a337aa3a0001"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_65_baseColor.jpeg",
+        "bytes": 417410,
+        "sha256": "4373c4d3350dd259ae1f7037c3a2a8bcf9c5f06abf2731ec5f0cc97bf638ec27"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_66_baseColor.jpeg",
+        "bytes": 91463,
+        "sha256": "aa67ea3dcf8a3a1637ad0316603ee7f976ef476eb9fa6a2c0a44fe69863f7ab3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_67_baseColor.jpeg",
+        "bytes": 10951,
+        "sha256": "c2532bf12b036e007a7b0f8a32deb78dd05d2126ae840415aa5da4c3f370da98"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_68_baseColor.jpeg",
+        "bytes": 109423,
+        "sha256": "4a17b0472a07b58b39a70ab22bcdda7d9e5c6b9de96864eac4318bd0cf071c7b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_69_baseColor.jpeg",
+        "bytes": 552802,
+        "sha256": "0d849f257e28497460be7d1f252cbcc0e86865ba3aab17f17a833290cf2755ae"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_6_baseColor.jpeg",
+        "bytes": 34631,
+        "sha256": "42286562bfd09705864794eb59311b221ff4050088f68cdc33e05169e833f738"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_70_baseColor.jpeg",
+        "bytes": 501370,
+        "sha256": "401145d1644a0c2da045e17870fe5e736e47549214d886b9980a14fe2a6957ef"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_71_baseColor.jpeg",
+        "bytes": 517478,
+        "sha256": "5521d552dc2389bb960eab0523d85178454f1a1ec016b9f89bceec5a0ecb3453"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_72_baseColor.jpeg",
+        "bytes": 125905,
+        "sha256": "fba00f75b269f38b29daf73840f80734be921b725ace62ea81c5b43906083e32"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_73_baseColor.jpeg",
+        "bytes": 22296,
+        "sha256": "0424f7381545b32e5a2e08d411e51fc73dd51eeaeb7e397bc357855eac8ad7dd"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_74_baseColor.jpeg",
+        "bytes": 394329,
+        "sha256": "892d3dbef86a9c4a4f449398809067cacaa29c53544dd0f52aad6e339ccf4241"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_75_baseColor.jpeg",
+        "bytes": 83144,
+        "sha256": "6e658b0cdc6703c62120b561c323ab5e5925f2dbbd8bf719105add6e0655bfbf"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_76_baseColor.jpeg",
+        "bytes": 167368,
+        "sha256": "5b31d9681b8215652ba542ed9177169d22e6d967abb51f92c224ef2833f6168b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_77_baseColor.jpeg",
+        "bytes": 134310,
+        "sha256": "c6d7473cebabe1aaf8c8811596d9c0d7dfe282ed66bafbe701f6128ee465ff59"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_78_baseColor.jpeg",
+        "bytes": 146249,
+        "sha256": "5713ba75eb75664fee83981d22e1144fc9024a5c8ad1808f2bb751dedff9a273"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_79_baseColor.jpeg",
+        "bytes": 59779,
+        "sha256": "ab53bafcee9b2c0fef85206d4bcae9e52cb27c2812bad7809ef054223d566c9d"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_7_baseColor.jpeg",
+        "bytes": 29502,
+        "sha256": "318d9c502ffd55c5fa7fdcd252a3c8039ff23d7436f1f3a367ab251896e4fbc9"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_80_baseColor.jpeg",
+        "bytes": 169078,
+        "sha256": "74f31a820f40b7d80adebaf083228929e512b749c2d49e54002bebd9b60d8142"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_81_baseColor.jpeg",
+        "bytes": 80391,
+        "sha256": "983a6cadc4ee3470ecd7e84aafcbfe24bf2429258ea3319b7fb548165e1eab1b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_82_baseColor.jpeg",
+        "bytes": 13741,
+        "sha256": "9cdf8bae06169817915747606e71a29588f6a6626feaeaf566d30e5618f902e5"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_83_baseColor.jpeg",
+        "bytes": 86467,
+        "sha256": "5e5e7f5313c5c7273e73e384f26baf84eb61b06e1a9780468f664f8dd55e07e3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_84_baseColor.jpeg",
+        "bytes": 170984,
+        "sha256": "f2e1431ca1640008e278d2637474ce8d6c6847f23e463de38de647db7e239a97"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_85_baseColor.jpeg",
+        "bytes": 97144,
+        "sha256": "eb1987eecfe6008b9b69892b6e0f2fcba6ae73329a712ddc7a50d27aecdcba78"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_86_baseColor.jpeg",
+        "bytes": 94776,
+        "sha256": "07e9f4b1eb4b5db652cc07d51a92e5ac989a3870bb01c81579ecf717d9e38463"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_87_baseColor.jpeg",
+        "bytes": 124685,
+        "sha256": "bdf6eef0932dc4735638c27c9f34f32283eab4d17ec0ba0b4cfc35237601a38f"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_88_baseColor.jpeg",
+        "bytes": 109279,
+        "sha256": "d1362b9d83e143b619f9021d1e052a14eddc90d6675c544368c7f7593d7d93be"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_89_baseColor.jpeg",
+        "bytes": 88848,
+        "sha256": "b5fb59dfacf483c734233290d844a5f91ecb650fe5b308634864a8bbeecbc13e"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_8_baseColor.jpeg",
+        "bytes": 115207,
+        "sha256": "640ca50beb0625c327158cc2d109ddcf66d778673c589c1dfb74edb29f45f965"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_90_baseColor.jpeg",
+        "bytes": 560939,
+        "sha256": "78657d933da7faa25328d45c2215790d5272f668a902f25f0713e428bd51dc7b"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_91_baseColor.jpeg",
+        "bytes": 212788,
+        "sha256": "aaada5e12779672a1925ad5ef7fc8991cb0519fec5a5ef5b35aa3c063d48ba7c"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_92_baseColor.jpeg",
+        "bytes": 557315,
+        "sha256": "fdfccff142df77edbe69be0bad79985d401be54718a2da8c7be47c4ab1c75248"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_93_baseColor.jpeg",
+        "bytes": 153144,
+        "sha256": "66ad70f0356b228afdfc411ccb80690f21b2ebaf918e9f2241101f97bdaccf4c"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_94_baseColor.jpeg",
+        "bytes": 85494,
+        "sha256": "b485a643214abfda886e590fd3c02b976ff33af80bd7b14a2eb082e2ef9ab04f"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_95_baseColor.jpeg",
+        "bytes": 458122,
+        "sha256": "1cbd433d72464a29e72fc98d27dac757041f3ee2abe5c235deae7565cbe8f212"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_96_baseColor.jpeg",
+        "bytes": 854280,
+        "sha256": "6965825643d9e85ce19543aa8a037627265440e4c377a60534ef1f1c09f351bf"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_9_baseColor.jpeg",
+        "bytes": 35531,
+        "sha256": "529cef2f31e372c524a3ed61f5bf922fed45a612b026388521ed1dfaf6457bd1"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_baseColor.png",
+        "bytes": 1605417,
+        "sha256": "5474a47d1b6cfad03c1c955b5b2a0f2f25b442a1f8bf9329dfdde4f172f988e3"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_metallicRoughness.png",
+        "bytes": 91353,
+        "sha256": "b1984fe015283cfb93b0d357a122747decebe32ed98fe1d62d0f904cdf4e78e2"
+      },
+      {
+        "file": "city/nyc_avenue/textures/Concrete_u2SEBuild7_1_normal.png",
+        "bytes": 1535397,
+        "sha256": "c938e8f9a38276ff454153b48c5a3000b11eb996c2e19b3e3966840fea95d3dc"
+      },
+      {
+        "file": "city/nyc_avenue/textures/StreeLamp1_u2PropsMidA_1_baseColor.png",
+        "bytes": 569374,
+        "sha256": "e8d078bae28f5837d3ba3dc46c38b6409cc040d459e45dd36f5524b396f135b3"
+      }
+    ]
+  }
 ]
