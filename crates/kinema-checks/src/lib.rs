@@ -11,6 +11,7 @@ mod cut;
 mod jump;
 pub mod loud;
 mod motion;
+pub mod story;
 pub mod text;
 
 #[derive(Debug, Clone)]
@@ -93,6 +94,7 @@ pub fn run_with(
     modifier(doc, comp, &mut out);
     jump::jump_cut(doc, comp, &mut out);
     motion::motion(doc, comp, &mut out);
+    story::story(doc, comp, &mut out);
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
         cut::cut_timing(doc, comp, decode, &mut out);

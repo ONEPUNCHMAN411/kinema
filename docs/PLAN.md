@@ -426,3 +426,30 @@ work starts) is an explicit next step, not silent scope.
 | Full 3D priority | three.js mesh/glTF in the first milestone, or the 2.5D camera stage first | **2.5D camera first**, full 3D immediately after |
 | Reference probe depth | cuts/timing/onsets, or motion direction/zoom in the first version | **cuts/timing/onsets** (reliable; motion estimation comes later) |
 | Install posture | should `kin doctor` install `yt-dlp`/ffmpeg, or only report commands | **report only** — no auto-install without the user's say-so |
+
+## Story layer
+
+A film needs a script before it needs motion. The story layer puts that script inside the
+document, so a beat's claim and its proof are checked like any other part of the file.
+
+- **Model.** `Doc.story` is optional and skipped when absent, so older documents and golden
+  hashes are unchanged. It holds `beats`, in play order. A `Beat` has an `id`, a `role`
+  (`hook`, `problem`, `action`, `proof`, `cta`), a one-sentence `claim`, a `proof`, a `start`
+  and `duration` in seconds, and optional `comp`, `metaphor` and `note`.
+- **Proof.** `proof.kind` is `artifact` (a real product output is shown), `cause-effect` (an
+  input visibly causes an output), `number` (a measured figure is shown, with a `ref` source),
+  `comparison`, or `none`. `proof.what` says what the viewer sees. A beat with no proof is
+  decoration.
+- **Ops.** `set-beat` inserts or replaces by id (an `index` places a new beat); its inverse
+  restores the old beat or removes the new one. `remove-beat` is undone by putting the beat back
+  at its index. `move-beat` reorders by position and is undone by moving back. Removing the last
+  beat clears the story, so undoing the first beat restores the document exactly.
+- **Checks.** `kin story check` runs five detectors: `STORY-PROOF` (error: a beat with no proof,
+  an empty proof or an empty claim), `STORY-CLAIM` (warn: long, multi-sentence or vague claims),
+  `STORY-ARC` (warn: no hook, action or proof, or cta, or roles out of order), `STORY-REAL` (warn:
+  under 40 percent of beat time shows real evidence) and `STORY-TIME` (warn: a beat that disagrees
+  with its comp's length, or beats that overlap or leave a gap over 0.1 s).
+- **Animatic.** `kin animatic --comp main -o sheet.png` renders the main comp at the midpoint of
+  each beat, tiles the frames in order, and prints each beat's claim, proof and timing, with the
+  share of time per proof kind. A beat whose comp is still empty is a grey slate marked
+  `placeholder`. The animatic is for sign-off before anything is animated.

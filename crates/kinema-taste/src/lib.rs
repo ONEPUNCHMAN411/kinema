@@ -42,6 +42,11 @@ pub const DETECTORS: &[&str] = &[
     "TRANS-VELMATCH",
     "TRANS-DEAD",
     "TRANS-STROBE",
+    "STORY-PROOF",
+    "STORY-CLAIM",
+    "STORY-ARC",
+    "STORY-REAL",
+    "STORY-TIME",
 ];
 
 /// Prefixes for asserts that are a named check rather than a detector: a rubric line or a
@@ -129,7 +134,7 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 8] = [
+const BUNDLED: [&str; 9] = [
     include_str!("../assets/skills/craft.json"),
     include_str!("../assets/skills/design.json"),
     include_str!("../assets/skills/motion.json"),
@@ -138,6 +143,7 @@ const BUNDLED: [&str; 8] = [
     include_str!("../assets/skills/stage.json"),
     include_str!("../assets/skills/assets.json"),
     include_str!("../assets/skills/depth.json"),
+    include_str!("../assets/skills/story-first.json"),
 ];
 
 fn bundled() -> &'static Vec<Skill> {
@@ -410,6 +416,21 @@ mod tests {
     fn every_bundled_skill_passes_vet() {
         let problems = vet(skills());
         assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    /// The story pack is bundled, passes vetting, and claims only the five story detectors.
+    #[test]
+    fn the_story_pack_is_bundled_and_claims_the_story_detectors() {
+        let story = skill("story-first").expect("story-first is bundled");
+        assert_eq!(story.licence, "MIT");
+        let checks: Vec<&str> = story.asserts.iter().map(|a| a.check.as_str()).collect();
+        assert_eq!(
+            checks,
+            ["STORY-PROOF", "STORY-CLAIM", "STORY-ARC", "STORY-REAL", "STORY-TIME"]
+        );
+        assert!(checks.iter().all(|c| DETECTORS.contains(c)));
+        assert!(story.sources.iter().any(|s| s.url.contains("moonb.io")));
+        assert!(story.sources.iter().any(|s| s.url.contains("milanote.com")));
     }
 
     #[test]

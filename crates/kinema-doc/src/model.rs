@@ -29,6 +29,10 @@ pub struct Doc {
     /// Which template each group of layers came from, so a library fix can find them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub instances: BTreeMap<String, crate::media::Instance>,
+    /// The story: ordered beats, each with a claim and its proof. Absent means no story, and
+    /// is not written, so documents from before the story layer are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<crate::story::Story>,
 }
 
 /// A look is the small set of decisions that make a project read as one design.
@@ -1084,6 +1088,7 @@ impl Doc {
             comps: BTreeMap::new(),
             assets: BTreeMap::new(),
             instances: BTreeMap::new(),
+            story: None,
             look: Some(Look {
                 accent: Rgba::opaque(0x4c, 0x8f, 0xff),
                 scheme: Scheme::Dark,

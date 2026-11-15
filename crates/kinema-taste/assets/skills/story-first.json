@@ -1,0 +1,74 @@
+[
+  {
+    "id": "story-first",
+    "title": "Story first",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["story", "script", "storyboard", "animatic", "proof", "planning", "review"],
+    "summary": "Plan a film as a story before any motion: every beat states one claim and names the visible proof for it, and the storyboard and animatic are signed off before anything is animated.",
+    "trigger": "Use when planning, reviewing or cutting the story of a film, promo or explainer: beats, claims, proof, a script, a storyboard or an animatic. Not for the motion of one shot; use motion or transitions for that. Practitioner guidance, not a standard.",
+    "procedure": [
+      "Write the brief first: the one thing the viewer should believe or do afterwards, who they are, and the real product or result the film must show.",
+      "Make styleframes next: a few still frames that fix the look (type, colour, light, the real product on screen). They settle the look before any motion, so the animation does not have to invent it.",
+      "Build the storyboard before animating. Storyboarding is the most skipped step and the cheapest one to fix: one panel per beat, with the claim written under it and the proof drawn in the panel.",
+      "Lay the storyboard out as an animatic: the beats in time at their real durations, with the sound or a guide track under them. Sign off the order, the timing and the arc here. Changing a beat now costs a line; after animation it costs a render.",
+      "Animate only the signed-off beats, in order. Each beat is one idea, and each has a claim and a proof: the thing on screen that makes the claim true.",
+      "Add sound and music last, against the signed-off timing, so the cues land on the proof and not on decoration.",
+      "Review against the story, not the polish: play the film with the claims read aloud, and ask whether each beat proves its claim or can be cut."
+    ],
+    "tables": [],
+    "anti_patterns": [
+      {
+        "tell": "A beat that is only a title card: text arrives, holds and leaves, and nothing on screen proves it.",
+        "why": "The viewer reads the words and learns nothing they could check. It is decoration with a caption, and STORY-PROOF flags it.",
+        "instead": "Show the thing the title names, running or rendered, and let the title point at it. If there is nothing to show, cut the beat."
+      },
+      {
+        "tell": "Abstract shapes standing in for a claim: a rotating ring for 'fast', a pulsing dot for 'AI'.",
+        "why": "The shape carries a mood, not a fact, so the claim has no evidence and the film reads as generic. STORY-REAL measures how much of the film is real output.",
+        "instead": "Put the real product on screen doing the thing. Use an abstract shape only as a transition between two real beats."
+      },
+      {
+        "tell": "A number with no source: '10x faster' or '98 percent' on screen with nothing to say where it came from.",
+        "why": "An unsourced figure is the first thing a careful viewer doubts, and it makes the whole film doubtful.",
+        "instead": "Show the measurement and its source in the frame, or put the source in the beat's proof reference. A number that cannot be sourced is cut or restated as a comparison the viewer can see."
+      },
+      {
+        "tell": "The same visual metaphor repeated across beats: the orb, the glowing node, the floating card.",
+        "why": "A repeated metaphor stops meaning anything; by the third use the viewer has stopped reading it and the beats blur into one.",
+        "instead": "Give each beat its own proof. Where a metaphor is needed, use it once, name it in the beat's metaphor field, and do not reuse it for a different claim."
+      },
+      {
+        "tell": "A claim with three ideas in it, or an adjective that proves nothing: 'a seamless, powerful, amazing workflow'.",
+        "why": "The viewer cannot hold three claims in one beat, and vague words prove nothing. STORY-CLAIM flags these.",
+        "instead": "Split it into beats, one claim each, in one sentence, with a concrete noun or number the proof can show."
+      }
+    ],
+    "example": {
+      "brief": "A 12-second promo that shows a code change making objects appear on screen.",
+      "ops": [
+        {"op": "set-beat", "beat": {"id": "hook-1", "role": "hook", "claim": "A committed line makes an object appear.", "proof": {"kind": "cause-effect", "what": "the committed line on the left, the object appearing on the right"}, "start": 0, "duration": 4}, "reason": "open on the real cause"},
+        {"op": "set-beat", "beat": {"id": "proof-1", "role": "proof", "claim": "The render takes two seconds on the test machine.", "proof": {"kind": "number", "what": "the timer in the run log", "ref": "runs/2026-11-14.log"}, "start": 4, "duration": 4}, "reason": "show the measured figure and where it came from"},
+        {"op": "set-beat", "beat": {"id": "cta-1", "role": "cta", "claim": "Run the same command on your own project.", "proof": {"kind": "artifact", "what": "the command on screen"}, "start": 8, "duration": 4}, "reason": "one call to action"}
+      ],
+      "expected": "Three beats in arc order, each with a claim and a real proof; kin story check passes and kin animatic shows three tiles with the real output in them."
+    },
+    "asserts": [
+      {"check": "STORY-PROOF", "why": "every beat names a proof and a claim; a beat with none is decoration"},
+      {"check": "STORY-CLAIM", "why": "each claim is one specific sentence under 120 characters, without vague words"},
+      {"check": "STORY-ARC", "why": "the story opens on a hook, carries an action or proof in the middle and closes on one call to action, with no roles out of order"},
+      {"check": "STORY-REAL", "why": "at least 40 percent of beat time shows real output (artifact, cause-effect or number) rather than abstract shapes"},
+      {"check": "STORY-TIME", "why": "beat durations match the comps they show within 0.2 s, and beats neither overlap nor leave gaps over 0.1 s"}
+    ],
+    "sources": [
+      {"title": "Moon B: How to make an animatic (practitioner guide)", "url": "https://www.moonb.io/blog/how-to-make-an-animatic"},
+      {"title": "Milanote: Motion design style frames (practitioner guide)", "url": "https://www.milanote.com/guide/motion-design-style-frames"}
+    ],
+    "notes": [
+      "The two sources are practitioner guides written by motion studios and a planning tool, not standards bodies. Treat their steps as working practice.",
+      "The professional order is brief, styleframes, storyboard, animatic, animation, sound, review. The storyboard and the animatic are the steps most often skipped, and skipping them is where unsupported beats come from.",
+      "A beat is a unit of meaning, not of animation. If a beat cannot name its proof, it is a candidate for cutting, not for more motion."
+    ]
+  }
+]

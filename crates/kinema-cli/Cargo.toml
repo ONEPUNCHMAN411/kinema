@@ -29,6 +29,6 @@ kinema-gpu.workspace = true
 kinema-checks.workspace = true
 kinema-ref.workspace = true
 serde_json.workspace = true
+png.workspace = true
 
 [dev-dependencies]
-png = "0.17"
