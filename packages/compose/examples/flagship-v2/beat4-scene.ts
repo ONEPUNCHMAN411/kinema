@@ -1,9 +1,21 @@
 /**
- * Beat 4 three.js scene: about 40 flat-shaded rounded slabs in three depth bands, like a city of
- * cards. One key light, a soft ambient, a weak rim, and a flat fog in the ink colour so the far
- * band fades into the background. The camera dollies forward on an S-curve with a 3.5 degree
- * roll, and settles at local frame SETTLE_FRAME. Slabs rise from below in a stagger wave that
- * travels from the far band to the near one. Cobalt slabs are sparse accents.
+ * Beat 4 three.js scene: a skyline of rounded slabs over a flat ink ground, one motivated camera
+ * move on the camera rig (src/three/rig.ts), and a calm hold while the headline reveals.
+ *
+ * Camera: one push through the field on a gentle arc. No roll, no sway, no shake. The path is
+ * 48 world units long and takes 3.3 s (198 frames at 60 fps), then holds for 1.2 s. The lens is
+ * 35 degrees vertical (about 50 mm on a 16:9 frame). The camera flies above the skyline (its
+ * height 5.4 to 6.4 is clear of every slab top, which tops out near 4), so no slab is ever
+ * intersected. Speed is capped at 32 units/s and acceleration at 36 units/s^2: the nominal
+ * minimum-jerk peaks for this arc are about 27 and 26 to 29, so the caps keep ~15 percent headroom
+ * and no more. Above about 35 units/s the 9-unit row spacing would pass in under a quarter second
+ * and the nearest slabs would sweep the lower frame faster than the 60 degrees per second strobing
+ * guideline (skill camera-language). The render uses a 180 degree shutter.
+ *
+ * Assets: a ground plane in ink2 that fades into the ink fog at the horizon; a hemisphere light
+ * (sky over ground) and one key light; slabs whose heights come in clusters (a skyline, not random
+ * noise); cobalt on four hero slabs, one nearest the path in each of the first four depth rows.
+ * Flat colours only: no gradients, no glow.
  *
  * Determinism: the layout comes from a fixed hash, not Math.random, and every transform is a
  * pure function of the frame. The same frame always produces the same matrices.
@@ -11,13 +23,38 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { ThreeFrameContext } from '../../src/three/index.ts';
-import { COLOR, EASE } from './tokens.ts';
+import type { ThreeFrameContext, RigConfig, Vec3 } from '../../src/three/index.ts';
+import { rigAt } from '../../src/three/index.ts';
+import { COLOR, EASE, FPS } from './tokens.ts';
 
-/** Local frame at which the camera has settled (3.3 s; global 13.8 s). */
+/** Local frame at which the camera move ends and the headline reveal begins (3.3 s; global 13.8 s). */
 export const SETTLE_FRAME = 198;
 /** Frames a slab takes to rise into place. */
 const RISE_FRAMES = 40;
+
+/** Control points of the camera path (world units). A gentle arc that flies over the skyline. */
+const PATH: Vec3[] = [
+  [0.6, 6.4, 18],
+  [1.4, 6.0, 4],
+  [2.2, 5.8, -6],
+  [2.0, 5.6, -18],
+  [0.8, 5.4, -30],
+];
+
+/** The camera rig for beat 4: one motivated push, a 35 degree lens, no roll, and speed limits. */
+export const BEAT4_RIG: RigConfig = {
+  path: PATH,
+  fps: FPS,
+  start: 0,
+  moveFrames: SETTLE_FRAME,
+  skew: 0.1,
+  lookAhead: 14,
+  aimOffset: [0, -4, 0],
+  lookHalfLife: 0.25,
+  fov: 35,
+  maxSpeed: 32,
+  maxAccel: 36,
+};
 
 /** Deterministic hash in [0, 1). A fixed sine hash: same input, same output, every run. */
 function unit(n: number): number {
@@ -28,6 +65,8 @@ function unit(n: number): number {
 interface Slab {
   x: number;
   z: number;
+  /** Depth row, 0 nearest. */
+  row: number;
   /** Height in world units; the footprint is fixed. */
   h: number;
   /** Frame at which the slab starts to rise. */
@@ -44,9 +83,27 @@ interface Slab {
 
 const ROWS = 12;
 const COLS: readonly number[] = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+/** Depth rows the camera passes over or near; one hero (cobalt) slab is chosen in each. */
+const HERO_ROWS = 4;
 
-/** The city: rows go back in depth (row 0 nearest), columns across. About 40 of 110 cells are filled. */
-export const SLABS: readonly Slab[] = (() => {
+/** The path's x at a depth z, linear between its control points (the centre of the move). */
+function pathXAtZ(z: number): number {
+  for (let i = 0; i + 1 < PATH.length; i += 1) {
+    const a = PATH[i]!;
+    const b = PATH[i + 1]!;
+    if (z <= a[2] && z >= b[2]) return a[0] + ((a[2] - z) / (a[2] - b[2])) * (b[0] - a[0]);
+  }
+  return 0;
+}
+
+/** Height cluster: columns come in groups of three, rows in bands of three, so the skyline reads in blocks. */
+function clusterHeight(row: number, col: number): number {
+  const band = Math.floor((col + 5) / 3);
+  return 2.0 + 3.0 * unit(band * 37 + Math.floor(row / 3) * 101 + 7);
+}
+
+/** The city: rows go back in depth (row 0 nearest), columns across. About half of 132 cells are filled. */
+const RAW: Slab[] = (() => {
   const out: Slab[] = [];
   let cell = 0;
   for (let row = 0; row < ROWS; row += 1) {
@@ -55,49 +112,59 @@ export const SLABS: readonly Slab[] = (() => {
       if (unit(cell * 3 + 1) > 0.5) continue;
       const z = -9 - row * 9 - unit(cell * 7) * 2.2;
       const x = col * 3.4 + (unit(cell * 5) - 0.5) * 0.8;
-      const h = 1.2 + 5.2 * unit(cell * 11);
+      // Cluster height with +-20 percent jitter; the top stays at or below 4 units (camera height 5.4).
+      const h = clusterHeight(row, col) * (0.8 + 0.4 * unit(cell * 11));
       // The far rows (high row index) rise first; the wave reaches the near rows last.
       const rise = 14 + (ROWS - 1 - row) * 8 + 10 * unit(cell * 13);
-      const accent = cell % 7 === 3 && row > 0;
       const u = unit(cell * 19);
       const tone = u < 0.5 ? 0 : u < 0.8 ? 1 : 2;
       const sx = 0.7 + 0.8 * unit(cell * 23);
       const sz = 0.7 + 0.8 * unit(cell * 29);
-      out.push({ x, z, h, rise, accent, tone, sx, sz, phase: Math.floor(unit(cell * 17) * 240) });
+      out.push({ x, z, row, h, rise, accent: false, tone, sx, sz, phase: Math.floor(unit(cell * 17) * 240) });
     }
   }
   return out;
 })();
 
-/** Camera at a frame: dolly from z 16 to z -24 on an S-curve, with a 3.5 degree roll that peaks mid-move. */
-export function cameraAt(frame: number): { position: [number, number, number]; target: [number, number, number]; roll: number } {
-  const t = Math.min(Math.max(frame / SETTLE_FRAME, 0), 1);
-  const s = t * t * (3 - 2 * t);
-  // After the settle the camera keeps creeping forward and sideways at constant speed, so the
-  // headline reveal never sits on a frozen scene (the last 1.2 s of this beat is not a hold).
-  const after = Math.max(0, frame - SETTLE_FRAME);
-  const z = 16 - 40 * s - after * 0.045;
-  const x = 2.6 * Math.sin(2 * Math.PI * t) + after * 0.012;
-  const y = 4.2 - 1.2 * s;
-  const roll = (3.5 * Math.PI / 180) * Math.sin(Math.PI * t);
-  // The aim rises as the camera settles, so the slab field sits lower in the frame and the
-  // headline has clear ink above it.
-  return { position: [x, y, z], target: [x * 0.4, 0.8 + 2.4 * s, z - 22], roll };
+/** Hero slabs: in each of the first HERO_ROWS rows, the slab nearest the path's x at that depth. */
+export const SLABS: readonly Slab[] = (() => {
+  const picked = new Set<Slab>();
+  for (let row = 0; row < HERO_ROWS; row += 1) {
+    let best: Slab | undefined;
+    for (const slab of RAW) {
+      if (slab.row !== row) continue;
+      if (best === undefined || Math.abs(slab.x - pathXAtZ(slab.z)) < Math.abs(best.x - pathXAtZ(best.z))) best = slab;
+    }
+    if (best !== undefined) picked.add(best);
+  }
+  return RAW.map((slab) => (picked.has(slab) ? { ...slab, accent: true } : slab));
+})();
+
+/** The camera pose at a frame, from the rig. */
+export function cameraAt(frame: number): { position: Vec3; target: Vec3; up: Vec3; fov: number } {
+  return rigAt(frame, BEAT4_RIG);
 }
 
 const SLAB_NAME = 'b4-slabs';
+const GROUND_NAME = 'b4-ground';
 
-/** Built once per mount: lights, fog, and the instanced slab mesh with its fixed accent colours. */
+/** Built once per mount: lights, fog, the ground and the instanced slab mesh with its fixed colours. */
 export function setupScene(scene: THREE.Scene): void {
   scene.fog = new THREE.Fog(new THREE.Color(COLOR.ink), 16, 95);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  // One hemisphere light (a cool sky over a dark ground) for the fill, and one key light.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f4b, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 2.0);
   key.position.set(-8, 12, 10);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.8);
-  rim.position.set(6, 6, -30);
-  scene.add(rim);
+
+  // The ground: a flat ink2 plane under the skyline. Fog fades it into the ink at the horizon.
+  const groundMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color(COLOR.ink2), roughness: 1, metalness: 0 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMaterial);
+  ground.name = GROUND_NAME;
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(0, -2.02, -60);
+  scene.add(ground);
 
   const geometry = new RoundedBoxGeometry(1.8, 1, 1.8, 3, 0.14);
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, flatShading: true });
@@ -112,10 +179,11 @@ export function setupScene(scene: THREE.Scene): void {
 
 /** Per-frame: camera pose and every slab's matrix. Pure function of the frame. */
 export function updateScene({ scene, camera, frame }: ThreeFrameContext): void {
-  const cam = cameraAt(frame);
-  camera.position.set(...cam.position);
-  camera.up.set(Math.sin(cam.roll), Math.cos(cam.roll), 0);
-  camera.lookAt(...cam.target);
+  const pose = cameraAt(frame);
+  camera.fov = pose.fov;
+  camera.position.set(...pose.position);
+  camera.up.set(...pose.up);
+  camera.lookAt(...pose.target);
   camera.updateProjectionMatrix();
 
   const mesh = scene.getObjectByName(SLAB_NAME) as THREE.InstancedMesh | undefined;

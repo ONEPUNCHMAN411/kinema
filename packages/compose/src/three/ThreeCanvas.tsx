@@ -93,6 +93,8 @@ function createBlur(width: number, height: number): Blur {
     depthWrite: false,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  // The quad sits at the origin in world space and is drawn in clip space; it must never be culled.
+  quad.frustumCulled = false;
   const quadScene = new THREE.Scene();
   quadScene.add(quad);
   return { width, height, acc: new Float32Array(size), read: new Uint8Array(size), out, texture, material, quadScene, quad };

@@ -356,3 +356,25 @@ Gates, as checked for beats 1-2:
   record it, and until then COMPOSE-STALE and the type detectors treat their text as unknown.
 - Suggested fix: extend `MaskText` with a per-segment weight, so a headline can emphasise by a weight step;
   sample every frame for short-lived text if a film needs it; a canvas text hook for the runtime.
+
+### G33. Camera rig, motion blur and what the 3D layer still lacks (medium, partly closed)
+- Tried: beat 4 moved on a hand-rolled smoothstep S-curve with a sine sway and 3.5 degrees of roll, then a constant creep, with the look-at target moving separately from the position. Replaced by a reusable rig in `packages/compose/src/three/rig.ts` (exported from `@kinema/compose/three`):
+  - `cameraPath`: centripetal Catmull-Rom, re-parameterised by arc length.
+  - `progressAt`: minimum-jerk time profile with a small skew (|skew| <= 0.3) and a hold after the move.
+  - `rigAt`: position on the path; look-at target is a point a fixed arc distance ahead, smoothed by two cascaded first-order lags (a critically damped response, advanced exactly from frame 0, so the same frame gives the same bytes in any call order); up is world up unless `roll` is set; fov from config.
+  - `kinematics` and `validateRig`: speed, acceleration and jerk per frame; flags roll, fov outside 25 to 35 degrees, peak speed and acceleration over limits, adjacent-frame speed jumps over 5 percent of peak, and non-zero start or end speed.
+- Beat 4 numbers (48.1 world units, 198 frames of move, 72 frames of hold, 60 fps, limits 32 units/s and 36 units/s^2): peak speed 30.22 units/s, peak acceleration 29.83 units/s^2, peak jerk 268.9 units/s^3, largest adjacent-frame speed change 0.497 units/s (1.6 percent of peak), start speed 0.0007, end speed 0. `validateRig` returns no problems.
+- Motion blur: `<ThreeCanvas shutter={180} samples={8}>` draws sub-frames at midpoints across the shutter, reads them back (8-bit RGBA), sums them in a Float32 accumulator in JS, and shows the mean through a full-screen quad. No float render targets are needed, so it runs on any WebGL context. Sub-frames are 8-bit; the accumulation is float. `shutter` 0 (default) runs the original single-draw path.
+- Beat 4 assets: ground plane in ink2 that fades into the ink fog, a hemisphere light plus one key light, skyline height clusters, four cobalt hero slabs (the nearest slab to the path in each of the first four depth rows).
+- Verified: 130 bun tests pass (rig, shutter and existing suites), `tsc --noEmit` is clean, and beat 4 bakes (270 frames). Frame 120 rendered twice in separate processes gives the same sha256 (e90e3775...). Stills at frames 0, 40, 80, 160, 197 and 240 were viewed; frame 120 with and without shutter was compared (the blur is visible as soft edges along the motion).
+- Not verified: a shutter-0 byte comparison against the old code (the old beat no longer exists); `kin ref motion` on an MP4 (no ffmpeg on this machine, and the MP4 path was not run); all 12 consecutive frames were viewed only at 100 and 111.
+- What the stills show, honestly: the headline "decoration." is set over the nearest white slab in the field, so the "n" is partly covered at frame 197 and 240; the near rows rise late (rise 100 to 140 frames), so the first half of the push shows only far slabs and the near field pops up from the ground during the move (a smooth 40 frame rise, but it reads as an arrival); the cobalt hero slab nearest the camera is large and sits in the bottom right corner at the hold.
+- Still missing for a film-grade 3D layer:
+  - depth of field: no bokeh pass; the lens is a pinhole, so the focus plane never moves with the rig;
+  - ambient occlusion: contact shadows under slabs and where slabs meet the ground are absent;
+  - HDRI or image-based lighting: lighting is one hemisphere and one key light, with no environment map;
+  - glTF assets: slabs are procedural instanced geometry, not authored models or imported meshes;
+  - shadow maps: the key light casts no shadows;
+  - float HDR: the blur accumulates 8-bit sub-frames, so highlights clip before averaging;
+  - a per-config test that renders the blur in a browser (the blur unit tests cover the averaging math only).
+- Suggested fix: move the aim point or the field so the headline has clear ink above the skyline (try a higher `aimOffset`); bring near rows up earlier in the rise order; add a float target path when the runtime exposes EXT_color_buffer_float; add a DOF pass keyed to the focus distance in the rig config; add an AO pass or baked contact shadows; load glTF through an asset hook when the runtime has one.

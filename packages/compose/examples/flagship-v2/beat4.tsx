@@ -1,10 +1,11 @@
 /**
  * Beat 4, 10.5 to 15.0 s in the film (a 4.5 s comp), "Depth" (ink, real three.js). Comp id `v2-beat4`.
  *
- * A real three.js scene (beat4-scene.ts) fills the frame: about 40 flat-shaded rounded slabs in
- * three depth bands. The camera dollies forward on an S-curve with a 3.5 degree roll while the
- * slabs rise in a stagger wave, and it settles at local 3.3 s. Then the headline reveals through
- * mask lines: "Depth, not" over "decoration." in one face and one colour (paper on ink), with a cobalt bar under the second line.
+ * A real three.js scene (beat4-scene.ts) fills the frame: a skyline of rounded slabs over an ink2
+ * ground, lit by a hemisphere and one key light. One motivated camera push runs on the camera rig
+ * (src/three/rig.ts) over 3.3 s, with no roll, a 35 degree lens and speed limits, then holds for 1.2 s
+ * while the headline reveals through mask lines: "Depth, not" over "decoration." in one face and one
+ * colour (paper on ink), with a cobalt bar under the second line. The 3D layer uses a 180 degree shutter.
  */
 
 import { Composition, useFrame } from '../../src/index.ts';
@@ -26,9 +27,11 @@ function Beat4() {
       <BrandFonts />
       <Stage background={COLOR.ink}>
         <ThreeCanvas
-          camera={{ fov: 38, near: 0.1, far: 400 }}
+          camera={{ fov: 35, near: 0.1, far: 400 }}
           setup={setupScene}
           update={updateScene}
+          shutter={180}
+          samples={8}
         />
         <div data-block="title" style={{ display: 'contents' }}>
           <MaskText
