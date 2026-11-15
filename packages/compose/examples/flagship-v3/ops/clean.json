@@ -1,0 +1,4 @@
+[
+  {"op":"delete-layer","comp":"main","layer":"accent","reason":"capture project: remove the starter accent bar"},
+  {"op":"delete-layer","comp":"main","layer":"title","reason":"capture project: remove the starter title"}
+]
