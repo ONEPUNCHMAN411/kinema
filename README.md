@@ -29,7 +29,7 @@ one typed document, offers code frontends, and evaluates it in one deterministic
 
 The craft layer — type, colour, motion, audio and the detector suite — is what makes
 output look professional rather than generated. It is also shipped as data: `kinema-taste`
-carries six MIT skill packs (25 skills) and a numeric corpus, so an agent can read the
+carries eight MIT skill packs (27 skills) and a numeric corpus, so an agent can read the
 rules, the anti-patterns and the exact values without a network round trip. The `depth`
 pack is the researched second layer: agent tells, taste calibration, colour pipeline,
 camera language, 3D asset craft and rights clearance. The evidence, and the boundary
@@ -37,7 +37,8 @@ between each new skill and the first layer, is in
 [`docs/RESEARCH-TASTE.md`](docs/RESEARCH-TASTE.md).
 
 ```
-kin skills list                                    # the 25, with tags and asserts
+kin skills list                                    # the 27, with tags and asserts
+kin brief --for "smooth whip transition"            # the context pack an agent reads first
 kin skills show motion-principles --markdown       # the full skill, renderable
 kin skills vet my-pack.json                        # the gate before anything installs
 kin skills add my-pack.json --project demo         # install into demo/.kinema/skills
@@ -86,7 +87,7 @@ Built:
 - `kinema-checks` — the first craft detectors with `fix_op` remedies.
 - `kinema-audio` — WAV decode, loudness (BS.1770-4), analysis, fingerprints, synth and mix.
 - `kinema-templates` — template manifests, extraction with literal promotion, instantiation, transition handles.
-- `kinema-taste` — the craft layer as data: 25 skills in six bundled packs, a numeric corpus, vet and install.
+- `kinema-taste` — the craft layer as data: 27 skills in eight bundled packs, and kin brief to put the right ones in front of an agent, a numeric corpus, vet and install.
 - `kinema-moves` — the native 2D motion vocabulary: 13 named recipes from push-in to whip-left, each with a family, a duration range, an ease, stages, a hold and a parallax rig.
 - `kinema-net` — a file-backed request governor shared by every agent process: token-bucket reservations, host cooldown, Retry-After-aware jittered backoff.
 - `kinema-encode` — MP4 out: H.264 and AAC through Media Foundation, AV1 through rav1e.
