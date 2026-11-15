@@ -4,6 +4,7 @@
 //! provenance for free. A path looks like `comp:main/layer:title/transform.position`.
 
 use crate::model::{Asset, Gradient, Layer, Look, Matte, Modifier};
+use crate::story::{Beat, Story};
 use crate::{Doc, DocError, Prop};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -160,6 +161,28 @@ pub enum Op {
         #[serde(default)]
         reason: String,
     },
+    /// Insert a beat, or replace the beat with the same id. A new beat goes at `index`, or at
+    /// the end when `index` is absent. Its inverse restores the old beat, or removes the new one.
+    SetBeat {
+        beat: Beat,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        #[serde(default)]
+        reason: String,
+    },
+    /// Remove a beat by id. Its inverse puts it back at the same index.
+    RemoveBeat {
+        id: String,
+        #[serde(default)]
+        reason: String,
+    },
+    /// Move a beat to position `to` in the order. Its inverse moves it back.
+    MoveBeat {
+        id: String,
+        to: usize,
+        #[serde(default)]
+        reason: String,
+    },
 }
 
 impl Op {
@@ -182,7 +205,10 @@ impl Op {
             | Op::RemoveInstance { reason, .. }
             | Op::SetModifier { reason, .. }
             | Op::SetCamera { reason, .. }
-            | Op::SetGradient { reason, .. } => reason,
+            | Op::SetGradient { reason, .. }
+            | Op::SetBeat { reason, .. }
+            | Op::RemoveBeat { reason, .. }
+            | Op::MoveBeat { reason, .. } => reason,
         }
     }
 
@@ -206,6 +232,9 @@ impl Op {
             Op::RemoveInstance { .. } => "remove-instance",
             Op::SetModifier { .. } => "set-modifier",
             Op::SetCamera { .. } => "set-camera",
+            Op::SetBeat { .. } => "set-beat",
+            Op::RemoveBeat { .. } => "remove-beat",
+            Op::MoveBeat { .. } => "move-beat",
         }
     }
 }
@@ -480,6 +509,37 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
             })),
             None => Ok(None),
         },
+        Op::SetBeat { beat, reason, .. } => match before.story.as_ref().and_then(|s| {
+            s.index_of(&beat.id).map(|i| (i, s.beats[i].clone()))
+        }) {
+            Some((index, old)) => Ok(Some(Op::SetBeat {
+                beat: old,
+                index: Some(index),
+                reason: format!("undo of: {reason}"),
+            })),
+            None => Ok(Some(Op::RemoveBeat {
+                id: beat.id.clone(),
+                reason: format!("undo of: {reason}"),
+            })),
+        },
+        Op::RemoveBeat { id, reason } => match before.story.as_ref().and_then(|s| {
+            s.index_of(id).map(|i| (i, s.beats[i].clone()))
+        }) {
+            Some((index, old)) => Ok(Some(Op::SetBeat {
+                beat: old,
+                index: Some(index),
+                reason: format!("undo of: {reason}"),
+            })),
+            None => Ok(None),
+        },
+        Op::MoveBeat { id, reason, .. } => match before.story.as_ref().and_then(|s| s.index_of(id)) {
+            Some(from) => Ok(Some(Op::MoveBeat {
+                id: id.clone(),
+                to: from,
+                reason: format!("undo of: {reason}"),
+            })),
+            None => Ok(None),
+        },
         Op::SetModifier {
             comp,
             layer,
@@ -747,6 +807,63 @@ impl Doc {
             }
             Op::SetLook { look, .. } => {
                 self.look = look.clone();
+            }
+            Op::SetBeat { beat, index, .. } => {
+                if beat.id.is_empty() {
+                    return Err(DocError::Invalid {
+                        code: "invalid-beat",
+                        message: "a beat needs an id".to_string(),
+                        hint: "give the beat a short id such as hook-1".to_string(),
+                    });
+                }
+                let len = self.story.as_ref().map_or(0, |s| s.beats.len());
+                let existing = self.story.as_ref().and_then(|s| s.index_of(&beat.id));
+                if existing.is_none() && index.is_some_and(|i| i > len) {
+                    return Err(DocError::Invalid {
+                        code: "out-of-range",
+                        message: format!("index {} is past the end of {len} beats", index.unwrap_or(0)),
+                        hint: "use an index from 0 to the number of beats".to_string(),
+                    });
+                }
+                let story = self.story.get_or_insert_with(Story::default);
+                match existing {
+                    Some(i) => story.beats[i] = beat.clone(),
+                    None => story.beats.insert(index.unwrap_or(len), beat.clone()),
+                }
+            }
+            Op::RemoveBeat { id, .. } => {
+                let story = self.story.as_mut().ok_or_else(|| DocError::NotFound {
+                    path: format!("beat:{id}"),
+                    hint: "the document has no story yet; add beats with `kin story set`".to_string(),
+                })?;
+                let i = story.index_of(id).ok_or_else(|| DocError::NotFound {
+                    path: format!("beat:{id}"),
+                    hint: "list beats with `kin story show`".to_string(),
+                })?;
+                story.beats.remove(i);
+                // An empty story is no story, so undoing the first beat restores the old document.
+                if story.beats.is_empty() {
+                    self.story = None;
+                }
+            }
+            Op::MoveBeat { id, to, .. } => {
+                let story = self.story.as_mut().ok_or_else(|| DocError::NotFound {
+                    path: format!("beat:{id}"),
+                    hint: "the document has no story yet".to_string(),
+                })?;
+                let from = story.index_of(id).ok_or_else(|| DocError::NotFound {
+                    path: format!("beat:{id}"),
+                    hint: "list beats with `kin story show`".to_string(),
+                })?;
+                if *to >= story.beats.len() {
+                    return Err(DocError::Invalid {
+                        code: "out-of-range",
+                        message: format!("cannot move to {to}: the story has {} beats", story.beats.len()),
+                        hint: "the target is a position from 0 to beats minus one".to_string(),
+                    });
+                }
+                let beat = story.beats.remove(from);
+                story.beats.insert(*to, beat);
             }
             Op::SetCamera { comp, camera, .. } => {
                 let c = self.comps.get_mut(comp).ok_or_else(|| DocError::NotFound {
@@ -1055,7 +1172,14 @@ pub fn op_schema() -> Value {
             {"type": "object", "required": ["op", "id", "instance"],
              "properties": {"op": {"const": "set-instance"}, "id": {"type": "string"}, "instance": {"type": "object"}, "reason": {"type": "string"}}},
             {"type": "object", "required": ["op", "id"],
-             "properties": {"op": {"const": "remove-instance"}, "id": {"type": "string"}, "reason": {"type": "string"}}}
+             "properties": {"op": {"const": "remove-instance"}, "id": {"type": "string"}, "reason": {"type": "string"}}},
+            {"type": "object", "required": ["op", "beat"],
+             "properties": {"op": {"const": "set-beat"}, "beat": {"type": "object"}, "index": {"type": "integer"}, "reason": {"type": "string"}},
+             "examples": [{"op": "set-beat", "beat": {"id": "hook-1", "role": "hook", "claim": "Code commits; the objects appear.", "proof": {"kind": "cause-effect", "what": "the committed line makes the object appear"}, "start": 0, "duration": 4}, "reason": "open on the real cause"}]},
+            {"type": "object", "required": ["op", "id"],
+             "properties": {"op": {"const": "remove-beat"}, "id": {"type": "string"}, "reason": {"type": "string"}}},
+            {"type": "object", "required": ["op", "id", "to"],
+             "properties": {"op": {"const": "move-beat"}, "id": {"type": "string"}, "to": {"type": "integer"}, "reason": {"type": "string"}}}
         ]
     })
 }
@@ -1430,6 +1554,85 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(doc.apply(&op).unwrap_err().to_json()["code"], "not-found");
+    }
+
+    fn beat_json(id: &str, start: f64) -> Value {
+        json!({
+            "id": id, "role": "action", "claim": "the cut shows the cause",
+            "proof": {"kind": "cause-effect", "what": "the line commits"},
+            "start": start, "duration": 2.0
+        })
+    }
+
+    #[test]
+    fn a_beat_is_added_undone_and_the_empty_story_goes_away() {
+        let mut doc = Doc::starter();
+        let before = serde_json::to_value(&doc).unwrap();
+        let op: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "test"})).unwrap();
+        let res = doc.apply(&op).unwrap();
+        assert_eq!(doc.story.as_ref().unwrap().beats.len(), 1);
+        let inverse = res.inverse.expect("a new beat is undone by removing it");
+        assert_eq!(inverse.name(), "remove-beat");
+        doc.apply(&inverse).unwrap();
+        assert!(doc.story.is_none(), "an empty story is no story");
+        // Each applied op bumps the version, so compare everything but that counter.
+        let mut after = serde_json::to_value(&doc).unwrap();
+        after["version"] = before["version"].clone();
+        assert_eq!(after, before, "the document is what it was apart from its version");
+    }
+
+    #[test]
+    fn a_beat_replaced_by_id_is_restored_by_its_inverse() {
+        let mut doc = Doc::starter();
+        doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "a"})).unwrap()).unwrap();
+        let mut changed = beat_json("b1", 1.0);
+        changed["claim"] = json!("a different claim");
+        let res = doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": changed, "reason": "b"})).unwrap()).unwrap();
+        assert_eq!(doc.story.as_ref().unwrap().beats[0].claim, "a different claim");
+        let inverse = res.inverse.expect("a replaced beat is undone by restoring it");
+        assert_eq!(inverse.name(), "set-beat");
+        doc.apply(&inverse).unwrap();
+        assert_eq!(doc.story.as_ref().unwrap().beats[0].claim, "the cut shows the cause");
+        assert_eq!(doc.story.as_ref().unwrap().beats.len(), 1);
+    }
+
+    #[test]
+    fn removing_a_beat_puts_it_back_at_its_index() {
+        let mut doc = Doc::starter();
+        for (id, t) in [("a", 0.0), ("b", 2.0), ("c", 4.0)] {
+            doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"})).unwrap()).unwrap();
+        }
+        let res = doc.apply(&serde_json::from_value(json!({"op": "remove-beat", "id": "b", "reason": "cut"})).unwrap()).unwrap();
+        assert_eq!(doc.story.as_ref().unwrap().beats.len(), 2);
+        doc.apply(&res.inverse.unwrap()).unwrap();
+        let ids: Vec<_> = doc.story.as_ref().unwrap().beats.iter().map(|b| b.id.clone()).collect();
+        assert_eq!(ids, ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn moving_a_beat_reorders_and_its_inverse_moves_it_back() {
+        let mut doc = Doc::starter();
+        for (id, t) in [("a", 0.0), ("b", 2.0), ("c", 4.0)] {
+            doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"})).unwrap()).unwrap();
+        }
+        let res = doc.apply(&serde_json::from_value(json!({"op": "move-beat", "id": "c", "to": 0, "reason": "lead with it"})).unwrap()).unwrap();
+        let ids = |d: &Doc| d.story.as_ref().unwrap().beats.iter().map(|b| b.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&doc), ["c", "a", "b"]);
+        doc.apply(&res.inverse.unwrap()).unwrap();
+        assert_eq!(ids(&doc), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn a_bad_beat_op_is_refused_and_changes_nothing() {
+        let mut doc = Doc::starter();
+        let before = serde_json::to_value(&doc).unwrap();
+        let past_end: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("x", 0.0), "index": 3})).unwrap();
+        assert_eq!(doc.apply(&past_end).unwrap_err().to_json()["code"], "out-of-range");
+        let no_id: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("", 0.0)})).unwrap();
+        assert_eq!(doc.apply(&no_id).unwrap_err().to_json()["code"], "invalid-beat");
+        let missing: Op = serde_json::from_value(json!({"op": "remove-beat", "id": "nope"})).unwrap();
+        assert_eq!(doc.apply(&missing).unwrap_err().to_json()["code"], "not-found");
+        assert_eq!(serde_json::to_value(&doc).unwrap(), before);
     }
 
     #[test]
