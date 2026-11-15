@@ -124,9 +124,14 @@ fn kink(
     let run_back = |i: usize| (0..=i).rev().take_while(|&k| still(v[k])).count();
     let mut worst: Option<(usize, f64)> = None;
     let mut count = 0usize;
+    // A smooth bell curve over N moving frames changes speed by about 6/N of its peak between
+    // adjacent frames, so a short move (12 frames) legitimately jumps by half its peak. The
+    // limit is a third of the peak or that natural step, whichever is larger.
+    let active = v.iter().filter(|x| !still(**x)).count().max(1) as f64;
+    let limit = KINK_JUMP.max(6.0 / active);
     for i in 0..v.len().saturating_sub(1) {
         let jump = (v[i + 1] - v[i]).abs();
-        if jump <= KINK_JUMP * peak {
+        if jump <= limit * peak {
             continue;
         }
         if run_fwd(i + 1) >= STOP_FRAMES || run_back(i) >= STOP_FRAMES {
