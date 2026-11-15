@@ -292,6 +292,7 @@ mod tests {
                 digest: String::new(),
                 licence: None,
                 compose: Some(ComposeAsset {
+                    handles: 0,
                     entry: "beat.tsx".into(),
                     comp: "beat".into(),
                     props: Default::default(),

@@ -9,9 +9,10 @@
  *     (the asset itself is written by `kin compose add`, which build.sh runs first);
  *   - an unbaked beat is a `solid` placeholder in its background colour, id `slot-bN`, so the
  *     timeline stays whole and missing beats are visible in the render, never silently absent.
- * A flat paper base sits at the bottom so no gap can show. Whip transitions are not written here:
- * build.sh applies `kin transitions apply whip-left` at each beat boundary: one pair per cut, both
- * shots moving at the same speed (Kinema's own verb).
+ * A flat paper base sits at the bottom so no gap can show. Each beat is baked with HANDLES frames
+ * of pre-roll and post-roll (its first and last frame held), and the beats overlap by their join's
+ * length, so every join has two live shots. Transitions are not written here: build.sh applies one
+ * `kin transitions apply <id>` per join (JOINS), both shots moving at the same speed (Kinema's own verb).
  *
  * Deterministic: the same FLAGSHIP_BAKED gives the same bytes. Times are seconds.
  */
@@ -43,11 +44,32 @@ export const BEATS: Beat[] = [
 
 export const FILM_SECONDS = 24.5;
 
+/** Frames baked on each side of every beat (`kin compose bake --handles`): the pre-roll and post-roll. */
+export const HANDLES = 16;
+
+/** The film's frame rate; the beats are baked at it, so HANDLES frames are HANDLES / FILM_FPS seconds. */
+export const FILM_FPS = 60;
+
 /**
- * Whip length in seconds. Beat n exits and beat n+1 enters as one pair (`kin transitions apply
- * whip-left`), so beat n runs this long past its boundary and beat n+1 starts on it.
+ * The six joins, one transition each (`kin transitions apply <id>`). A join of `seconds` is centred on
+ * the storyboard boundary: the outgoing beat runs seconds/2 past it and the incoming beat starts
+ * seconds/2 before it, so both shots are live for the whole window. Durations stay in 0.3 to 0.45 s.
  */
-export const WHIP_SECONDS = 0.3;
+export interface Join {
+  from: number;
+  to: number;
+  id: string;
+  seconds: number;
+}
+
+export const JOINS: Join[] = [
+  { from: 1, to: 2, id: 'push-left', seconds: 0.4 },
+  { from: 2, to: 3, id: 'push-left', seconds: 0.4 },
+  { from: 3, to: 4, id: 'whip-left', seconds: 0.3 },
+  { from: 4, to: 5, id: 'push-up', seconds: 0.4 },
+  { from: 5, to: 6, id: 'whip-left', seconds: 0.3 },
+  { from: 6, to: 7, id: 'cross-dolly', seconds: 0.35 },
+];
 
 /** Beat numbers that have a bake, from FLAGSHIP_BAKED (for example "1,2"). */
 export function bakedFromEnv(raw: string | undefined): Set<number> {
@@ -61,10 +83,42 @@ export function bakedFromEnv(raw: string | undefined): Set<number> {
 
 const round = (x: number) => Math.round(x * 1000) / 1000;
 
-/** The whip's end is a boundary, so every beat but the last runs WHIP_SECONDS past its end. */
+/** Seconds the beat starts early: half the join that brings it in (0 for beat 1). */
+export function preRoll(beat: Beat): number {
+  const join = JOINS.find((j) => j.to === beat.n);
+  return join ? join.seconds / 2 : 0;
+}
+
+/** Seconds the beat runs past its end: half the join that takes it out (0 for the last beat). */
+export function postRoll(beat: Beat): number {
+  const join = JOINS.find((j) => j.from === beat.n);
+  return join ? join.seconds / 2 : 0;
+}
+
+/** The layer starts early by its pre-roll, so both shots of a join are on screen for the window. */
+export function layerStart(beat: Beat): number {
+  return round(beat.start - preRoll(beat));
+}
+
+/** The layer lasts the storyboard length plus both overlaps. */
 export function beatDuration(beat: Beat): number {
-  const isLast = beat.n === BEATS[BEATS.length - 1]!.n;
-  return round(beat.end - beat.start + (isLast ? 0 : WHIP_SECONDS));
+  return round(beat.end - beat.start + preRoll(beat) + postRoll(beat));
+}
+
+/**
+ * The layer's source offset in seconds: at the storyboard start the layer is at local time preRoll,
+ * so the file reads HANDLES / FILM_FPS there, which is composition frame 0 (file HANDLES).
+ */
+export function sourceOffset(beat: Beat): number {
+  return HANDLES / FILM_FPS - preRoll(beat);
+}
+
+/**
+ * Stack order, bottom to top. Beat 7 sits above beat 6 because the cross-dolly into beat 7 needs the
+ * incoming shot above the outgoing one (kin transitions refuses otherwise); the other joins do not care.
+ */
+export function stackOrder(): Beat[] {
+  return [6, 7, 5, 4, 3, 2, 1].map((n) => BEATS.find((b) => b.n === n)!);
 }
 
 /**
@@ -84,24 +138,25 @@ export function layersFor(baked: Set<number>): unknown[] {
       solid: { color: PAPER },
     },
   ];
-  for (const beat of [...BEATS].reverse()) {
+  for (const beat of stackOrder()) {
     const duration = beatDuration(beat);
     if (baked.has(beat.n)) {
       layers.push({
         id: `beat${beat.n}`,
         kind: 'video',
-        start: beat.start,
+        start: layerStart(beat),
         duration,
         transform: {},
         opacity: 1.0,
         blend: 'normal',
         source: `v2-beat${beat.n}`,
+        media: { offset: sourceOffset(beat) },
       });
     } else {
       layers.push({
         id: `slot-b${beat.n}`,
         kind: 'solid',
-        start: beat.start,
+        start: layerStart(beat),
         duration,
         transform: {},
         opacity: 1.0,
@@ -139,8 +194,16 @@ export function ops(baked: Set<number>): unknown[] {
 
 // Run as a script only when executed directly (bun assemble.ts), not when imported by a test.
 if (import.meta.main && process.argv.includes('--beats')) {
-  // `bun assemble.ts --beats` prints "n start end bg" per beat, for build.sh's whip step.
+  // `bun assemble.ts --beats` prints "n start end bg" per beat, for build.sh's bake and placeholder loops.
   for (const beat of BEATS) process.stdout.write(`${beat.n} ${beat.start} ${beat.end} ${beat.bg}\n`);
+} else if (import.meta.main && process.argv.includes('--joins')) {
+  // `--joins` prints "from to id seconds window_start" per join: build.sh's transition step.
+  for (const j of JOINS) {
+    const boundary = BEATS.find((b) => b.n === j.from)!.end;
+    process.stdout.write(`${j.from} ${j.to} ${j.id} ${j.seconds} ${round(boundary - j.seconds / 2)}\n`);
+  }
+} else if (import.meta.main && process.argv.includes('--handles')) {
+  process.stdout.write(`${HANDLES}\n`);
 } else if (import.meta.main) {
   const baked = bakedFromEnv(process.env.FLAGSHIP_BAKED);
   process.stdout.write(JSON.stringify(ops(baked), null, 2) + '\n');

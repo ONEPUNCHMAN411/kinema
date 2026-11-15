@@ -14,7 +14,7 @@ export const USAGE = `kc: Kinema composition runtime
 
   kc list   <entry.tsx>
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
 
@@ -158,11 +158,26 @@ export async function main(argv: string[]): Promise<number> {
             details: { available: loaded.compositions.map((c) => c.id) },
           });
         }
-        const frames = parseFrames(required(flags, 'frames'), config.durationInFrames);
+        const handlesRaw = flags.get('handles');
+        const handles = handlesRaw === undefined ? 0 : Number(handlesRaw);
+        if (!Number.isInteger(handles) || handles < 0) {
+          throw new KinemaComposeError('BAD_ARGS', `--handles must be a whole number of frames, got "${handlesRaw}"`);
+        }
+        // With handles the files are the whole range [0, duration + 2 handles): only `all` makes sense.
+        let frames: number[];
+        if (handles > 0) {
+          if (required(flags, 'frames') !== 'all') {
+            throw new KinemaComposeError('BAD_ARGS', '--handles needs --frames all');
+          }
+          frames = Array.from({ length: config.durationInFrames + 2 * handles }, (_, i) => i);
+        } else {
+          frames = parseFrames(required(flags, 'frames'), config.durationInFrames);
+        }
         const manifest = await renderFrames({
           entry,
           compositionId,
           frames,
+          handles,
           outDir: required(flags, 'out'),
           props: parseProps(flags.get('props')),
           transparent: flags.has('transparent'),

@@ -453,7 +453,7 @@ pub(crate) fn draw(
         let mt = opts
             .source_seconds(t - layer.start, doc)
             .map_err(|e| RenderError::Doc(e.to_string()))?;
-        let index = compose_frame_index(mt, c.fps, c.frames, opts.looping);
+        let index = compose_frame_index(mt, c.fps, c.frames + 2 * c.handles, opts.looping);
         shared = load_compose_frame(layer, src, &path, c, index)?;
         &shared
     } else if layer.kind == LayerKind::Video {
@@ -856,6 +856,7 @@ mod compose_tests {
                 digest: String::new(),
                 licence: None,
                 compose: Some(ComposeAsset {
+                    handles: 0,
                     entry: "apple.tsx".into(),
                     comp: "apple".into(),
                     props: Default::default(),

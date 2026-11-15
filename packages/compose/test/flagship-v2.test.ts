@@ -1,5 +1,19 @@
 import { describe, expect, test } from 'bun:test';
-import { BEATS, FILM_SECONDS, WHIP_SECONDS, bakedFromEnv, beatDuration, ops } from '../examples/flagship-v2/assemble.ts';
+import {
+  BEATS,
+  FILM_FPS,
+  FILM_SECONDS,
+  HANDLES,
+  JOINS,
+  bakedFromEnv,
+  beatDuration,
+  layerStart,
+  ops,
+  postRoll,
+  preRoll,
+  sourceOffset,
+  stackOrder,
+} from '../examples/flagship-v2/assemble.ts';
 import { codeSchedule, tokenize } from '../examples/flagship-v2/components/CodeWindow.tsx';
 import { drawOn, parallax, pushScale, ramp, wipeClip } from '../examples/flagship-v2/components/motion.ts';
 import { COLOR, FPS, SYNTAX, sec } from '../examples/flagship-v2/tokens.ts';
@@ -19,11 +33,36 @@ describe('flagship v2 timeline', () => {
     expect(FPS).toBe(60);
   });
 
-  test('only the last beat does not whip out', () => {
-    const last = BEATS[BEATS.length - 1]!;
-    expect(beatDuration(last)).toBe(last.end - last.start);
-    const first = BEATS[0]!;
-    expect(beatDuration(first)).toBeCloseTo(first.end - first.start + WHIP_SECONDS, 3);
+  test('six joins, each 0.3 to 0.45 s, each centred on its storyboard boundary', () => {
+    expect(JOINS.length).toBe(6);
+    for (const j of JOINS) {
+      expect(j.seconds).toBeGreaterThanOrEqual(0.3);
+      expect(j.seconds).toBeLessThanOrEqual(0.45);
+      const from = BEATS.find((b) => b.n === j.from)!;
+      const to = BEATS.find((b) => b.n === j.to)!;
+      expect(from.end).toBe(to.start);
+      expect(postRoll(from)).toBeCloseTo(j.seconds / 2, 6);
+      expect(preRoll(to)).toBeCloseTo(j.seconds / 2, 6);
+    }
+    expect(preRoll(BEATS[0]!)).toBe(0);
+    expect(postRoll(BEATS[BEATS.length - 1]!)).toBe(0);
+  });
+
+  test('a layer starts early by its pre-roll, so its first frame lands on the storyboard start', () => {
+    for (const b of BEATS) {
+      expect(layerStart(b) + preRoll(b)).toBeCloseTo(b.start, 6);
+      expect(sourceOffset(b) + preRoll(b)).toBeCloseTo(HANDLES / FILM_FPS, 6);
+      expect(sourceOffset(b)).toBeGreaterThanOrEqual(0);
+      // The handles must cover both overlaps, or the layer would run past its baked frames.
+      expect(preRoll(b)).toBeLessThanOrEqual(HANDLES / FILM_FPS);
+      expect(postRoll(b)).toBeLessThanOrEqual(HANDLES / FILM_FPS);
+    }
+  });
+
+  test('beat 7 stacks above beat 6, so the cross-dolly has its incoming shot above', () => {
+    const order = stackOrder().map((b) => b.n);
+    expect(order.indexOf(7)).toBeGreaterThan(order.indexOf(6));
+    expect(order.length).toBe(BEATS.length);
   });
 
   test('baked beats are video layers, the rest are solid placeholders', () => {

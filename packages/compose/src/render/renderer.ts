@@ -53,6 +53,8 @@ export interface Manifest {
   audio: AudioSamples[];
   transparent: boolean;
   digests: { source: string; props: string };
+  /** Handles per side: the frames hold duration + 2 * handles files, file 0 is composition frame -handles. */
+  handles: number;
 }
 
 export interface RenderOptions {
@@ -67,6 +69,20 @@ export interface RenderOptions {
   timeoutMs?: number;
   /** Also write text-manifest.json: the text drawn on the sampled frames (see textManifest.ts). */
   textManifest?: boolean;
+  /**
+   * Handles: N extra frames before the first composition frame and N after the last. Then `frames`
+   * are FILE indices in [0, durationInFrames + 2N), file k shows composition frame clamp(k - N, 0, duration - 1):
+   * a beat holds its first frame as the incoming shot and its last frame as the outgoing shot. Default 0.
+   */
+  handles?: number;
+}
+
+/**
+ * The composition frame a file index shows. With handles N, file k shows composition frame k - N,
+ * clamped to [0, durationInFrames - 1], so pre-roll holds the first frame and post-roll the last.
+ */
+export function compositionFrameFor(file: number, handles: number, durationInFrames: number): number {
+  return Math.min(durationInFrames - 1, Math.max(0, file - handles));
 }
 
 export interface StillOptions {
@@ -257,10 +273,15 @@ async function collectAudio(session: Session): Promise<AudioSamples[]> {
 export async function renderFrames(options: RenderOptions): Promise<Manifest> {
   const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
   try {
+    const handles = options.handles ?? 0;
+    if (!Number.isInteger(handles) || handles < 0) {
+      throw new KinemaComposeError('BAD_ARGS', `handles must be a whole number of frames, got ${handles}`);
+    }
+    const fileCount = session.config.durationInFrames + 2 * handles;
     for (const frame of options.frames) {
-      if (!Number.isInteger(frame) || frame < 0 || frame >= session.config.durationInFrames) {
-        throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${frame} is outside [0, ${session.config.durationInFrames})`, {
-          details: { frame, durationInFrames: session.config.durationInFrames },
+      if (!Number.isInteger(frame) || frame < 0 || frame >= fileCount) {
+        throw new KinemaComposeError('FRAME_OUT_OF_RANGE', `frame ${frame} is outside [0, ${fileCount})`, {
+          details: { frame, durationInFrames: session.config.durationInFrames, handles },
         });
       }
     }
@@ -280,15 +301,19 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     await mkdir(options.outDir, { recursive: true });
     const frames: FrameRecord[] = [];
     const text: Array<{ frame: number; samples: TextSample[] }> = [];
-    for (const frame of options.frames) {
+    const duration = session.config.durationInFrames;
+    for (const index of options.frames) {
+      const frame = compositionFrameFor(index, handles, duration);
       await seek(session, frame);
-      if (options.textManifest && isTextSampleFrame(frame, session.config.durationInFrames)) {
+      // Text is sampled on real composition frames only, never on a clamped handle.
+      const real = index - handles === frame;
+      if (options.textManifest && real && isTextSampleFrame(frame, duration)) {
         text.push({ frame, samples: await readTextSamples(session) });
       }
       const bytes = await capture(session);
-      const file = frameFileName(frame);
+      const file = frameFileName(index);
       await writeFile(path.join(options.outDir, file), bytes);
-      frames.push({ frame, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
+      frames.push({ frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
     }
     if (options.textManifest) {
       const textManifest: TextManifest = {
@@ -312,6 +337,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       props: session.props,
       transparent: session.transparent,
       digests: session.digests,
+      handles,
       frames,
       audio,
     };

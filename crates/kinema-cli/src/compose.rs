@@ -18,7 +18,7 @@ use std::process::Command;
 const BUN_HINT: &str = "install Bun from https://bun.sh and put it on PATH, or set KINEMA_BUN to its executable; Kinema never installs it";
 const CHROME_HINT: &str = "install Google Chrome or Microsoft Edge, or set KINEMA_CHROME to its executable; Kinema never downloads a browser";
 const DOC: &str = "packages/compose/README.md";
-const USAGE: &str = "kin compose list <entry.tsx> | kin compose bake --project <dir> <asset-id> [--force] | kin compose add <entry.tsx> --comp <id> [--props JSON] [--as <asset-id>] [--into <comp> --layer <id> --at <seconds>] [-o ops.json]";
+const USAGE: &str = "kin compose list <entry.tsx> | kin compose bake --project <dir> <asset-id> [--force] [--handles N] | kin compose add <entry.tsx> --comp <id> [--props JSON] [--as <asset-id>] [--into <comp> --layer <id> --at <seconds>] [-o ops.json]";
 
 fn typed(code: &str, message: impl Into<String>, hint: &str) -> Value {
     json!({"ok": false, "error": {"code": code, "message": message.into(), "hint": hint, "fix_op": null, "doc": DOC}})
@@ -247,6 +247,16 @@ fn frames_complete(dir: &Path, frames: u32) -> bool {
     (0..frames).all(|i| dir.join(format!("frame-{i:06}.png")).is_file())
 }
 
+/// `--handles N`: frames rendered before and after the composition, N each side (default 0).
+fn handles_arg(argv: &[String]) -> Result<u32, Value> {
+    match get(argv, "--handles") {
+        None => Ok(0),
+        Some(s) => s.parse::<u32>().map_err(|_| {
+            typed("bad-args", format!("--handles must be a whole number of frames, not `{s}`"), "for example --handles 12")
+        }),
+    }
+}
+
 fn list(pos: &[String]) -> R {
     let Some(entry) = pos.get(2) else {
         return Err(usage(USAGE));
@@ -283,6 +293,8 @@ fn bake(argv: &[String], pos: &[String]) -> R {
     let source = info_str(&info, "sourceDigest")?;
     let props_digest = info_str(&info, "propsDigest")?;
     let frames = info_u32(&info, "durationInFrames")?;
+    let handles = handles_arg(argv)?;
+    let total = frames + 2 * handles;
     let bake_rel = bake_dir_for(id, &source, &props_digest);
     let target = project.dir.join(&bake_rel);
 
@@ -291,11 +303,12 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         && c.source_digest == source
         && c.props_digest == props_digest
         && c.frames == frames
+        && c.handles == handles
         && !c.manifest_digest.is_empty()
         && manifest_digest(&target).as_deref() == Some(c.manifest_digest.as_str())
         && !c.text_manifest_digest.is_empty()
         && text_manifest_digest(&target) == c.text_manifest_digest
-        && frames_complete(&target, frames);
+        && frames_complete(&target, total);
     if intact && !force {
         return Ok(json!({
             "ok": true, "asset": id, "baked": false, "reused": true,
@@ -321,6 +334,10 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         "--transparent".into(),
         "--text-manifest".into(),
     ];
+    if handles > 0 {
+        args.push("--handles".into());
+        args.push(handles.to_string());
+    }
     if !c.props.is_empty() {
         args.push("--props".into());
         args.push(props.to_string());
@@ -338,10 +355,10 @@ fn bake(argv: &[String], pos: &[String]) -> R {
         ));
     }
     let written = rendered["frames"].as_u64().unwrap_or(0) as u32;
-    if written != frames || !frames_complete(&target, frames) {
+    if written != total || !frames_complete(&target, total) {
         return Err(typed(
             "compose-failed",
-            format!("kc wrote {written} frames for a composition of {frames}"),
+            format!("kc wrote {written} frames for a composition of {total} ({frames} plus {handles} handles each side)"),
             "run kc render by hand to see why frames are missing",
         ));
     }
@@ -349,6 +366,7 @@ fn bake(argv: &[String], pos: &[String]) -> R {
     let mut next = asset.clone();
     next.path = bake_rel.clone();
     next.compose = Some(ComposeAsset {
+        handles,
         entry: c.entry.clone(),
         comp: c.comp.clone(),
         props: c.props.clone(),
@@ -377,7 +395,7 @@ fn bake(argv: &[String], pos: &[String]) -> R {
     project.save(&doc)?;
     Ok(json!({
         "ok": true, "asset": id, "baked": true, "reused": false,
-        "bake_dir": bake_rel, "frames": frames, "manifest_digest": digest,
+        "bake_dir": bake_rel, "frames": total, "handles": handles, "manifest_digest": digest,
         "text_manifest_digest": text_digest,
         "source_digest": source, "props_digest": props_digest,
         "version": doc.version, "doc_hash": deps::hash_doc(&doc),
@@ -397,6 +415,7 @@ fn asset_from_info(id: &str, comp: &str, stored: &str, props: &Value, info: &Val
         digest: String::new(),
         licence: None,
         compose: Some(ComposeAsset {
+            handles: 0,
             entry: stored.to_string(),
             comp: comp.to_string(),
             props: props.as_object().cloned().unwrap_or_default(),
@@ -632,6 +651,24 @@ mod end_to_end {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn handles_are_parsed_and_default_to_zero() {
+        let none: Vec<String> = ["compose", "bake", "shot"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(handles_arg(&none).unwrap(), 0);
+        let some: Vec<String> = ["compose", "bake", "--handles", "12"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(handles_arg(&some).unwrap(), 12);
+        let bad: Vec<String> = ["--handles", "-3"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(handles_arg(&bad).unwrap_err()["error"]["code"], "bad-args");
+    }
+
+    #[test]
+    fn an_asset_baked_before_handles_existed_reads_as_zero_handles() {
+        let old = json!({"entry": "e.tsx", "comp": "c", "fps": 30.0, "frames": 6, "width": 1, "height": 1, "bake_dir": "d"});
+        let c: kinema_doc::ComposeAsset = serde_json::from_value(old).unwrap();
+        assert_eq!(c.handles, 0, "a bake recorded before handles existed has none");
+        assert!(!serde_json::to_string(&c).unwrap().contains("handles"), "zero handles are not written");
+    }
 
     fn info_json(source: &str, props: &str) -> Value {
         json!({"comp": "apple", "width": 320, "height": 180, "fps": 30.0, "durationInFrames": 6,

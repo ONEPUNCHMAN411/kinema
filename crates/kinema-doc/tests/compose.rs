@@ -11,6 +11,7 @@ fn compose_asset(manifest_digest: &str) -> Asset {
         digest: String::new(),
         licence: None,
         compose: Some(ComposeAsset {
+            handles: 0,
             entry: "apple.tsx".into(),
             comp: "apple".into(),
             props: serde_json::Map::new(),
