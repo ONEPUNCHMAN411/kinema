@@ -1,0 +1,704 @@
+[
+  {
+    "id": "c17",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "",
+    "truth": {
+      "take": "take1",
+      "cue": "master excerpt 1 s"
+    },
+    "ms_spent": 10753,
+    "timestamp": "2026-11-15T19:39:14.401Z"
+  },
+  {
+    "id": "v18",
+    "type": "vpair",
+    "choice": "both_bad",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "join 4-5 at 15.0 s"
+    },
+    "ms_spent": 21890,
+    "timestamp": "2026-11-15T19:39:31.998Z"
+  },
+  {
+    "id": "c03",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "",
+    "truth": {
+      "take": "take2",
+      "cue": "tick"
+    },
+    "ms_spent": 7420,
+    "timestamp": "2026-11-15T19:39:44.596Z"
+  },
+  {
+    "id": "p06",
+    "type": "apair",
+    "choice": "both_bad",
+    "note": "",
+    "truth": {
+      "A": "take1",
+      "B": "take2",
+      "cue": "impact"
+    },
+    "ms_spent": 10882,
+    "timestamp": "2026-11-15T19:39:55.162Z"
+  },
+  {
+    "id": "c12",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "",
+    "truth": {
+      "take": "latest",
+      "cue": "master excerpt 13 s"
+    },
+    "ms_spent": 3972,
+    "timestamp": "2026-11-15T19:39:59.184Z"
+  },
+  {
+    "id": "v05",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 3 Stack, in motion"
+    },
+    "ms_spent": 11891,
+    "timestamp": "2026-11-15T19:40:07.161Z"
+  },
+  {
+    "id": "c26",
+    "type": "clip",
+    "choice": "slightly_off",
+    "note": "",
+    "truth": {
+      "take": "take2",
+      "cue": "whoosh_short"
+    },
+    "ms_spent": 6341,
+    "timestamp": "2026-11-15T19:40:17.330Z"
+  },
+  {
+    "id": "v14",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 7 Resolve, settled"
+    },
+    "ms_spent": 6936,
+    "timestamp": "2026-11-15T19:40:22.724Z"
+  },
+  {
+    "id": "p05",
+    "type": "apair",
+    "choice": "b_more_natural",
+    "note": "",
+    "truth": {
+      "A": "take2",
+      "B": "take1",
+      "cue": "whoosh"
+    },
+    "ms_spent": 7200,
+    "timestamp": "2026-11-15T19:40:31.164Z"
+  },
+  {
+    "id": "p02",
+    "type": "apair",
+    "choice": "both_bad",
+    "note": "",
+    "truth": {
+      "A": "take2",
+      "B": "take1",
+      "cue": "riser b4"
+    },
+    "ms_spent": 16150,
+    "timestamp": "2026-11-15T19:40:47.792Z"
+  },
+  {
+    "id": "v15",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "join 1-2 at 3.2 s"
+    },
+    "ms_spent": 24377,
+    "timestamp": "2026-11-15T19:41:11.300Z"
+  },
+  {
+    "id": "v17",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "join 3-4 at 10.5 s"
+    },
+    "ms_spent": 11977,
+    "timestamp": "2026-11-15T19:41:21.711Z"
+  },
+  {
+    "id": "c13",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Sounds like a bit too short and sounds like a wave more than a whoosh. Good whooshes are a good bit long and dont sound like a wave",
+    "truth": {
+      "take": "take1",
+      "cue": "whoosh"
+    },
+    "ms_spent": 30848,
+    "timestamp": "2026-11-15T19:41:31.128Z"
+  },
+  {
+    "id": "c16",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Again its super sharp and sounds ai made",
+    "truth": {
+      "take": "take1",
+      "cue": "riser_b7"
+    },
+    "ms_spent": 12558,
+    "timestamp": "2026-11-15T19:42:00.005Z"
+  },
+  {
+    "id": "v11",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "Both good but not really sure what the point of it is",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 6 Hits, in motion"
+    },
+    "ms_spent": 15507,
+    "timestamp": "2026-11-15T19:42:13.509Z"
+  },
+  {
+    "id": "v04",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "Both visually look good but not sure what the thing on the right is supposed to be doing",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 2 Code to cards, settled"
+    },
+    "ms_spent": 20397,
+    "timestamp": "2026-11-15T19:42:29.869Z"
+  },
+  {
+    "id": "v08",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "A is better but again not realyl sure what the cubes are supposed to be. would be better with realistic imported polyhaven assets.",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 4 Depth, settled"
+    },
+    "ms_spent": 28366,
+    "timestamp": "2026-11-15T19:42:49.567Z"
+  },
+  {
+    "id": "c01",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Sounds ai made because its sharp and the music is just like a humm rather than something nice. also heard it multiple times on ai videos.",
+    "truth": {
+      "take": "latest",
+      "cue": "master excerpt 7 s"
+    },
+    "ms_spent": 28254,
+    "timestamp": "2026-11-15T19:43:16.208Z"
+  },
+  {
+    "id": "p03",
+    "type": "apair",
+    "choice": "both_bad",
+    "note": "Both are way too sharp in noise. Hurt my ears",
+    "truth": {
+      "A": "take2",
+      "B": "take1",
+      "cue": "riser b7"
+    },
+    "ms_spent": 14040,
+    "timestamp": "2026-11-15T19:43:45.128Z"
+  },
+  {
+    "id": "c09",
+    "type": "clip",
+    "choice": "slightly_off",
+    "note": "Sounds off. Not really sure what the sound is suppose to be. Heard it in a lot of ai videos.",
+    "truth": {
+      "take": "take1",
+      "cue": "impact"
+    },
+    "ms_spent": 20650,
+    "timestamp": "2026-11-15T19:43:57.740Z"
+  },
+  {
+    "id": "c18",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Sounds ai made and sounds are too sharp. Background music is like synthwave that is really flat with no real depth or meaning.",
+    "truth": {
+      "take": "take2",
+      "cue": "master excerpt 13 s"
+    },
+    "ms_spent": 34402,
+    "timestamp": "2026-11-15T19:44:22.410Z"
+  },
+  {
+    "id": "c23",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Same clip it seems but same reasons as previous.",
+    "truth": {
+      "take": "latest",
+      "cue": "master excerpt 1 s"
+    },
+    "ms_spent": 14872,
+    "timestamp": "2026-11-15T19:44:52.238Z"
+  },
+  {
+    "id": "c07",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Space like music but it has no real depth or meaning. ",
+    "truth": {
+      "take": "take1",
+      "cue": "bed"
+    },
+    "ms_spent": 24042,
+    "timestamp": "2026-11-15T19:45:14.352Z"
+  },
+  {
+    "id": "c05",
+    "type": "clip",
+    "choice": "slightly_off",
+    "note": "Just sounds like a balll drop dont really understand what it is or meaning for it. ",
+    "truth": {
+      "take": "take2",
+      "cue": "impact"
+    },
+    "ms_spent": 16821,
+    "timestamp": "2026-11-15T19:45:32.198Z"
+  },
+  {
+    "id": "c06",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Too sharp and too long",
+    "truth": {
+      "take": "take1",
+      "cue": "riser"
+    },
+    "ms_spent": 13070,
+    "timestamp": "2026-11-15T19:45:50.762Z"
+  },
+  {
+    "id": "c15",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Sharp and loud and sounds weird and overlapping with no real transition and no depth or music meaning.",
+    "truth": {
+      "take": "take1",
+      "cue": "master excerpt 13 s"
+    },
+    "ms_spent": 22425,
+    "timestamp": "2026-11-15T19:46:20.321Z"
+  },
+  {
+    "id": "c14",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Again sounds ai made because of background noise and the sound effects dont really fit it.",
+    "truth": {
+      "take": "take2",
+      "cue": "master excerpt 1 s"
+    },
+    "ms_spent": 19725,
+    "timestamp": "2026-11-15T19:46:24.642Z"
+  },
+  {
+    "id": "c02",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Same reasons as earlier",
+    "truth": {
+      "take": "take1",
+      "cue": "master excerpt 18.5 s"
+    },
+    "ms_spent": 11060,
+    "timestamp": "2026-11-15T19:46:44.433Z"
+  },
+  {
+    "id": "p01",
+    "type": "apair",
+    "choice": "both_bad",
+    "note": "Both just sounds like a weird click. Too short and way too quiet to notice and slightly sharp.",
+    "truth": {
+      "A": "take1",
+      "B": "take2",
+      "cue": "tick"
+    },
+    "ms_spent": 28525,
+    "timestamp": "2026-11-15T19:47:01.330Z"
+  },
+  {
+    "id": "c04",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Way too sharp and also short",
+    "truth": {
+      "take": "take2",
+      "cue": "riser_b7"
+    },
+    "ms_spent": 11028,
+    "timestamp": "2026-11-15T19:47:23.402Z"
+  },
+  {
+    "id": "c20",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Way toooooooo sharp and way too long",
+    "truth": {
+      "take": "take1",
+      "cue": "riser_b4"
+    },
+    "ms_spent": 10645,
+    "timestamp": "2026-11-15T19:47:41.298Z"
+  },
+  {
+    "id": "c25",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Again just sounds like a click thats really short and weird",
+    "truth": {
+      "take": "take1",
+      "cue": "tick"
+    },
+    "ms_spent": 16479,
+    "timestamp": "2026-11-15T19:47:57.404Z"
+  },
+  {
+    "id": "v19",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "join 5-6 at 19.0 s"
+    },
+    "ms_spent": 19240,
+    "timestamp": "2026-11-15T19:48:16.542Z"
+  },
+  {
+    "id": "v23",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "extra typography: headline typography, beat 1"
+    },
+    "ms_spent": 12433,
+    "timestamp": "2026-11-15T19:48:28.640Z"
+  },
+  {
+    "id": "v07",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "Just seems like cubes with no real meaning. ",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 4 Depth, in motion"
+    },
+    "ms_spent": 20162,
+    "timestamp": "2026-11-15T19:48:40.835Z"
+  },
+  {
+    "id": "p04",
+    "type": "apair",
+    "choice": "both_bad",
+    "note": "Both sound really ai made and sounds are too basic and have no meaning or just arent the correct type of effect.",
+    "truth": {
+      "A": "take2",
+      "B": "take1",
+      "cue": "master 7-12 s"
+    },
+    "ms_spent": 31870,
+    "timestamp": "2026-11-15T19:49:04.039Z"
+  },
+  {
+    "id": "v01",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 1 Dot to line, in motion"
+    },
+    "ms_spent": 10086,
+    "timestamp": "2026-11-15T19:49:31.497Z"
+  },
+  {
+    "id": "c08",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "Sounds ai made because of the selection of sounds that dont really compose together well. especially sharp sounds and background music with no real depth.",
+    "truth": {
+      "take": "latest",
+      "cue": "master excerpt 18.5 s"
+    },
+    "ms_spent": 28240,
+    "timestamp": "2026-11-15T19:49:36.190Z"
+  },
+  {
+    "id": "c24",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "again same reasons its like the same repeat of everything.",
+    "truth": {
+      "take": "take1",
+      "cue": "master excerpt 7 s"
+    },
+    "ms_spent": 22714,
+    "timestamp": "2026-11-15T19:51:08.508Z"
+  },
+  {
+    "id": "v02",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 1 Dot to line, settled"
+    },
+    "ms_spent": 12216,
+    "timestamp": "2026-11-15T19:51:31.654Z"
+  },
+  {
+    "id": "c22",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "",
+    "truth": {
+      "take": "take2",
+      "cue": "master excerpt 18.5 s"
+    },
+    "ms_spent": 6773,
+    "timestamp": "2026-11-15T19:51:36.670Z"
+  },
+  {
+    "id": "c11",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "just is too short to have any meaning",
+    "truth": {
+      "take": "take1",
+      "cue": "hit"
+    },
+    "ms_spent": 10764,
+    "timestamp": "2026-11-15T19:51:47.711Z"
+  },
+  {
+    "id": "v24",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "extra typography: end card wordmark"
+    },
+    "ms_spent": 4115,
+    "timestamp": "2026-11-15T19:51:51.747Z"
+  },
+  {
+    "id": "v03",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "Dont really notice a difference",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 2 Code to cards, in motion"
+    },
+    "ms_spent": 10729,
+    "timestamp": "2026-11-15T19:51:56.480Z"
+  },
+  {
+    "id": "v21",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "Feels like im in the frame.",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "extra 3d: beat 4 3D, mid-flight"
+    },
+    "ms_spent": 12144,
+    "timestamp": "2026-11-15T19:52:07.987Z"
+  },
+  {
+    "id": "v16",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "need good pacing between frames which b does better in my opinion",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "join 2-3 at 7.0 s"
+    },
+    "ms_spent": 19689,
+    "timestamp": "2026-11-15T19:52:21.730Z"
+  },
+  {
+    "id": "c21",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "",
+    "truth": {
+      "take": "take2",
+      "cue": "master excerpt 7 s"
+    },
+    "ms_spent": 4089,
+    "timestamp": "2026-11-15T19:52:38.597Z"
+  },
+  {
+    "id": "v20",
+    "type": "vpair",
+    "choice": "b_better",
+    "note": "seems that you are using same transition for everything so far. varied and creative transitions are good. ",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "join 6-7 at 22.0 s"
+    },
+    "ms_spent": 37521,
+    "timestamp": "2026-11-15T19:52:55.553Z"
+  },
+  {
+    "id": "v13",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 7 Resolve, in motion"
+    },
+    "ms_spent": 2862,
+    "timestamp": "2026-11-15T19:53:33.503Z"
+  },
+  {
+    "id": "v10",
+    "type": "vpair",
+    "choice": "a_better",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 5 Time is a keyframe, settled"
+    },
+    "ms_spent": 7810,
+    "timestamp": "2026-11-15T19:53:40.947Z"
+  },
+  {
+    "id": "v06",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 3 Stack, settled"
+    },
+    "ms_spent": 6062,
+    "timestamp": "2026-11-15T19:53:46.301Z"
+  },
+  {
+    "id": "c10",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "too fast to be a good whoosh and a slight bit sharp.",
+    "truth": {
+      "take": "take2",
+      "cue": "whoosh"
+    },
+    "ms_spent": 16190,
+    "timestamp": "2026-11-15T19:53:50.688Z"
+  },
+  {
+    "id": "v09",
+    "type": "vpair",
+    "choice": "both_good",
+    "note": "genuinly dont see a difference",
+    "truth": {
+      "A": "new",
+      "B": "old",
+      "moment": "beat 5 Time is a keyframe, in motion"
+    },
+    "ms_spent": 11510,
+    "timestamp": "2026-11-15T19:54:09.335Z"
+  },
+  {
+    "id": "v22",
+    "type": "vpair",
+    "choice": "both_bad",
+    "note": "Feels more involved. Cant really tell what it is suppose to be tho",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "extra 3d: beat 4 3D, late"
+    },
+    "ms_spent": 20942,
+    "timestamp": "2026-11-15T19:54:35.173Z"
+  },
+  {
+    "id": "c19",
+    "type": "clip",
+    "choice": "sounds_synthetic",
+    "note": "too sharp too long",
+    "truth": {
+      "take": "take2",
+      "cue": "riser_b4"
+    },
+    "ms_spent": 10805,
+    "timestamp": "2026-11-15T19:54:43.243Z"
+  },
+  {
+    "id": "v12",
+    "type": "vpair",
+    "choice": "both_bad",
+    "note": "The checked thing the color choice looks weird. could have a nice glow for this thing specifically. some things need glow, other dont. ",
+    "truth": {
+      "A": "old",
+      "B": "new",
+      "moment": "beat 6 Hits, settled"
+    },
+    "ms_spent": 25717,
+    "timestamp": "2026-11-15T19:54:50.655Z"
+  }
+]
