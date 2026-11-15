@@ -42,6 +42,11 @@ pub const DETECTORS: &[&str] = &[
     "TRANS-VELMATCH",
     "TRANS-DEAD",
     "TRANS-STROBE",
+    "STORY-PROOF",
+    "STORY-CLAIM",
+    "STORY-ARC",
+    "STORY-REAL",
+    "STORY-TIME",
 ];
 
 /// Prefixes for asserts that are a named check rather than a detector: a rubric line or a
