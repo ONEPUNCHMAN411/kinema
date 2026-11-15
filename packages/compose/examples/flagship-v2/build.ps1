@@ -57,15 +57,17 @@ $env:FLAGSHIP_BAKED = $BakedCsv
 & bun (Join-Path $Here 'assemble.ts') | Set-Content -Encoding utf8 -Path 'assemble.ops.json'
 & $Kin apply --ops 'assemble.ops.json' | Out-Null
 
-Step 'whips: each beat exits over the next one (kin moves whip-left, 0.3 s at each boundary)'
-foreach ($line in $beatLines) {
-  $parts = $line -split ' '
+Step 'transitions: each boundary is a whip pair (kin transitions apply whip-left, 0.3 s)'
+for ($i = 0; $i -lt $beatLines.Count - 1; $i++) {
+  $parts = $beatLines[$i] -split ' '
   $n = $parts[0]
   $end = $parts[2]
-  if ($n -eq '7') { continue }
-  $layer = "slot-b$n"
-  if ($Baked -contains $n) { $layer = "beat$n" }
-  & $Kin moves apply whip-left --comp main --targets $layer --at $end --duration 0.3 -o "whip$n.ops.json" | Out-Null
+  $next = ($beatLines[$i + 1] -split ' ')[0]
+  $outLayer = "slot-b$n"
+  $inLayer = "slot-b$next"
+  if ($Baked -contains $n) { $outLayer = "beat$n" }
+  if ($Baked -contains $next) { $inLayer = "beat$next" }
+  & $Kin transitions apply whip-left --comp main --out $outLayer --in $inLayer --at $end --duration 0.3 -o "whip$n.ops.json" | Out-Null
   & $Kin apply --ops "whip$n.ops.json" | Out-Null
 }
 $env:FLAGSHIP_BAKED = $null

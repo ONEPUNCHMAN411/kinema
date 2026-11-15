@@ -73,7 +73,7 @@ export function wipeClip(progress: number, direction: 'left' | 'right' | 'up' | 
  * Whip offset for a lateral transition: a fast slide that starts at `start` and runs for
  * `duration` frames. Returns the horizontal offset in px (from `distance` to 0). Use with
  * ghost copies (see components/Whip.tsx) to suggest motion blur inside a comp; the real
- * whip between beats is Kinema's `kin moves apply whip-left` with a shutter.
+ * whip between beats is Kinema's `kin transitions apply whip-left`, a paired exit and entrance with a shutter.
  */
 export function whipOffset(frame: number, start: number, duration: number, distance: number, easing: Easing = EASE.in): number {
   return distance * (1 - ramp(frame, start, duration, easing));

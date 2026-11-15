@@ -7,7 +7,7 @@
 # Steps: scaffold a project in a temp dir; for each beatN.tsx that exists, `kin compose add` it and
 # `kin compose bake` it (a bake whose digests match is a no-op); assemble the timeline with
 # assemble.ts (placeholders for beats not baked yet); whip each beat out over the next one with
-# `kin moves apply whip-left`; `kin check` and apply its fixes; render the range to an MP4.
+# `kin transitions apply whip-left` at each beat boundary; `kin check` and apply its fixes; render the range to an MP4.
 # Outputs go to FLAGSHIP_OUT (default: <Downloads>/kinema-flagship-v2; the MP4 to FLAGSHIP_MP4). Nothing is committed.
 #
 # Needs: a release build (cargo build --release -p kinema-cli), Bun on PATH, a system Chrome or
@@ -58,15 +58,21 @@ step "assemble: 24.5 s main comp; baked: ${BAKED_CSV:-none}"
 FLAGSHIP_BAKED="$BAKED_CSV" bun "$HERE/assemble.ts" > assemble.ops.json
 "$KIN" apply --ops assemble.ops.json >/dev/null
 
-step "whips: each beat exits over the next one (kin moves whip-left, 0.3 s at each boundary)"
-while read -r n _start end _bg; do
-  # Every beat but the last whips out. Baked beats are video layers, the others solid slots.
-  if [ "$n" = "7" ]; then continue; fi
-  layer="slot-b$n"
-  for b in "${BAKED[@]:-}"; do [ "$b" = "$n" ] && layer="beat$n"; done
-  "$KIN" moves apply whip-left --comp main --targets "$layer" --at "$end" --duration 0.3 -o "whip$n.ops.json" >/dev/null
+step "transitions: each boundary is a whip pair (kin transitions apply whip-left, 0.3 s): beat n exits as beat n+1 enters"
+mapfile -t BEAT_ROWS < <(bun "$HERE/assemble.ts" --beats)
+for ((i = 0; i < ${#BEAT_ROWS[@]} - 1; i++)); do
+  read -r n _start end _bg <<< "${BEAT_ROWS[$i]}"
+  read -r next _nstart _nend _nbg <<< "${BEAT_ROWS[$((i + 1))]}"
+  # Baked beats are video layers, the others solid slots.
+  out_layer="slot-b$n"
+  in_layer="slot-b$next"
+  for b in "${BAKED[@]:-}"; do
+    [ "$b" = "$n" ] && out_layer="beat$n"
+    [ "$b" = "$next" ] && in_layer="beat$next"
+  done
+  "$KIN" transitions apply whip-left --comp main --out "$out_layer" --in "$in_layer" --at "$end" --duration 0.3 -o "whip$n.ops.json" >/dev/null
   "$KIN" apply --ops "whip$n.ops.json" >/dev/null
-done < <(bun "$HERE/assemble.ts" --beats)
+done
 
 step "sound: synthesise the cue sheet, mix to -14 LUFS, add it as one bed layer"
 python "$HERE/sound.py" "$KIN" "$WORK/audio" > "$WORK/sound.json"

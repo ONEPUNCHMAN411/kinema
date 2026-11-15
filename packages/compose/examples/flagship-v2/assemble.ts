@@ -10,7 +10,8 @@
  *   - an unbaked beat is a `solid` placeholder in its background colour, id `slot-bN`, so the
  *     timeline stays whole and missing beats are visible in the render, never silently absent.
  * A flat paper base sits at the bottom so no gap can show. Whip transitions are not written here:
- * build.sh applies `kin moves apply whip-left` at each beat boundary (Kinema's own verb).
+ * build.sh applies `kin transitions apply whip-left` at each beat boundary: one pair per cut, both
+ * shots moving at the same speed (Kinema's own verb).
  *
  * Deterministic: the same FLAGSHIP_BAKED gives the same bytes. Times are seconds.
  */
@@ -43,9 +44,8 @@ export const BEATS: Beat[] = [
 export const FILM_SECONDS = 24.5;
 
 /**
- * Whip length in seconds. A beat exits with `kin moves apply whip-left` over the next beat, so it
- * runs this long past its boundary, and the next beat sits underneath it. (`whip-left` moves a
- * layer out to the left, so it can only be an exit; the incoming beat is the one revealed.)
+ * Whip length in seconds. Beat n exits and beat n+1 enters as one pair (`kin transitions apply
+ * whip-left`), so beat n runs this long past its boundary and beat n+1 starts on it.
  */
 export const WHIP_SECONDS = 0.3;
 
