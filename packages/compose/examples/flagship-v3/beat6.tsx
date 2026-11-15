@@ -100,7 +100,7 @@ function Beat6() {
             }
             update={updateScene}
             shutter={180}
-            samples={4}
+            samples={2}
           />
         ) : null}
         <FrameSvg width={WIDTH} height={HEIGHT}>

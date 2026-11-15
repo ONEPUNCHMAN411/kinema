@@ -37,7 +37,7 @@ const GROUND_COLOR = '#3A3E46';
 /** Depth step between rows of blocks (a block is about 3.6 m deep, so a 1 m gap). */
 const ROW_STEP = 4.6;
 const FIRST_ROW_Z = -6;
-const ROWS = 22;
+const ROWS = 16;
 /** Apartment columns, as distance from the street axis (world x). The street lies between them. */
 const APARTMENT_COLS: readonly number[] = [6.0, 10.5];
 /** The factory column, outside the apartments. A factory block is about 9 m long, so it takes every other row. */
@@ -175,17 +175,21 @@ function keyPosition(frame: number): [number, number, number] {
 /** Built once per mount: HDRI light with soft shadows, fog, the ground, and every module instance. */
 export function setupScene(scene: THREE.Scene, renderer: THREE.WebGLRenderer, assets: CityAssets): void {
   scene.fog = new THREE.Fog(new THREE.Color(HAZE), 30, 115);
+  // The HDRI is the visible backdrop: the real horizon and sky, behind the street and the haze.
+  scene.background = assets.hdr;
   const lighting = studioLighting(scene, renderer, assets.hdr, {
     envIntensity: 0.9,
     exposure: 1,
     keyIntensity: 2.4,
     keyColor: 0xffe6c4,
     keyPosition: keyPosition(0),
-    shadowMapSize: 2048,
+    shadowMapSize: 1024,
     shadowExtent: 26,
     shadowBias: -0.0005,
     shadowNormalBias: 0.02,
   });
+  // Plain PCF at 1024: the bake renders on a software GPU, and a frame must finish inside its time limit.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   lighting.key.name = KEY_NAME;
 
   const ground = new THREE.Mesh(
