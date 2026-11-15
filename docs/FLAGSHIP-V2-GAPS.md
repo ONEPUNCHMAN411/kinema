@@ -384,3 +384,25 @@ Gates, as checked for beats 1-2:
   - Cobalt: hero slabs are now in depth rows 5 to 8 (at least 25 units beyond the camera's end point), limited to 3.5 units tall. The oversized slab in the lower right of the hold is gone. Cobalt sits in the centre and mid-field.
   - Tests: 130 pass, tsc clean; beat 4 bakes (270 frames); stills viewed at frames 0, 80, 160, 197 and 269.
   - Remaining weaknesses: the frame is bottom-heavy (the top 45 percent is empty ink, so the field is a band across the lower half); the headline's worst-case contrast of 5.08 to 1 depends on one slate slab that reaches the box edge; two slabs still crop at the bottom edge at the hold; no DOF, AO, HDRI or glTF (as listed above); `kin ref motion` not run.
+
+### G34. The 3D layer had procedural boxes, a pinhole lens and no real assets (medium, partly closed)
+- Tried: beat 4 is procedural instanced boxes under one hemisphere light and one key light, with no lens model, so nothing softens with distance and the 3D layer reads as a diagram. Closed in this step:
+  - glTF and HDR loading: `useGltf` and `useHdr` in `packages/compose/src/three/studio.ts` hold the frame with delayRender until the file has loaded, through the read-only entry-folder asset server (src paths are relative to the entry file, absolute and remote paths are refused).
+  - Studio lighting: `studioLighting` sets the HDR as `scene.environment` only (the background is never set), ACES tone mapping, PCF soft shadows and one soft key light; `shadowCatcher` is a flat shadow-only ground; `normaliseModel` scales a model to a given longest side and stands it on the origin.
+  - Depth of field: `<ThreeCanvas aperture focus>`. `apertureOffsets` (`packages/compose/src/three/shutter.ts`) gives deterministic offsets on a disc (a golden-angle spiral in opposite pairs, so the mean is zero; an odd count adds the centre). Each sample moves the eye on the disc and aims at the focus distance. Shutter and lens share one accumulator, and with both at 0 the single-draw path is unchanged. `setup` now receives the renderer.
+  - Demo: `packages/compose/examples/flagship-v3/beat6.tsx` (comp `v3-beat6`, 4.0 s), a Poly Haven Camera_01 model (CC0) under studio_small_09 (CC0), on a 3.4 s rig push with a 180 degree shutter, aperture 0.18, focus following the rig's distance to a body point, a Lato headline in ink on paper and a cobalt bar. The asset binaries are not committed (`examples/flagship-v3/assets/.gitignore`); `fetch.py` and `CREDITS.json` are.
+- Verified: 143 bun tests pass (including `apertureOffsets`: count, zero mean, centre point for odd counts, radius bound, aperture 0 gives zeros, determinism; and the `ThreeCanvas` aperture and focus prop types), `tsc --noEmit` clean. The rig passes `validateRig` for beat 6 (peak speed 3.45 units/s, peak accel 3.31 units/s^2, no speed jump, start and end speed about zero). Stills were rendered with `kc still` (single frames, not a bake) at frames 0, 120, 170 and 239 and viewed. At 239 (hold) the headline is legible (ink on paper, about 17 to 1 by the usual formula; not measured in pixels), the camera is recognisable, the lens face is sharp, and the top of the body and the strap ring soften. At 120 the motion blur and the lens softening both show.
+- Not verified: a full `kin compose bake` of beat 6 and a `kin render` through a main composition (not run, and no MP4 was made); pixel-level contrast measurement of the headline; render time per frame with 16 lens and shutter samples (not measured); whether the shallow DOF reads at real playback speed.
+- What the stills show, honestly:
+  - the depth of field is a 16-sample disc, so the blur is stacked copies, not a smooth bokeh; the top rim of the body shows visible stepping at the hold;
+  - focus is the distance to a hand-set body point (`BODY` in beat6.tsx), not measured from the mesh; the front and back of the body soften only modestly at aperture 0.18;
+  - the longest part of the asset is the strap loop, so `normaliseModel` sizes the strap, and the body is about half of `MODEL_SIZE` (the framing was tuned by eye);
+  - the frame at 0 is a small model in a wide empty field, which reads as an opening shot, not a hero.
+- Still missing for a film-grade 3D layer:
+  - bokeh quality: more lens samples, or a post pass that blurs by the circle of confusion, so the blur is smooth;
+  - measured focus: derive the focus distance from the mesh bounds or a named node, not a constant;
+  - ambient occlusion beyond the single key-light shadow;
+  - float HDR: the blur still accumulates 8-bit sub-frames (the G33 caveat);
+  - a browser test of the lens path (the unit tests cover the offsets and the prop types only);
+  - a second model or a second beat using the same loader, so the pattern is proven beyond one asset.
+- Suggested fix: raise the lens sample count in beat 6 and time one frame before deciding; add a `focusNode` option that reads a named node's world position; move the DOF blur to a post pass once the runtime exposes a float target.
