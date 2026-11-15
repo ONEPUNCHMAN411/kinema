@@ -481,6 +481,7 @@ mod compose_identity_tests {
                 digest: String::new(),
                 licence: None,
                 compose: Some(ComposeAsset {
+                    handles: 0,
                     entry: "apple.tsx".into(),
                     comp: "apple".into(),
                     props: Default::default(),

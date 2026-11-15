@@ -905,8 +905,12 @@ pub struct Asset {
     pub compose: Option<ComposeAsset>,
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 /// A composition baked to a content-addressed PNG frame sequence with alpha. A layer
-/// samples it like a video clip: frame = clamp(round(source_seconds * fps), 0, frames - 1).
+/// samples it like a video clip: frame = clamp(round(source_seconds * fps), 0, frames + 2 * handles - 1).
 ///
 /// Digests make a bake checkable without rendering: `source_digest` and `props_digest` come
 /// from `kc info`, and `manifest_digest` is the blake3 of the bake's `manifest.json`, so a
@@ -922,6 +926,10 @@ pub struct ComposeAsset {
     pub props: serde_json::Map<String, serde_json::Value>,
     pub fps: f64,
     pub frames: u32,
+    /// Frames rendered before the first and after the last composition frame (`kc render --handles`).
+    /// The file set holds `frames + 2 * handles` frames: file 0 is the composition frame -handles.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub handles: u32,
     pub width: u32,
     pub height: u32,
     /// The bake directory, relative to the project folder.
