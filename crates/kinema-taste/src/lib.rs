@@ -30,6 +30,8 @@ pub const DETECTORS: &[&str] = &[
     "BANDING",
     "READ",
     "TYPE-SCALE",
+    "TYPE-MIXED-RUN",
+    "TYPE-ITALIC-EMPHASIS",
     "LOOK-DRIFT",
     "MATTE-COVER",
     "EMPTY-COMP",

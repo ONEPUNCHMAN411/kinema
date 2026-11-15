@@ -339,6 +339,14 @@
       {
         "check": "READ",
         "why": "type that cannot be read at delivery size is the first failure"
+      },
+      {
+        "check": "TYPE-MIXED-RUN",
+        "why": "a headline block that swaps family, colour or slant inside itself is the tell of stitched type"
+      },
+      {
+        "check": "TYPE-ITALIC-EMPHASIS",
+        "why": "an italic word inside a roman line reads as a second voice, not emphasis"
       }
     ],
     "sources": [

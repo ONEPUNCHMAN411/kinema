@@ -1615,6 +1615,7 @@ fn cmd_check(argv: &[String]) -> R {
     for comp in &comps {
         let mut here = checks::run_with(&doc, comp, frame, Some(decode));
         here.extend(checks::compose::compose_stale(&doc, comp, &project.dir));
+        here.extend(checks::text::text_defects(&doc, comp, &project.dir));
         for d in &here {
             let mut j = d.to_json();
             j["comp"] = json!(comp);
