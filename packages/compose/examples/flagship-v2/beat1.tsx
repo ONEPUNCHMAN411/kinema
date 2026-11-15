@@ -3,8 +3,9 @@
  *
  * A cobalt dot lands at 0.15 s with a small overshoot, travels a curved arc to the left third
  * as a motion streak, and an SVG stroke draws on behind it to become the baseline. The headline
- * "Motion," rises per character from line masks, then "written." follows in the serif italic,
- * cobalt, with a hand-drawn underline. Secondary: a faint dot grid drifts, and the whole stage
+ * "Motion," rises per character from line masks, then "written." follows in the same face and
+ * colour, under a hand-drawn cobalt underline. The headline is one text block (data-block) with
+ * one family, one colour and no slant; the underline is the emphasis. Secondary: a faint dot grid drifts, and the whole stage
  * pushes in 2%. The last 0.4 s is calm: only the drift and the push, never a dead frame.
  */
 
@@ -95,21 +96,17 @@ function Grid() {
   return <DotGrid id="b1-grid" width={WIDTH} height={HEIGHT} color={COLOR.dim} opacity={0.22} frame={frame} />;
 }
 
-/** The headline and the hand-drawn underline under the serif word. */
+/** The headline and the hand-drawn underline under its second word. */
 function Headline() {
   const frame = useFrame();
   // The underline draws slowly (0.8 s) so the headline never settles into a still frame.
   const underline = ramp(frame, sec(2.05), sec(0.8), EASE.inOut);
   return (
     <>
-      <MaskText
-        lines={['Motion,', [{ text: 'written.', serif: true, color: COLOR.cobalt }]]}
-        start={sec(0.9)}
-        size={200}
-        color={COLOR.ink}
-        left={190}
-        top={240}
-      />
+      {/* One block for the whole headline: the detector judges it as one piece of type. */}
+      <div data-block="headline" style={{ display: 'contents' }}>
+        <MaskText lines={['Motion,', 'written.']} start={sec(0.9)} size={200} color={COLOR.ink} left={190} top={240} />
+      </div>
       <FrameSvg width={WIDTH} height={HEIGHT}>
         <DrawPath d="M 214 700 C 430 676, 760 722, 1010 694" progress={underline} stroke={COLOR.cobalt} width={10} />
       </FrameSvg>

@@ -316,6 +316,8 @@ fn capabilities() -> Value {
             {"code": "COMPOSE-STALE", "severity": "warn", "detects": "a video layer samples a compose asset whose bake is missing, has missing frames, or whose manifest no longer matches the recorded digest; file existence and the manifest hash only, so source edits are seen by kin compose bake (advisory)", "fix": false},
             {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
             {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
+            {"code": "TYPE-MIXED-RUN", "severity": "warn", "detects": "a text block (data-block, or the nearest block or positioned element) whose runs differ in family, colour or slant, or in weight by more than one step, read from a compose bake's text manifest", "fix": false},
+            {"code": "TYPE-ITALIC-EMPHASIS", "severity": "warn", "detects": "a text block that mixes italic and roman runs, read from a compose bake's text manifest", "fix": false},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
             {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px, or under 2 codes per 100 px, over more than 2% of the frame, with dither off", "fix": true},
             {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": true},
