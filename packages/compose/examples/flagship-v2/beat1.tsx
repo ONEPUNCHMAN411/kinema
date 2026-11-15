@@ -45,7 +45,7 @@ function DotAndBaseline() {
   const streak = Math.sin(Math.PI * t) * (t > 0 && t < 1 ? 1 : 0);
   // The landing ripple: a thin ring leaves the dot as it lands and fades by 0.65 s. It is the
   // primary motion in the window before the travel, so nothing sits still for half a second.
-  const ripple = ramp(frame, LAND_FRAME, sec(0.5), EASE.out);
+  const ripple = ramp(frame, LAND_FRAME, sec(0.6), EASE.out);
   // The baseline draws on from the dot's landing spot, so it starts while the dot is still moving.
   const baselineProgress = ramp(frame, sec(0.7), sec(1.3), EASE.inOut);
   // Faint guide for the arc: drawn ahead of the dot, so the path is visible before it is travelled.
@@ -59,8 +59,8 @@ function DotAndBaseline() {
         d={`M ${LAND[0]} ${LAND[1]} Q ${CTRL[0]} ${CTRL[1]} ${END[0]} ${END[1]}`}
         progress={guideProgress}
         stroke={COLOR.dim}
-        width={2}
-        opacity={0.6}
+        width={3}
+        opacity={0.8}
       />
       {ticks.map((x, i) => (
         <line
@@ -79,7 +79,7 @@ function DotAndBaseline() {
         <line x1={tail[0]} y1={tail[1]} x2={head[0]} y2={head[1]} stroke={COLOR.cobalt} strokeWidth={DOT_R * 2 * 0.9} strokeLinecap="round" opacity={streak} />
       ) : null}
       {frame >= LAND_FRAME && ripple < 1 ? (
-        <circle cx={LAND[0]} cy={LAND[1]} r={DOT_R + 110 * ripple} fill="none" stroke={COLOR.cobalt} strokeWidth={3} opacity={0.6 * (1 - ripple)} />
+        <circle cx={LAND[0]} cy={LAND[1]} r={DOT_R + 170 * ripple} fill="none" stroke={COLOR.cobalt} strokeWidth={5} opacity={0.9 * (1 - ripple)} />
       ) : null}
       {frame >= LAND_FRAME ? (
         <circle cx={head[0]} cy={head[1]} r={DOT_R * Math.max(0, scale)} fill={COLOR.cobalt} />
@@ -97,12 +97,13 @@ function Grid() {
 /** The headline and the hand-drawn underline under the serif word. */
 function Headline() {
   const frame = useFrame();
-  const underline = ramp(frame, sec(2.13), sec(0.55), EASE.inOut);
+  // The underline draws slowly (0.8 s) so the headline never settles into a still frame.
+  const underline = ramp(frame, sec(2.05), sec(0.8), EASE.inOut);
   return (
     <>
       <MaskText
         lines={['Motion,', [{ text: 'written.', serif: true, color: COLOR.cobalt }]]}
-        start={sec(1.0)}
+        start={sec(0.9)}
         size={200}
         color={COLOR.ink}
         left={190}

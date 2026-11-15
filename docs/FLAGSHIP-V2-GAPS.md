@@ -63,10 +63,14 @@ high = blocks the film or a gate; medium = costs quality or time; low = cosmetic
 - Suggested fix: find out whether the first encoded frame is correct, using ffprobe or a decode of
   frame 0 from the MP4 itself.
 
-### G9. Probe found a 0.75 s static segment in beat 1 (fixed)
-- First probe on the preview: `static` 0.25 to 1.00 s (energy 0.159), which breaks gate 2.
-- Fix: a landing ripple from the dot at 0.15 s (`beat1.tsx`, `DotAndBaseline`). The second probe
-  is in the Results section below.
+### G9. Probe found a 0.75 s static segment in beat 1 (fixed, with a caveat)
+- First probe on the preview: `static` 0.25 to 1.00 s, which breaks gate 2. The reported energy
+  (0.159) is inflated by G8; the real per-sample energy in that window was about 0.001.
+- First fix: a landing ripple (a thin ring, 0.6 alpha, 110 px) from the dot at 0.15 s. The
+  re-probe still showed a static segment: the ring was too faint to register.
+- Final fix: a stronger ring (5 px, 0.9 alpha, 170 px, 0.6 s), a headline that starts at 0.9 s
+  instead of 1.0 s, and a slower underline (0.8 s). The probe then shows no static segment over
+  0.5 s, but the per-sample energy in the 0.25 to 1.0 s window is still low (see G12).
 
 ### G10. The MP4 has no audio stream (planned, not a bug)
 - Command: `kin ref probe` reports `"audio": null, "audio_reason": "the container has no audio
@@ -90,15 +94,35 @@ high = blocks the film or a gate; medium = costs quality or time; low = cosmetic
 - The code window uses the default Space Mono colours with no real syntax theme.
 - No camera depth and no 3D in beats 1-2. The 2% push is the whole camera.
 
+### G12. Beat 1 is below the v1 flagship's motion energy (medium, open)
+- Command: `kin ref probe` on `Downloads/kinema-flagship-v2/preview-b1-b2.mp4` and on the v1
+  `Downloads/kinema-flagship/kinema-flagship.mp4`.
+- Result: time-weighted energy is 0.0659 for the preview and 0.0159 for v1. That number is
+  inflated: the first sample pair has a 0.47 energy from the grey first-frame artifact (G8), and
+  the whip at 3.2 s adds a 0.13 to 0.56 spike. Without those, beat 1 measures about 0.006 per
+  sample, below v1's average, and beat 2 about 0.005 to 0.01 between spikes. The brief's gate 2
+  ("clearly above v1") is not met for beat 1.
+- Why: the storyboard keeps beat 1 calm (a dot, a headline, a line) and the probe weights the
+  area that changes. Bigger moves are a design change, not a fix in the tooling.
+- Suggested fix: decide with the brief's author whether beat 1 should carry more area change
+  (for example a larger headline move or a wider stage push), then re-measure with G7's fps fix.
+
 ## Results
 
-See the final report for the measured probe numbers. Each gate was checked as follows:
+Gates, as checked for beats 1-2:
 
-- Gate 1 (stills): beat 1 at frames 4, 20, 24, 50, 90, 120, 150, 186; beat 2 at 60, 150, 215.
-  Two passes on beat 1 and one on beat 2.
-- Gate 2 (probe): run on the assembled preview (beats 1+2), see the report.
-- Gate 3 (grep): `gradient`, `blur(`, `drop-shadow`, `textShadow`, `glow`, `bloom`: no hits.
-  `boxShadow`: two hits, both the single `CARD_SHADOW` token in `Card.tsx` and `CodeWindow.tsx`.
-- Gate 4 (type): every size is 40 px or more; headline 200 px; text inside the 90% box.
-- Gate 5 (determinism): see the report.
-- Gate 6 (final film): not reached; beats 3-7 do not exist yet and there is no audio.
+- Gate 1 (stills): beat 1 at frames 4, 20, 24, 40, 50, 60, 90, 120, 150, 186; beat 2 at 60, 150,
+  215. Beat 1 had two design passes (the arc guide and ticks; then the landing ripple and a longer
+  underline). Beat 2 had one pass, which fixed the code size to 40 px.
+- Gate 2 (probe, preview with beats 1+2, 0 to 7.0 s): after the landing ripple and the slower
+  headline timing, no segment is static for more than 0.5 s. The only static entry is the
+  0 to 0.25 s artifact of G8. Mean energy is not clearly above v1; see G12.
+- Gate 3 (grep for gradient, blur(, drop-shadow, textShadow, glow, bloom): no hits.
+  boxShadow: two hits, both the one `CARD_SHADOW` token in `Card.tsx` and `CodeWindow.tsx`.
+  Every use is that token; there is no second shadow style.
+- Gate 4 (type): every size is 40 px or more (headline 200 px, code 40 px, labels 40 px). Text is
+  inside the 90% safe box. Contrast: cobalt on paper about 6.3:1, paper on ink about 17:1,
+  the cobalt tint on ink about 7:1.
+- Gate 5 (determinism): `kc still` of beat 2 frame 150 and beat 1 frame 90, twice each, gives the
+  same sha256 both times.
+- Gate 6 (final film): not reached. Beats 3-7 do not exist yet, and the preview has no audio.
