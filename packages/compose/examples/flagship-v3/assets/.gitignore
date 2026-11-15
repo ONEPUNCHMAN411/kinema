@@ -1,3 +1,5 @@
+# Binaries (Camera_01/, city/, *.hdr) come from fetch.py; only the script and its credits are committed.
+city/
 *
 !fetch.py
 !CREDITS.json

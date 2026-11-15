@@ -74,7 +74,248 @@
   ]
  },
  {
+  "asset": "modular_urban_apartments_facade",
+  "author": "James Ray Cock",
+  "licence": "CC0-1.0",
+  "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
+  "files": [
+   {
+    "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.gltf",
+    "bytes": 270799,
+    "sha256": "ce1ef4af29b37ca558ca05c29f0b1cc65d5a51dd66627f9d979b5ffc948b5333",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_2k.jpg",
+    "bytes": 2559719,
+    "sha256": "c34c3eb081a60a8d5daacc217bdca889c945225be79b272135abd08fb6b8aa85",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_diff_2k.jpg",
+    "bytes": 1991640,
+    "sha256": "9fa34f2f5c1c421f700b16bd21e143d34c0b5e65423b8d7b5203d2b8761594e4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_diff_2k.jpg",
+    "bytes": 2238064,
+    "sha256": "56189b59a07675924e8c82d2aa963f861c60191fef337e29cca8f09b47767f72",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg",
+    "bytes": 3427345,
+    "sha256": "eef1cf6efafd3cb92a23d382d09db5817f51dd3f1c09b5785e192bf4561e70c5",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_diff_2k.jpg",
+    "bytes": 2198191,
+    "sha256": "6446a76c4b45a88101f2ba14723ca53f5f2269721249461fcff4c666914b626a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg",
+    "bytes": 4895944,
+    "sha256": "582ac0de84d07e45d467ac898d2c14492db2258d06fbeba65644c25a346564ec",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_arm_2k.jpg",
+    "bytes": 2352206,
+    "sha256": "0658b150074321691cdd81e04d0c42966034f45f4c74b501ec497a29c4144375",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_arm_2k.jpg",
+    "bytes": 2887047,
+    "sha256": "bab306cc2a40a9f699e5c33fd97e0f3a4ac1817e71afa47518861fb452011e86",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_diff_2k.jpg",
+    "bytes": 2013153,
+    "sha256": "0fe0a7ef75c49a7f4f16699b6bfe99f8455f384aefe256d5d0f568fd730c4a26",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg",
+    "bytes": 3610799,
+    "sha256": "cecff1160db9801e7c7d7eb2be4cae63cc883f8e1af9e496a0025a0776610813",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_nor_gl_2k.jpg",
+    "bytes": 2064585,
+    "sha256": "8c3cfb763c1343eed3082ba5f256f9d9c80775f6199aca9dc6434843e7b7a9dd",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_arm_2k.jpg",
+    "bytes": 2748860,
+    "sha256": "8573bb7a15e809f635aa71fb0348355f93195394f1788bf05ea68ca4daa2e887",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
+    "bytes": 8168772,
+    "sha256": "f041e71b6bd31864f20dd64d3a82519454a603c300686161e0349ff44f838bf2",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin"
+   }
+  ]
+ },
+ {
+  "asset": "modular_factory_facade",
+  "author": "James Ray Cock",
+  "licence": "CC0-1.0",
+  "source": "https://polyhaven.com/a/modular_factory_facade",
+  "files": [
+   {
+    "file": "city/modular_factory_facade/modular_factory_facade.gltf",
+    "bytes": 372666,
+    "sha256": "f659bc368b07878202dbacca63bc60c8150bb61a3ede4869b540864e4dcb1e48",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/modular_factory_facade/modular_factory_facade_2k.gltf"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_diff_2k.jpg",
+    "bytes": 2537009,
+    "sha256": "bc4e041d46829466f8a7cb45b2b84f26e6cd7a41464b89590423d7ba65075c6d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_nor_gl_2k.jpg",
+    "bytes": 3471100,
+    "sha256": "a31341b4b1329bb2c27ce74da866aa56b359a5a60fcddbc6cd5be0029e410611",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_nor_gl_2k.jpg",
+    "bytes": 2099914,
+    "sha256": "4c885d8170310e9b26c80780458eee000dcb67ea057cb14b782d10e835b2a698",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_nor_gl_2k.jpg",
+    "bytes": 3235785,
+    "sha256": "d42a8cbcffe9a08d4fea5d12dbac82da0622efa49ad083361eead5b94927a086",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_arm_2k.jpg",
+    "bytes": 3129201,
+    "sha256": "3c70a0bb5e9f4d46183bebe5494d7665a775ea13c428af0dcea2fc29c950d48f",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_diff_2k.jpg",
+    "bytes": 2189076,
+    "sha256": "83722741c6bbdfafd285b6f5d0a2913c133d91b11705fb684d526a6695da0537",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_trim_01_nor_gl_2k.jpg",
+    "bytes": 3717593,
+    "sha256": "1f43fa78247a60f4f06096c95df26b95b94727167e917a18962963b2993eb650",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_trim_01_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_arm_2k.jpg",
+    "bytes": 2567917,
+    "sha256": "dc313e13bd12687bd8827b5e439c1ea2b56fbc883d935f26132b44781a21be14",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_nor_gl_2k.jpg",
+    "bytes": 2675074,
+    "sha256": "7d66b69bf4715555085b1d3c0f95fc2e28f325d8a1ab7a68d1078dca7db7ab04",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_garage_arm_2k.jpg",
+    "bytes": 2542492,
+    "sha256": "0efc9b69568cf6b13bb22256edf8bec347fbc0ac5496d5736c8dc3eb69e800dd",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_garage_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_diff_2k.jpg",
+    "bytes": 2316599,
+    "sha256": "2ca66aa0a753ab7fb6dcf605ec64a90fe116d6271719b20ee1a2069b568d2edd",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_arm_2k.jpg",
+    "bytes": 2628673,
+    "sha256": "07af095d6ecb4966ec029968ff7b0d111de8b2e1910bbea168dc9c958a4da3d1",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_windows_arm_2k.jpg",
+    "bytes": 3333067,
+    "sha256": "963ececefba6c4a104a32258e611f250ea1f715fba747f7a0a640b7e4603f1b6",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_windows_arm_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_doors_diff_2k.jpg",
+    "bytes": 2081334,
+    "sha256": "1189acbe5ed4ecaccda9ec40f0a4a4a454016a22dbab0f18d3bdb61a01d9821a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_doors_diff_2k.jpg"
+   },
+   {
+    "file": "city/modular_factory_facade/modular_factory_facade.bin",
+    "bytes": 6269260,
+    "sha256": "12702fb065a838695e0621e1aac3947af92d32c439fb965c8b0563ad691fed70",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_factory_facade/modular_factory_facade.bin"
+   },
+   {
+    "file": "city/modular_factory_facade/textures/modular_factory_facade_brick_diff_2k.jpg",
+    "bytes": 4421090,
+    "sha256": "02204a7971f406dcd2b6e1e3bc90e5656c5749a4417cfd5977dc7dfa5042a5d4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/modular_factory_facade/modular_factory_facade_brick_diff_2k.jpg"
+   }
+  ]
+ },
+ {
+  "asset": "street_lamp_01",
+  "author": "Josh Dean",
+  "licence": "CC0-1.0",
+  "source": "https://polyhaven.com/a/street_lamp_01",
+  "files": [
+   {
+    "file": "city/street_lamp_01/street_lamp_01.gltf",
+    "bytes": 6419,
+    "sha256": "d4f1c69cc433a5ee4b51035d6df3a0f1aaa2584ca6305bd2c02c93505e707f3e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/street_lamp_01/street_lamp_01_2k.gltf"
+   },
+   {
+    "file": "city/street_lamp_01/textures/street_lamp_01_nor_gl_2k.jpg",
+    "bytes": 1827395,
+    "sha256": "b63b40563939f3f1b2bb2bd45525f184c9d71d124020414d2f6dd0e8671e7611",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_nor_gl_2k.jpg"
+   },
+   {
+    "file": "city/street_lamp_01/textures/street_lamp_01_diff_2k.jpg",
+    "bytes": 993834,
+    "sha256": "c50a25bb68902c9e5909160924f615b4c58f31600e175c6aa976cc7b623ce41c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_diff_2k.jpg"
+   },
+   {
+    "file": "city/street_lamp_01/textures/street_lamp_01_arm_2k.jpg",
+    "bytes": 2332682,
+    "sha256": "dadbbf2c75473587e6023d3555f81ea4fcb899976405c61aada539c6078e24e2",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/street_lamp_01/street_lamp_01_arm_2k.jpg"
+   },
+   {
+    "file": "city/street_lamp_01/street_lamp_01.bin",
+    "bytes": 748908,
+    "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin"
+   }
+  ]
+ },
+ {
   "asset": "studio_small_09",
+  "author": "Sergej Majboroda",
   "licence": "CC0-1.0",
   "source": "https://polyhaven.com/a/studio_small_09",
   "files": [
@@ -83,6 +324,20 @@
     "bytes": 6312947,
     "sha256": "36724313c0fc66dab126ff90f081b85a0b1ef47be65eda1417bd20b033f0573f",
     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/studio_small_09_2k.hdr"
+   }
+  ]
+ },
+ {
+  "asset": "shanghai_riverside",
+  "author": "Alex Radosnov",
+  "licence": "CC0-1.0",
+  "source": "https://polyhaven.com/a/shanghai_riverside",
+  "files": [
+   {
+    "file": "city/shanghai_riverside_2k.hdr",
+    "bytes": 6407854,
+    "sha256": "2d555d8f0529a000ee9ebcb72b0b7b08d55aad05eff8f1c55e047ce3b9129cf0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/shanghai_riverside_2k.hdr"
    }
   ]
  }
