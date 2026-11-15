@@ -290,3 +290,42 @@ Gates, as checked for beats 1-2:
   - Stage now carries an opacity multiplier. Moves refuse it in `vet`, because only transitions write opacity.
 - Not done: the flagship build was not run (the request was to change the script and type-check it). The
   rendered film, its stills and its sound were not checked, and the 360 shutter is unseen on the film.
+
+### G30. `kin check` could not see a bad transition: motion and join detectors added, pixel flashes only in `kin strip` (high, partly closed)
+- Why: the film's transitions were not smooth and `kin check` passed them with 0 errors. It had no detector for velocity
+  discontinuities, for a join where only one side moves, for a blank gap at a cut, or for speeds that differ at the seam.
+- Added (`crates/kinema-checks/src/motion.rs`, wired once in `run_with`; each is in the taste whitelist):
+  - MOTION-KINK (warn): per keyframed position, scale or rotation track, a speed jump between adjacent frames over 35% of
+    the track's peak, unless one side is a stop of three frames or more. Speed is an instantaneous forward difference over
+    an eighth of a frame: a 12-frame push read by frame steps showed a 36% step at its peak, which was sampling, not motion.
+  - MOTION-ABRUPT (warn): a constant-speed move over 0.2 s with full speed at an end. It is not reported where EASE-FLAT
+    already reports the track, so on a linear slide only EASE-FLAT speaks. In practice it fires only on a constant slide
+    built from short segments, which EASE-FLAT's 0.2 s and 2% rules miss. Spinners (over one turn) are skipped.
+  - TRANS-ONESIDED (error), TRANS-VELMATCH (warn), TRANS-DEAD (error), TRANS-STROBE (warn): a join is an outgoing and
+    incoming full-frame shot (60% of the comp box) whose out and in times are within 0.5 s. The window runs 0.4 s either side.
+  - Measured on a `kin transitions apply push-left` project (1920x1080, 30 fps, shots 0 to 1.4 s and 1.0 to 3.0 s): 0 errors;
+    the five transition and kink detectors are silent; the only warnings are EASE-FLAT (symmetric) on the recipe's own
+    `bezier(0.65,0,0.35,1)`, which the library writes on purpose. That conflict is open: see below.
+- `kin strip --comp <id> --around <s> [--frames -12:12] [--step 2] [--scale 0.2] -o strip.png` (`crates/kinema-cli/src/strip.rs`):
+  tiles the frames into a 6-column PNG with a 4 px gutter, and prints frames, times, mean Rec. 709 luminance per frame, the
+  largest step between neighbouring samples, `flash` when that step exceeds 0.25, and `dead_frames` (every pixel one colour).
+- What the document checks cannot see, and what they assume:
+  - A flash is a pixel fact. `kin check` never renders, so a white frame, a dropped frame or a blown exposure is invisible
+    to it. Only `kin strip` sees a flash, and only on the frames it samples: with the default `--step 2`, a flash that falls
+    on an odd frame between samples is missed. Use `--step 1` to read every frame; the output says so when the step is above 1.
+  - A solid-colour shot is one colour on every frame, so every frame of a test project's solid shots counts as dead. On real
+    footage dead frames mean a real blank.
+  - Blur is not measured. A 180 degree shutter smears a fast move, and the strip shows the smear as a mixed frame, which is
+    correct; the document checks only that a shutter is set, not that it blurs the move.
+  - The joins are found from layer times. A cut made by two layers that do not meet within 0.5 s is not a join, and a
+    small layer (under 60% of the comp) is never a shot, so a split-screen or a picture-in-picture cut is not checked.
+  - TRANS-VELMATCH compares position speed only. A scale-through is one-sided in position and is judged on TRANS-ONESIDED
+    by its scale tracks, which that check counts as motion, but it is not speed-matched.
+  - No detector reads the velocity curve's shape. MOTION-KINK finds jumps; whether the bell is the right bell is still a
+    reviewer's call on the strip.
+- Open conflict, not changed here: EASE-FLAT marks `bezier(0.65,0,0.35,1)` as symmetric, the recipe `transitions apply` writes
+  for `push-left`. A good join therefore carries EASE-FLAT warnings by design. Either EASE-FLAT should exempt a join's
+  recipe, or the recipe should not be symmetric. Decision for the directing side.
+- Not done: the detectors were not run on the film or on any real footage; the thresholds (35%, 15%, 60 px at 1080p, 0.25
+  luminance) are the spec's numbers, not measured on a human test. `kin check` still prints "every defect carries a fix_op"
+  in its note, which is untrue for the advisory codes, including these.

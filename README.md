@@ -340,6 +340,16 @@ disagree, and only re-measuring after each step settles it.
 | JUMPCUT | a same-subject cut with a small framing change | advisory |
 | DEPTH-FLAT | a camera comp whose visible layers share one depth (within 5% of the focal length) | advisory |
 | CAMERA-INSIDE | a layer within 1% of the focal length of the lens plane at a keyframe | advisory |
+| MOTION-KINK | a speed jump between frames over a third of the track's peak, with no stop of three frames or more (speed measured over an eighth of a frame) | advisory |
+| MOTION-ABRUPT | a constant-speed move, over 0.2 s, at full speed at its start or end with no ease; a track EASE-FLAT already reports is not repeated | advisory |
+| TRANS-ONESIDED | a join (out and in within 0.5 s, both shots covering 60% of the comp) where only one shot moves in the window | advisory, error severity |
+| TRANS-VELMATCH | a join where both shots move and their speeds at the cut differ by more than 15% of the larger | advisory |
+| TRANS-DEAD | a frame in the join window with no shot on screen and no full-frame background | advisory, error severity |
+| TRANS-STROBE | a layer moving over 60 px per frame at 1080p under a 90 degree comp shutter | `fix_op` sets the shutter to 180 |
+
+`kin strip --around <s> [--frames -12:12] [--step 2] [--scale 0.2] -o strip.png` is the pixel side:
+it tiles the frames around a moment and reports the flash and dead-frame numbers the document
+checks cannot see.
 
 LOUD and CUT-TIMING need the audio, so `kin check` decodes the project's audio files for them;
 a bare document checked without its files skips both. LOUD measures the authored timeline, the
