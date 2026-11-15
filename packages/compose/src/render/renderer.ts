@@ -22,6 +22,16 @@ import { propsDigest, sourceDigest } from './digest.ts';
 import { bundleRuntime } from './bundle.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
+import type { TextSample } from '../runtime/text.ts';
+import {
+  isTextSampleFrame,
+  mergeTextSamples,
+  TEXT_MANIFEST_FILE,
+  TEXT_MANIFEST_SCHEMA,
+  TEXT_SAMPLE_STRIDE,
+  textManifestJSON,
+  type TextManifest,
+} from './textManifest.ts';
 
 export const MANIFEST_SCHEMA = 'kinema.compose.manifest/1';
 
@@ -55,6 +65,8 @@ export interface RenderOptions {
   props?: Record<string, unknown>;
   /** Per-frame deadline for delayRender handles. */
   timeoutMs?: number;
+  /** Also write text-manifest.json: the text drawn on the sampled frames (see textManifest.ts). */
+  textManifest?: boolean;
 }
 
 export interface StillOptions {
@@ -228,6 +240,10 @@ async function capture(session: Session): Promise<Uint8Array> {
   return new Uint8Array(png);
 }
 
+async function readTextSamples(session: Session): Promise<TextSample[]> {
+  return (await session.page.evaluate(() => window.__kinema!.readText())) as TextSample[];
+}
+
 async function collectAudio(session: Session): Promise<AudioSamples[]> {
   const result = (await session.page.evaluate(
     (compositionId: string) => window.__kinema!.collectAudio(compositionId),
@@ -263,12 +279,29 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     }
     await mkdir(options.outDir, { recursive: true });
     const frames: FrameRecord[] = [];
+    const text: Array<{ frame: number; samples: TextSample[] }> = [];
     for (const frame of options.frames) {
       await seek(session, frame);
+      if (options.textManifest && isTextSampleFrame(frame, session.config.durationInFrames)) {
+        text.push({ frame, samples: await readTextSamples(session) });
+      }
       const bytes = await capture(session);
       const file = frameFileName(frame);
       await writeFile(path.join(options.outDir, file), bytes);
       frames.push({ frame, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
+    }
+    if (options.textManifest) {
+      const textManifest: TextManifest = {
+        schema: TEXT_MANIFEST_SCHEMA,
+        tool: { name: TOOL_NAME, version: VERSION },
+        composition: session.config.id,
+        width: session.config.width,
+        height: session.config.height,
+        stride: TEXT_SAMPLE_STRIDE,
+        sampled_frames: text.map((t) => t.frame),
+        runs: mergeTextSamples(text),
+      };
+      await writeFile(path.join(options.outDir, TEXT_MANIFEST_FILE), textManifestJSON(textManifest));
     }
     const manifest: Manifest = {
       schema: MANIFEST_SCHEMA,

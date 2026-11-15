@@ -13,6 +13,7 @@ import type { VideoConfig } from '../context.ts';
 import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/delay.ts';
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
 import { store, type AudioPlacement } from './store.ts';
+import { readText, type TextSample } from './text.ts';
 
 export interface SeekRequest {
   compositionId: string;
@@ -37,6 +38,8 @@ export interface KinemaPageApi {
   configure(options: { assetBase?: string }): void;
   seek(request: SeekRequest): Promise<SeekResult>;
   collectAudio(compositionId: string): Promise<CollectResult>;
+  /** The text visible on the current frame; call after seek. */
+  readText(): TextSample[];
   compositions(): VideoConfig[];
 }
 
@@ -74,6 +77,9 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     },
     compositions() {
       return [...store.compositions.values()];
+    },
+    readText() {
+      return readText();
     },
     async seek(request) {
       try {

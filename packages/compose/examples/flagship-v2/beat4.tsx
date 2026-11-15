@@ -4,23 +4,23 @@
  * A real three.js scene (beat4-scene.ts) fills the frame: about 40 flat-shaded rounded slabs in
  * three depth bands. The camera dollies forward on an S-curve with a 3.5 degree roll while the
  * slabs rise in a stagger wave, and it settles at local 3.3 s. Then the headline reveals through
- * mask lines: "Depth, not" over "decoration." (PT Serif italic, cobalt tint on ink).
+ * mask lines: "Depth, not" over "decoration." in one face and one colour (paper on ink), with a cobalt bar under the second line.
  */
 
-import { Composition } from '../../src/index.ts';
+import { Composition, useFrame } from '../../src/index.ts';
 import { ThreeCanvas } from '../../src/three/index.ts';
 import { BrandFonts } from './fonts.ts';
-import { MaskText, Stage } from './components/index.ts';
+import { DrawPath, FrameSvg, MaskText, Stage, ramp } from './components/index.ts';
 import { setupScene, SETTLE_FRAME, updateScene } from './beat4-scene.ts';
-import { COLOR, FPS, HEIGHT, INK_TEXT, TYPE, WIDTH, sec } from './tokens.ts';
+import { COLOR, EASE, FPS, HEIGHT, TYPE, WIDTH, sec } from './tokens.ts';
 
 const DURATION = sec(4.5); // 270 frames
-const TITLE_LINES = [
-  'Depth, not',
-  [{ text: 'decoration', serif: true, color: INK_TEXT.cobaltTint }, { text: '.' }],
-];
+const TITLE_LINES = ['Depth, not', 'decoration.'];
 
 function Beat4() {
+  const frame = useFrame();
+  // The bar under "decoration." draws in once the title has settled: the emphasis is the bar.
+  const bar = ramp(frame, SETTLE_FRAME + 24, 30, EASE.inOut);
   return (
     <>
       <BrandFonts />
@@ -30,16 +30,21 @@ function Beat4() {
           setup={setupScene}
           update={updateScene}
         />
-        <MaskText
-          lines={TITLE_LINES}
-          start={SETTLE_FRAME}
-          stagger={2}
-          duration={18}
-          size={TYPE.title}
-          color={COLOR.paper}
-          left={120}
-          top={120}
-        />
+        <div data-block="title" style={{ display: 'contents' }}>
+          <MaskText
+            lines={TITLE_LINES}
+            start={SETTLE_FRAME}
+            stagger={2}
+            duration={18}
+            size={TYPE.title}
+            color={COLOR.paper}
+            left={120}
+            top={120}
+          />
+        </div>
+        <FrameSvg width={WIDTH} height={HEIGHT}>
+          <DrawPath d="M 116 444 C 360 434, 640 452, 868 440" progress={bar} stroke={COLOR.cobalt} width={10} />
+        </FrameSvg>
       </Stage>
     </>
   );

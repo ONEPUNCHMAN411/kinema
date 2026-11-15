@@ -5,7 +5,7 @@
  * into one point, a cobalt disk floods the frame from it, a paper ring resolves out of the flood and
  * shrinks to a rounded play triangle that springs in and settles, a paper disk floods back from the
  * centre so the triangle turns solid cobalt on paper, and the wordmark "Kinema" (Lato 700) and the
- * line "Motion for agents." (PT Serif italic) reveal by a bottom-up mask. Everything has landed by
+ * line "Motion for agents." (Lato regular, dim) reveal by a bottom-up mask. Everything has landed by
  * 1.3 s; the last 1.2 s is a hold with a barely perceptible push-in (the Stage push).
  *
  * Background path: ink (the last hit's colour, so the cut from B6 is continuous), cobalt (the flood),
@@ -153,6 +153,7 @@ function Wordmark() {
   return (
     <>
       <div
+        data-block="wordmark"
         style={{
           position: 'absolute',
           left: 0,
@@ -170,18 +171,20 @@ function Wordmark() {
         Kinema
       </div>
       <div
+        data-block="tagline"
         style={{
           position: 'absolute',
           left: 0,
           top: 772,
           width: WIDTH,
           textAlign: 'center',
-          fontFamily: FONT.serif,
-          fontStyle: 'italic',
+          fontFamily: FONT.sans,
+          fontStyle: 'normal',
           fontWeight: WEIGHT.regular,
           fontSize: 110,
-          lineHeight: 1,
-          color: COLOR.cobalt,
+          // A taller line box keeps the descender of "g" inside the wipe's clip.
+          lineHeight: 1.25,
+          color: COLOR.dim,
           clipPath: wipeClip(tag, 'down'),
         }}
       >

@@ -6,7 +6,7 @@
  * and the strip's position is the integral of that curve, so the strip, the ruler and the ball all
  * share one clock. Fast frames leave echo copies at fixed frame offsets. The speed curve draws on
  * below, a cobalt ball crosses on the same ramp leaving a frame-echo trail, and a timecode counts.
- * Headline: "Time is a keyframe." with "keyframe" in PT Serif italic.
+ * Headline: "Time is a keyframe." in one face and one colour, with a cobalt underline under "keyframe".
  */
 
 import { Composition, useFrame } from '../../src/index.ts';
@@ -186,15 +186,12 @@ function Beat5() {
         <Ruler />
         <SpeedGraph />
         <BallLane />
-        <MaskText
-          lines={['Time is a', [{ text: 'keyframe', serif: true, color: COLOR.cobalt }, { text: '.' }]]}
-          start={6}
-          size={190}
-          left={96}
-          top={80}
-          stagger={4}
-          duration={18}
-        />
+        <div data-block="headline" style={{ display: 'contents' }}>
+          <MaskText lines={['Time is a', 'keyframe.']} start={6} size={190} left={96} top={80} stagger={4} duration={18} />
+        </div>
+        <FrameSvg width={WIDTH} height={HEIGHT}>
+          <DrawPath d="M 100 494 C 300 486, 600 500, 922 490" progress={ramp(frame, sec(0.9), 30, EASE.inOut)} stroke={COLOR.cobalt} width={9} />
+        </FrameSvg>
         <div
           style={{
             position: 'absolute',

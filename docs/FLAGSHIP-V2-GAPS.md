@@ -329,3 +329,30 @@ Gates, as checked for beats 1-2:
 - Not done: the detectors were not run on the film or on any real footage; the thresholds (35%, 15%, 60 px at 1080p, 0.25
   luminance) are the spec's numbers, not measured on a human test. `kin check` still prints "every defect carries a fix_op"
   in its note, which is untrue for the advisory codes, including these.
+
+### G31. Baked text was outside the type rules; the text manifest closes G-07 for fonts (medium, closed for fonts)
+- Tried: `kin compose bake` on the untouched beats 1, 4, 5 and 7, then `kin check`. The bake now writes
+  `text-manifest.json` (every visible run, sampled on frame 0, the last frame and every 6th frame), and
+  `kin check` runs TYPE-MIXED-RUN, TYPE-ITALIC-EMPHASIS, TYPE-FAKE (error) and TYPE-SCALE on it.
+- Result on the untouched beats: beat 4 "decoration.", beat 5 "keyframe." and the beat 7 tagline were
+  flagged as a serif italic inside a Lato line (TYPE-MIXED-RUN and TYPE-ITALIC-EMPHASIS). Beat 1 was NOT
+  flagged: its two headline lines are separate mask lines, and each line is its own block by default. A
+  headline only counts as one block when it carries `data-block`, which is why the fixed beats do.
+- The beat 1 FrameRow highlight (a paper number on a cobalt cell) was flagged as a colour swap. Each
+  numbered cell now carries its own `data-block`, since each cell is its own object with its own fill.
+- Fix on the film: every headline is one block in Lato, one colour (ink on paper, paper on ink), no
+  slant. Emphasis is a drawn cobalt bar under "written." (beat 1), "decoration." (beat 4) and "keyframe."
+  (beat 5). Beat 7's wordmark and tagline are separate blocks, and the tagline is Lato regular in the dim
+  colour, with a taller line box so the "g" descender is not clipped by the wipe. After the fix,
+  `kin check` on beats 1, 4, 5 and 7 reports 0 errors and no type warnings.
+- Not done: emphasis by weight inside a headline. `MaskText` takes one weight per block, so a 400 to 700
+  step within a line needs a change to `components/MaskText.tsx`, which this pass did not touch.
+- What the manifest cannot see:
+  - text drawn on a canvas (2D `fillText`) or in WebGL or three.js, which the DOM walk never reaches;
+  - text inside an image or a rasterised asset;
+  - text that exists only between sampled frames: a word on screen for less than 6 frames can be missed;
+  - a multi-line headline with no `data-block`, which is judged line by line.
+- Bakes made before this change have no text digest. The next `kin compose bake` re-renders them once to
+  record it, and until then COMPOSE-STALE and the type detectors treat their text as unknown.
+- Suggested fix: extend `MaskText` with a per-segment weight, so a headline can emphasise by a weight step;
+  sample every frame for short-lived text if a film needs it; a canvas text hook for the runtime.

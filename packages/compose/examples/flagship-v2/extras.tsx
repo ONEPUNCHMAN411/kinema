@@ -42,7 +42,8 @@ export function FrameRow({ frame, from, y, size = 130, gap = 70, count = 9, v, f
     if (x > WIDTH + 10 || x < -size - 10) continue;
     const isHot = i === hot;
     items.push(
-      <g key={i}>
+      // Each numbered square is its own block: its label colour is tied to its own fill.
+      <g key={i} data-block={`frame-row-${y}-cell-${i}`}>
         <rect x={x} y={y} width={size} height={size} rx={18} fill={isHot ? COLOR.cobalt : 'none'} stroke={isHot ? COLOR.cobalt : stroke} strokeWidth={4} />
         <text
           x={x + size / 2}

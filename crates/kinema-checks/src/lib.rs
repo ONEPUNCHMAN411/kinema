@@ -11,6 +11,7 @@ mod cut;
 mod jump;
 pub mod loud;
 mod motion;
+pub mod text;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
