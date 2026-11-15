@@ -55,6 +55,7 @@ fn group_targets(word: &str) -> &'static [&'static str] {
         "sound" | "music" => &["sound-design"],
         "colour" | "color" | "palette" => &["colour-system"],
         "layout" | "frame" | "composition" => &["shot-composition"],
+        "story" | "claim" | "proof" | "storyboard" | "animatic" | "script" | "beat" => &["story-first"],
         _ => &[],
     }
 }
