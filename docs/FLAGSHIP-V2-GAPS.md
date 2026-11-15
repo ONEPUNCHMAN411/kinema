@@ -126,3 +126,49 @@ Gates, as checked for beats 1-2:
 - Gate 5 (determinism): `kc still` of beat 2 frame 150 and beat 1 frame 90, twice each, gives the
   same sha256 both times.
 - Gate 6 (final film): not reached. Beats 3-7 do not exist yet, and the preview has no audio.
+
+## Wave 2: beats 3 and 4 (Stack, Depth)
+
+### G13. `kin` renders from the main checkout's `kc.ts`, so worktrees silently see no compositions (high)
+- Command: from a scratch project (`kin new <dir>`, then cd into it), `kin compose list <worktree>/packages/compose/examples/flagship-v2/beat3.tsx`.
+- Result: `ok: true` with `compositions: []`, and `kin compose add ... --comp v2-beat3` fails with `compose-composition-not-found`, `available: []`. The same entry lists fine from inside `packages/compose` with `bun bin/kc.ts list`. `build.sh` would hit this too, and its `>/dev/null` hides the reason.
+- Cause (inferred from `crates/kinema-cli/src/compose.rs`): `kc.ts` is found by `KINEMA_COMPOSE_KC`, else the first checkout above the build or the working directory. A scratch project outside the worktree therefore loads the main checkout's renderer.
+- Workaround used: `export KINEMA_COMPOSE_KC=<worktree>/packages/compose/bin/kc.ts`. Everything then works.
+- Suggested fix: resolve `kc.ts` from the entry file's own checkout, and print the resolved renderer path in the error and in `compose list`. An empty list with `ok: true` should be an error.
+
+### G14. No one-command render of a single beat (medium)
+- Tried: a probe MP4 of one beat, which the existing tooling does not offer. I scaffolded a project, ran `compose add`, `apply`, `compose bake`, then `assemble.ts` with `FLAGSHIP_BAKED=n`, `apply`, and `kin render --frames a-b`.
+- Result: it works, but the assembled main comp is shared state. Assembling beat 4 and then rendering beat 3's window returned `ok` with `layers: [base, slot-b2, slot-b3]`, and the MP4 was static after 0.5 s. The render reported no warning that the target layer was a placeholder.
+- Suggested fix: `kin compose preview <entry> --comp <id> --frames a-b -o out.mp4` in one step; and a `render` warning (or error) when a frame range covers only placeholder or solid layers.
+
+### G15. `kin ref motion` mean energy hides slow line motion (medium)
+- Command: `kin ref motion b3.mp4 --fps-sample 10 --max-seconds 4` (beat 3, final version): `per_second: [0.100, 0.013, 0.007, 0.014]`, mean `0.036`, verdict PASS.
+- Result: the mean passes the 0.009 gate, but seconds 1 to 3 are well under it. The energy is luma change per frame, so thin rings, ticks and dot grids barely register; the mean is driven by the first second's card springs. The first 0.3 s is also flagged static every time (the same first-frame behaviour as G8).
+- Suggested fix: add a per-second floor to the verdict (for example, no second below 0.009), and a lower still threshold for line-based motion, so slow secondary life is measured rather than missed.
+
+### G16. No depth-of-field or blur-by-depth in the three.js layer (medium, brief item not met)
+- Tried: the brief asked for blur on the far band if the tooling supports it. `ThreeCanvas` draws straight to a WebGL canvas, with no post-processing pass.
+- Result: depth is conveyed by flat fog only (`THREE.Fog` in the ink colour) plus lighting. No blur on the far band.
+- Suggested fix: an optional post pass in `src/three` (a depth-masked blur, software WebGL, deterministic) so far-band blur is available without CSS `blur()`.
+
+### G17. `ThreeCanvas` overwrites the camera pose before `update()` (low)
+- Tried: a roll of 3.5 degrees on the camera. `ThreeCanvas` calls `camera.lookAt(spec.lookAt)` before calling `update`, so the spec's position and look target are overwritten each frame.
+- Workaround: set `position`, `up` and `lookAt` inside `update` (in `beat4-scene.ts`).
+- Suggested fix: accept `up` or `roll` in `ThreeCanvasProps.camera`, or document that `update` owns the pose.
+
+### G18. Brief conflict: "0" counts up but a count from 0 to 0 does not move (low)
+- Tried: the brief asks for "0 pixels differ" to count up with ease-out. A count from 0 to 0 is static.
+- Result: built as a countdown from 37 to 0 with ease-out, so the result settles on 0. Recorded as a deviation. A small meter bar was also added to each card (not in the brief) so the stack has content at its base; the "Render queued" meter is the card's one moving element.
+- Suggested fix: the brief should say "a count that settles on 0", or name a non-zero start value.
+
+### G19. Beat 4's final second is a hold (low, allowed by the brief)
+- Result: the camera settles at local 3.3 s; from 3.3 s to 4.5 s only the headline (done by about 4.3 s) and the slab bob of 0.12 units move. `kin ref motion` reports `per_second: [0.093, 0.048, 0.059, 0.012, 0.003]`, with `final_hold` 0 under the default 1.5 s tolerance. This is the brief's 1.2 s final hold, so it is accepted; the probe's end-hold detection does not classify it as one.
+- Suggested fix: pass `--tolerate-end-hold` aligned to the beat's own hold, or report the hold per beat.
+
+### Results (beats 3 and 4)
+- Gate 1 (stills, judged with the Read tool): beat 3 at frames 20, 30, 45, 75, 110, 120, 150, 165, 170, 200, 205; beat 4 at frames 0, 90, 120, 230, 250. Two design passes on each beat. Changes after judging: beat 3 numerals enlarged from 300 to 340 px and the middle third filled with a midground ring; cards gained a progress meter (their bottoms were empty); beat 4's headline went from 200 to 150 px and the camera aim rises at settle (paper text was losing contrast on lit slabs).
+- Gate 2 (probe): beat 3 mean 0.036, longest static 0.30 s (the first frames), per-second as G15. Beat 4 mean 0.048, longest static 0.30 s, per-second as G19. Both pass the mean gate and the 0.5 s dead-stretch gate.
+- Gate 3 (grep for gradient, blur(, drop-shadow, boxShadow, textShadow, glow, bloom in beat3*, beat4*): no hits. Beat 3 uses the shared `Card` and so the one `CARD_SHADOW` token.
+- Gate 4 (type): beat 3 numerals 340 px, labels and card titles 44 px; beat 4 headline 150 px. All text inside the 90% box. Contrast: ink on paper about 17:1; paper on ink about 17:1; cobalt tint on ink about 7:1.
+- Gate 5 (determinism): `kc still` of beat 3 frame 110 twice gives the same sha256 (`93ba54ad...` before the card-drift change; the same run was repeated after the change). Beat 4 frame 150 twice: `56013211bc29d6ae6c0512bfc01cb79b7346439a71a6bde76c0f021137708c7e` both times.
+- Gate 6 (final film): not reached; beats 5 to 7 do not exist and there is no audio.
