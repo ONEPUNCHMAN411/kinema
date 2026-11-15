@@ -68,6 +68,19 @@ while read -r n _start end _bg; do
   "$KIN" apply --ops "whip$n.ops.json" >/dev/null
 done < <(bun "$HERE/assemble.ts" --beats)
 
+step "sound: synthesise the cue sheet, mix to -14 LUFS, add it as one bed layer"
+python "$HERE/sound.py" "$KIN" "$WORK/audio" > "$WORK/sound.json"
+mkdir -p assets && cp "$WORK/audio/master.wav" assets/master.wav
+DIGEST="$(sha256sum assets/master.wav | cut -d' ' -f1)"
+cat > audio.ops.json <<OPS
+[
+ {"op":"set-asset","asset":{"id":"master","kind":"audio","path":"assets/master.wav","digest":"$DIGEST"},"reason":"the synthesised soundtrack"},
+ {"op":"insert-layer","comp":"main","layer":{"id":"soundtrack","kind":"audio","start":0.0,"duration":24.5,"source":"master","audio":{"role":"bed","gain_db":0,"fade_in":0,"fade_out":0.05,"offset":0}},"reason":"one pre-mixed track at -14 LUFS"}
+]
+OPS
+"$KIN" apply --ops audio.ops.json >/dev/null
+cp "$WORK/audio/master.wav" "$OUT/flagship-v2-master.wav"
+
 step "check: report every finding, then apply the fixes"
 "$KIN" check --project . --comp main > check-before.json || true
 "$KIN" check --project . --comp main --fix > check-fix.json || true
@@ -77,7 +90,7 @@ cp check-*.json "$OUT/" 2>/dev/null || true
 
 step "render: MP4 ($FRAMES)"
 RENDER_START=$(date +%s)
-"$KIN" render --project . --frames "$FRAMES" -o "$MP4" >/dev/null
+"$KIN" render --project . --frames "$FRAMES" --audio raw -o "$MP4" >/dev/null
 RENDER_END=$(date +%s)
 
 T1=$(date +%s)

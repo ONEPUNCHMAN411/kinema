@@ -208,3 +208,20 @@ Gates, as checked for beats 1-2:
 - Result: beat 6 and beat 7 change the Stage background per hit or at the flood, so the root uses `key`
   on `Stage` (beat 6) or a conditional background (beat 7). Works and stays pure, but is an ad hoc pattern.
 - Suggested fix: a `Stage` that accepts a per-frame background function, documented in the README.
+
+### G25. kin audio mix cannot level a project with no dialogue (medium, worked around)
+- Command: `kin audio mix --dialogue silence.wav --bed bed.wav --sfx cue@t ... --target youtube`.
+- Result: the sum came out at -23.9 LUFS. The mixer levels everything against the dialogue, and a
+  silent dialogue track has no loudness to measure ("not measurable (under 400 ms or silent)").
+- Workaround: `sound.py` gives the bed enough body to carry the integrated level, sums the cues with
+  `kin audio mix`, then applies one gain and a soft ceiling to land on -14 LUFS (measured -14.03,
+  true peak -1.94 dBTP; the MP4 probes at -14.06 LUFS). `kin render --audio raw` muxes it.
+- Suggested fix: let `kin audio mix` take `--lufs <n>` (or a `music` target) that levels the whole
+  sum when there is no dialogue, with a true-peak limiter instead of leaving the caller to do it.
+
+### G26. Sound is a cue sheet written by hand against timings read off stills (low)
+- The cue times in `sound.py` come from the beat sheet and a few stills (for example the B7 flood
+  at about 22.7 s, B3 cards at about 7.45 s), not from the baked comps. If a beat is retimed the
+  cues drift silently. `kin audio hear` reports 273 onsets; nothing checks them against picture.
+- Suggested fix: a verb that lists visual events (layer entries, big pixel changes) with times so
+  a cue sheet can be generated and verified against them.
