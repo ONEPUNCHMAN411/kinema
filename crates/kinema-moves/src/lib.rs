@@ -17,6 +17,9 @@ use std::sync::OnceLock;
 
 const BUNDLED: &str = include_str!("../assets/moves.json");
 
+pub mod transition;
+pub use transition::{find_transition, transitions, vet_transitions, Transition};
+
 /// Where the recipes, their ranges and their honest limits are written down.
 pub const MOVE_DOC: &str = "docs/PLAN.md#motion-moves";
 
@@ -33,6 +36,10 @@ pub struct Stage {
     pub scale: f64,
     #[serde(default)]
     pub rotation: f64,
+    /// Opacity multiplier, 1 is the layer as it is. Only transitions write opacity; a move
+    /// that sets it is refused by `vet`, because `apply` does not write it.
+    #[serde(default = "one")]
+    pub opacity: f64,
 }
 
 fn one() -> f64 {
@@ -79,6 +86,8 @@ pub enum Error {
     BadIntensity(f64),
     BadComposition(String),
     Eval(String),
+    BadTransitionWindow(String),
+    SpeedMismatch(f64),
 }
 
 impl Error {
@@ -92,6 +101,8 @@ impl Error {
             Error::BadIntensity(_) => "move-bad-intensity",
             Error::BadComposition(_) => "move-bad-comp",
             Error::Eval(_) => "move-eval",
+            Error::BadTransitionWindow(_) => "transition-window",
+            Error::SpeedMismatch(_) => "transition-speed-mismatch",
         }
     }
 
@@ -127,6 +138,12 @@ impl Error {
             }
             Error::Eval(_) => {
                 "the layer could not be evaluated at --at; check its keyframes, links and expressions with `kin probe --at <seconds>`".into()
+            }
+            Error::BadTransitionWindow(_) => {
+                "both shots must be on screen for the whole window: the outgoing layer must run past --at plus --duration, and the incoming layer must start at or before --at; `kin probe --at <seconds>` lists the layers".into()
+            }
+            Error::SpeedMismatch(_) => {
+                "the two sides of a transition leave and arrive at different speeds; this is a bug in the recipe, so run `kin transitions show <id>` and report it".into()
             }
         }
     }
@@ -164,6 +181,10 @@ impl fmt::Display for Error {
             }
             Error::BadComposition(id) => write!(f, "no comp `{id}`"),
             Error::Eval(s) => write!(f, "{s}"),
+            Error::BadTransitionWindow(s) => write!(f, "transition window: {s}"),
+            Error::SpeedMismatch(e) => {
+                write!(f, "the two sides differ in speed by {:.4} of the peak", e)
+            }
         }
     }
 }
@@ -250,6 +271,9 @@ pub fn vet(library: &[Move]) -> Vec<String> {
                 problems.push(at("stages must start at 0 and end at 1"));
             }
         }
+        if m.stages.iter().any(|s| s.opacity != 1.0) {
+            problems.push(at("opacity is written only by transitions; a move must keep it at 1"));
+        }
         if m.hold_s < 0.0 || m.shutter > 360 {
             problems.push(at("hold_s must be >= 0 and shutter <= 360"));
         }
@@ -260,7 +284,7 @@ pub fn vet(library: &[Move]) -> Vec<String> {
     problems
 }
 
-fn kebab(s: &str) -> bool {
+pub(crate) fn kebab(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with('-')
         && !s.ends_with('-')
@@ -269,7 +293,7 @@ fn kebab(s: &str) -> bool {
         })
 }
 
-fn ease_ok(s: &str) -> bool {
+pub(crate) fn ease_ok(s: &str) -> bool {
     let s = s.trim();
     if matches!(s, "linear" | "hold" | "step") {
         return true;

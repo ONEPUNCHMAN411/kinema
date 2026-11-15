@@ -1,0 +1,199 @@
+[
+  {
+    "id": "push-left",
+    "title": "Push left",
+    "family": "transition",
+    "summary": "Both shots slide left as one strip: the outgoing shot leaves and the incoming shot arrives at the same speed.",
+    "when": "A clean cut between two shots that share a left-to-right story direction.",
+    "duration": [0.25, 0.5],
+    "default_duration": 0.4,
+    "overlap_frames": 6,
+    "shutter": 180,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [-1920, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [1920, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "soft whoosh under the seam",
+    "notes": [
+      "The seam between the shots travels with the strip, so the join is at the same speed on both sides.",
+      "Use it for a change of place or a change of subject, not for a continuous move."
+    ]
+  },
+  {
+    "id": "push-right",
+    "title": "Push right",
+    "family": "transition",
+    "summary": "Both shots slide right as one strip, the mirror of push-left.",
+    "when": "A cut that reverses direction, or a return to an earlier place.",
+    "duration": [0.25, 0.5],
+    "default_duration": 0.4,
+    "overlap_frames": 6,
+    "shutter": 180,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [1920, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [-1920, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "soft whoosh under the seam",
+    "notes": ["Mirror of push-left. Do not mix the two in one sequence without a reason."]
+  },
+  {
+    "id": "push-up",
+    "title": "Push up",
+    "family": "transition",
+    "summary": "Both shots slide up as one strip; the incoming shot rises from the bottom edge.",
+    "when": "A move down the page or a step to the next item in a list.",
+    "duration": [0.25, 0.5],
+    "default_duration": 0.4,
+    "overlap_frames": 6,
+    "shutter": 180,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, -1080], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [0, 1080], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "soft whoosh under the seam",
+    "notes": ["Vertical pushes use the comp height, so a 1080x1920 comp moves its full frame."]
+  },
+  {
+    "id": "push-down",
+    "title": "Push down",
+    "family": "transition",
+    "summary": "Both shots slide down as one strip; the incoming shot drops in from the top edge.",
+    "when": "A move up the page, or a return to the previous item.",
+    "duration": [0.25, 0.5],
+    "default_duration": 0.4,
+    "overlap_frames": 6,
+    "shutter": 180,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 1080], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [0, -1080], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "soft whoosh under the seam",
+    "notes": ["Mirror of push-up."]
+  },
+  {
+    "id": "whip-left",
+    "title": "Whip left",
+    "family": "transition",
+    "summary": "A fast strip wipe to the left with a 360 degree shutter: the cut is hidden in motion blur on both shots.",
+    "when": "A hard cut between two shots that share a direction of travel, or a fast cut on a beat.",
+    "duration": [0.2, 0.4],
+    "default_duration": 0.3,
+    "overlap_frames": 3,
+    "shutter": 360,
+    "ease": "bezier(0.8,0,0.2,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [-1920, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [1920, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "whoosh across the cut",
+    "notes": [
+      "The same strip as push-left, faster, with a sharper ease and a full shutter so both shots blur.",
+      "The seam crosses the frame inside the blur, so the cut itself is not seen.",
+      "The comp shutter is comp-wide: a whip raises it to 360 for the whole comp when it is lower."
+    ]
+  },
+  {
+    "id": "whip-right",
+    "title": "Whip right",
+    "family": "transition",
+    "summary": "A fast strip wipe to the right with a 360 degree shutter, the mirror of whip-left.",
+    "when": "A hard cut that reverses the direction of a whip-left in the same sequence.",
+    "duration": [0.2, 0.4],
+    "default_duration": 0.3,
+    "overlap_frames": 3,
+    "shutter": 360,
+    "ease": "bezier(0.8,0,0.2,1)",
+    "stack": "any",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [1920, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [-1920, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "whoosh across the cut",
+    "notes": ["Mirror of whip-left. Both shots must whip the same way inside one join."]
+  },
+  {
+    "id": "scale-through",
+    "title": "Scale through",
+    "family": "transition",
+    "summary": "The outgoing shot grows past the camera and fades while the incoming shot grows from 40 percent into place on top of it.",
+    "when": "A zoom into a detail that becomes the next scene, or a reveal from inside a shot.",
+    "duration": [0.3, 0.6],
+    "default_duration": 0.45,
+    "overlap_frames": 8,
+    "shutter": 180,
+    "ease": "bezier(0.6,0,0.4,1)",
+    "stack": "in-above",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.6, "opacity": 0.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [0, 0], "scale": 0.4, "opacity": 0.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "low swell into a soft landing",
+    "notes": [
+      "Stage scales are multipliers of each layer's current scale; the 0.6 change on each side is equal, so the edge speeds match.",
+      "The incoming shot must sit above the outgoing one, or it is hidden under the zoom."
+    ]
+  },
+  {
+    "id": "cross-dolly",
+    "title": "Cross dolly",
+    "family": "transition",
+    "summary": "A short cross-dissolve in which the outgoing shot drifts 4 percent away and the incoming shot drifts in 4 percent.",
+    "when": "A soft change between two shots of the same subject, or a short breath between two beats.",
+    "duration": [0.25, 0.5],
+    "default_duration": 0.35,
+    "overlap_frames": 6,
+    "shutter": 180,
+    "ease": "bezier(0.65,0,0.35,1)",
+    "stack": "in-above",
+    "out": [
+      { "at": 0.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 0.96, "opacity": 0.0 }
+    ],
+    "in": [
+      { "at": 0.0, "pos": [0, 0], "scale": 0.96, "opacity": 0.0 },
+      { "at": 1.0, "pos": [0, 0], "scale": 1.0, "opacity": 1.0 }
+    ],
+    "sound": "bed only, no impact",
+    "notes": [
+      "Both sides change scale by the same 0.04, so the edge speeds match; opacity runs 1 to 0 and 0 to 1 on the same ease.",
+      "Opacity is part of the pair: a fade that is not paired with the other shot is a flicker."
+    ]
+  }
+]
