@@ -20,6 +20,7 @@ mod cache;
 mod compose;
 mod ref_cmd;
 mod retime;
+mod strip;
 mod transitions;
 mod video;
 
@@ -179,6 +180,7 @@ fn dispatch(argv: &[String]) -> R {
         "apply" => cmd_apply(argv),
         "render" => cmd_render(argv),
         "check" => cmd_check(argv),
+        "strip" => strip::cmd(argv),
         "credits" => cmd_credits(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
@@ -256,7 +258,8 @@ fn capabilities() -> Value {
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
-            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look)", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look); MOTION-KINK, MOTION-ABRUPT and the TRANS-* detectors read motion and joins between shots", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "strip", "summary": "render the frames around one moment (--around seconds, --frames -12:12 offsets, --step frames) into one contact strip PNG, and report per-frame mean luminance, the largest step, flash (a luminance step above 0.25) and dead (flat-colour) frames", "args": ["--around <seconds>", "--comp <id>", "--frames a:b", "--step <n>", "--scale <f>", "--tier strict|gpu", "-o <file.png>"]},
             {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
             {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
             {"name": "license", "summary": "show an asset's licence datablock in plain language, or set it through the journaled set-asset op; unknown SPDX ids are refused with the accepted list", "args": ["<asset-id>", "--spdx <id>", "--credit <text>", "--url <url>", "--author <name>", "--attribution-required"]},
@@ -743,7 +746,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
