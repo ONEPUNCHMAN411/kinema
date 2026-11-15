@@ -6,8 +6,8 @@
 #
 # Steps: scaffold a project in a temp dir; for each beatN.tsx that exists, `kin compose add` it and
 # `kin compose bake` it (a bake whose digests match is a no-op); assemble the timeline with
-# assemble.ts (placeholders for beats not baked yet); whip each beat out over the next one with
-# `kin transitions apply whip-left` at each beat boundary; `kin check` and apply its fixes; render the range to an MP4.
+# assemble.ts (placeholders for beats not baked yet); overlap each beat with the next: one
+# `kin transitions apply <id>` per join (assemble.ts --joins), baked beats carry handles; `kin check` and apply its fixes; render the range to an MP4.
 # Outputs go to FLAGSHIP_OUT (default: <Downloads>/kinema-flagship-v2; the MP4 to FLAGSHIP_MP4). Nothing is committed.
 #
 # Needs: a release build (cargo build --release -p kinema-cli), Bun on PATH, a system Chrome or
@@ -38,6 +38,7 @@ cd "$PROJ"
 
 step "compose: add and bake each beat that exists"
 BAKED=()
+HANDLES="$(bun "$HERE/assemble.ts" --handles)"
 while read -r n _start _end _bg; do
   entry="$HERE/beat$n.tsx"
   if [ ! -f "$entry" ]; then
@@ -46,7 +47,7 @@ while read -r n _start _end _bg; do
   fi
   "$KIN" compose add "$entry" --comp "v2-beat$n" --as "v2-beat$n" -o "add$n.ops.json" >/dev/null
   "$KIN" apply --ops "add$n.ops.json" >/dev/null
-  if "$KIN" compose bake --project . "v2-beat$n" > "bake$n.json" 2>&1; then
+  if "$KIN" compose bake --project . "v2-beat$n" --handles "$HANDLES" > "bake$n.json" 2>&1; then
     BAKED+=("$n")
   else
     echo "skip B$n: bake failed, see $PROJ/bake$n.json (placeholder in the timeline)" >&2
@@ -58,21 +59,18 @@ step "assemble: 24.5 s main comp; baked: ${BAKED_CSV:-none}"
 FLAGSHIP_BAKED="$BAKED_CSV" bun "$HERE/assemble.ts" > assemble.ops.json
 "$KIN" apply --ops assemble.ops.json >/dev/null
 
-step "transitions: each boundary is a whip pair (kin transitions apply whip-left, 0.3 s): beat n exits as beat n+1 enters"
-mapfile -t BEAT_ROWS < <(bun "$HERE/assemble.ts" --beats)
-for ((i = 0; i < ${#BEAT_ROWS[@]} - 1; i++)); do
-  read -r n _start end _bg <<< "${BEAT_ROWS[$i]}"
-  read -r next _nstart _nend _nbg <<< "${BEAT_ROWS[$((i + 1))]}"
+step "transitions: one kin transitions apply per join (assemble.ts --joins); both shots are live over the window"
+while read -r from to id seconds window_start; do
   # Baked beats are video layers, the others solid slots.
-  out_layer="slot-b$n"
-  in_layer="slot-b$next"
+  out_layer="slot-b$from"
+  in_layer="slot-b$to"
   for b in "${BAKED[@]:-}"; do
-    [ "$b" = "$n" ] && out_layer="beat$n"
-    [ "$b" = "$next" ] && in_layer="beat$next"
+    [ "$b" = "$from" ] && out_layer="beat$from"
+    [ "$b" = "$to" ] && in_layer="beat$to"
   done
-  "$KIN" transitions apply whip-left --comp main --out "$out_layer" --in "$in_layer" --at "$end" --duration 0.3 -o "whip$n.ops.json" >/dev/null
-  "$KIN" apply --ops "whip$n.ops.json" >/dev/null
-done
+  "$KIN" transitions apply "$id" --comp main --out "$out_layer" --in "$in_layer" --at "$window_start" --duration "$seconds" -o "join$from.ops.json" >/dev/null
+  "$KIN" apply --ops "join$from.ops.json" >/dev/null
+done < <(bun "$HERE/assemble.ts" --joins)
 
 step "sound: synthesise the cue sheet, mix to -14 LUFS, add it as one bed layer"
 python "$HERE/sound.py" "$KIN" "$WORK/audio" > "$WORK/sound.json"
