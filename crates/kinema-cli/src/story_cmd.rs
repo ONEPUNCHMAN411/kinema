@@ -327,13 +327,10 @@ pub fn animatic(argv: &[String]) -> R {
 
     // Contact sheet: left to right, wrapping after four tiles, on a dark gutter.
     let gutter = 4u32;
-    let cols = (tiles.len() as u32).min(4).max(1);
+    let cols = (tiles.len() as u32).clamp(1, 4);
     let rows_n = (tiles.len() as u32).div_ceil(cols);
     let (sw, sh) = (cols * tw + (cols - 1) * gutter, rows_n * th + (rows_n - 1) * gutter);
-    let mut sheet = vec![0u8; (sw * sh * 4) as usize];
-    for px in sheet.chunks_exact_mut(4) {
-        px.copy_from_slice(&[16, 16, 16, 255]);
-    }
+    let mut sheet: Vec<u8> = [16u8, 16, 16, 255].repeat((sw * sh) as usize);
     for (n, tile) in tiles.iter().enumerate() {
         let (col, row) = (n as u32 % cols, n as u32 / cols);
         let (x0, y0) = (col * (tw + gutter), row * (th + gutter));
@@ -410,11 +407,7 @@ pub fn animatic(argv: &[String]) -> R {
 
 /// A flat mid-grey tile for a beat whose comp has nothing on screen yet.
 fn slate(w: u32, h: u32) -> Vec<u8> {
-    let mut px = vec![0u8; (w * h * 4) as usize];
-    for p in px.chunks_exact_mut(4) {
-        p.copy_from_slice(&[128, 128, 128, 255]);
-    }
-    px
+    [128u8, 128, 128, 255].repeat((w * h) as usize)
 }
 
 fn encode_png(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
