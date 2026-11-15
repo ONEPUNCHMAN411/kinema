@@ -3,8 +3,8 @@
  * and by rig-kinematics.ts, which writes data/06-rig-kinematics.json. Import it from both places;
  * do not copy its values, so the film and its checked numbers cannot drift apart.
  *
- * The camera flies down the avenue of the city model (beat6-scene.ts) along -z, down the middle of
- * the street (x about 0.4 m), 28 m above the road. A 50 m push in 3.0 s (180 frames at 60 fps), then
+ * The camera flies down the avenue of the city model (beat6-scene.ts) along -z, over the roofs at x = 4,
+ * 36 m above the road. A 50 m push in 3.0 s (180 frames at 60 fps), then
  * a 0.5 s hold (30 frames), 210 frames in all. Minimum-jerk time with a small skew, no roll, a 28
  * degree lens, and a damped look-at that aims about 40 m ahead and 5 m low, so the frame looks
  * slightly down the avenue and the towers fill the sides. The speed and acceleration limits are the
@@ -21,12 +21,17 @@ export const BEAT6_MOVE_FRAMES = 180;
 /** Whole beat: the push plus a 30 frame hold (3.5 s). */
 export const BEAT6_DURATION = 210;
 
-/** Camera path: down the avenue from z = 34 to z = -16 (50 m), 28 m above the road. */
+/**
+ * Camera path: along x = 8 from z = 38 to z = -12 (50 m), 40 m above the road, over the roofs of the
+ * blocks on the avenue. Chosen with a 3D clearance check on the model's own mesh boxes (flat roads
+ * excluded): at this line the nearest building box is about 20 m from the camera. That check is coarse:
+ * boxes wider than 60 m are not tested, so the still review is the final word.
+ */
 export const BEAT6_PATH: Vec3[] = [
-  [0.4, 28.0, 34.0],
-  [0.4, 27.8, 17.0],
-  [0.4, 27.6, 0.0],
-  [0.4, 27.4, -16.0],
+  [8, 40.0, 38.0],
+  [8, 39.8, 21.33],
+  [8, 39.6, 4.67],
+  [8, 39.4, -12.0],
 ];
 
 export const BEAT6_RIG: RigConfig = {
