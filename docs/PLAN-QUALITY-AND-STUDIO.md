@@ -1,6 +1,6 @@
 # Plan: make the films good, and add a studio to steer them (2026-11-15)
 
-Status: proposal, nothing built (revised after the user's answers, see section 0). Written after the user reviewed the flagship v2 film (`film-v3.mp4`):
+Status: proposal, nothing built (revised twice after the user's answers; see sections 0 and 0b, which take precedence). Written after the user reviewed the flagship v2 film (`film-v3.mp4`):
 liked it "for the most part"; the 3D beat feels off (bland assets, camera not smooth); the sound reads as
 AI-made (wrong effects, wrong music for a commercial); the motion graphics tell little except the card
 beat; mixed black-sans plus blue-italic-serif headlines read as AI. Direction from the user: fix these
@@ -135,6 +135,125 @@ track** chosen from Openverse, FMA or the user's own library, cut to its measure
 - **Order** (replaces section 5): W0 skill port + `kin brief`; W2 type manifest and detectors; W1 story
   layer and animatic; W4e ears (DSP layer first, then CLAP on the server, then captioner, then
   calibration); W3 camera rig and Blender test; W4a assets; W4b to d; W6 remake. At most two agents at once.
+
+## 0b. Revision 3 (visuals first, smooth transitions, what the human-rating datasets say)
+
+Decisions: **audio waits** (W4 and the ears in 0.1 are parked, not deleted). **Visuals and transitions come
+first.** Transitions must be smooth. The user asked for real datasets where humans rated good against bad
+visuals and good against bad music and sound, and for the reasoning behind the ratings.
+
+### 0b.1 What exists (checked 2026-11-15; facts marked "abstract" were read from the paper's abstract page, the rest from search summaries)
+
+**Video and image quality**
+
+| Dataset or model | What humans rated | Scale and raters | Reasoning / finding | Use for us |
+|---|---|---|---|---|
+| DIVIDE-3k and the DOVER model ([paper](https://arxiv.org/abs/2211.04894), [code](https://github.com/vqassessment/DOVER)) | Overall, aesthetic and technical quality of user videos | Reported by summaries: 3,590 videos, about 450,000 opinions (abstract gives no numbers) | Abstract: opinions are "universally and inevitably affected by both aesthetic and technical perspectives". DOVER scores the two separately and fuses them | Split our checks the same way: technical (sharpness, banding, judder, flashes) and aesthetic (composition, colour, hierarchy). Trained on UGC, so it is a weak judge of motion graphics |
+| LSVQ and KoNViD-1k ([survey](https://arxiv.org/pdf/2412.04508)) | Overall quality of real-world videos | LSVQ about 38,811 videos and 5.5M ratings from 6,284 subjects; KoNViD-1k 1,200 videos | Distortions in the wild; no aesthetic labels | Technical-quality prior only |
+| VisionReward ([paper](https://arxiv.org/pdf/2412.21059), THUDM) | Image and video generations, 64 fine-grained yes/no questions across about 9 dimensions, including "is the smoothness of the object's movement good" | 48k images and 33k videos, millions of question answers | Decomposing preference into many binary questions predicts human preference better than a single score (reported +17.2% over VideoScore on video) | Copy the method: a checklist of binary questions, not a 1 to 10 score |
+| AVA ([paper](https://mlanthology.org/cvpr/2012/murray2012cvpr-ava)) | Photo aesthetics, 1 to 10 | 250,000+ images, about 210 raters per image, plus semantic and style tags | Mean ratings are highly subjective; studies threshold the mean to get good/bad classes | Shows the ceiling: individual agreement is modest, so one global "taste score" is unreliable |
+| AnimationBench ([summary](https://www.alphaxiv.org/abs/2604.15299)) | Animation quality using the twelve principles of animation | 20 expert annotators validated automatic scores, agreement above 0.8 on most dimensions | Principle-based scoring can track experts | Supports scoring motion by named principles (anticipation, follow-through, easing) |
+| MG-Gen user study ([paper](https://arxiv.org/pdf/2504.02361)) | Motion graphics: readability of text motion, unnatural object motion, comfort | 5-point scale user study | The only motion-graphics-specific human ratings I found; not a released benchmark | Rubric axes to borrow |
+
+**Graphic design (type, layout, colour)**
+
+| Dataset | What humans rated | Scale and raters | Reasoning / finding |
+|---|---|---|---|
+| TASTE ([abstract](https://arxiv.org/abs/2605.20731)) | Typography, layout, colour harmony and more (nine criteria) on AI-generated designs, as rankings | Two cohorts of five professional designers, four text-to-image models | Abstract: "off-the-shelf VLM judges and dedicated T2I scorers fail to reach majority agreement with the designer panel"; a small head trained on the designers' labels narrows the gap |
+| DesignSense-10k ([paper](https://arxiv.org/pdf/2602.23438)) | Pairwise layout preference with "both good" and "both bad" options | 10,235 annotated pairs | Pairwise comparison with an explicit "both bad" is a cleaner protocol than absolute scores |
+| PosterIQ ([paper](https://arxiv.org/pdf/2603.24078)) | Layout, empty space, overall 0 to 10 | At least three expert annotators per sample | Expert multi-rater |
+| PosterReward ([paper](https://www.alphaxiv.org/abs/2603.29855)) | Poster preference pairs | About 70k pairs, **labelled by consensus of multimodal LLMs, not humans** | Cheap, but inherits the LLM judges' blind spots |
+
+**Transitions and temporal smoothness**
+
+| Source | Finding |
+|---|---|
+| AutoTransition ([paper](https://arxiv.org/abs/2207.13479)) | The only transition dataset found: built from editing-software templates (public); a user study put its recommendations near professional editors. **No human-rated dataset of transition smoothness exists** in what I found. |
+| Edit blindness (Smith and Henderson 2008; [JEMR](https://doi.org/10.16910%2Fjemr.2.2.6)) | Cuts built to continuity-editing rules go unnoticed more often (about a quarter of cuts unnoticed, about a third when the cut lands on a sudden motion onset). Later work found motion after the cut mattered more than before it, and that the effect largely vanished without audio. Small studies, provisional effect sizes. |
+| Minimum-jerk and kinematics studies ([PeerJ 2020](https://doaj.org/article/1ad86f8f988b431b96872ede73f5cfaa), [drawing movements](https://eprints-gro.gold.ac.uk/30427/10/bjop.12527.pdf)) | Bell-shaped velocity profiles (minimum jerk, sigma-lognormal) read as more natural and pleasant than constant velocity; perfectly smooth is not always the optimum. None of these tested screen easing curves directly. |
+
+**Music and sound (parked for later)**
+
+| Dataset | What humans rated | Scale and raters | Finding |
+|---|---|---|---|
+| Audiobox Aesthetics ([abstract](https://arxiv.org/abs/2502.05139), [code](https://github.com/facebookresearch/audiobox-aesthetics)) | Speech, music and sound on four axes (as I read the paper's description: production quality, production complexity, content enjoyment, content usefulness) | Sizes conflict across summaries (about 97k samples reported in one, a 2,950-sample natural set in another); check the paper | Production quality (technical) and enjoyment (subjective) are separable and predicted by separate models |
+| SongEval ([abstract](https://arxiv.org/abs/2505.10793)) | Full-length songs on five dimensions: overall coherence, memorability, naturalness of vocal breathing and phrasing, clarity of structure, overall musicality | Over 2,399 songs, more than 140 hours, 16 annotators with musical backgrounds | Aesthetic quality splits into structure, memorability and naturalness; open-source |
+
+### 0b.2 Why humans rate things the way they do (reasoning, and how far to trust it)
+
+1. **Quality has at least two independent parts: technical and aesthetic** (DIVIDE-3k, Audiobox). A film can be
+   technically clean and still look generic, or beautiful and juddery. We check them separately.
+2. **Preferences decompose into many small judgements** (VisionReward's 64 questions, TASTE's nine criteria,
+   SongEval's five dimensions). Raters agree more on specific questions ("does the headline have one
+   voice?", "does motion decelerate into place?") than on "is it good?". So the unit of quality control is a
+   checklist of specific, observable questions.
+3. **Subjectivity is large** (AVA, TASTE's "significant but moderate designer agreement"). There is no
+   universal good-or-bad label; "good" means "agrees with a defined panel". Ours is the user.
+4. **Generic VLM judges do not match designers** (TASTE). Having an agent score its own stills is the weakest
+   possible gate. Trained or calibrated judges, pairwise comparisons and human anchors work better.
+5. **Smoothness is about the shape of the motion** (kinematics studies): continuous velocity, a bell-shaped
+   profile, no abrupt starts and stops. Constant speed reads as mechanical.
+6. **A cut or transition is accepted when it keeps attention and expectations continuous** (edit-blindness
+   work): matched motion direction and onset, a shared anchor, no sudden global change, and sound that
+   continues across the join.
+7. **Gap:** nothing publicly rates motion graphics or transition smoothness at scale. We must build a small
+   taste set with the user, with the protocol below, and treat every learned scorer as a ranker, not a judge.
+
+### 0b.3 Eyes: how agents get reliable visual evidence
+
+Three layers, most trustworthy first (the visual twin of the ears):
+1. **Exact measurement from the document and the pixels.** Because Kinema owns the keyframes, it can compute
+   velocity, acceleration and jerk of every animated property, flag constant-velocity moves, hard stops,
+   velocity discontinuities and missing ease at the ends, and check that the velocity profile is bell-shaped
+   within a tolerance. From pixels: luminance and colour steps across a join, dead or flash frames, optical-flow
+   continuity (direction and magnitude) either side of every cut, text legibility during moves.
+2. **A binary rubric answered with evidence.** VisionReward-style yes/no questions per dimension (type voice,
+   hierarchy, spacing, colour roles, one focal point, motion decelerates into place, transition has a motivation,
+   claim has proof). The agent answers each with the frame or strip it looked at; answers are data, not a
+   verdict. Haiku sees stills, so this uses what it can do.
+3. **Learned scorers as rankers only.** DOVER (aesthetic and technical branches) and VisionReward can order
+   candidates; licences and fit are checked first; none is allowed to pass or fail a film (TASTE's result).
+4. **Human anchor.** A pairwise A/B protocol with "both good / both bad" (DesignSense-style) on 20 to 30 pairs
+   of our own outputs and reference clips. We fit which measurements predict the user's choices and print the
+   agreement next to any verdict.
+
+### 0b.4 W7: transitions that are smooth (new, first priority with W2)
+
+Why the current film is not smooth (from G5 and G6 and the baked-beat design): beats are baked separately, so a
+join is two clips with hard edges; `whip-left` only exits, so the incoming beat just appears; new comps default
+to shutter 0 so fast moves strobe; velocity at the handoff is whatever the two beats happened to end and start
+with.
+
+Engine work:
+1. **Handles.** Every baked beat carries 12 to 18 extra frames of real content before and after, so a transition
+   overlaps two live shots instead of cutting between hard edges.
+2. **Transition primitives with matched velocity** (a transition is a pair: A's outgoing and B's incoming
+   animation with the same speed profile at the boundary): push and whip (both shots on screen, shutter 360
+   degrees for whips), shared-element and match cut, scale-through, mask reveal, colour-block wipe. Default easing
+   is a bell-shaped profile; the exit and entrance share it, mirrored.
+3. **Detectors**: `TRANS-JERK` (velocity discontinuity at the join), `TRANS-DEAD` (a frame with no content or a
+   blank/flash frame), `TRANS-FLASH` (global luminance step above a threshold), `TRANS-VELMATCH` (outgoing and
+   incoming speed differ by more than a tolerance), `TRANS-MOTIVE` (no shared direction, anchor, shape or colour
+   and no stated reason in the story file), `TRANS-STROBE` (fast move with shutter 0).
+4. **`kin strip --around <cut> --frames -12:12`** renders the join as a contact strip plus a flow-continuity plot,
+   so a reviewer (agent or user) judges the join from 24 frames instead of a whole film.
+5. **Sources of truth for the rules**: edit-blindness findings (continuity), kinematics (bell profile), the
+   LottieFiles skill (directional easing, stagger budget), and the camera-moves skill (whip 0.2 to 0.4 s,
+   blur peak at midpoint). All are written into the `transitions` skill that `kin brief` injects.
+Done when: every join in the flagship passes the six detectors, a 24-frame strip of each join looks continuous,
+and the user's A/B check prefers the new joins to the current ones.
+
+### 0b.5 Order now (supersedes 0.4 and section 5)
+
+1. **W0** skills port (LottieFiles) and `kin brief`.
+2. **W7** transitions (handles, primitives, detectors, strips) and the camera-smoothness half of **W3**
+   (critically damped rig, jerk and speed limits): they share the same velocity-profile maths.
+3. **W2** type manifest and detectors (kills the mixed black/blue-italic headlines).
+4. **W1** story layer and animatic.
+5. **Eyes**: measurement layer, rubric, then calibration with the user's pairwise choices.
+6. **W3** assets and render quality (glTF, HDRI, Blender on the server, DOF, shutter).
+7. **W6** remake of the film. **Audio (W4, ears) is last.**
+At most two agents at once; haiku only; the agents implement, the detectors and the user judge.
 
 ## 1. Why it happened (honest root causes)
 
