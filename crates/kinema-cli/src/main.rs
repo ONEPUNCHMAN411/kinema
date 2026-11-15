@@ -20,6 +20,7 @@ mod cache;
 mod compose;
 mod ref_cmd;
 mod retime;
+mod story_cmd;
 mod strip;
 mod transitions;
 mod video;
@@ -192,6 +193,8 @@ fn dispatch(argv: &[String]) -> R {
         "template" | "templates" => cmd_template(argv),
         "moves" | "move" => cmd_moves(argv),
         "transitions" | "transition" => transitions::dispatch(argv),
+        "story" => story_cmd::dispatch(argv),
+        "animatic" => story_cmd::animatic(argv),
         "ref" => ref_cmd::cmd_ref(argv),
         "retime" => cmd_retime(argv),
         "compose" => compose::cmd_compose(argv),
@@ -235,7 +238,7 @@ fn not_implemented(verb: &str) -> Value {
             "planned": phase,
             "fix_op": null,
             "doc": "docs/PLAN.md#plan",
-            "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff"],
+            "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "story", "animatic"],
         }
     })
 }
@@ -259,6 +262,8 @@ fn capabilities() -> Value {
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
             {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look); MOTION-KINK, MOTION-ABRUPT and the TRANS-* detectors read motion and joins between shots", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "story", "summary": "the story layer: show the ordered beats, check them with the STORY-* detectors, or set, remove and move a beat as ops for kin apply (each beat has a one-sentence claim and a named proof)", "args": ["show", "check", "set <id> --role R --claim \"...\" --proof-kind K --proof \"what\" [--ref X] --start S --duration D [--comp C] [--note N] [--metaphor M] [--index N] [-o ops.json]", "remove <id> [-o ops.json]", "move <id> --to N [-o ops.json]"]},
+            {"name": "animatic", "summary": "render the main comp at the midpoint of each beat and tile the frames in beat order into one contact-sheet PNG, with each beat's claim, proof and timing as JSON; a beat with nothing on screen yet is a grey placeholder", "args": ["--comp <id>", "--scale <f>", "-o <sheet.png>", "--tier strict|gpu"]},
             {"name": "strip", "summary": "render the frames around one moment (--around seconds, --frames -12:12 offsets, --step frames) into one contact strip PNG, and report per-frame mean luminance, the largest step, flash (a luminance step above 0.25) and dead (flat-colour) frames", "args": ["--around <seconds>", "--comp <id>", "--frames a:b", "--step <n>", "--scale <f>", "--tier strict|gpu", "-o <file.png>"]},
             {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
             {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
@@ -748,7 +753,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "story", "animatic"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -3359,6 +3364,15 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--slot",
         "--sheet",
         "--role",
+        "--claim",
+        "--proof-kind",
+        "--proof",
+        "--ref",
+        "--start",
+        "--note",
+        "--metaphor",
+        "--to",
+        "--index",
         "--target",
         "--dialogue",
         "--bed",
