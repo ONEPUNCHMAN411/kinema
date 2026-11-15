@@ -238,3 +238,19 @@ Gates, as checked for beats 1-2:
   text barely register even when they move at 400 px/s. The picture has more going on than the
   number says. Suggested fix: weight by changed-tile count or edge change, not mean luma.
 - Still open: B4 has no depth-of-field (no post pass in `ThreeCanvas`); the far band is fog only.
+
+### G28. Sound take 1 was timed from the beat sheet and sounded off (fixed in take 2, measured not heard)
+- Problem: every whoosh started 15 ms before a beat boundary, but the whip peaks 0.28 s after it
+  (frame-difference peaks from a 0.1x PNG sequence: 3.48, 7.25, 10.78, 15.2 s), so each whoosh was
+  early and over before the picture moved. Ticks were one identical sample, the bed was a constant
+  A drone in sines, the mix was mono, and the tanh clipper distorted impacts at -14 LUFS.
+- Fix (`sound.py`, take 2): cue times from the code's own timing constants and the measured peaks,
+  whoosh envelope peak (0.27 s into the sample) aligned to the whip peak, pitched pentatonic ticks, a
+  chord pad per beat that ducks under impacts, stereo placement, a 5 ms look-ahead limiter. Measured:
+  -14.0 LUFS, true peak -2.29 dBTP, no limiter reduction needed, mono fold-down loss 0.36 dB,
+  inter-channel correlation 0.84, MP4 audio probes at -14.02 LUFS. Nobody has listened to it: the
+  agent cannot hear, so this is checked by numbers and by alignment, not by ear.
+- A first attempt at width (left/right detuned pad voices) decorrelated the channels (mono loss
+  2.8 dB, phase cancellation in mono); voices are panned instead.
+- Suggested tooling: `kin audio hear` could report onset times against a video's visual events so
+  alignment can be asserted instead of derived by hand (see G26).
