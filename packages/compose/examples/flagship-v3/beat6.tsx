@@ -1,7 +1,9 @@
 /**
  * Flagship v3, beat 6: "Cameras follow smooth, checkable paths." A 3.5 s fly-through (comp id
- * `v3-beat6`, 210 frames at 60 fps) down a street of matte slabs (beat6-scene.ts) on the beat 6 rig
- * (beat6-rig.ts): a 180 frame push with a minimum-jerk time profile, no roll, then a 30 frame hold.
+ * `v3-beat6`, 210 frames at 60 fps) over a street of real CC0 building modules (beat6-scene.ts, assets
+ * fetched by assets/fetch.py) on the beat 6 rig (beat6-rig.ts): a 180 frame push with a minimum-jerk
+ * time profile, no roll, then a 30 frame hold. The models load through studio.ts; the frame holds
+ * until they have arrived.
  *
  * No headline over the scene. A small inset (560 by 260 px, bottom right, 48 px from the edges) is
  * a paper panel that plots the real per-frame camera speed from data/06-rig-kinematics.json, the
@@ -18,13 +20,21 @@
  */
 
 import { Composition, useFrame } from '../../src/index.ts';
-import { ThreeCanvas } from '../../src/three/index.ts';
+import { ThreeCanvas, useGltf, useHdr } from '../../src/three/index.ts';
 import { BrandFonts } from '../flagship-v2/fonts.ts';
 import { DrawPath, FrameSvg, Stage } from '../flagship-v2/components/index.ts';
 import { COLOR, FONT, FPS, HEIGHT, TYPE, WIDTH } from '../flagship-v2/tokens.ts';
 import { BEAT6_DURATION, BEAT6_MOVE_FRAMES, BEAT6_RIG } from './beat6-rig.ts';
-import { setupScene, updateScene } from './beat6-scene.ts';
+import { HAZE, setupScene, updateScene } from './beat6-scene.ts';
 import rigData from './data/06-rig-kinematics.json';
+
+/** CC0 assets from Poly Haven, fetched by assets/fetch.py (see assets/CREDITS.json). */
+const CITY = {
+  apartment: 'assets/city/modular_urban_apartments_facade/modular_urban_apartments_facade.gltf',
+  factory: 'assets/city/modular_factory_facade/modular_factory_facade.gltf',
+  lamp: 'assets/city/street_lamp_01/street_lamp_01.gltf',
+  hdr: 'assets/city/shanghai_riverside_2k.hdr',
+} as const;
 
 /** The inset: a paper panel at the bottom right, 48 px in from the frame edges. */
 const INSET = { x: WIDTH - 48 - 560, y: HEIGHT - 48 - 260, w: 560, h: 260 } as const;
@@ -72,17 +82,27 @@ function Beat6() {
   const draw = Math.min(1, Math.max(0, frame / BEAT6_MOVE_FRAMES));
   const headX = plotX(frame);
   const headY = plotY(frame);
+  const apartment = useGltf(CITY.apartment);
+  const factory = useGltf(CITY.factory);
+  const lamp = useGltf(CITY.lamp);
+  const hdr = useHdr(CITY.hdr);
+  const ready = apartment !== undefined && factory !== undefined && lamp !== undefined && hdr !== undefined;
   return (
     <>
       <BrandFonts />
       <Stage background={COLOR.ink}>
-        <ThreeCanvas
-          camera={{ fov: BEAT6_RIG.fov, near: 0.05, far: 120 }}
-          setup={setupScene}
-          update={updateScene}
-          shutter={180}
-          samples={4}
-        />
+        {ready ? (
+          <ThreeCanvas
+            camera={{ fov: BEAT6_RIG.fov, near: 0.05, far: 130 }}
+            background={HAZE}
+            setup={(scene, renderer) =>
+              setupScene(scene, renderer, { apartment: apartment.scene, factory: factory.scene, lamp: lamp.scene, hdr })
+            }
+            update={updateScene}
+            shutter={180}
+            samples={4}
+          />
+        ) : null}
         <FrameSvg width={WIDTH} height={HEIGHT}>
           <rect x={INSET.x} y={INSET.y} width={INSET.w} height={INSET.h} fill={COLOR.paper} />
           <line x1={PLOT.left} y1={PLOT.zeroY} x2={PLOT.left + PLOT.width} y2={PLOT.zeroY} stroke={COLOR.ink} strokeWidth={2} />
