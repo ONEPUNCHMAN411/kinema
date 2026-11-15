@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { accumulateSubframe, resolveAverage, subframeTimes } from '../src/three/shutter.ts';
+import { accumulateSubframe, apertureOffsets, resolveAverage, subframeTimes } from '../src/three/shutter.ts';
 
 describe('shutter sub-frames', () => {
   test('a 180 degree shutter spans half a frame, centred on the frame', () => {
@@ -69,5 +69,45 @@ describe('motion blur averaging', () => {
     const out = new Uint8Array(4);
     resolveAverage(acc, 2, out);
     expect(Array.from(out)).toEqual([2, 3, 255, 0]);
+  });
+});
+
+describe('depth of field lens offsets', () => {
+  test('there is one offset per sample', () => {
+    for (const n of [1, 2, 3, 8, 11, 12, 16]) expect(apertureOffsets(n, 0.05)).toHaveLength(n);
+    expect(apertureOffsets(0, 0.05)).toHaveLength(1);
+  });
+
+  test('an even count has a mean of zero (the points come in opposite pairs)', () => {
+    for (const n of [2, 4, 8, 12, 16]) {
+      const pts = apertureOffsets(n, 0.07);
+      const sx = pts.reduce((s, p) => s + p[0], 0);
+      const sy = pts.reduce((s, p) => s + p[1], 0);
+      expect(sx).toBeCloseTo(0, 12);
+      expect(sy).toBeCloseTo(0, 12);
+    }
+  });
+
+  test('an odd count adds the centre point, and the mean is still zero', () => {
+    const pts = apertureOffsets(9, 0.07);
+    expect(pts[pts.length - 1]).toEqual([0, 0]);
+    expect(pts.reduce((s, p) => s + p[0], 0)).toBeCloseTo(0, 12);
+    expect(pts.reduce((s, p) => s + p[1], 0)).toBeCloseTo(0, 12);
+  });
+
+  test('every point lies inside the aperture radius, and the rim is reached', () => {
+    const a = 0.07;
+    const pts = apertureOffsets(16, a);
+    const radii = pts.map((p) => Math.hypot(p[0], p[1]));
+    for (const r of radii) expect(r).toBeLessThanOrEqual(a + 1e-12);
+    expect(Math.max(...radii)).toBeGreaterThan(0.9 * a);
+  });
+
+  test('aperture 0 puts every sample at the centre', () => {
+    expect(apertureOffsets(12, 0)).toEqual(Array.from({ length: 12 }, () => [0, 0]));
+  });
+
+  test('the offsets are deterministic across calls', () => {
+    expect(apertureOffsets(12, 0.05)).toEqual(apertureOffsets(12, 0.05));
   });
 });
