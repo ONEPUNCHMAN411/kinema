@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod assets;
+mod brief;
 mod cache;
 mod compose;
 mod ref_cmd;
@@ -104,6 +105,18 @@ impl Tier {
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let pretty = has(&argv, "--pretty");
+    if argv.first().map(String::as_str) == Some("brief") && has(&argv, "--markdown") {
+        match brief::markdown(&argv) {
+            Ok(text) => {
+                print!("{text}");
+                return;
+            }
+            Err(e) => {
+                print_json(&e, pretty);
+                std::process::exit(1);
+            }
+        }
+    }
     match dispatch(&argv) {
         Ok(v) => {
             print_json(&project_fields(v, &argv), pretty);
@@ -151,6 +164,7 @@ fn dispatch(argv: &[String]) -> R {
         "palette" => cmd_palette(argv),
         "look" => cmd_look(argv),
         "skills" | "taste" => cmd_skills(argv),
+        "brief" => brief::cmd(argv),
         "corpus" => cmd_corpus(argv),
         "net" => cmd_net(argv),
         "schema" => Ok(schema::doc_schema()),
@@ -274,7 +288,8 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
-            {"name": "skills", "summary": "the craft layer as data: 25 skills with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "skills", "summary": "the craft layer as data: every bundled skill with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
+            {"name": "brief", "summary": "the context pack an agent reads before a film task: matched craft skills, corpus slices, banned habits; JSON by default, deterministic, under 14 KB unless --full", "args": ["--for <task>", "--tag <tag>", "--tokens <file>", "--full", "--markdown", "--project <dir>"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
@@ -310,9 +325,9 @@ fn capabilities() -> Value {
         "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "COMPOSE-STALE": "the remedy is a bake, which needs Bun and a browser, so kin check names the command and runs nothing", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
-            "packs": ["craft", "design", "motion", "stage", "assets", "depth"],
+            "packs": ["craft", "design", "motion", "motion-direction", "transitions", "stage", "assets", "depth"],
             "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
-            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]"],
+            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]", "kin brief --for \"<task>\" [--tag t] [--tokens path] [--full] [--markdown]"],
             "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",
             "licences": kinema_taste::LICENCES,
         },
@@ -713,7 +728,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "corpus", "net", "templates", "moves", "retime", "compose", "camera", "ref", "assets", "license"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "retime", "compose", "camera", "ref", "assets", "license"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -3456,6 +3471,29 @@ mod tests {
         let mut p = std::env::temp_dir();
         p.push(format!("kinema-cli-{name}-{}", std::process::id()));
         p.to_string_lossy().to_string()
+    }
+
+    /// `kin brief` always carries the two skills every film needs, picks the transition skills
+    /// for a whip brief, stays under the default budget, and its markdown form is text.
+    #[test]
+    fn brief_carries_the_always_skills_and_matches_a_whip() {
+        let out = call(&["brief", "--for", "smooth whip transition between two scenes"]).unwrap();
+        assert_eq!(out["ok"], true);
+        let ids: Vec<&str> = out["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(&ids[..2], &["craft-contract", "agent-tells"]);
+        assert!(ids.contains(&"transitions"), "{ids:?}");
+        assert!(serde_json::to_string(&out).unwrap().len() <= 14 * 1024);
+        let again = call(&["brief", "--for", "smooth whip transition between two scenes"]).unwrap();
+        assert_eq!(out, again, "the same input gives the same brief");
+        let err = call(&["brief"]).unwrap_err();
+        assert_eq!(err["error"]["code"], "usage");
+        let md = brief::markdown(&["brief".to_string(), "--for".to_string(), "a whip".to_string()]).unwrap();
+        assert!(md.starts_with("# kin brief"), "{md}");
     }
 
     /// The camera verbs emit ops. Those ops go through the same apply path as anything else,
