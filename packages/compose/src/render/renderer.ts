@@ -112,7 +112,7 @@ interface Session {
   digests: { source: string; props: string };
 }
 
-const LAUNCH_ARGS = [
+const COMMON_LAUNCH_ARGS = [
   '--no-first-run',
   '--no-default-browser-check',
   '--disable-extensions',
@@ -121,10 +121,30 @@ const LAUNCH_ARGS = [
   '--font-render-hinting=none',
   '--force-device-scale-factor=1',
   '--force-color-profile=srgb',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
   '--ignore-gpu-blocklist',
 ];
+
+/**
+ * Which GL the bake page renders with. software: SwiftShader on the CPU (the deterministic default for
+ * the golden tests). gpu: ANGLE on D3D11, the machine's GPU. auto: gpu when KINEMA_GL is set to auto,
+ * otherwise software until a GPU bake has been verified on this machine.
+ */
+export type GlMode = 'software' | 'gpu' | 'auto';
+
+/** The GL mode from KINEMA_GL (software, gpu or auto). Unset means auto, which resolves to software. */
+export function glModeFromEnv(env: NodeJS.ProcessEnv): GlMode {
+  const raw = env.KINEMA_GL;
+  if (raw === undefined || raw === '' || raw === 'auto') return 'software';
+  if (raw === 'software' || raw === 'gpu') return raw;
+  throw new KinemaComposeError('BAD_ARGS', `KINEMA_GL must be software, gpu or auto, got "${raw}"`);
+}
+
+/** Chrome launch arguments for a GL mode. */
+export function glLaunchArgs(mode: Exclude<GlMode, 'auto'>): string[] {
+  return mode === 'software'
+    ? [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [...COMMON_LAUNCH_ARGS, '--use-angle=d3d11', '--enable-gpu-rasterization'];
+}
 
 const BOOT_TIMEOUT_MS = 60_000;
 /** Default per-call protocol timeout. Heavy asset loads can exceed it; KINEMA_PROTOCOL_TIMEOUT_MS overrides it. */
@@ -187,7 +207,7 @@ async function openSession(
       executablePath: chrome.path,
       headless: true,
       userDataDir: profile,
-      args: LAUNCH_ARGS,
+      args: glLaunchArgs(glModeFromEnv(process.env) === 'gpu' ? 'gpu' : 'software'),
       protocolTimeout: protocolTimeoutMs(process.env),
     });
   } catch (cause) {
