@@ -133,6 +133,17 @@ function Numerals() {
   );
 }
 
+/** The card stack drifts opposite to the numerals: +8 px to -8 px across the beat. */
+function CardsDrift() {
+  const frame = useFrame();
+  const shift = DRIFT.parallaxPx - 2 * DRIFT.parallaxPx * beatT(frame);
+  return (
+    <div style={{ position: 'absolute', inset: 0, transform: `translateX(${shift}px)` }}>
+      <NotifyStack />
+    </div>
+  );
+}
+
 function Beat3() {
   const frame = useFrame();
   return (
@@ -144,7 +155,8 @@ function Beat3() {
         <Ring />
         <IncomingTile />
         <Numerals />
-        <NotifyStack />
+        <CardsDrift />
+
       </Stage>
     </>
   );
