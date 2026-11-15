@@ -127,6 +127,19 @@ const LAUNCH_ARGS = [
 ];
 
 const BOOT_TIMEOUT_MS = 60_000;
+/** Default per-call protocol timeout. Heavy asset loads can exceed it; KINEMA_PROTOCOL_TIMEOUT_MS overrides it. */
+const DEFAULT_PROTOCOL_TIMEOUT_MS = 120_000;
+
+/** The protocol timeout for one page call, from KINEMA_PROTOCOL_TIMEOUT_MS (milliseconds) or the default. */
+export function protocolTimeoutMs(env: NodeJS.ProcessEnv): number {
+  const raw = env.KINEMA_PROTOCOL_TIMEOUT_MS;
+  if (raw === undefined || raw === '') return DEFAULT_PROTOCOL_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new KinemaComposeError('BAD_ARGS', `KINEMA_PROTOCOL_TIMEOUT_MS must be a positive integer of milliseconds, got "${raw}"`);
+  }
+  return value;
+}
 
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -175,7 +188,7 @@ async function openSession(
       headless: true,
       userDataDir: profile,
       args: LAUNCH_ARGS,
-      protocolTimeout: 120_000,
+      protocolTimeout: protocolTimeoutMs(process.env),
     });
   } catch (cause) {
     await rm(scratch, { recursive: true, force: true });
