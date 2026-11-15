@@ -26,6 +26,7 @@ import {
   springIn,
 } from './components/index.ts';
 import { COLOR, EASE, FPS, HEIGHT, RADIUS, SPRING, TYPE, WIDTH, sec } from './tokens.ts';
+import { Ticker } from './extras.tsx';
 
 const DURATION = sec(3.8); // 228 frames
 
@@ -177,10 +178,13 @@ function Connectors() {
 }
 
 function Beat2() {
+  const frame = useFrame();
   return (
     <>
       <BrandFonts />
       <Stage background={COLOR.ink}>
+        <Ticker frame={frame} y={100} color={COLOR.dim} v={4} opacity={0.45} />
+        <Ticker frame={frame} y={1010} color={COLOR.dim} v={-6} opacity={0.45} />
         <StageCard />
         <Code />
         <Connectors />

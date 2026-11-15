@@ -12,6 +12,7 @@ import { Composition, useFrame, useTimeline } from '../../src/index.ts';
 import { BrandFonts } from './fonts.ts';
 import { DrawPath, DotGrid, FrameSvg, MaskText, Stage, drawOn, ramp, springIn } from './components/index.ts';
 import { COLOR, EASE, FPS, HEIGHT, SPRING, WIDTH, sec } from './tokens.ts';
+import { FrameRow } from './extras.tsx';
 
 const DURATION = sec(3.2); // 192 frames
 
@@ -117,12 +118,17 @@ function Headline() {
 }
 
 function Beat1() {
+  const frame = useFrame();
   return (
     <>
       <BrandFonts />
       <Stage background={COLOR.paper}>
         <Grid />
         <Headline />
+        {/* Two rows of numbered frames slide in from the right at different speeds (parallax), so
+            the right half of the stage is never empty and the second half of the beat never rests. */}
+        <FrameRow frame={frame} from={sec(0.9)} y={470} size={110} gap={60} v={-5} firstNumber={13} stroke={COLOR.dim} text={COLOR.dim} opacity={0.5} />
+        <FrameRow frame={frame} from={sec(1.1)} y={300} size={140} gap={80} v={-7} firstNumber={1} hot={2} stroke={COLOR.ink} text={COLOR.ink} />
         <DotAndBaseline />
       </Stage>
     </>
