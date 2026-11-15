@@ -14,6 +14,7 @@ import { Composition, useFrame } from '../../src/index.ts';
 import { BrandFonts } from './fonts.ts';
 import { DrawPath, FrameSvg, Stage, ramp } from './components/index.ts';
 import { COLOR, EASE, FONT, FPS, HEIGHT, WEIGHT, WIDTH, sec } from './tokens.ts';
+import { Ticker } from './extras.tsx';
 
 const DURATION = sec(3.0); // 180 frames
 const HIT_AT = [0, sec(0.55), sec(1.1), sec(1.65), sec(2.2)];
@@ -208,6 +209,8 @@ function Beat6() {
     <>
       <BrandFonts />
       <Stage key={index} background={HIT_BG[index]!}>
+        <Ticker frame={frame} y={100} color={HIT_BG[index] === COLOR.paper ? COLOR.dim : COLOR.paper} v={index % 2 ? 7 : -7} opacity={0.5} />
+        <Ticker frame={frame} y={1010} color={HIT_BG[index] === COLOR.paper ? COLOR.dim : COLOR.paper} v={index % 2 ? -9 : 9} opacity={0.5} />
         <HitLayer index={index} f={frame - HIT_AT[index]!} />
       </Stage>
     </>

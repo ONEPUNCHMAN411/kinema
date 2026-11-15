@@ -225,3 +225,16 @@ Gates, as checked for beats 1-2:
   cues drift silently. `kin audio hear` reports 273 onsets; nothing checks them against picture.
 - Suggested fix: a verb that lists visual events (layer entries, big pixel changes) with times so
   a cue sheet can be generated and verified against them.
+
+### G27. Quiet seconds the probe still reads as quiet (medium, partly fixed)
+- The first full render had near-zero energy at 1-3 s (B1), 4-7 s (B2), 8-9 s (B3) and a 1.2 s
+  frozen tail in B4. Fixes: `extras.tsx` (`FrameRow`, `Ticker`) adds constant-velocity frame
+  squares to B1 and scrolling frame counters to B2, B3 and B6; B4 got tonal variety (three greys
+  plus cobalt accents), 50% more slabs, varied footprints and a camera that keeps creeping after the
+  settle.
+- Result: moving-layer proxy 1.65 to 2.19; mean energy 0.0477 to 0.0483; B4's last second rose from
+  0.003 to about 0.017. Seconds 1-2 and 4-6 still read 0.004 to 0.008.
+- Why: `kin ref motion` measures mean luma change on a 160x90 thumbnail, so thin outlines and small
+  text barely register even when they move at 400 px/s. The picture has more going on than the
+  number says. Suggested fix: weight by changed-tile count or edge change, not mean luma.
+- Still open: B4 has no depth-of-field (no post pass in `ThreeCanvas`); the far band is fog only.

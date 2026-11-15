@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { CountUp, DotGrid, FrameSvg, Stage, drift, float, ramp } from './components/index.ts';
 import { NotifyStack } from './beat3-cards.tsx';
 import { COLOR, DRIFT, EASE, FONT, FPS, HEIGHT, TYPE, WIDTH, sec } from './tokens.ts';
+import { Ticker } from './extras.tsx';
 
 const DURATION = sec(3.5); // 210 frames
 /** Numeral size in px: display scale for the left column (above TYPE.numeral so the pair fills it). */
@@ -152,6 +153,7 @@ function Beat3() {
       <Stage background={COLOR.paper}>
         <DotGrid id="b3-grid" width={WIDTH} height={HEIGHT} color={COLOR.dim} opacity={0.16} frame={frame} pxPerSec={20} />
         <Ruler />
+        <Ticker frame={frame} y={112} color={COLOR.dim} v={-6} opacity={0.5} />
         <Ring />
         <IncomingTile />
         <Numerals />

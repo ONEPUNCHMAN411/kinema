@@ -33,11 +33,16 @@ interface Slab {
   /** Frame at which the slab starts to rise. */
   rise: number;
   accent: boolean;
+  /** Tone: 0 paper, 1 mid grey-blue, 2 dark slate. Varies per slab so the field has value contrast. */
+  tone: 0 | 1 | 2;
+  /** Footprint scale across x and z. */
+  sx: number;
+  sz: number;
   /** Bob phase, in frames. */
   phase: number;
 }
 
-const ROWS = 10;
+const ROWS = 12;
 const COLS: readonly number[] = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
 
 /** The city: rows go back in depth (row 0 nearest), columns across. About 40 of 110 cells are filled. */
@@ -47,14 +52,18 @@ export const SLABS: readonly Slab[] = (() => {
   for (let row = 0; row < ROWS; row += 1) {
     for (const col of COLS) {
       cell += 1;
-      if (unit(cell * 3 + 1) > 0.36) continue;
+      if (unit(cell * 3 + 1) > 0.5) continue;
       const z = -9 - row * 9 - unit(cell * 7) * 2.2;
       const x = col * 3.4 + (unit(cell * 5) - 0.5) * 0.8;
       const h = 1.2 + 5.2 * unit(cell * 11);
       // The far rows (high row index) rise first; the wave reaches the near rows last.
       const rise = 14 + (ROWS - 1 - row) * 8 + 10 * unit(cell * 13);
-      const accent = cell % 13 === 6 && row > 2;
-      out.push({ x, z, h, rise, accent, phase: Math.floor(unit(cell * 17) * 240) });
+      const accent = cell % 7 === 3 && row > 0;
+      const u = unit(cell * 19);
+      const tone = u < 0.5 ? 0 : u < 0.8 ? 1 : 2;
+      const sx = 0.7 + 0.8 * unit(cell * 23);
+      const sz = 0.7 + 0.8 * unit(cell * 29);
+      out.push({ x, z, h, rise, accent, tone, sx, sz, phase: Math.floor(unit(cell * 17) * 240) });
     }
   }
   return out;
@@ -64,8 +73,11 @@ export const SLABS: readonly Slab[] = (() => {
 export function cameraAt(frame: number): { position: [number, number, number]; target: [number, number, number]; roll: number } {
   const t = Math.min(Math.max(frame / SETTLE_FRAME, 0), 1);
   const s = t * t * (3 - 2 * t);
-  const z = 16 - 40 * s;
-  const x = 2.6 * Math.sin(2 * Math.PI * t);
+  // After the settle the camera keeps creeping forward and sideways at constant speed, so the
+  // headline reveal never sits on a frozen scene (the last 1.2 s of this beat is not a hold).
+  const after = Math.max(0, frame - SETTLE_FRAME);
+  const z = 16 - 40 * s - after * 0.045;
+  const x = 2.6 * Math.sin(2 * Math.PI * t) + after * 0.012;
   const y = 4.2 - 1.2 * s;
   const roll = (3.5 * Math.PI / 180) * Math.sin(Math.PI * t);
   // The aim rises as the camera settles, so the slab field sits lower in the frame and the
@@ -77,7 +89,7 @@ const SLAB_NAME = 'b4-slabs';
 
 /** Built once per mount: lights, fog, and the instanced slab mesh with its fixed accent colours. */
 export function setupScene(scene: THREE.Scene): void {
-  scene.fog = new THREE.Fog(new THREE.Color(COLOR.ink), 22, 110);
+  scene.fog = new THREE.Fog(new THREE.Color(COLOR.ink), 16, 95);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.45));
   const key = new THREE.DirectionalLight(0xffffff, 2.1);
@@ -91,9 +103,9 @@ export function setupScene(scene: THREE.Scene): void {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, flatShading: true });
   const mesh = new THREE.InstancedMesh(geometry, material, SLABS.length);
   mesh.name = SLAB_NAME;
-  const paper = new THREE.Color(COLOR.paper);
+  const tones = [new THREE.Color(COLOR.paper), new THREE.Color('#B9BDC8'), new THREE.Color('#5C6270')];
   const cobalt = new THREE.Color(COLOR.cobalt);
-  SLABS.forEach((slab, i) => mesh.setColorAt(i, slab.accent ? cobalt : paper));
+  SLABS.forEach((slab, i) => mesh.setColorAt(i, slab.accent ? cobalt : tones[slab.tone]!));
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   scene.add(mesh);
 }
@@ -115,7 +127,7 @@ export function updateScene({ scene, camera, frame }: ThreeFrameContext): void {
     const rest = slab.h / 2 - 2;
     const bob = 0.12 * Math.sin((2 * Math.PI * (frame + slab.phase)) / 240);
     dummy.position.set(slab.x, rest - 12 * (1 - e) + bob, slab.z);
-    dummy.scale.set(1, slab.h, 1);
+    dummy.scale.set(slab.sx, slab.h, slab.sz);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   });
