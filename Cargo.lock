@@ -748,6 +748,7 @@ dependencies = [
  "blake3",
  "kinema-audio",
  "kinema-doc",
+ "kinema-moves",
  "kinema-text",
  "kinema-time",
  "kinema-type",

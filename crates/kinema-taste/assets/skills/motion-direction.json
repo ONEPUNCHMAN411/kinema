@@ -158,6 +158,14 @@
         "why": "one motion personality per film, with easing taken from its row of the personality table; reviewed by eye across the film"
       },
       {
+        "check": "MOTION-ABRUPT",
+        "why": "an entrance or exit that starts or ends at full speed with no ease, over 0.2 s, is measured; a move that EASE-FLAT already reports is not repeated"
+      },
+      {
+        "check": "MOTION-KINK",
+        "why": "a velocity discontinuity inside a move, where the speed jumps between frames with no stop, is measured"
+      },
+      {
         "check": "rubric:directional-easing",
         "why": "entrances decelerate, exits accelerate, on-screen travel is in-out; the easing reads the direction of the job"
       }

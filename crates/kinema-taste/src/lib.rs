@@ -34,6 +34,12 @@ pub const DETECTORS: &[&str] = &[
     "MATTE-COVER",
     "EMPTY-COMP",
     "MODIFIER",
+    "MOTION-KINK",
+    "MOTION-ABRUPT",
+    "TRANS-ONESIDED",
+    "TRANS-VELMATCH",
+    "TRANS-DEAD",
+    "TRANS-STROBE",
 ];
 
 /// Prefixes for asserts that are a named check rather than a detector: a rubric line or a

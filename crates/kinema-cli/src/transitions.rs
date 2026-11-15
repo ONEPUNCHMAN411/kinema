@@ -246,6 +246,46 @@ mod tests {
 
     /// Two transitions on one layer, its entrance then its exit: the exit must keep the
     /// entrance keys, or the layer would lose the arrival it already has.
+    /// A join that moves only its outgoing shot: `kin check` names TRANS-ONESIDED as an error,
+    /// with the moving and the still layer as evidence. The full push passes the same check.
+    #[test]
+    fn check_names_a_one_sided_join_with_its_evidence() {
+        let root = scratch("check-onesided");
+        let _ = fs::remove_dir_all(&root);
+        call(&["new", &root]).unwrap();
+        // Out at 1.4 s, in at 1.0 s: a join, both shots full frame.
+        let shots = json!([
+            {"op": "insert-layer", "comp": "main", "layer": {"id": "shot-a", "kind": "solid", "start": 0.0, "duration": 1.4, "solid": {"color": "#202020"}}, "reason": "test: outgoing shot"},
+            {"op": "insert-layer", "comp": "main", "layer": {"id": "shot-b", "kind": "solid", "start": 1.0, "duration": 2.0, "solid": {"color": "#404040"}}, "reason": "test: incoming shot"}
+        ]);
+        let shots_path = format!("{root}/join-shots.json");
+        fs::write(&shots_path, shots.to_string()).unwrap();
+        call(&["apply", "--project", &root, "--ops", &shots_path]).unwrap();
+
+        let full = apply_pair(&root, "push-left", "shot-a", "shot-b", "1.0", "0.4", "join-full.json").unwrap();
+        let all_ops = full["ops"].as_array().unwrap();
+        let exit_only: Vec<Value> = all_ops
+            .iter()
+            .filter(|o| o["path"].as_str().unwrap().contains("layer:shot-a"))
+            .cloned()
+            .collect();
+        let exit_path = format!("{root}/join-exit.json");
+        fs::write(&exit_path, json!(exit_only).to_string()).unwrap();
+        call(&["apply", "--project", &root, "--ops", &exit_path]).unwrap();
+
+        let checked = call(&["check", "--project", &root, "--comp", "main"]);
+        let report = checked.unwrap_or_else(|e| e);
+        let found = report["defects"].as_array().unwrap();
+        let d = found
+            .iter()
+            .find(|d| d["code"] == "TRANS-ONESIDED")
+            .unwrap_or_else(|| panic!("TRANS-ONESIDED missing: {report}"));
+        assert_eq!(d["severity"], "error", "{d}");
+        assert_eq!(d["evidence"]["moving"], "shot-a", "{d}");
+        assert_eq!(d["evidence"]["still"], "shot-b", "{d}");
+        assert_eq!(d["at"]["comp"], "main", "{d}");
+    }
+
     #[test]
     fn a_later_exit_keeps_the_earlier_entrance_on_the_same_layer() {
         let root = two_shots("chain");

@@ -16,7 +16,7 @@
       "Set the duration from the join: 0.25 to 0.5 s (15 to 30 frames) for the whole transition. Make entrances 30 to 50 percent longer than exits, so an exit of 0.25 s pairs with an entrance of 0.35 to 0.375 s.",
       "Set the shutter for the speed. A whip or any move faster than about a third of the frame in 0.25 s takes 180 to 360 degrees of motion blur. Shutter 0 on a fast move strobes at 60 fps and fails TRANS-STROBE.",
       "Start or cut on a motion onset. If the incoming shot is still, its first move starts on the boundary frame, not a few frames after it; a whip has no hold in the middle.",
-      "Check the join in a 24-frame strip around the cut: no dead, blank or full-frame flash frame, velocity continuous across the boundary, and the anchor visible in both shots. Run kin check and read the TRANS detectors when they exist; until then judge this rubric by eye."
+      "Check the join in a 24-frame strip around the cut: no dead, blank or full-frame flash frame, velocity continuous across the boundary, and the anchor visible in both shots. Run kin check and read the TRANS and MOTION detectors; run kin strip on the join to see the frames and any flash."
     ],
     "tables": [
       {
@@ -88,20 +88,32 @@
         "why": "every transition has a stated motivation (shared direction, anchor, shape, colour or a written reason); no detector measures this yet"
       },
       {
-        "check": "rubric:velocity-matched",
-        "why": "the outgoing and incoming halves share one speed profile at the boundary; the TRANS-VELMATCH detector is planned, so a reviewer checks it for now"
+        "check": "TRANS-VELMATCH",
+        "why": "the outgoing and incoming shots move at the same speed at the cut, within 15 percent of the larger"
       },
       {
-        "check": "rubric:both-shots-live",
-        "why": "both shots have 12 to 18 frames of real content through the join; the TRANS-DEAD detector is planned, so a reviewer checks it for now"
+        "check": "TRANS-ONESIDED",
+        "why": "both shots move through the join; an exit-only whip with a still entrance is an error"
+      },
+      {
+        "check": "TRANS-DEAD",
+        "why": "at every frame of the join window a shot or a full-frame background is on screen; no blank gap at the seam"
+      },
+      {
+        "check": "TRANS-STROBE",
+        "why": "a join move faster than 60 px per frame at 1080p is not left at a shutter under 90 degrees"
+      },
+      {
+        "check": "MOTION-KINK",
+        "why": "no velocity discontinuity inside a move: the speed does not jump between frames without a stop"
       },
       {
         "check": "rubric:no-flash-frame",
-        "why": "no global luminance step or blank frame at the boundary; the TRANS-FLASH detector is planned, so a reviewer checks it for now"
+        "why": "no global luminance step or blank frame at the boundary; these are pixel measures, read with kin strip, which no check runs yet, so a reviewer looks at the strip"
       },
       {
         "check": "rubric:bell-profile",
-        "why": "the speed is bell-shaped, not constant; a reviewer checks the 24-frame strip for a smooth peak at the cut"
+        "why": "the speed is bell-shaped, not constant; MOTION-KINK finds the jumps, but the bell's shape is read by a reviewer on the 24-frame strip"
       }
     ],
     "sources": [

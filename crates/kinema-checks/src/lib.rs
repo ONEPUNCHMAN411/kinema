@@ -10,6 +10,7 @@ pub mod compose;
 mod cut;
 mod jump;
 pub mod loud;
+mod motion;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
@@ -90,6 +91,7 @@ pub fn run_with(
     camera_inside(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
     jump::jump_cut(doc, comp, &mut out);
+    motion::motion(doc, comp, &mut out);
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
         cut::cut_timing(doc, comp, decode, &mut out);
