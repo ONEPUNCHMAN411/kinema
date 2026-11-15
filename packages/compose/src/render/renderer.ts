@@ -20,6 +20,7 @@ import { VERSION, TOOL_NAME } from '../version.ts';
 import { findChrome } from './chrome.ts';
 import { propsDigest, sourceDigest } from './digest.ts';
 import { bundleRuntime } from './bundle.ts';
+import { serveDirectory, type AssetServer } from './assetServer.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
 import type { TextSample } from '../runtime/text.ts';
@@ -97,6 +98,8 @@ export interface StillOptions {
 
 interface Session {
   browser: Browser;
+  /** Read-only HTTP view of the entry folder; closed with the session. */
+  assets?: AssetServer;
   page: Page;
   config: VideoConfig;
   chromeVersion: string;
@@ -212,7 +215,12 @@ async function openSession(
       });
     }
     const assetBase = pathToFileURL(path.dirname(loaded.absolutePath) + path.sep).href;
-    await page.evaluate((base: string) => window.__kinema!.configure({ assetBase: base }), assetBase);
+    session.assets = await serveDirectory(path.dirname(loaded.absolutePath));
+    const assetServer = session.assets.base;
+    await page.evaluate(
+      (urls: { base: string; server: string }) => window.__kinema!.configure({ assetBase: urls.base, assetServer: urls.server }),
+      { base: assetBase, server: assetServer },
+    );
     return session;
   } catch (error) {
     await closeSession(session);
@@ -226,6 +234,7 @@ async function closeSession(session: Session): Promise<void> {
   } catch {
     // the browser may already be gone; the scratch directory is removed regardless
   }
+  await session.assets?.close().catch(() => undefined);
   await rm(session.scratch, { recursive: true, force: true });
 }
 

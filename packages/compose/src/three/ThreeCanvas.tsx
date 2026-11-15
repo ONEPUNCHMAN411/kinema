@@ -10,13 +10,19 @@
  * and the results are averaged. The sub-frames are read back as 8-bit RGBA and summed in a Float32
  * accumulator (JS), so the sum is float but each sub-frame is 8-bit. This runs on any WebGL
  * context; no float render targets are needed.
+ *
+ * Depth of field (`aperture` > 0): each sample also moves the camera to a point on a disc of radius
+ * `aperture` in the camera plane, and aims it at the focus point (`focus` along the view axis), so
+ * the focus distance stays sharp and nearer or farther things blur. The same `samples` renders
+ * carry both offsets: sample i has sub-frame time i and lens offset i. Shutter and aperture share one
+ * accumulator. With both at 0 the path is the single draw it always was.
  */
 
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { KinemaComposeError } from '../errors.ts';
-import { accumulateSubframe, resolveAverage, subframeTimes } from './shutter.ts';
+import { accumulateSubframe, apertureOffsets, resolveAverage, subframeTimes } from './shutter.ts';
 
 export interface ThreeCameraSpec {
   fov?: number;
@@ -40,8 +46,8 @@ export interface ThreeCanvasProps {
   camera?: ThreeCameraSpec;
   /** Clear colour. Default: transparent, so the composition background shows through. */
   background?: number | string;
-  /** Called once per mount to build the scene (lights, meshes, materials). */
-  setup?: (scene: THREE.Scene) => void;
+  /** Called once per mount to build the scene (lights, meshes, materials). Gets the renderer too, for PMREM and shadows. */
+  setup?: (scene: THREE.Scene, renderer: THREE.WebGLRenderer) => void;
   /**
    * Called on every frame to position things from `frame`. Must be a pure function of it. With
    * `shutter` > 0 it is called with fractional frames (the sub-frame times).
@@ -49,8 +55,18 @@ export interface ThreeCanvasProps {
   update?: (context: ThreeFrameContext) => void;
   /** Motion blur: shutter angle in degrees (180 = half a frame). Default 0: one sample, no blur. */
   shutter?: number;
-  /** Sub-frames averaged per frame when `shutter` > 0. Default 8. */
+  /**
+   * Sub-frames averaged per frame when `shutter` > 0 or `aperture` > 0. Default 8 for shutter alone
+   * (unchanged output), 12 when the lens is on.
+   */
   samples?: number;
+  /** Lens aperture radius in world units. Default 0: pinhole, no depth of field. */
+  aperture?: number;
+  /**
+   * Focus distance in world units along the camera's view axis, or a function of the (possibly
+   * fractional) frame. Default: the distance from the camera to the origin.
+   */
+  focus?: number | ((frame: number) => number);
 }
 
 interface Blur {
@@ -139,7 +155,7 @@ export function ThreeCanvas(props: ThreeCanvasProps) {
     if (bg !== undefined) {
       scene.background = new THREE.Color(bg);
     }
-    latest.current.setup?.(scene);
+    latest.current.setup?.(scene, renderer);
     live.current = { renderer, scene, camera };
 
     return () => {
@@ -165,19 +181,41 @@ export function ThreeCanvas(props: ThreeCanvasProps) {
     camera.lookAt(...(spec.lookAt ?? [0, 0, 0]));
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    const drawAt = (at: number) => {
+    const drawAt = (at: number, lens: [number, number] | null) => {
       latest.current.update?.({ scene, camera, frame: at, fps, width, height });
+      if (lens === null) {
+        renderer.render(scene, camera);
+        return;
+      }
+      // The pose `update` just set is the base; the lens moves the eye and aims it at the focus point.
+      const base = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), up: camera.up.clone() };
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(base.quaternion);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(base.quaternion);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(base.quaternion);
+      const focusSpec = latest.current.focus;
+      const distance = typeof focusSpec === 'function' ? focusSpec(at) : (focusSpec ?? base.position.length());
+      if (!(distance > 0) || !Number.isFinite(distance)) {
+        throw new KinemaComposeError('BAD_ARGS', `<ThreeCanvas> focus must be a positive distance, got ${distance}`);
+      }
+      const target = base.position.clone().addScaledVector(forward, distance);
+      camera.position.copy(base.position).addScaledVector(right, lens[0]).addScaledVector(up, lens[1]);
+      camera.up.copy(base.up);
+      camera.lookAt(target);
       renderer.render(scene, camera);
+      camera.position.copy(base.position);
+      camera.quaternion.copy(base.quaternion);
+      camera.up.copy(base.up);
     };
 
     const shutter = latest.current.shutter ?? 0;
-    if (!(shutter > 0)) {
-      drawAt(frame);
+    const aperture = latest.current.aperture ?? 0;
+    if (!(shutter > 0) && !(aperture > 0)) {
+      drawAt(frame, null);
       return;
     }
 
-    // Motion blur: draw the sub-frames, read each back, sum them in floats, then show the mean.
-    const count = Math.max(1, Math.floor(latest.current.samples ?? 8));
+    // Shutter and lens: draw `count` samples, read each back, sum them in floats, then show the mean.
+    const count = Math.max(1, Math.floor(latest.current.samples ?? (aperture > 0 ? 12 : 8)));
     if (current.blur === undefined || current.blur.width !== width || current.blur.height !== height) {
       if (current.blur) disposeBlur(current.blur);
       current.blur = createBlur(width, height);
@@ -185,8 +223,10 @@ export function ThreeCanvas(props: ThreeCanvasProps) {
     const blur = current.blur;
     const gl = renderer.getContext();
     blur.acc.fill(0);
-    for (const at of subframeTimes(frame, shutter, count)) {
-      drawAt(at);
+    const times = shutter > 0 ? subframeTimes(frame, shutter, count) : new Array<number>(count).fill(frame);
+    const lenses = aperture > 0 ? apertureOffsets(count, aperture) : null;
+    for (let i = 0; i < count; i += 1) {
+      drawAt(times[i]!, lenses === null ? null : lenses[i]!);
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, blur.read);
       accumulateSubframe(blur.acc, blur.read);
     }

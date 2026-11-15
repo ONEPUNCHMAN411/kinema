@@ -35,7 +35,7 @@ export interface AudioSamples {
 export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; error: KinemaErrorJSON };
 
 export interface KinemaPageApi {
-  configure(options: { assetBase?: string }): void;
+  configure(options: { assetBase?: string; assetServer?: string }): void;
   seek(request: SeekRequest): Promise<SeekResult>;
   collectAudio(compositionId: string): Promise<CollectResult>;
   /** The text visible on the current frame; call after seek. */
@@ -74,6 +74,7 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
   const api: KinemaPageApi = {
     configure(options) {
       store.assetBase = options.assetBase;
+      store.assetServer = options.assetServer;
     },
     compositions() {
       return [...store.compositions.values()];
