@@ -1,0 +1,9 @@
+{
+  "name": "@kinema/studio",
+  "private": true,
+  "type": "module",
+  "description": "A local editing app for a Kinema project: a client of the engine, launched by a person.",
+  "scripts": {
+    "start": "bun server.ts"
+  }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kin studio</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="mark">kinema</span>
+      <span class="where" id="where">—</span>
+      <span class="meta" id="meta"></span>
+      <span class="spacer"></span>
+      <button class="quiet" id="undo" title="undo the last change">undo</button>
+      <button class="quiet" id="refresh" title="re-read the project">refresh</button>
+    </header>
+
+    <main>
+      <aside class="rail">
+        <h2>comps</h2>
+        <ul id="comps" class="list"></ul>
+        <h2>layers</h2>
+        <ul id="layers" class="list"></ul>
+        <h2>history</h2>
+        <ol id="history" class="history"></ol>
+      </aside>
+
+      <section class="stage">
+        <div class="monitor" id="monitor">
+          <img id="frame" alt="" draggable="false" />
+          <canvas id="overlay"></canvas>
+          <span class="hint" id="hint">drag a box to pin it · click to select a layer</span>
+        </div>
+        <div class="transport">
+          <button data-step="-1" class="quiet" title="previous frame">‹</button>
+          <span class="tc" id="tc">00:00:00:00</span>
+          <button data-step="1" class="quiet" title="next frame">›</button>
+          <input type="range" id="scrub" min="0" max="1" value="0" />
+        </div>
+        <div class="timeline" id="timeline">
+          <div class="ruler" id="ruler"></div>
+          <div class="tracks" id="tracks"></div>
+          <div class="marks" id="marks"></div>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <p class="caption" id="caption"></p>
+      </section>
+
+      <aside class="inspect">
+        <h2 id="inspectorTitle">layer</h2>
+        <div id="inspector" class="stack"><p class="empty">select a layer in the rail or on the frame</p></div>
+        <h2>pins</h2>
+        <div id="pins" class="pins"></div>
+        <form id="composer" class="composer" hidden>
+          <span class="where" id="composerWhere"></span>
+          <textarea id="note" rows="3" placeholder="what is wrong here?"></textarea>
+          <div class="row">
+            <button type="submit">pin it</button>
+            <button type="button" id="cancelPin" class="quiet">cancel</button>
+          </div>
+        </form>
+      </aside>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
