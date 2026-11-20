@@ -13,6 +13,7 @@
  * the composition keeps its flat ink or paper background colour.
  */
 
+import type { TypefaceData } from './text3d.ts';
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -73,6 +74,21 @@ function assetError(url: string, cause: unknown): KinemaComposeError {
 
 const gltfCache = createAssetCache<GLTF>((url) => new GLTFLoader().loadAsync(url));
 const hdrCache = createAssetCache<THREE.DataTexture>((url) => new RGBELoader().loadAsync(url));
+const typefaceCache = createAssetCache<TypefaceData>(async (url) => {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new KinemaComposeError('ASSET_NOT_FOUND', `typeface ${url} answered ${res.status}`, {
+      hint: 'write it with tools/typeface.py <font.ttf> <out.json> into the entry folder',
+      details: { url },
+    });
+  }
+  return (await res.json()) as TypefaceData;
+});
+
+/** Load a three.js typeface JSON (tools/typeface.py) by URL. Cached per URL. */
+export function loadTypeface(url: string): Promise<TypefaceData> {
+  return typefaceCache.request(url);
+}
 
 /** Load a glTF or .glb by URL. Cached per URL. */
 export function loadGltf(url: string): Promise<GLTF> {
@@ -148,6 +164,11 @@ export function useGltf(src: string): GLTF | undefined {
 /** An HDR environment texture, or undefined while it loads. The frame holds until it arrives. */
 export function useHdr(src: string): THREE.DataTexture | undefined {
   return useLoaded(hdrCache, src, 'hdr');
+}
+
+/** A typeface for `extrudedText` (tools/typeface.py output), or undefined while it loads. The frame holds until it arrives. */
+export function useTypeface(src: string): TypefaceData | undefined {
+  return useLoaded(typefaceCache, src, 'typeface');
 }
 
 // ---------------------------------------------------------------------------------------------

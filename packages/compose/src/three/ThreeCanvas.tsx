@@ -22,6 +22,7 @@ import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { KinemaComposeError } from '../errors.ts';
+import { isAudioPass } from '../runtime/store.ts';
 import { accumulateSubframe, apertureOffsets, resolveAverage, subframeTimes } from './shutter.ts';
 
 export interface ThreeCameraSpec {
@@ -171,6 +172,8 @@ export function ThreeCanvas(props: ThreeCanvasProps) {
   useLayoutEffect(() => {
     const current = live.current;
     if (current === null) return;
+    // The audio pass seeks every frame and captures none: draw nothing.
+    if (isAudioPass()) return;
     const { renderer, scene, camera } = current;
     const spec = latest.current.camera ?? {};
     camera.fov = spec.fov ?? 50;

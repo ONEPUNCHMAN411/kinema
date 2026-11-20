@@ -113,6 +113,29 @@ The canvas is the composition's size, pixel ratio 1, with a preserved drawing bu
 draws once per React commit. There is no animation-frame loop and no clock. Motion comes
 from the `frame` in `update`.
 
+### 3D type
+
+`extrudedText` builds a string as extruded, bevelled glyph meshes: kerned (the font's GPOS
+pairs), tracked in em, sized by cap height in world units, one mesh per glyph with its pivot
+on the baseline (so per-letter entrances are a transform), material group 0 for the faces and
+1 for the walls and bevel, creased normals so a polished bevel has no bands.
+
+```sh
+python -I tools/typeface.py Inter.ttf inter-650.json --wght 650 --opsz 32
+```
+
+```tsx
+import { extrudedText, useTypeface } from '@kinema/compose/three';
+
+const type = useTypeface('assets/type/inter-650.json');   // holds the frame until loaded
+const title = extrudedText(type, 'kinema', [chrome, edge], { height: 1.4, tracking: -0.03 });
+```
+
+`tools/typeface.py` instances a variable font at a weight (fontTools), removes overlapping
+contours (skia-pathops), and writes three.js typeface JSON with a `kern` table. `layoutText`
+gives the layout alone. Type inside a canvas is invisible to the layout detectors
+(LAYOUT-BLIND): check it on contact sheets.
+
 ## The determinism contract
 
 1. A composition is a pure function of `(props, frame)`. Time is read only from

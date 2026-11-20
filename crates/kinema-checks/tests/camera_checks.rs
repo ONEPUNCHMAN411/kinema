@@ -147,4 +147,12 @@ fn camera_jerk_is_calibrated_on_the_v5_film() {
         !drone.iter().any(|d| d.code == "CAMERA-JERK"),
         "the drone flight should pass: {drone:#?}"
     );
+    // The v6 flight (60 s over the Moon, examples/flagship-v6/dronecheck.ts): a dive, a gap
+    // threaded at 5 m/s, a canyon run and a hover, all through one damped rig.
+    let mut v6 = Vec::new();
+    kinema_checks::camera::camera3d_defects(&read("v6_camera_drone.json"), 60.0, &mut v6);
+    assert!(
+        !v6.iter().any(|d| d.code == "CAMERA-JERK"),
+        "the v6 drone flight should pass: {v6:#?}"
+    );
 }

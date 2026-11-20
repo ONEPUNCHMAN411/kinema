@@ -52,6 +52,9 @@ fn group_targets(word: &str) -> &'static [&'static str] {
         }
         "type" | "typography" | "headline" | "title" | "font" => &["typography", "kinetic-type"],
         "camera" | "3d" => &["camera-language", "3d-stage"],
+        // A flight through a scene is a camera brief even when it never says "camera"
+        // (the v6 film's brief said "drone flight" and was given no camera skill).
+        "drone" | "flight" | "flythrough" | "fly" => &["drone-flight", "camera-language"],
         "sound" | "music" => &["sound-design"],
         "colour" | "color" | "palette" => &["colour-system"],
         "layout" | "frame" | "composition" => &["shot-composition"],
@@ -69,7 +72,7 @@ fn section_for(word: &str) -> Option<&'static str> {
         | "move" | "duration" => Some("motion"),
         "colour" | "color" | "palette" => Some("colour"),
         "type" | "typography" | "font" | "caption" | "headline" | "title" => Some("type"),
-        "camera" | "lens" | "focal" | "dolly" => Some("camera"),
+        "camera" | "lens" | "focal" | "dolly" | "drone" | "flight" | "flythrough" => Some("camera"),
         "stage" | "3d" | "scene" => Some("stage"),
         "sound" | "music" | "audio" | "sfx" | "mix" => Some("sound"),
         _ => None,
@@ -408,27 +411,57 @@ fn index(pack: &Value, all: &[Skill]) -> Vec<Value> {
 /// The skills the film itself needs, when `--project` points at a document. A brief is graded
 /// against the film's content, so the stored pack must carry them even when the task words do
 /// not happen to mention them.
-fn required_index(argv: &[String], present: &[Value]) -> Vec<Value> {
+fn required_index(argv: &[String], task: &str, present: &[Value]) -> Vec<Value> {
     let dir = brief_dir(argv);
-    let Ok(doc) = Project::at(dir.clone()).load() else {
-        return Vec::new();
-    };
-    let have: BTreeSet<&str> = present.iter().filter_map(|s| s["id"].as_str()).collect();
-    kinema_checks::skills::required(&doc, &dir)
+    let mut needs: Vec<(String, String)> = required_by_words(task)
         .into_iter()
-        .filter(|r| !have.contains(r.skill.as_str()))
-        .filter_map(|r| {
-            kinema_taste::skill(&r.skill).map(|s| {
-                json!({
-                    "id": s.id,
-                    "version": s.version,
-                    "digest": kinema_checks::skills::digest_of(s),
-                    "selected": "required",
-                    "why": r.why,
-                })
-            })
-        })
-        .collect()
+        .map(|(id, why)| (id.to_string(), why.to_string()))
+        .collect();
+    if let Ok(doc) = Project::at(dir.clone()).load() {
+        needs.extend(
+            kinema_checks::skills::required(&doc, &dir)
+                .into_iter()
+                .map(|r| (r.skill, r.why)),
+        );
+    }
+    let mut have: BTreeSet<String> = present
+        .iter()
+        .filter_map(|s| s["id"].as_str().map(str::to_string))
+        .collect();
+    let mut out = Vec::new();
+    for (id, why) in needs {
+        if !have.insert(id.clone()) {
+            continue;
+        }
+        if let Some(s) = kinema_taste::skill(&id) {
+            out.push(json!({
+                "id": s.id,
+                "version": s.version,
+                "digest": kinema_checks::skills::digest_of(s),
+                "selected": "required",
+                "why": why,
+            }));
+        }
+    }
+    out
+}
+
+/// Skills the task's own words make certain, whatever the project holds yet. The right order of
+/// work saves the brief before the score and the assets exist, so the project cannot show them;
+/// the v6 film's brief said "a recorded orchestral score" and "recorded sound effects" and was
+/// still graded SKILL-GAP for sound-design, beat-sync and asset-legal after the bake.
+fn required_by_words(task: &str) -> Vec<(&'static str, &'static str)> {
+    let terms: BTreeSet<String> = words(task).into_iter().collect();
+    let any = |list: &[&str]| list.iter().any(|w| terms.contains(*w));
+    let mut out = Vec::new();
+    if any(&["music", "score", "sound", "audio", "sfx", "soundtrack", "song", "voiceover"]) {
+        out.push(("sound-design", "the brief says the film has sound"));
+        out.push(("beat-sync", "the brief says the film has sound"));
+    }
+    if any(&["recorded", "licensed", "licence", "license", "library", "stock", "footage", "cc0", "photo"]) {
+        out.push(("asset-legal", "the brief names third-party material"));
+    }
+    out
 }
 
 fn write_brief(dir: &Path, body: &Value) -> Result<std::path::PathBuf, Value> {
@@ -456,7 +489,7 @@ fn save(argv: &[String], pack: &Value) -> R {
         .map(|o| o.keys().cloned().collect())
         .unwrap_or_default();
     let mut skills = index(pack, &all);
-    let added = required_index(argv, &skills);
+    let added = required_index(argv, pack["for"].as_str().unwrap_or(""), &skills);
     let added_ids: Vec<Value> = added.iter().map(|s| s["id"].clone()).collect();
     skills.extend(added);
     let mut body = json!({
@@ -514,7 +547,8 @@ fn check_stored(argv: &[String]) -> R {
     let recorded = kinema_checks::skills::recorded(&brief);
     let mut fresh = index(&pack, &all);
     // The same rule `--save` used: the film's own needs are part of the pack.
-    fresh.extend(required_index(argv, &fresh));
+    let task = brief["for"].as_str().unwrap_or("").to_string();
+    fresh.extend(required_index(argv, &task, &fresh));
     let recorded_ids: BTreeSet<String> = recorded.iter().map(|(id, _, _)| id.clone()).collect();
     let fresh_ids: BTreeSet<String> = fresh
         .iter()
@@ -770,6 +804,31 @@ mod tests {
             "motion slice for a whip"
         );
         assert!(size(&v) <= DEFAULT_LIMIT, "{}", size(&v));
+    }
+
+    #[test]
+    fn a_brief_that_names_a_score_and_recordings_requires_their_skills() {
+        let got: Vec<&str> = required_by_words(
+            "a launch film with a recorded orchestral score and recorded sound effects",
+        )
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+        assert_eq!(got, vec!["sound-design", "beat-sync", "asset-legal"]);
+        assert!(required_by_words("a quiet silent product reel").is_empty());
+    }
+
+    #[test]
+    fn a_drone_flight_brief_reads_the_camera_skills() {
+        let v = assemble(&argv(&[
+            "brief",
+            "--for",
+            "a 60 second film: one continuous drone flight through a space world",
+        ]))
+        .unwrap();
+        let got = ids(&v);
+        assert!(got.contains(&"drone-flight".to_string()), "{got:?}");
+        assert!(got.contains(&"camera-language".to_string()), "{got:?}");
     }
 
     #[test]

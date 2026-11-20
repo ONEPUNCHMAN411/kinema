@@ -42,6 +42,8 @@ export {
   studioLighting,
   useGltf,
   useHdr,
+  useTypeface,
+  loadTypeface,
   type AssetCache,
   type StudioLighting,
   type StudioLightingOptions,
@@ -55,3 +57,15 @@ export {
 } from './CineCanvas.tsx';
 export { dampedTrack, type DampOptions } from './damp.ts';
 export { droneRig, monotoneCubic, type DronePose, type DroneKey, type DroneSpec } from './drone.ts';
+export {
+  extrudedText,
+  glyphShapes,
+  layoutText,
+  type ExtrudedText,
+  type ExtrudedTextOptions,
+  type LaidGlyph,
+  type TextLayout,
+  type TextLayoutOptions,
+  type TypefaceData,
+  type TypefaceGlyph,
+} from './text3d.ts';

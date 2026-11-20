@@ -43,6 +43,16 @@ export const store: RuntimeStore = {
   audio: null,
 };
 
+/**
+ * True while the runtime walks every frame to collect `<Audio>` placements. Nothing is captured in
+ * that pass, so canvases skip drawing: a 3D film that draws 20 lens samples a frame would otherwise
+ * render its whole length inside one page call before the first real frame (the v6 launch film's
+ * 3600 frames ran past the 120 s protocol timeout there).
+ */
+export function isAudioPass(): boolean {
+  return store.audio !== null;
+}
+
 /** Reset the render-time parts of the store, keeping registered compositions. */
 export function resetActive(): void {
   store.activeId = null;

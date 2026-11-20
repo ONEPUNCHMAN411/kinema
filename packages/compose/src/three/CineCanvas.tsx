@@ -18,6 +18,7 @@ import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera } from '../runtime/motion.ts';
+import { isAudioPass } from '../runtime/store.ts';
 
 export interface CineContext {
   scene: THREE.Scene;
@@ -355,6 +356,8 @@ export function CineCanvas(props: CineCanvasProps) {
   useLayoutEffect(() => {
     const p = live.current;
     if (p === null) return;
+    // The audio pass seeks every frame and captures none: draw nothing.
+    if (isAudioPass()) return;
     const props = latest.current;
     const n = Math.max(1, props.samples ?? 16);
     const shutter = (props.shutter ?? 180) / 360;
