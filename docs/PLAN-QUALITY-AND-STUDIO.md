@@ -1,6 +1,9 @@
 # Plan: make the films good, and add a studio to steer them (2026-11-15)
 
-Status: proposal, nothing built (revised twice after the user's answers; see sections 0 and 0b, which take precedence). Written after the user reviewed the flagship v2 film (`film-v3.mp4`):
+Status: phases 1-4 built 2026-11-16 — see `docs/HANDOFF-2026-11-16-curves-and-gates.md` for what
+landed, the gate numbers on v3, and what is still open (studio deferred per §0, event-driven cue
+placement, three.js lighting presets). Proposed 2026-11-15 and revised twice after the user's answers;
+sections 0 and 0b take precedence. Written after the user reviewed the flagship v2 film (`film-v3.mp4`):
 liked it "for the most part"; the 3D beat feels off (bland assets, camera not smooth); the sound reads as
 AI-made (wrong effects, wrong music for a commercial); the motion graphics tell little except the card
 beat; mixed black-sans plus blue-italic-serif headlines read as AI. Direction from the user: fix these
@@ -235,6 +238,21 @@ Engine work:
    blank/flash frame), `TRANS-FLASH` (global luminance step above a threshold), `TRANS-VELMATCH` (outgoing and
    incoming speed differ by more than a tolerance), `TRANS-MOTIVE` (no shared direction, anchor, shape or colour
    and no stated reason in the story file), `TRANS-STROBE` (fast move with shutter 0).
+
+   Built: `TRANS-ONESIDED`, `TRANS-STROBE`, `TRANS-VELMATCH`, `TRANS-DEAD` and `TRANS-JERK` in `kin check`.
+   `TRANS-JERK` measures the picture's *summed* on-screen motion either side of the boundary, which is what the
+   eye tracks, rather than each shot's own speed (that is `TRANS-VELMATCH`); its step is 0.75 of the frame's
+   motion, measured against a library `push-left` join, which changes summed motion by 0.48.
+   `TRANS-FLASH` is not a document check: a beat baked to video has no animated property left to read, so the
+   luminance step belongs to the pixels. `kin strip --around <cut> --step 1` reports the largest single-frame
+   step and calls anything above 0.25 a flash. `TRANS-MOTIVE` is not built.
+
+   `MOTION-KINK` was respecified in the v3 pass: it compares velocity **across keyframes** instead of between
+   every pair of frames. Inside one segment a track is one ease, so its sampled speed can only change as fast
+   as that ease curves; a cubic-bezier over 18 frames changes speed by a third of its peak between frames at
+   any length, so no frame-to-frame threshold can tell a steep ease from a break. The old limit also scaled
+   with the number of moving frames in the whole track, which made an unrelated second move change the verdict
+   on a smooth exit. A jump at a keyframe above 0.35 of the peak is still a kink, and the tests say so.
 4. **`kin strip --around <cut> --frames -12:12`** renders the join as a contact strip plus a flow-continuity plot,
    so a reviewer (agent or user) judges the join from 24 frames instead of a whole film.
 5. **Sources of truth for the rules**: edit-blindness findings (continuity), kinematics (bell profile), the

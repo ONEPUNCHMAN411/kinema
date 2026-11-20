@@ -1,9 +1,10 @@
 # Flagship v3: "Motion for agents" (story-first brief)
 
-Status: brief for the remake. Written 2026-11-15 after the user's review of v2: "the motion graphics don't
+Status: brief for the remake, written 2026-11-15 after the user's review of v2: "the motion graphics don't
 really tell much throughout except the card thing", mixed black/blue-italic headlines look AI-made, the 3D
-beat feels off, transitions must be smooth. Audio is deferred: v3 is picture first, silent until the audio
-workstream. Read `PLAN-QUALITY-AND-STUDIO.md` section 0b for the reasoning.
+beat feels off, transitions must be smooth. Read `PLAN-QUALITY-AND-STUDIO.md` section 0b for the reasoning.
+Built and gated 2026-11-16: the seven beats, the assembler and the sound are in
+`packages/compose/examples/flagship-v3/`, and the record of what the gates said is at the end of this file.
 
 ## What changed from v2 (and why)
 
@@ -62,8 +63,49 @@ screen is formatted from them. If a command's output changes, the film changes: 
 7. Gates: bake, view 5 stills, iterate twice, `kin check` clean on the beat, `kin brief` rubric answered in
    the report with the frames looked at. Log tooling gaps in `docs/FLAGSHIP-V3-GAPS.md`.
 
-## Open items before the build
+## What was built
 
-- `kin story` merged and the seven beats entered with `kin story set`; animatic approved by the user.
-- Whether the user wants a different story (the table is a proposal).
-- Audio: deferred. When it returns, the cue sheet is generated from `kin events` (picture first).
+- **Beats.** `beat1` terminal (real `kin new` output), `beat2` ops landing (real `kin apply` lines, undo),
+  `beat3` three findings and a fix (real `kin check` before and after), `beat4` two identical renders
+  (real frame hashes), `beat5` a velocity-matched pair (real continuity block), `beat6` the city rig,
+  `beat7` the wordmark. Each imports `data/*.json` from a capture run; nothing on screen is typed that the
+  files do not say.
+- **Camera.** `camera.tsx` gives every beat one continuous move: a 9% push over the beat with a 36 px
+  drift across and 13 px up, at constant speed, so a hold keeps breathing. Per beat it is joined by
+  story-true detail: a playhead sweeping the one-second timeline, the op list creeping up as it grows,
+  the findings staying on screen and turning mint when the fix lands, a rule sweeping both hashes, the
+  strip that keeps crawling after the bell, and a rule drawing across the title. The title pushes 24%
+  with a 70 px drift, because a wordmark on a flat field has little edge for a measured energy to see.
+- **Assembler.** `assemble.ts` lays the seven beats on 28.0 s with 18-frame handles and six different joins:
+  `push-left 0.4`, `whip-left 0.3`, `push-down 0.35`, `push-up 0.4`, `whip-right 0.3`, `cross-dolly 0.35`.
+  `scale-through` was refused for 3 to 4 because it needs the incoming shot above the outgoing one in the
+  stack, and the film's stack is chronological; `push-down` sits in the same family and needed no re-stack.
+- **Sound.** `kin events --video` measures the render and `kin audio cue` cuts eight library files to it
+  (impact 2, whoosh 2, tick 2, riser, bed); the cues go back into the document as nine audio layers, each
+  carrying its sourcing role. The bed is one 35 s performance cut in two around the timpani at 13.2 s, so
+  the loudest hit has a hole and the title holds without a bed under it.
+
+## The record
+
+| gate | result |
+|---|---|
+| `kin check --comp main` | `ok: true`, 0 errors, 0 warnings. The two `MOTION-KINK` warnings from the first pass (beat2 and beat5, 220 to 351 px/frame at a push exit) were a detector measuring the curvature of one ease: `MOTION-KINK` now compares speed across keyframes, because inside a segment a track is one ease and there is no break to find. Tests cover both the steep-ease case and a real keyframe kink |
+| `kin ref motion` | **pass**. Longest static span 0.40 s (gate 0.5), mean energy 0.0193 (gate 0.009). The first pass failed at 2.27 s: each beat now runs a camera push (9% over the beat, 36 px across, 13 px up, 24% and 70 px on the title) plus story-true detail, so a hold is a held frame rather than a frozen render |
+| `kin events --video` | every window the gate once flagged now has motion: beat 1 typing 0.0017–0.0137, beat 3 fix 0.0011–0.0049, beat 5 hold 0.0021–0.0061, title 0.0025–0.0043. 5 of 420 samples are still, all inside join windows |
+| `kin strip --around` every join, `--step 1` | no flash, no dead frames; largest single-frame luminance step 0.16 (join at 8.5 s). At `--step 2` the same join reads 0.28, over the flash threshold: a fast wipe sampled every other frame is not a flash, and the tool says so |
+| `kin credits --emit` | `release_ok: true` over 19 assets: eight library sounds with SPDX and the credit line the licence asks for, and the seven baked beats recorded as this project's own output |
+| `AUDIO-*` in `kin check` | clean. A bed under all 28 s first read `AUDIO-FLAT` at 2.13 LU (the gate is 6); the hole and the -18 dB bed clear it. A 24 s layer holding a 0.44 s whoosh was cut to the sound's length. `AUDIO-DRY` on the tick was the gate and the tick's own spec disagreeing, so a tick or whoosh cue is now exempt from it by its sourcing role |
+| `kin audio master` on the cue sheet | -14.29 LUFS integrated, -1.5 dBFS sample peak, 0 clipped samples, 10 cues over 28.0 s |
+| offline render (dead proxies, `--frames 0-179`) | exit 0, 0 skipped frames, 2.4 s: every pinned asset resolves without the network |
+| `cargo test --no-fail-fast` | 47 test binaries ok |
+| `cargo clippy --all-targets -- -D warnings` | exit 0 |
+| `cargo build --release` | exit 0 |
+| `bun test` (compose) | 154 pass, 0 fail |
+
+## Open items
+
+- Music: still the open decision from `PLAN-QUALITY-AND-STUDIO.md` section 6. The film runs on a designed
+  bed plus effects.
+- The render's audio is the authored levels (`kin render --audio mix` reports `mode: raw` for a film with no
+  dialogue layer, by design: the mix is defined relative to dialogue). `master.wav` is the mastered pass of
+  the same cues and is the artefact to mux if a louder file is wanted.
