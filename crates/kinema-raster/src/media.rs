@@ -204,7 +204,12 @@ thread_local! {
 /// The frame of a baked composition shown at `source_seconds`: round(seconds * fps), clamped to
 /// the sequence. With `loop`, time wraps over the sequence length first. This is the same
 /// source-time mapping a video layer uses, so retime and speed apply to a composition for free.
-pub(crate) fn compose_frame_index(source_seconds: f64, fps: f64, frames: u32, looping: bool) -> u32 {
+pub(crate) fn compose_frame_index(
+    source_seconds: f64,
+    fps: f64,
+    frames: u32,
+    looping: bool,
+) -> u32 {
     if frames == 0 || fps.is_nan() || fps <= 0.0 {
         return 0;
     }
@@ -223,7 +228,11 @@ pub(crate) fn compose_frame_index(source_seconds: f64, fps: f64, frames: u32, lo
 /// renderer was pointed at.
 fn bake_hint(asset_id: &str) -> std::borrow::Cow<'static, str> {
     let project = current_root().display().to_string();
-    let project = if project.is_empty() { ".".to_string() } else { project };
+    let project = if project.is_empty() {
+        ".".to_string()
+    } else {
+        project
+    };
     format!("kin compose bake --project {project} {asset_id}").into()
 }
 
@@ -294,7 +303,8 @@ fn load_compose_frame(
             bake_hint(src),
         )
     })?;
-    let img = Arc::new(kinema_media::image::decode_image(&bytes).map_err(|e| from_media(layer, e))?);
+    let img =
+        Arc::new(kinema_media::image::decode_image(&bytes).map_err(|e| from_media(layer, e))?);
     COMPOSE_FRAMES.with(|cache| {
         let mut cache = cache.borrow_mut();
         if cache.len() >= COMPOSE_LRU {
@@ -836,7 +846,11 @@ mod compose_tests {
         let manifest = b"{\"schema\":\"kinema.compose.manifest/1\"}\n";
         std::fs::write(dir.join("manifest.json"), manifest).unwrap();
         for (i, c) in colours.iter().enumerate() {
-            std::fs::write(dir.join(format!("frame-{i:06}.png")), solid_png(200, 100, *c)).unwrap();
+            std::fs::write(
+                dir.join(format!("frame-{i:06}.png")),
+                solid_png(200, 100, *c),
+            )
+            .unwrap();
         }
         blake3::hash(manifest).to_hex().to_string()
     }
@@ -895,7 +909,12 @@ mod compose_tests {
 
     fn px(out: &RenderOutput, x: u32, y: u32) -> [u8; 4] {
         let o = ((y * out.width + x) * 4) as usize;
-        [out.pixels[o], out.pixels[o + 1], out.pixels[o + 2], out.pixels[o + 3]]
+        [
+            out.pixels[o],
+            out.pixels[o + 1],
+            out.pixels[o + 2],
+            out.pixels[o + 3],
+        ]
     }
 
     #[test]
@@ -911,7 +930,11 @@ mod compose_tests {
     #[test]
     fn retime_picks_the_baked_frame_through_the_video_source_time() {
         // Half speed, starting 1 s into the bake: at local 2 s the source is 2 s, so frame 20.
-        let opts = MediaOpts { offset: 1.0, speed: 0.5, ..MediaOpts::default() };
+        let opts = MediaOpts {
+            offset: 1.0,
+            speed: 0.5,
+            ..MediaOpts::default()
+        };
         let source = opts.source_seconds(2.0, &Doc::starter()).unwrap();
         assert_eq!(compose_frame_index(source, 10.0, 40, false), 20);
     }
@@ -938,7 +961,10 @@ mod compose_tests {
             .unwrap_err()
             .to_json();
         assert_eq!(err["code"], "compose-stale");
-        assert!(err["hint"].as_str().unwrap().starts_with("kin compose bake"));
+        assert!(err["hint"]
+            .as_str()
+            .unwrap()
+            .starts_with("kin compose bake"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -959,8 +985,14 @@ mod compose_tests {
         let digest = bake(&dir, &[[255, 0, 0, 255], [0, 255, 0, 255]]);
         let doc = doc_with_bake(&dir, &digest, 2);
         // Comp frame 0 is time 0, index 0. Comp frame 3 is 0.1 s, index 1 at the bake's 10 fps.
-        assert_eq!(px(&render_frame(&doc, "main", 0, 1.0).unwrap(), 100, 50), [255, 0, 0, 255]);
-        assert_eq!(px(&render_frame(&doc, "main", 3, 1.0).unwrap(), 100, 50), [0, 255, 0, 255]);
+        assert_eq!(
+            px(&render_frame(&doc, "main", 0, 1.0).unwrap(), 100, 50),
+            [255, 0, 0, 255]
+        );
+        assert_eq!(
+            px(&render_frame(&doc, "main", 3, 1.0).unwrap(), 100, 50),
+            [0, 255, 0, 255]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

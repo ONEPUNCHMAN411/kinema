@@ -11,3 +11,10 @@ Thumbs.db
 *.pdb
 /.claude/worktrees/
 node_modules/
+
+# studio: the client bundle is built at boot, and the window shell generates its own cargo target,
+# schemas and lockfile. The studio's frame cache, port file and request log live under .kinema/cache,
+# which the rule above already ignores.
+packages/studio/public/app.js
+packages/studio/src-tauri/target/
+packages/studio/src-tauri/gen/

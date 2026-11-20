@@ -423,7 +423,10 @@ fn an_absent_media_time_is_not_written_and_speed_mapping_is_unchanged() {
         ..MediaOpts::default()
     };
     let v = serde_json::to_value(&opts).unwrap();
-    assert!(v.get("time").is_none(), "absent time must not serialise: {v}");
+    assert!(
+        v.get("time").is_none(),
+        "absent time must not serialise: {v}"
+    );
     let doc = Doc::starter();
     assert_eq!(opts.source_seconds(2.0, &doc).unwrap(), 1.5 + 2.0 * 0.5);
 }
@@ -462,10 +465,16 @@ fn keyframed_media_time_ramps_reverses_and_freezes() {
         .iter()
         .map(|&t| reverse.source_seconds(t, &doc).unwrap())
         .collect();
-    assert!(seq.windows(2).all(|w| w[1] < w[0]), "reverse must descend: {seq:?}");
+    assert!(
+        seq.windows(2).all(|w| w[1] < w[0]),
+        "reverse must descend: {seq:?}"
+    );
 
     let freeze = MediaOpts {
-        time: Some(Prop::keyframed(vec![kf(0.0, 1.0), kf(2.0, 3.0)], Some("hold".into()))),
+        time: Some(Prop::keyframed(
+            vec![kf(0.0, 1.0), kf(2.0, 3.0)],
+            Some("hold".into()),
+        )),
         ..MediaOpts::default()
     };
     assert_eq!(freeze.source_seconds(0.5, &doc).unwrap(), 1.0);
@@ -474,7 +483,12 @@ fn keyframed_media_time_ramps_reverses_and_freezes() {
 
 /// The source seconds a renderer samples for each frame of a layer starting at `start`,
 /// using the same instants the frame loop uses (`doc.frame_time`).
-fn sampled_source(doc: &Doc, opts: &MediaOpts, start: f64, frames: std::ops::Range<u32>) -> Vec<f64> {
+fn sampled_source(
+    doc: &Doc,
+    opts: &MediaOpts,
+    start: f64,
+    frames: std::ops::Range<u32>,
+) -> Vec<f64> {
     frames
         .map(|f| opts.source_seconds(doc.frame_time(f) - start, doc).unwrap())
         .collect()
@@ -486,8 +500,14 @@ fn a_reverse_plays_source_frames_backwards_frame_by_frame() {
     let opts = MediaOpts {
         time: Some(Prop::keyframed(
             vec![
-                Keyframe { t: 0.0, v: json!(4.0) },
-                Keyframe { t: 2.0, v: json!(0.0) },
+                Keyframe {
+                    t: 0.0,
+                    v: json!(4.0),
+                },
+                Keyframe {
+                    t: 2.0,
+                    v: json!(0.0),
+                },
             ],
             None,
         )),
@@ -497,9 +517,15 @@ fn a_reverse_plays_source_frames_backwards_frame_by_frame() {
     let frames = 0..(2.0 * fps) as u32;
     let s = sampled_source(&doc, &opts, 0.0, frames.clone());
     assert!((s[0] - 4.0).abs() < 1e-9);
-    assert!(s.windows(2).all(|w| w[1] < w[0]), "reverse must step backwards: {s:?}");
+    assert!(
+        s.windows(2).all(|w| w[1] < w[0]),
+        "reverse must step backwards: {s:?}"
+    );
     let last = *s.last().unwrap();
-    assert!((0.0..0.1).contains(&last), "ends near the clip start: {last}");
+    assert!(
+        (0.0..0.1).contains(&last),
+        "ends near the clip start: {last}"
+    );
 }
 
 #[test]
@@ -508,9 +534,18 @@ fn a_freeze_samples_one_source_instant_for_every_held_frame() {
     let opts = MediaOpts {
         time: Some(Prop::keyframed(
             vec![
-                Keyframe { t: 0.0, v: json!(1.5) },
-                Keyframe { t: 1.0, v: json!(1.5) },
-                Keyframe { t: 2.0, v: json!(3.0) },
+                Keyframe {
+                    t: 0.0,
+                    v: json!(1.5),
+                },
+                Keyframe {
+                    t: 1.0,
+                    v: json!(1.5),
+                },
+                Keyframe {
+                    t: 2.0,
+                    v: json!(3.0),
+                },
             ],
             Some("hold".into()),
         )),
@@ -518,5 +553,8 @@ fn a_freeze_samples_one_source_instant_for_every_held_frame() {
     };
     let fps = doc.fps.as_f64();
     let held = sampled_source(&doc, &opts, 0.0, 0..(0.9 * fps) as u32);
-    assert!(held.iter().all(|&s| s == 1.5), "hold keeps one source time: {held:?}");
+    assert!(
+        held.iter().all(|&s| s == 1.5),
+        "hold keeps one source time: {held:?}"
+    );
 }

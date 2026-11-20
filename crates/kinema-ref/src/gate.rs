@@ -67,13 +67,17 @@ fn check(opts: &GateOptions) -> Result<(), RefError> {
         return Err(bad_option("--fps-sample must be a positive number"));
     }
     if !(opts.max_static_s.is_finite() && opts.max_static_s >= 0.0) {
-        return Err(bad_option("--max-static must be a number of seconds, zero or more"));
+        return Err(bad_option(
+            "--max-static must be a number of seconds, zero or more",
+        ));
     }
     if !(opts.min_energy.is_finite() && opts.min_energy >= 0.0) {
         return Err(bad_option("--min-energy must be a number, zero or more"));
     }
     if !(opts.tolerate_end_hold_s.is_finite() && opts.tolerate_end_hold_s >= 0.0) {
-        return Err(bad_option("--tolerate-end-hold must be a number of seconds, zero or more"));
+        return Err(bad_option(
+            "--tolerate-end-hold must be a number of seconds, zero or more",
+        ));
     }
     Ok(())
 }
@@ -108,7 +112,11 @@ pub fn summarise(a: &Analysis, source: &str, opts: &GateOptions) -> Value {
         .collect();
     let n = energies.len();
     let duration_s = n as f64 / fps;
-    let mean_energy = if n == 0 { 0.0 } else { energies.iter().sum::<f64>() / n as f64 };
+    let mean_energy = if n == 0 {
+        0.0
+    } else {
+        energies.iter().sum::<f64>() / n as f64
+    };
 
     let seconds = duration_s.ceil() as usize;
     let per_second: Vec<f64> = (0..seconds)
@@ -268,9 +276,18 @@ mod tests {
         let v = gate(&frames);
         assert_eq!(v["static_spans"].as_array().unwrap().len(), 1);
         assert_eq!(v["static_spans"][0]["final_hold"], true);
-        assert!((v["final_hold_s"].as_f64().unwrap() - 3.0).abs() < 0.01, "{v}");
-        assert!((v["longest_static_s"].as_f64().unwrap() - 1.5).abs() < 0.01, "{v}");
-        assert_eq!(v["verdict"]["pass"], false, "a 1.4 s counted hold exceeds the 0.5 s limit");
+        assert!(
+            (v["final_hold_s"].as_f64().unwrap() - 3.0).abs() < 0.01,
+            "{v}"
+        );
+        assert!(
+            (v["longest_static_s"].as_f64().unwrap() - 1.5).abs() < 0.01,
+            "{v}"
+        );
+        assert_eq!(
+            v["verdict"]["pass"], false,
+            "a 1.4 s counted hold exceeds the 0.5 s limit"
+        );
     }
 
     #[test]

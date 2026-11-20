@@ -1,0 +1,143 @@
+[
+  {
+    "id": "motion-curves",
+    "title": "Motion curves, measured",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P4",
+    "tags": ["motion", "easing", "curves", "timing", "film", "keyframes"],
+    "summary": "The curve families two professional Premiere packs actually use, with their numbers: one calm 1/3-influence default for most moves, shaped overshoot reserved for hits and settles, and not a single linear segment in 21,063.",
+    "trigger": "Read before writing any ease or keyframe: entrances, camera moves, object landings, transitions, UI arrivals, title resolves. Read it with motion-principles (what the move is for) and motion-direction (one personality per film). Do not read it for a cut with no move in it.",
+    "procedure": [
+      "Name the band from the job, not from taste. An impulse is 1-6 frames (a hit, a shake, a snap into place). A snap is 7-18 frames (a UI arrival, a small object landing). A move is 19-60 frames (a shot's take, a camera push, a title resolve). A hold is more than 60 frames (a drift, a long fade, a slow reveal).",
+      "Take the default for the band. At 60 fps a move is a bell at bezier(0.333,0,0.667,1) over 30-60 frames: 97.7 per cent of the measured segments are this shape, and its median length is 57.5 frames. Do not decorate it.",
+      "Shape only the ends. A curve that arrives too fast settles: bezier(0.333,0.722,0.667,1.556) at 25-35 frames. A curve that must land hard and stop, without bounce, is a flat start: bezier(0.167,0,0.833,1) at 28-55 frames.",
+      "For a hit, go short before you go shaped. The impulse band's median is 2.5 frames. An impulse that pops is a settle at 4 frames: bezier(0.333,0.159,0.667,1.267). A scratchy hit is a snap-out at 3 frames: bezier(0.167,0.812,0.667,1). The energy is in the length, not the curve.",
+      "For a long drift, allow the small anticipation. A hold at 100-250 frames uses bezier(0.333,-0.217,0.667,1): the negative y1 is a few frames of settling backwards before the drift commits. This is the one place a backwards handle is right.",
+      "Never write linear for a move. Across 21,063 decoded segments from both packs, the linear family has zero members. If the ease reads as a straight line the move has no weight, and EASE-FLAT will name it.",
+      "Use one personality per film. Pick three curves from the table and repeat them; a film with eleven different eases reads as generated. The packs are consistent: 97.7 per cent one shape, 3.3 per cent everything else.",
+      "Measure after writing. `kin check` runs EASE-FLAT (a move whose ease is linear), MOTION-KINK (a speed break at a keyframe), MOTION-ABRUPT and STAGGER. `kin moves presets` prints this catalogue as data; `kin moves curves --from <pack>` re-derives it from any pack."
+    ],
+    "tables": [
+      {
+        "title": "The five curve families these packs use",
+        "columns": ["family", "ease", "share", "median length", "what it is for"],
+        "rows": [
+          ["bell", "bezier(0.333,0,0.667,1)", "97.7%", "57.5 frames", "the default: symmetric, calm, both ends flattened. Most moves, most holds."],
+          ["glide", "bezier(0.333,-0.217,0.667,1)", "1.5%", "97 frames", "a long drift with a small anticipation. Slow reveals, slow pushes, a background creep."],
+          ["settle", "bezier(0.333,0.722,0.667,1.556)", "0.4%", "30 frames", "arrives past the target and comes back. A pop, a title that lands with weight."],
+          ["flat-start", "bezier(0.167,0,0.833,1)", "0.3%", "54 frames", "holds still, then commits and arrives hard. A reveal, a hard landing with no bounce."],
+          ["snap-out", "bezier(0.167,0.812,0.667,1)", "0.1%", "3.1 frames", "gone almost immediately. A scratch, a flick, an impact's residual."]
+        ]
+      },
+      {
+        "title": "Timing bands at 60 fps, and what lives in them",
+        "columns": ["band", "length", "measured count", "median shape", "use"],
+        "rows": [
+          ["impulse", "1-6 frames", "3,486", "bell at 2.5 f; settle bezier(0.333,0.159,0.667,1.267) at 4 f", "hits, shakes, a snap into place. The pack's shake bins are built from these."],
+          ["snap", "7-18 frames", "81", "bell at 11 f; flat-start bezier(0.533,0.01,0.84,0.863) at 11 f", "a UI arrival, a small object landing, a word appearing."],
+          ["move", "19-60 frames", "9,698", "bell at 35.8 f; settle bezier(0.333,0.722,0.667,1.556) at 30 f", "a shot's take, a camera push, a title resolve. The working band of a film."],
+          ["hold", "more than 60 frames", "7,798", "bell at 116 f; glide bezier(0.333,-0.217,0.667,1) at 232 f", "a drift, a long fade, a slow reveal under a still frame."]
+        ]
+      },
+      {
+        "title": "The distribution a film should recognise in itself",
+        "columns": ["measurement", "value", "consequence"],
+        "rows": [
+          ["segments decoded", "21,063 (98.7% of 21,332)", "the sample is large enough to trust the shares"],
+          ["one shape's share", "97.7%", "consistency is the professional default, not variety"],
+          ["linear segments", "0", "a linear move is not a style choice, it is a missing ease"],
+          ["median segment", "57.5 frames (0.96 s)", "most moves are about a second, not a third of one"],
+          ["impulse share", "16.6%", "the short hit is a real part of the grammar, not an accident"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A camera push, a zoom or a pan whose speed never changes.",
+        "why": "A linear ease has no acceleration, so the eye reads a machine sliding a picture, not a camera moving. None of the 21,063 measured professional segments is linear.",
+        "instead": "Use the band's default bell at 30-60 frames, or a glide with its small anticipation for anything over 100 frames."
+      },
+      {
+        "tell": "The same ease and the same duration on every beat, so the film has one rhythm.",
+        "why": "97.7 per cent of professional segments share one shape, but their lengths run from 2.5 to 232 frames. Sameness of curve is normal; sameness of length is a metronome.",
+        "instead": "Keep two or three curves for the whole film and vary the band: an impulse at 3 frames, a snap at 12, a move at 40, a hold at 120."
+      },
+      {
+        "tell": "An overshoot curve on a long, slow move.",
+        "why": "The measured settle is 30 frames. Stretched to 90 the same numbers read as rubber, and the last 20 per cent of the move becomes a wobble.",
+        "instead": "Overshoot inside 20-35 frames; above that use the bell and let the subject stop where it stops."
+      },
+      {
+        "tell": "A 0.9 s move for something that should arrive in a quarter of a second.",
+        "why": "The impulse band's median is 2.5 frames and the snap band's is 11. A UI arrival at 54 frames reads as a screensaver.",
+        "instead": "Pick the band from the job first, then the curve. A hit is 2-4 frames, an arrival is 8-14."
+      },
+      {
+        "tell": "Eleven different eases across one short film, each chosen per shot.",
+        "why": "The packs are strikingly consistent: one shape covers almost everything, and the shaped curves appear where physics needs them. Per-shot variety reads as indecision.",
+        "instead": "Choose the personality once (see motion-direction), take two or three curves from this table, and hold them for the whole film."
+      }
+    ],
+    "example": {
+      "brief": "A title lands at 0.6 s and settles, then a small count snaps in beside it 0.2 s later.",
+      "ops": [
+        {
+          "op": "set-keyframe",
+          "path": "comp:main/layer:title/transform.position",
+          "value": [960, 520],
+          "at": "0.6",
+          "ease": "bezier(0.333,0.722,0.667,1.556)",
+          "reason": "a 30 frame settle: it arrives past the mark and comes back"
+        },
+        {
+          "op": "set-keyframe",
+          "path": "comp:main/layer:count/transform.scale",
+          "value": 1,
+          "at": "0.85",
+          "ease": "bezier(0.333,0,0.667,1)",
+          "reason": "an 11 frame bell: a snap, no overshoot"
+        }
+      ],
+      "expected": "The title reads as having weight because its curve overshoots over half a second; the count reads as immediate because it is 11 frames with no overshoot. Both are drawn from the measured table rather than chosen per shot."
+    },
+    "asserts": [
+      {
+        "check": "EASE-FLAT",
+        "why": "the detector that names a linear or near-linear move; the measured packs contain zero"
+      },
+      {
+        "check": "MOTION-KINK",
+        "why": "a speed break between keyframes is what a badly joined pair of curves looks like"
+      },
+      {
+        "check": "MOTION-ABRUPT",
+        "why": "an impulse that is too long, or a move that is too short, lands as a jerk"
+      },
+      {
+        "check": "STAGGER",
+        "why": "the band lengths set the stagger budget: impulses may fire together, moves may not"
+      }
+    ],
+    "sources": [
+      {
+        "title": "After Effects scripting: KeyframeEase (speed and influence)",
+        "url": "https://ae-scripting.docsforadobe.dev/other/keyframeease/"
+      },
+      {
+        "title": "CSS Easing Functions Level 1: cubic-bezier()",
+        "url": "https://www.w3.org/TR/css-easing-1/"
+      },
+      {
+        "title": "prproj format: keyframed parameters and the 254,016,000,000 tick second",
+        "url": "https://github.com/catastrofia/prproj-parser/blob/main/docs/prproj-format/04-elements.md"
+      }
+    ],
+    "notes": [
+      "Provenance: the numbers above were decoded from two professional Premiere packs the project owner supplied as references ('Lava's Everything Editing Pack.prfpset' and 'Malice Smooth Editing Pack.prfpset', 1,746 presets between them). Only curve numbers, durations and counts are recorded here. No pack file, preset or asset is embedded, copied or redistributed, and the packs stay read-only on the owner's disk. Re-derive with `kin moves curves --from <pack.prfpset>`.",
+      "How the numbers were read: a keyframe tuple is time in 254,016,000,000ths of a second, value, interpolation mode, flags, then two handles as speed and influence. Influence is the control point's distance along its axis; speed divided by the segment's average speed is the slope at that end, so a speed equal to the average sits on the straight line, zero flattens the end, and a negative incoming ratio arrives from past the target. The field order is not documented publicly, so the decoder scores both readings over a pack and reports which won and by how much (0.85 against 0.84 on one pack, 0.81 against 0.80 on the other: the geometry is what carries the reading, not the field order).",
+      "98.7 per cent of the 21,332 decoded segments are explained by the model; the rest are Premiere interpolation modes that are not a cubic Bezier, and they are excluded from every count rather than averaged in.",
+      "A caution that is itself a finding: the packs are effect packs, so their long segments are mostly the default smooth keyframe Premiere writes when a user animates a property. The shaped curves are concentrated in the short bands, which is exactly where a film needs them. Copy the timing distribution, not only the shapes."
+    ]
+  }
+]

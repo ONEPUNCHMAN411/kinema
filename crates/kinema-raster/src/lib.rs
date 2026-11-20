@@ -738,7 +738,10 @@ fn draw_at(
             .map_err(|e| RenderError::Doc(e.to_string()))?;
         let alpha = ev.opacity;
         // A layer behind the camera lens has no picture on the image plane.
-        if ev.camera_depth.is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR) {
+        if ev
+            .camera_depth
+            .is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR)
+        {
             skipped.insert(layer.id.clone());
             continue;
         }
@@ -766,10 +769,8 @@ fn draw_at(
             .depth_of_field_radius(comp, &ev, t)
             .map_err(|e| RenderError::Doc(e.to_string()))?
             * scale;
-        let offscreen = matte.is_some()
-            || !layer.modifiers.is_empty()
-            || !layer.masks.is_empty()
-            || dof > 0.0;
+        let offscreen =
+            matte.is_some() || !layer.modifiers.is_empty() || !layer.masks.is_empty() || dof > 0.0;
 
         if !offscreen {
             if !draw_layer(
@@ -1132,7 +1133,12 @@ fn grade_region(own: &mut Canvas, rect: [u32; 4], f: impl Fn([f64; 3]) -> [f64; 
 
 /// The box a layer's pixels can reach, in canvas pixels: its box, grown to cover every anchor and
 /// handle of a path. A path with no handles, or any other layer, reaches exactly its box.
-fn path_reach(doc: &Doc, layer: &kinema_doc::Layer, bbox: [f64; 4], t: f64) -> Result<[f64; 4], RenderError> {
+fn path_reach(
+    doc: &Doc,
+    layer: &kinema_doc::Layer,
+    bbox: [f64; 4],
+    t: f64,
+) -> Result<[f64; 4], RenderError> {
     let Some(shape) = layer.shape.as_ref() else {
         return Ok(bbox);
     };
@@ -1147,7 +1153,11 @@ fn path_reach(doc: &Doc, layer: &kinema_doc::Layer, bbox: [f64; 4], t: f64) -> R
     let fy = if size[1] > 0.0 { bh / size[1] } else { 1.0 };
     let (mut x0, mut y0, mut x1, mut y1) = (bx, by, bx + bw, by + bh);
     for (p, h) in shape.points.iter().zip(&shape.handles) {
-        for q in [[p[0], p[1]], [p[0] + h[0], p[1] + h[1]], [p[0] + h[2], p[1] + h[3]]] {
+        for q in [
+            [p[0], p[1]],
+            [p[0] + h[0], p[1] + h[1]],
+            [p[0] + h[2], p[1] + h[3]],
+        ] {
             let (x, y) = (bx + q[0] * fx, by + q[1] * fy);
             x0 = x0.min(x);
             y0 = y0.min(y);
@@ -1410,25 +1420,27 @@ fn draw_layer(
                     }
                     (Some(g), _) if rounded => {
                         let proj = g.projector(bx, by, bw, bh);
-                        shape::fill_rounded_rect(canvas, bx, by, bw, bh, r, alpha, mode, &|px, py| {
-                            shaded(g, proj.at(px as f64 + 0.5, py as f64 + 0.5), px, py)
-                        })
+                        shape::fill_rounded_rect(
+                            canvas,
+                            bx,
+                            by,
+                            bw,
+                            bh,
+                            r,
+                            alpha,
+                            mode,
+                            &|px, py| shaded(g, proj.at(px as f64 + 0.5, py as f64 + 0.5), px, py),
+                        )
                     }
                     (Some(g), _) => canvas.fill_rect_gradient(bx, by, bw, bh, g, alpha, mode),
                     (None, kinema_doc::ShapeKind::Ellipse) => {
                         canvas.fill_ellipse(bx, by, bw, bh, color, alpha, mode)
                     }
-                    (None, _) if rounded => shape::fill_rounded_rect(
-                        canvas,
-                        bx,
-                        by,
-                        bw,
-                        bh,
-                        r,
-                        alpha,
-                        mode,
-                        &|_, _| color,
-                    ),
+                    (None, _) if rounded => {
+                        shape::fill_rounded_rect(canvas, bx, by, bw, bh, r, alpha, mode, &|_, _| {
+                            color
+                        })
+                    }
                     (None, _) => canvas.fill_rect(bx, by, bw, bh, color, alpha, mode),
                 }
             }

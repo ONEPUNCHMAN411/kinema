@@ -53,7 +53,11 @@ pub fn stroke_box(
     }
     let closed = t0 <= 0.0 && t1 >= 1.0;
     let ring = outline(o.kind, x, y, w, h, o.radius);
-    let pts = if closed { ring } else { trim(&ring, true, t0, t1) };
+    let pts = if closed {
+        ring
+    } else {
+        trim(&ring, true, t0, t1)
+    };
     stroke_polyline(canvas, &pts, closed, o, alpha, mode);
 }
 
@@ -354,7 +358,12 @@ pub fn path_ring_with(
     let mut out = Vec::with_capacity(n);
     for i in 0..n {
         if corners[i] {
-            out.extend(round_corner(pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], radius));
+            out.extend(round_corner(
+                pts[(i + n - 1) % n],
+                pts[i],
+                pts[(i + 1) % n],
+                radius,
+            ));
         } else {
             out.push(pts[i]);
         }
@@ -429,7 +438,10 @@ fn flatten_cubic(
     depth: u32,
     out: &mut Vec<[f64; 2]>,
 ) {
-    if depth >= 18 || (dist_to_chord(c1, p0, p3) <= CURVE_TOLERANCE && dist_to_chord(c2, p0, p3) <= CURVE_TOLERANCE) {
+    if depth >= 18
+        || (dist_to_chord(c1, p0, p3) <= CURVE_TOLERANCE
+            && dist_to_chord(c2, p0, p3) <= CURVE_TOLERANCE)
+    {
         out.push(p3);
         return;
     }
@@ -637,20 +649,42 @@ mod tests {
         let mut c = canvas();
         // A 40x40 box at (10,10) with radius 12: the corner pixel is outside the arc, the middle
         // of each side is well inside the straight part.
-        fill_rounded_rect(&mut c, 10.0, 10.0, 40.0, 40.0, 12.0, 1.0, Blend::Normal, &|_, _| {
-            Rgba::opaque(255, 0, 0)
-        });
-        assert_eq!(alpha_at(&c, 10, 10), 0, "the corner pixel is outside the arc");
+        fill_rounded_rect(
+            &mut c,
+            10.0,
+            10.0,
+            40.0,
+            40.0,
+            12.0,
+            1.0,
+            Blend::Normal,
+            &|_, _| Rgba::opaque(255, 0, 0),
+        );
+        assert_eq!(
+            alpha_at(&c, 10, 10),
+            0,
+            "the corner pixel is outside the arc"
+        );
         assert_eq!(alpha_at(&c, 49, 49), 0, "the opposite corner too");
-        assert_eq!(alpha_at(&c, 10, 30), 255, "the left edge midpoint is painted");
-        assert_eq!(alpha_at(&c, 30, 10), 255, "the top edge midpoint is painted");
+        assert_eq!(
+            alpha_at(&c, 10, 30),
+            255,
+            "the left edge midpoint is painted"
+        );
+        assert_eq!(
+            alpha_at(&c, 30, 10),
+            255,
+            "the top edge midpoint is painted"
+        );
         assert_eq!(alpha_at(&c, 30, 30), 255, "the centre is painted");
     }
 
     /// Fill a path the way the renderer does: its rounded outline, then the polygon.
     fn fill_path(c: &mut Canvas, pts: &[[f64; 2]], closed: bool, radius: f64) {
         let ring = path_ring(pts, closed, radius);
-        fill_polygon(c, &ring, 1.0, Blend::Normal, &|_, _| Rgba::opaque(255, 0, 0));
+        fill_polygon(c, &ring, 1.0, Blend::Normal, &|_, _| {
+            Rgba::opaque(255, 0, 0)
+        });
     }
 
     fn path_outline(width: f64, trim: [f64; 2]) -> Outline {
@@ -672,7 +706,11 @@ mod tests {
         let play = [[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]];
         fill_path(&mut c, &play, true, 8.0);
         assert_eq!(alpha_at(&c, 25, 32), 255, "the inside is painted");
-        assert_eq!(alpha_at(&c, 52, 32), 0, "past the rounded tip, the sharp tip would paint it");
+        assert_eq!(
+            alpha_at(&c, 52, 32),
+            0,
+            "past the rounded tip, the sharp tip would paint it"
+        );
         assert_eq!(alpha_at(&c, 5, 32), 0, "outside the triangle, to the left");
     }
 
@@ -681,7 +719,11 @@ mod tests {
         let mut c = canvas();
         let play = [[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]];
         fill_path(&mut c, &play, true, 500.0);
-        assert_eq!(alpha_at(&c, 25, 32), 255, "the body survives a radius far past the edges");
+        assert_eq!(
+            alpha_at(&c, 25, 32),
+            255,
+            "the body survives a radius far past the edges"
+        );
     }
 
     #[test]
@@ -690,7 +732,11 @@ mod tests {
         let square = [[10.0, 10.0], [30.0, 10.0], [30.0, 30.0], [10.0, 30.0]];
         fill_path(&mut c, &square, true, 0.0);
         assert_eq!(alpha_at(&c, 20, 20), 255, "inside");
-        assert_eq!(alpha_at(&c, 10, 10), 255, "the sharp corner is painted to its point");
+        assert_eq!(
+            alpha_at(&c, 10, 10),
+            255,
+            "the sharp corner is painted to its point"
+        );
         assert_eq!(alpha_at(&c, 5, 5), 0, "outside");
         assert_eq!(alpha_at(&c, 35, 20), 0, "outside, to the right");
     }
@@ -699,10 +745,21 @@ mod tests {
     fn an_open_path_strokes_its_line_and_fills_nothing() {
         let mut c = canvas();
         let line = [[5.0, 32.0], [59.0, 32.0]];
-        stroke_path(&mut c, &line, false, &path_outline(4.0, [0.0, 1.0]), 1.0, Blend::Normal);
+        stroke_path(
+            &mut c,
+            &line,
+            false,
+            &path_outline(4.0, [0.0, 1.0]),
+            1.0,
+            Blend::Normal,
+        );
         assert_eq!(alpha_at(&c, 30, 32), 255, "on the line");
         assert_eq!(alpha_at(&c, 30, 20), 0, "well off the line");
-        assert_eq!(alpha_at(&c, 3, 32), 0, "the butt end stops at x 5, so x 3 is clear");
+        assert_eq!(
+            alpha_at(&c, 3, 32),
+            0,
+            "the butt end stops at x 5, so x 3 is clear"
+        );
     }
 
     #[test]
@@ -710,7 +767,14 @@ mod tests {
         let mut c = canvas();
         // The perimeter is 80 px, clockwise from (10,10): the top edge then the right edge.
         let square = [[10.0, 10.0], [30.0, 10.0], [30.0, 30.0], [10.0, 30.0]];
-        stroke_path(&mut c, &square, true, &path_outline(2.0, [0.0, 0.5]), 1.0, Blend::Normal);
+        stroke_path(
+            &mut c,
+            &square,
+            true,
+            &path_outline(2.0, [0.0, 0.5]),
+            1.0,
+            Blend::Normal,
+        );
         assert_eq!(alpha_at(&c, 20, 10), 255, "the top edge is drawn");
         assert_eq!(alpha_at(&c, 30, 20), 255, "the right edge is drawn");
         assert_eq!(alpha_at(&c, 20, 30), 0, "the bottom edge is past the half");
@@ -968,8 +1032,16 @@ mod doc_tests {
         let doc = path_doc(play_points(), true, Some(RED), Some(s), 8.0);
         let out = render_frame(&doc, "main", 0, 1.0).unwrap();
         let body = px(&out, 125, 72);
-        assert_eq!([body[0], body[3]], [255, 255], "the body, local (15, 32), is red and opaque");
-        assert_eq!(px(&out, 162, 72)[3], 0, "past the rounded tip, local (52, 32)");
+        assert_eq!(
+            [body[0], body[3]],
+            [255, 255],
+            "the body, local (15, 32), is red and opaque"
+        );
+        assert_eq!(
+            px(&out, 162, 72)[3],
+            0,
+            "past the rounded tip, local (52, 32)"
+        );
     }
 
     #[test]
@@ -993,7 +1065,8 @@ mod doc_tests {
         let path = "comp:main/layer:ring/shape.points";
         doc.apply(&Op::SetProp {
             path: path.into(),
-            value: serde_json::from_value(json!([[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]])).unwrap(),
+            value: serde_json::from_value(json!([[10.0, 8.0], [54.0, 32.0], [10.0, 56.0]]))
+                .unwrap(),
             reason: "test".into(),
         })
         .unwrap();
@@ -1008,7 +1081,13 @@ mod doc_tests {
             })
             .unwrap_err();
         assert!(
-            matches!(err, kinema_doc::DocError::Invalid { code: "bad-path-points", .. }),
+            matches!(
+                err,
+                kinema_doc::DocError::Invalid {
+                    code: "bad-path-points",
+                    ..
+                }
+            ),
             "{err}"
         );
         assert_eq!(serde_json::to_value(&doc).unwrap(), before);
@@ -1031,11 +1110,28 @@ mod doc_tests {
         };
         assert_eq!(code(vec![[1.0, 2.0]], false, None), Some("bad-path-points"));
         assert_eq!(code(vec![], false, None), Some("bad-path-points"));
-        assert_eq!(code(vec![[f64::NAN, 0.0], [1.0, 1.0]], false, None), Some("bad-path-coords"));
-        assert_eq!(code(vec![[0.0, 0.0], [f64::INFINITY, 1.0]], true, None), Some("bad-path-coords"));
-        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], true, Some(RED)), Some("bad-path-fill"));
-        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], true, None), None, "a stroke-only ring of 2 is valid");
-        assert_eq!(code(vec![[0.0, 0.0], [1.0, 1.0]], false, Some(RED)), None, "an open 2-point fill is valid");
+        assert_eq!(
+            code(vec![[f64::NAN, 0.0], [1.0, 1.0]], false, None),
+            Some("bad-path-coords")
+        );
+        assert_eq!(
+            code(vec![[0.0, 0.0], [f64::INFINITY, 1.0]], true, None),
+            Some("bad-path-coords")
+        );
+        assert_eq!(
+            code(vec![[0.0, 0.0], [1.0, 1.0]], true, Some(RED)),
+            Some("bad-path-fill")
+        );
+        assert_eq!(
+            code(vec![[0.0, 0.0], [1.0, 1.0]], true, None),
+            None,
+            "a stroke-only ring of 2 is valid"
+        );
+        assert_eq!(
+            code(vec![[0.0, 0.0], [1.0, 1.0]], false, Some(RED)),
+            None,
+            "an open 2-point fill is valid"
+        );
     }
 
     #[test]
@@ -1150,19 +1246,31 @@ mod curve_tests {
     }
 
     fn alpha_map(out: &RenderOutput) -> Vec<u8> {
-        (0..out.width * out.height).map(|i| out.pixels[(i * 4 + 3) as usize]).collect()
+        (0..out.width * out.height)
+            .map(|i| out.pixels[(i * 4 + 3) as usize])
+            .collect()
     }
 
     #[test]
     fn four_cubics_flatten_onto_a_true_circle_within_the_tolerance() {
         let (pts, handles) = circle_points();
         let (poly, corners) = flatten_path(&pts, &handles, true);
-        assert!(poly.len() > 16, "curves are subdivided, got {} vertices", poly.len());
+        assert!(
+            poly.len() > 16,
+            "curves are subdivided, got {} vertices",
+            poly.len()
+        );
         for p in &poly {
             let r = (p[0] - 50.0).hypot(p[1] - 50.0);
-            assert!((r - 50.0).abs() <= 0.1, "vertex {p:?} is {r} from the centre");
+            assert!(
+                (r - 50.0).abs() <= 0.1,
+                "vertex {p:?} is {r} from the centre"
+            );
         }
-        assert!(corners.iter().all(|c| !c), "no vertex of a curved ring is a corner");
+        assert!(
+            corners.iter().all(|c| !c),
+            "no vertex of a curved ring is a corner"
+        );
     }
 
     #[test]
@@ -1170,7 +1278,11 @@ mod curve_tests {
         let pts = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]];
         let (poly, corners) = flatten_path(&pts, &[], false);
         assert_eq!(poly, pts);
-        assert_eq!(corners, vec![false, true, false], "an open path's ends are not corners");
+        assert_eq!(
+            corners,
+            vec![false, true, false],
+            "an open path's ends are not corners"
+        );
     }
 
     #[test]
@@ -1180,7 +1292,8 @@ mod curve_tests {
             "kind": "path", "size": [100.0, 100.0], "color": "#ff0000",
             "points": pts, "handles": handles, "closed": true
         }));
-        let ellipse = circle_doc(json!({"kind": "ellipse", "size": [100.0, 100.0], "color": "#ff0000"}));
+        let ellipse =
+            circle_doc(json!({"kind": "ellipse", "size": [100.0, 100.0], "color": "#ff0000"}));
         let (a, b) = (alpha_map(&render(&curved)), alpha_map(&render(&ellipse)));
         let painted = b.iter().filter(|&&v| v > 127).count() as f64;
         let differ = a
@@ -1189,7 +1302,10 @@ mod curve_tests {
             .filter(|(x, y)| (**x as i32 - **y as i32).abs() > 128)
             .count() as f64;
         assert!(painted > 7000.0, "the ellipse paints a disc, got {painted}");
-        assert!(differ / painted < 0.02, "{differ} of {painted} disc pixels differ from the ellipse");
+        assert!(
+            differ / painted < 0.02,
+            "{differ} of {painted} disc pixels differ from the ellipse"
+        );
     }
 
     #[test]
@@ -1201,11 +1317,17 @@ mod curve_tests {
                 "closed": true,
                 "stroke": {"width": 6.0, "color": "#0000ff", "trim_start": 0.0, "trim_end": trim_end}
             }));
-            alpha_map(&render(&doc)).iter().map(|&v| v as f64).sum::<f64>()
+            alpha_map(&render(&doc))
+                .iter()
+                .map(|&v| v as f64)
+                .sum::<f64>()
         };
         let (whole, half) = (ink(1.0), ink(0.5));
         let ratio = half / whole;
-        assert!((0.45..=0.55).contains(&ratio), "a half trim draws {ratio:.3} of the whole ring");
+        assert!(
+            (0.45..=0.55).contains(&ratio),
+            "a half trim draws {ratio:.3} of the whole ring"
+        );
     }
 
     /// Whether `p` is inside the polygon by the non-zero rule, the rule the fill uses.
@@ -1272,7 +1394,10 @@ mod curve_tests {
                 }
             }
         }
-        assert!(checked > 1000, "the blob has interior to check, got {checked}");
+        assert!(
+            checked > 1000,
+            "the blob has interior to check, got {checked}"
+        );
     }
 
     #[test]
@@ -1284,11 +1409,24 @@ mod curve_tests {
         let path = "comp:main/layer:s/shape.handles";
         doc.apply(&Op::SetProp {
             path: path.into(),
-            value: serde_json::from_value(json!([[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 5.0, 0.0], [0.0, 0.0, 0.0, 0.0]])).unwrap(),
+            value: serde_json::from_value(json!([
+                [0.0, 0.0, 0.0, 0.0],
+                [0.0, 0.0, 5.0, 0.0],
+                [0.0, 0.0, 0.0, 0.0]
+            ]))
+            .unwrap(),
             reason: "test".into(),
         })
         .unwrap();
-        assert_eq!(doc.comps["main"].layers[0].shape.as_ref().unwrap().handles.len(), 3);
+        assert_eq!(
+            doc.comps["main"].layers[0]
+                .shape
+                .as_ref()
+                .unwrap()
+                .handles
+                .len(),
+            3
+        );
         let before = serde_json::to_value(&doc).unwrap();
         let err = doc
             .apply(&Op::SetProp {
@@ -1298,7 +1436,13 @@ mod curve_tests {
             })
             .unwrap_err();
         assert!(
-            matches!(err, kinema_doc::DocError::Invalid { code: "bad-path-handles", .. }),
+            matches!(
+                err,
+                kinema_doc::DocError::Invalid {
+                    code: "bad-path-handles",
+                    ..
+                }
+            ),
             "{err}"
         );
         assert_eq!(serde_json::to_value(&doc).unwrap(), before);

@@ -165,7 +165,10 @@ fn arc(story: &Story, comp: &str, out: &mut Vec<Defect>) {
     if roles[0] != Role::Hook {
         problems.push("the first beat is not a hook");
     }
-    if !roles.iter().any(|r| matches!(r, Role::Action | Role::Proof)) {
+    if !roles
+        .iter()
+        .any(|r| matches!(r, Role::Action | Role::Proof))
+    {
         problems.push("no action or proof beat carries the middle");
     }
     if roles.last() != Some(&Role::Cta) {
@@ -189,7 +192,8 @@ fn arc(story: &Story, comp: &str, out: &mut Vec<Defect>) {
         layer: None,
         frame: None,
         evidence: json!({ "roles": roles, "problems": problems }),
-        hint: "order the beats hook, then problem and action, then proof, then one call to action".to_string(),
+        hint: "order the beats hook, then problem and action, then proof, then one call to action"
+            .to_string(),
         fix_op: None,
     });
 }
@@ -296,12 +300,24 @@ mod tests {
     use super::*;
     use kinema_doc::story::Proof;
 
-    fn beat(id: &str, role: Role, claim: &str, kind: ProofKind, what: &str, start: f64, duration: f64) -> Beat {
+    fn beat(
+        id: &str,
+        role: Role,
+        claim: &str,
+        kind: ProofKind,
+        what: &str,
+        start: f64,
+        duration: f64,
+    ) -> Beat {
         Beat {
             id: id.into(),
             role,
             claim: claim.into(),
-            proof: Proof { kind, what: what.into(), reference: None },
+            proof: Proof {
+                kind,
+                what: what.into(),
+                reference: None,
+            },
             start,
             duration,
             comp: None,
@@ -313,10 +329,42 @@ mod tests {
     /// A well-formed story: hook, action, proof, cta, all real, back to back, 10 s total.
     fn good() -> Vec<Beat> {
         vec![
-            beat("hook", Role::Hook, "A committed line makes an object appear.", ProofKind::CauseEffect, "the line commits and the object appears", 0.0, 3.0),
-            beat("act", Role::Action, "The engine renders the scene from the file.", ProofKind::Artifact, "the rendered frame from kin render", 3.0, 3.0),
-            beat("proof", Role::Proof, "The render takes 2 seconds.", ProofKind::Number, "timer readout 2.0 s, source: run log", 6.0, 2.0),
-            beat("cta", Role::Cta, "Try the CLI today.", ProofKind::Artifact, "the install command on screen", 8.0, 2.0),
+            beat(
+                "hook",
+                Role::Hook,
+                "A committed line makes an object appear.",
+                ProofKind::CauseEffect,
+                "the line commits and the object appears",
+                0.0,
+                3.0,
+            ),
+            beat(
+                "act",
+                Role::Action,
+                "The engine renders the scene from the file.",
+                ProofKind::Artifact,
+                "the rendered frame from kin render",
+                3.0,
+                3.0,
+            ),
+            beat(
+                "proof",
+                Role::Proof,
+                "The render takes 2 seconds.",
+                ProofKind::Number,
+                "timer readout 2.0 s, source: run log",
+                6.0,
+                2.0,
+            ),
+            beat(
+                "cta",
+                Role::Cta,
+                "Try the CLI today.",
+                ProofKind::Artifact,
+                "the install command on screen",
+                8.0,
+                2.0,
+            ),
         ]
     }
 
@@ -336,7 +384,13 @@ mod tests {
         beats[1].proof = Proof::default();
         let out = check(&doc_with(beats));
         assert_eq!(codes(&out, "STORY-PROOF"), 1);
-        assert_eq!(out.iter().find(|d| d.code == "STORY-PROOF").unwrap().severity, "error");
+        assert_eq!(
+            out.iter()
+                .find(|d| d.code == "STORY-PROOF")
+                .unwrap()
+                .severity,
+            "error"
+        );
     }
 
     #[test]
@@ -361,7 +415,9 @@ mod tests {
         assert_eq!(codes(&out, "STORY-CLAIM"), 1);
         let d = out.iter().find(|d| d.code == "STORY-CLAIM").unwrap();
         assert_eq!(d.severity, "warn");
-        assert!(d.evidence["reasons"].to_string().contains("more than one sentence"));
+        assert!(d.evidence["reasons"]
+            .to_string()
+            .contains("more than one sentence"));
         assert!(d.evidence["reasons"].to_string().contains("amazing"));
     }
 
@@ -385,16 +441,32 @@ mod tests {
         assert_eq!(codes(&out, "STORY-ARC"), 1, "no cta at the end");
         let mut beats = good();
         beats[0].role = Role::Problem;
-        assert_eq!(codes(&check(&doc_with(beats)), "STORY-ARC"), 1, "first beat is not a hook");
+        assert_eq!(
+            codes(&check(&doc_with(beats)), "STORY-ARC"),
+            1,
+            "first beat is not a hook"
+        );
     }
 
     #[test]
     fn a_hook_after_a_cta_is_out_of_order() {
         let mut beats = good();
-        beats.push(beat("late", Role::Hook, "Another opening.", ProofKind::Artifact, "frame", 10.0, 1.0));
+        beats.push(beat(
+            "late",
+            Role::Hook,
+            "Another opening.",
+            ProofKind::Artifact,
+            "frame",
+            10.0,
+            1.0,
+        ));
         let out = check(&doc_with(beats));
         assert_eq!(codes(&out, "STORY-ARC"), 1);
-        assert!(out.iter().find(|d| d.code == "STORY-ARC").unwrap().evidence["problems"].to_string().contains("after the call to action"));
+        assert!(
+            out.iter().find(|d| d.code == "STORY-ARC").unwrap().evidence["problems"]
+                .to_string()
+                .contains("after the call to action")
+        );
     }
 
     #[test]
@@ -447,8 +519,16 @@ mod tests {
         let mut beats = good();
         beats[1].start = 3.5;
         beats[1].duration = 2.5;
-        assert_eq!(codes(&check(&doc_with(beats)), "STORY-TIME"), 1, "gap before the next beat");
-        assert_eq!(codes(&check(&doc_with(good())), "STORY-TIME"), 0, "back to back is clean");
+        assert_eq!(
+            codes(&check(&doc_with(beats)), "STORY-TIME"),
+            1,
+            "gap before the next beat"
+        );
+        assert_eq!(
+            codes(&check(&doc_with(good())), "STORY-TIME"),
+            0,
+            "back to back is clean"
+        );
     }
 
     #[test]

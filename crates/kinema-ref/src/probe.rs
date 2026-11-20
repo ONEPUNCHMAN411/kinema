@@ -7,7 +7,8 @@ use kinema_media::video::VideoReader;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-const MEASUREMENT: &str = "A measurement of this video: cuts, the shot ladder, motion energy, palettes and audio. \
+const MEASUREMENT: &str =
+    "A measurement of this video: cuts, the shot ladder, motion energy, palettes and audio. \
 It records what the reference does. It makes no creative decision; the agent decides the motion.";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -67,7 +68,8 @@ pub fn measure(video: &Path, opts: &ProbeOptions, with_sheets: bool) -> Result<M
             "try --fps-sample 4",
         ));
     }
-    let mut reader = VideoReader::open(video).map_err(|e| undecodable(video, e.code, &e.message))?;
+    let mut reader =
+        VideoReader::open(video).map_err(|e| undecodable(video, e.code, &e.message))?;
     let info = reader.info().clone();
     if info.duration_s.is_nan() || info.duration_s <= 0.0 {
         return Err(RefError::new(
@@ -112,7 +114,10 @@ pub fn measure(video: &Path, opts: &ProbeOptions, with_sheets: bool) -> Result<M
             Err(e) => (Value::Null, Some(format!("{}: {}", e.code, e.message))),
         }
     } else {
-        (Value::Null, Some("the container has no audio stream".to_string()))
+        (
+            Value::Null,
+            Some("the container has no audio stream".to_string()),
+        )
     };
 
     let sheets = if with_sheets {
@@ -157,7 +162,11 @@ pub fn measure(video: &Path, opts: &ProbeOptions, with_sheets: bool) -> Result<M
     })
 }
 
-fn build_sheets(cells: &[(usize, Vec<u8>)], analysis: &Analysis, fps: f64) -> Result<Vec<Vec<u8>>, RefError> {
+fn build_sheets(
+    cells: &[(usize, Vec<u8>)],
+    analysis: &Analysis,
+    fps: f64,
+) -> Result<Vec<Vec<u8>>, RefError> {
     let labelled: Vec<sheet::Cell> = cells
         .iter()
         .map(|(f, rgb)| {
@@ -200,8 +209,13 @@ pub fn write(video: &Path, out: &Path, opts: &ProbeOptions) -> Result<Value, Ref
     let mut doc = measured.doc;
     doc["sheets"] = json!(names);
     let reference: PathBuf = out.join("reference.json");
-    let text = serde_json::to_string_pretty(&doc)
-        .map_err(|e| RefError::new("ref-write", e.to_string(), "the document could not be serialised"))?;
+    let text = serde_json::to_string_pretty(&doc).map_err(|e| {
+        RefError::new(
+            "ref-write",
+            e.to_string(),
+            "the document could not be serialised",
+        )
+    })?;
     std::fs::write(&reference, text + "\n").map_err(|e| io_error(&reference, &e))?;
 
     let mut by_type = serde_json::Map::new();
@@ -238,9 +252,13 @@ mod tests {
 
     #[test]
     fn a_missing_file_is_a_typed_error_with_a_hint() {
-        let err = measure(Path::new("no-such-reference.mp4"), &ProbeOptions::default(), false)
-            .err()
-            .expect("missing file is refused");
+        let err = measure(
+            Path::new("no-such-reference.mp4"),
+            &ProbeOptions::default(),
+            false,
+        )
+        .err()
+        .expect("missing file is refused");
         assert_eq!(err.code, "ref-missing-file");
         assert!(err.hint.contains("kin ref probe"));
     }
@@ -263,7 +281,9 @@ mod tests {
             fps_sample: 0.0,
             ..ProbeOptions::default()
         };
-        let err = measure(Path::new("Cargo.toml"), &opts, false).err().expect("refused");
+        let err = measure(Path::new("Cargo.toml"), &opts, false)
+            .err()
+            .expect("refused");
         assert_eq!(err.code, "ref-bad-option");
     }
 }

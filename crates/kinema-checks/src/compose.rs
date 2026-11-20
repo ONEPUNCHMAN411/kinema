@@ -164,7 +164,11 @@ mod tests {
         assert_eq!(found[0].code, "COMPOSE-STALE");
         assert_eq!(found[0].evidence["reason"], "frames-missing");
         assert_eq!(found[0].evidence["missing_frames"], 1);
-        assert!(found[0].hint.contains("kin compose bake"), "{}", found[0].hint);
+        assert!(
+            found[0].hint.contains("kin compose bake"),
+            "{}",
+            found[0].hint
+        );
         assert!(found[0].fix_op.is_none());
 
         let changed = compose_stale(&compose_doc(bake, "not-the-digest", 1), "main", &project);

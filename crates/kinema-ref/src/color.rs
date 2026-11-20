@@ -181,9 +181,19 @@ mod tests {
 
     #[test]
     fn delta_e_is_zero_for_equal_colours_and_grows_with_difference() {
-        let a = Rgba { r: 10, g: 20, b: 30, a: 255 };
+        let a = Rgba {
+            r: 10,
+            g: 20,
+            b: 30,
+            a: 255,
+        };
         assert!(delta_e(a, a) < 1e-12);
-        let b = Rgba { r: 240, g: 20, b: 30, a: 255 };
+        let b = Rgba {
+            r: 240,
+            g: 20,
+            b: 30,
+            a: 255,
+        };
         assert!(delta_e(a, b) > 0.1);
     }
 

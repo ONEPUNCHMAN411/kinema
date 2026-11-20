@@ -102,7 +102,11 @@ mod tests {
         let mut t = 0.5;
         while t < seconds - 0.1 {
             let start = (t * rate as f64) as usize;
-            for s in samples.iter_mut().skip(start).take((rate as f64 * 0.005) as usize) {
+            for s in samples
+                .iter_mut()
+                .skip(start)
+                .take((rate as f64 * 0.005) as usize)
+            {
                 *s = 0.8;
             }
             t += every;

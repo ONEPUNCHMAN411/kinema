@@ -29,10 +29,17 @@ fn three_frames_render_to_stable_hashes_and_differ() {
     let first = render_three();
     let second = render_three();
     let hashes = |v: &[(String, Vec<String>)]| v.iter().map(|(h, _)| h.clone()).collect::<Vec<_>>();
-    assert_eq!(hashes(&first), hashes(&second), "two runs give the same bytes");
+    assert_eq!(
+        hashes(&first),
+        hashes(&second),
+        "two runs give the same bytes"
+    );
 
     let h = hashes(&first);
-    assert_ne!(h[0], h[1], "the push has moved the planes by the middle frame");
+    assert_ne!(
+        h[0], h[1],
+        "the push has moved the planes by the middle frame"
+    );
     assert_ne!(h[1], h[2], "the planes keep moving toward the end");
     assert_ne!(h[0], h[2]);
 }

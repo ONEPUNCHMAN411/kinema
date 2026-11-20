@@ -173,7 +173,12 @@ impl Camera {
     /// Resolve every property at `t`. Defaults: `focal` = comp width x 1.2; `position` =
     /// `[w/2, h/2, -focal]`, which looks straight at the comp plane from one focal length away
     /// so that a layer at z = 0 has scale 1; `focus_z` = 0; `aperture` = 0.
-    pub fn resolve(&self, comp_size: [u32; 2], t: f64, doc: &Doc) -> Result<CameraState, EvalError> {
+    pub fn resolve(
+        &self,
+        comp_size: [u32; 2],
+        t: f64,
+        doc: &Doc,
+    ) -> Result<CameraState, EvalError> {
         let focal = match &self.focal {
             Some(p) => p.eval_f64(t, doc)?,
             None => comp_size[0] as f64 * CAMERA_FOCAL_PER_WIDTH,
@@ -518,7 +523,11 @@ impl Shape {
                     .to_string(),
             });
         }
-        if self.points.iter().any(|p| !p[0].is_finite() || !p[1].is_finite()) {
+        if self
+            .points
+            .iter()
+            .any(|p| !p[0].is_finite() || !p[1].is_finite())
+        {
             return Err(DocError::Invalid {
                 code: "bad-path-coords",
                 message: "path points must be finite numbers".to_string(),
@@ -534,11 +543,16 @@ impl Shape {
                     hint: "give every point four numbers [in_x, in_y, out_x, out_y], or clear them with set-prop shape.handles []".to_string(),
                 });
             }
-            if self.handles.iter().any(|h| h.iter().any(|v| !v.is_finite())) {
+            if self
+                .handles
+                .iter()
+                .any(|h| h.iter().any(|v| !v.is_finite()))
+            {
                 return Err(DocError::Invalid {
                     code: "bad-path-handles",
                     message: "path handle values must be finite numbers".to_string(),
-                    hint: "replace the NaN or infinite handle value with a finite pixel offset".to_string(),
+                    hint: "replace the NaN or infinite handle value with a finite pixel offset"
+                        .to_string(),
                 });
             }
         }
@@ -994,7 +1008,12 @@ impl Licence {
         if !self.attribution_required {
             return None;
         }
-        if let Some(text) = self.credit.as_ref().map(|c| c.trim()).filter(|c| !c.is_empty()) {
+        if let Some(text) = self
+            .credit
+            .as_ref()
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty())
+        {
             return Some(text.to_string());
         }
         Some(format!(
@@ -1072,11 +1091,7 @@ fn project(
             centre[1] + (position[1] - cam_xy[1]) * s,
         ]
     };
-    Ok((
-        projected,
-        [scale[0] * s, scale[1] * s],
-        Some(d),
-    ))
+    Ok((projected, [scale[0] * s, scale[1] * s], Some(d)))
 }
 
 impl Doc {
@@ -1454,14 +1469,26 @@ impl Doc {
         for (id, a) in &self.assets {
             if a.kind == "compose" {
                 match &a.compose {
-                    None => out.push(format!("compose asset `{id}` has no compose block (entry, comp, fps, frames)")),
-                    Some(c) if !(c.fps > 0.0 && c.fps.is_finite()) || c.frames == 0 || c.width == 0 || c.height == 0 => {
-                        out.push(format!("compose asset `{id}` needs fps > 0, frames > 0 and a size"));
+                    None => out.push(format!(
+                        "compose asset `{id}` has no compose block (entry, comp, fps, frames)"
+                    )),
+                    Some(c)
+                        if !(c.fps > 0.0 && c.fps.is_finite())
+                            || c.frames == 0
+                            || c.width == 0
+                            || c.height == 0 =>
+                    {
+                        out.push(format!(
+                            "compose asset `{id}` needs fps > 0, frames > 0 and a size"
+                        ));
                     }
                     Some(_) => {}
                 }
             } else if a.compose.is_some() {
-                out.push(format!("asset `{id}` has a compose block but kind `{}`", a.kind));
+                out.push(format!(
+                    "asset `{id}` has a compose block but kind `{}`",
+                    a.kind
+                ));
             }
         }
         if self.fps.0.num <= 0 || self.fps.0.den <= 0 {
@@ -1491,7 +1518,10 @@ impl Doc {
                 }
             }
             if let Some(look) = &c.look {
-                if look.scale.base <= 0.0 || look.scale.ratio <= 1.0 || !(2..=16).contains(&look.scale.steps) {
+                if look.scale.base <= 0.0
+                    || look.scale.ratio <= 1.0
+                    || !(2..=16).contains(&look.scale.steps)
+                {
                     out.push(format!("comp `{id}` has a look with an invalid type scale (base > 0, ratio > 1, steps 2 to 16)"));
                 }
             }
@@ -1560,10 +1590,14 @@ impl Doc {
                             "{want} layer `{}` points at `{s}`, which is not an asset",
                             l.id
                         )),
-                        Some((s, Some(a))) if a.kind != want && !(want == "video" && a.kind == "compose") => out.push(format!(
-                            "{want} layer `{}` points at `{s}`, which is a {} asset",
-                            l.id, a.kind
-                        )),
+                        Some((s, Some(a)))
+                            if a.kind != want && !(want == "video" && a.kind == "compose") =>
+                        {
+                            out.push(format!(
+                                "{want} layer `{}` points at `{s}`, which is a {} asset",
+                                l.id, a.kind
+                            ))
+                        }
                         Some(_) => {}
                     }
                 }
@@ -1668,14 +1702,23 @@ mod tests {
             ]}
         }))
         .expect("a gradient fills the solid without a colour");
-        assert_eq!(gradient_only.color, Rgba::parse("#0a0e18").unwrap(), "the first stop stands in");
+        assert_eq!(
+            gradient_only.color,
+            Rgba::parse("#0a0e18").unwrap(),
+            "the first stop stands in"
+        );
         assert!(gradient_only.gradient.is_some());
 
         // A solid that has a colour serializes exactly as before: colour first, gradient only when set.
         let plain: Solid = serde_json::from_value(json!({"color": "#ff0055"})).unwrap();
-        assert_eq!(serde_json::to_value(&plain).unwrap(), json!({"color": "#ff0055"}));
+        assert_eq!(
+            serde_json::to_value(&plain).unwrap(),
+            json!({"color": "#ff0055"})
+        );
 
-        let neither = serde_json::from_value::<Solid>(json!({})).unwrap_err().to_string();
+        let neither = serde_json::from_value::<Solid>(json!({}))
+            .unwrap_err()
+            .to_string();
         assert!(neither.contains("needs a color"), "{neither}");
     }
 

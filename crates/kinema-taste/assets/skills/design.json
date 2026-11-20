@@ -5,7 +5,11 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["design", "composition", "motion"],
+    "tags": [
+      "design",
+      "composition",
+      "motion"
+    ],
     "summary": "Where the eye goes first, second and third, and how to keep type and subject inside the safe area without a grid in sight.",
     "trigger": "Use when framing any still or shot, placing a title or overlay, or diagnosing a frame that feels loose, crowded or centred by default.",
     "procedure": [
@@ -21,34 +25,102 @@
     "tables": [
       {
         "title": "Safe areas at 1920x1080",
-        "columns": ["Area", "Inset", "Keep inside"],
+        "columns": [
+          "Area",
+          "Inset",
+          "Keep inside"
+        ],
         "rows": [
-          ["Title safe", "192 px sides, 108 px top and bottom", "all text, logos, lower thirds"],
-          ["Action safe", "96 px sides, 54 px bottom and top", "faces, hands, product"],
-          ["Caption band", "bottom 10-18%", "captions only; nothing else"],
-          ["Platform UI", "bottom 120 px", "nothing important; controls live here"]
+          [
+            "Title safe",
+            "192 px sides, 108 px top and bottom",
+            "all text, logos, lower thirds"
+          ],
+          [
+            "Action safe",
+            "96 px sides, 54 px bottom and top",
+            "faces, hands, product"
+          ],
+          [
+            "Caption band",
+            "bottom 10-18%",
+            "captions only; nothing else"
+          ],
+          [
+            "Platform UI",
+            "bottom 120 px",
+            "nothing important; controls live here"
+          ]
         ]
       },
       {
         "title": "Shot sizes",
-        "columns": ["Size", "Covers", "Reads as"],
+        "columns": [
+          "Size",
+          "Covers",
+          "Reads as"
+        ],
         "rows": [
-          ["Extreme close-up", "an eye, a detail", "tension, texture"],
-          ["Close-up", "a face", "emotion"],
-          ["Medium", "waist up", "a person doing something"],
-          ["Wide", "a room", "context"],
-          ["Extreme wide", "a landscape", "scale, isolation"]
+          [
+            "Extreme close-up",
+            "an eye, a detail",
+            "tension, texture"
+          ],
+          [
+            "Close-up",
+            "a face",
+            "emotion"
+          ],
+          [
+            "Medium",
+            "waist up",
+            "a person doing something"
+          ],
+          [
+            "Wide",
+            "a room",
+            "context"
+          ],
+          [
+            "Extreme wide",
+            "a landscape",
+            "scale, isolation"
+          ]
         ]
       },
       {
         "title": "When the frame feels wrong",
-        "columns": ["Symptom", "Likely cause", "Fix"],
+        "columns": [
+          "Symptom",
+          "Likely cause",
+          "Fix"
+        ],
         "rows": [
-          ["Flat", "no foreground plane", "overlap something in front of the subject"],
-          ["Crowded", "more than one hero", "dim or remove the second hero"],
-          ["Drifting", "no aligned edges", "align to centre, third or another edge"],
-          ["Dead", "subject dead centre with equal negative space", "move to a third, or commit to symmetry"],
-          ["Cut off", "text or face in the outer 10%", "move inside title-safe"]
+          [
+            "Flat",
+            "no foreground plane",
+            "overlap something in front of the subject"
+          ],
+          [
+            "Crowded",
+            "more than one hero",
+            "dim or remove the second hero"
+          ],
+          [
+            "Drifting",
+            "no aligned edges",
+            "align to centre, third or another edge"
+          ],
+          [
+            "Dead",
+            "subject dead centre with equal negative space",
+            "move to a third, or commit to symmetry"
+          ],
+          [
+            "Cut off",
+            "text or face in the outer 10%",
+            "move inside title-safe"
+          ]
         ]
       }
     ],
@@ -80,7 +152,10 @@
         {
           "op": "set-prop",
           "path": "comp:main/layer:title/transform.position",
-          "value": [480, 760],
+          "value": [
+            480,
+            760
+          ],
           "reason": "title on the left third and above the caption band, leaving the vessel visible on the right"
         }
       ],
@@ -113,7 +188,11 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["colour", "design", "video"],
+    "tags": [
+      "colour",
+      "design",
+      "video"
+    ],
     "summary": "One accent, a tinted neutral ramp, measured contrast and a gamut that survives Rec.709 delivery.",
     "trigger": "Use when choosing a palette, adding a colour to a document that already has a look, or diagnosing a frame that feels rainbow-bright or muddy.",
     "procedure": [
@@ -129,38 +208,122 @@
     "tables": [
       {
         "title": "Roles and proportions",
-        "columns": ["Role", "Share", "Constraint", "Example"],
+        "columns": [
+          "Role",
+          "Share",
+          "Constraint",
+          "Example"
+        ],
         "rows": [
-          ["Ground", "60%", "least saturated surface", "#0b0d12"],
-          ["Surface", "30%", "one step lighter, same hue", "#151922"],
-          ["Text", "on demand", "4.5:1 on its ground", "#f4f6fa"],
-          ["Muted", "on demand", "4.5:1, lower chroma than text", "#8b93a3"],
-          ["Accent", "10%", "one hue; 0.08-0.2 chroma", "#4c8fff"]
+          [
+            "Ground",
+            "60%",
+            "least saturated surface",
+            "#0b0d12"
+          ],
+          [
+            "Surface",
+            "30%",
+            "one step lighter, same hue",
+            "#151922"
+          ],
+          [
+            "Text",
+            "on demand",
+            "4.5:1 on its ground",
+            "#f4f6fa"
+          ],
+          [
+            "Muted",
+            "on demand",
+            "4.5:1, lower chroma than text",
+            "#8b93a3"
+          ],
+          [
+            "Accent",
+            "10%",
+            "one hue; 0.08-0.2 chroma",
+            "#4c8fff"
+          ]
         ]
       },
       {
         "title": "Contrast floors",
-        "columns": ["Content", "Ratio", "APCA guide"],
+        "columns": [
+          "Content",
+          "Ratio",
+          "APCA guide"
+        ],
         "rows": [
-          ["Body text", "4.5:1", "Lc 60"],
-          ["Large text (24 px or 18.66 bold)", "3:1", "Lc 45"],
-          ["Icons and controls", "3:1", "Lc 30"],
-          ["Text over footage", "4.5:1 after the scrim", "measure the composite, not the intent"]
+          [
+            "Body text",
+            "4.5:1",
+            "Lc 60"
+          ],
+          [
+            "Large text (24 px or 18.66 bold)",
+            "3:1",
+            "Lc 45"
+          ],
+          [
+            "Icons and controls",
+            "3:1",
+            "Lc 30"
+          ],
+          [
+            "Text over footage",
+            "4.5:1 after the scrim",
+            "measure the composite, not the intent"
+          ]
         ]
       },
       {
         "title": "OKLCH construction",
-        "columns": ["Property", "Range", "Rule"],
+        "columns": [
+          "Property",
+          "Range",
+          "Rule"
+        ],
         "rows": [
-          ["Lightness", "0.15-0.95", "text on light <= 0.32; text on dark >= 0.85"],
-          ["Chroma", "0-0.02 neutrals, 0.08-0.2 accent", "peak in the mid ramp, taper at the ends"],
-          ["Hue", "one accent hue", "neutrals carry it at low chroma"],
-          ["Stops", "10", "fixed step ramp, not hand-picked swatches"],
-          ["Gamut", "Rec.709 / sRGB", "reduce chroma to fit"]
+          [
+            "Lightness",
+            "0.15-0.95",
+            "text on light <= 0.32; text on dark >= 0.85"
+          ],
+          [
+            "Chroma",
+            "0-0.02 neutrals, 0.08-0.2 accent",
+            "peak in the mid ramp, taper at the ends"
+          ],
+          [
+            "Hue",
+            "one accent hue",
+            "neutrals carry it at low chroma"
+          ],
+          [
+            "Stops",
+            "10",
+            "fixed step ramp, not hand-picked swatches"
+          ],
+          [
+            "Gamut",
+            "Rec.709 / sRGB",
+            "reduce chroma to fit"
+          ],
+          [
+            "Measured palette",
+            "1 hue family above 0.14 chroma",
+            "chroma <= 0.14 is a tint; above it is saturated, and a hue slice needs 10% of the saturated mass to be a family (cobalt 0.259, coral 0.205, mint 0.164)"
+          ]
         ]
       }
     ],
     "anti_patterns": [
+      {
+        "tell": "Three saturated primaries",
+        "why": "v3 painted cobalt #2B50FF, coral #FF5C39 and mint #19C37D at once: three hue families at chroma 0.26, 0.21 and 0.16, all above the 0.14 ceiling, and it read as generated before a single word was read",
+        "instead": "One accent above the ceiling, a tinted neutral ramp below it, and value or weight for the second emphasis"
+      },
       {
         "tell": "Two accents",
         "why": "Two chromatic ideas read as two identities; the viewer cannot tell what matters",
@@ -197,7 +360,7 @@
     "asserts": [
       {
         "check": "PALETTE",
-        "why": "a second accent hue is measured, not argued about"
+        "why": "the number is measured from the baked frames, not the document: each sampled pixel becomes an Oklab chroma, pixels above 0.14 are binned by hue, and any slice with 10% of that mass is a family. More than one family is an error, and more than 55% of the frame above the ceiling is a saturated field. v3's frames were measured for the first time this way; its document colours were empty, which is why the check had said nothing"
       },
       {
         "check": "LOOK-DRIFT",
@@ -232,7 +395,8 @@
     ],
     "notes": [
       "APCA is a reading check alongside WCAG 2.x, not a replacement; the document's READ detector uses WCAG ratios because those are what delivery contracts cite.",
-      "Colour on video is also a range problem: Rec.709 limited range means 16-235, so a pure 255 white is already outside the legal signal."
+      "Colour on video is also a range problem: Rec.709 limited range means 16-235, so a pure 255 white is already outside the legal signal.",
+      "PALETTE is measured twice: over the document's own colours, and over three baked frames per beat (first, middle, last, every 13th pixel) converted to Oklab. The ceiling is 0.14 chroma — cobalt, coral and mint sit at 0.259, 0.205 and 0.164, while tinted neutrals sit at 0.011 to 0.025 — so a beat is flagged when a frame shows more than one saturated hue family, not when it uses colour at all."
     ]
   },
   {
@@ -241,7 +405,10 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["type", "design"],
+    "tags": [
+      "type",
+      "design"
+    ],
     "summary": "Two families at most, a real modular scale, optical tracking, and no fake weights or slants.",
     "trigger": "Use when choosing type, setting a title or caption, or when a document has more than four sizes or a family the bundle does not ship.",
     "procedure": [
@@ -257,33 +424,115 @@
     "tables": [
       {
         "title": "The ladder at 1080p",
-        "columns": ["Step", "Size", "Use", "Tracking", "Leading"],
+        "columns": [
+          "Step",
+          "Size",
+          "Use",
+          "Tracking",
+          "Leading"
+        ],
         "rows": [
-          ["Display", "100-125 px", "one hero line", "-0.02 em", "1.1"],
-          ["Headline", "64-80 px", "section title", "-0.02 em", "1.15"],
-          ["Subhead", "40-50 px", "support line", "0 em", "1.25"],
-          ["Body", "24-32 px", "readable prose, lower thirds role", "0 em", "1.5"],
-          ["Caption", "40 px", "burned-in captions", "+0.01 em", "1.25"],
-          ["Utility", "16-20 px", "source lines, labels", "+0.01 em", "1.4"]
+          [
+            "Display",
+            "100-125 px",
+            "one hero line",
+            "-0.02 em",
+            "1.1"
+          ],
+          [
+            "Headline",
+            "64-80 px",
+            "section title",
+            "-0.02 em",
+            "1.15"
+          ],
+          [
+            "Subhead",
+            "40-50 px",
+            "support line",
+            "0 em",
+            "1.25"
+          ],
+          [
+            "Body",
+            "24-32 px",
+            "readable prose, lower thirds role",
+            "0 em",
+            "1.5"
+          ],
+          [
+            "Caption",
+            "40 px",
+            "burned-in captions",
+            "+0.01 em",
+            "1.25"
+          ],
+          [
+            "Utility",
+            "16-20 px",
+            "source lines, labels",
+            "+0.01 em",
+            "1.4"
+          ]
         ]
       },
       {
         "title": "Family roles",
-        "columns": ["Role", "Job", "Bundled choice", "Avoid"],
+        "columns": [
+          "Role",
+          "Job",
+          "Bundled choice",
+          "Avoid"
+        ],
         "rows": [
-          ["Display", "carry personality in one or two lines", "Abril Fatface, Bebas Neue", "a second display face"],
-          ["Body", "be read at length", "Lato, PT Serif", "a display face at body size"],
-          ["Utility", "signal data, code, timecode", "Space Mono", "mono for prose"]
+          [
+            "Display",
+            "carry personality in one or two lines",
+            "Abril Fatface, Bebas Neue",
+            "a second display face"
+          ],
+          [
+            "Body",
+            "be read at length",
+            "Lato, PT Serif",
+            "a display face at body size"
+          ],
+          [
+            "Utility",
+            "signal data, code, timecode",
+            "Space Mono",
+            "mono for prose"
+          ]
         ]
       },
       {
         "title": "Type defects",
-        "columns": ["Symptom", "Cause", "Fix"],
+        "columns": [
+          "Symptom",
+          "Cause",
+          "Fix"
+        ],
         "rows": [
-          ["Text looks blurry in delivery", "small size plus 4:2:0", "raise to 24 px body, 40 px captions"],
-          ["A fifth size appears", "emphasis by size", "use weight or colour"],
-          ["Italic looks wrong", "synthesised oblique", "use the real italic face or none"],
-          ["Lines feel crowded", "leading below 1.4 at body size", "raise leading before shrinking size"]
+          [
+            "Text looks blurry in delivery",
+            "small size plus 4:2:0",
+            "raise to 24 px body, 40 px captions"
+          ],
+          [
+            "A fifth size appears",
+            "emphasis by size",
+            "use weight or colour"
+          ],
+          [
+            "Italic looks wrong",
+            "synthesised oblique",
+            "use the real italic face or none"
+          ],
+          [
+            "Lines feel crowded",
+            "leading below 1.4 at body size",
+            "raise leading before shrinking size"
+          ]
         ]
       }
     ],
@@ -369,7 +618,12 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["design", "brand", "colour", "type"],
+    "tags": [
+      "design",
+      "brand",
+      "colour",
+      "type"
+    ],
     "summary": "Turn a brief into one design system the whole piece obeys: one accent, one scale, one pairing, one signature move.",
     "trigger": "Use at the start of a project, or when several pieces must read as one body of work. Not for a single throwaway frame.",
     "procedure": [
@@ -385,33 +639,107 @@
     "tables": [
       {
         "title": "The look as data",
-        "columns": ["Field", "Decides", "Kinema surface"],
+        "columns": [
+          "Field",
+          "Decides",
+          "Kinema surface"
+        ],
         "rows": [
-          ["accent", "the one chromatic hue", "set-look, kin look"],
-          ["scheme", "dark or light ground", "set-look"],
-          ["scale", "base, ratio, steps", "set-look; TYPE-SCALE measures against it"],
-          ["pairing", "display and body family", "typeface recommend"],
-          ["signature", "the one deviation from the archetype", "written in the piece's notes, not enforced"]
+          [
+            "accent",
+            "the one chromatic hue",
+            "set-look, kin look"
+          ],
+          [
+            "scheme",
+            "dark or light ground",
+            "set-look"
+          ],
+          [
+            "scale",
+            "base, ratio, steps",
+            "set-look; TYPE-SCALE measures against it"
+          ],
+          [
+            "pairing",
+            "display and body family",
+            "typeface recommend"
+          ],
+          [
+            "signature",
+            "the one deviation from the archetype",
+            "written in the piece's notes, not enforced"
+          ]
         ]
       },
       {
         "title": "Archetypes",
-        "columns": ["Archetype", "Palette", "Type", "Motion", "Sound"],
+        "columns": [
+          "Archetype",
+          "Palette",
+          "Type",
+          "Motion",
+          "Sound"
+        ],
         "rows": [
-          ["Editorial", "paper ground, one warm accent", "serif display, grotesque body", "measured, 0.4-0.7 s, few moves", "room tone, restrained bed"],
-          ["Technical", "dark tinted ramp, one cool accent", "one grotesque, mono for data", "quick, precise, 0.15-0.3 s", "ticks, clean impacts"],
-          ["Cinematic", "deep ground, one warm highlight", "condensed display, serif body", "slow, 0.6-1.2 s, long holds", "low bed, one motif"],
-          ["Playful", "light ground, one saturated accent", "rounded or heavy display", "bouncy but bounded, 0.2-0.35 s", "short, dry, one texture"]
+          [
+            "Editorial",
+            "paper ground, one warm accent",
+            "serif display, grotesque body",
+            "measured, 0.4-0.7 s, few moves",
+            "room tone, restrained bed"
+          ],
+          [
+            "Technical",
+            "dark tinted ramp, one cool accent",
+            "one grotesque, mono for data",
+            "quick, precise, 0.15-0.3 s",
+            "ticks, clean impacts"
+          ],
+          [
+            "Cinematic",
+            "deep ground, one warm highlight",
+            "condensed display, serif body",
+            "slow, 0.6-1.2 s, long holds",
+            "low bed, one motif"
+          ],
+          [
+            "Playful",
+            "light ground, one saturated accent",
+            "rounded or heavy display",
+            "bouncy but bounded, 0.2-0.35 s",
+            "short, dry, one texture"
+          ]
         ]
       },
       {
         "title": "Template tells",
-        "columns": ["Tell", "Why it reads as generated", "Replace with"],
+        "columns": [
+          "Tell",
+          "Why it reads as generated",
+          "Replace with"
+        ],
         "rows": [
-          ["Purple-blue gradient on dark", "the default of every AI design tool", "a two-stop ramp on one chosen hue, or a flat ground"],
-          ["Italic serif over a gradient", "the stock 'editorial' look", "one family used deliberately, with weight for emphasis"],
-          ["Logo spins or bounces in", "it has no informational job", "a still logo with a 0.3 s fade, or no entrance at all"],
-          ["Every scene uses the same three moves", "it reads as a preset", "one signature move, used once"]
+          [
+            "Purple-blue gradient on dark",
+            "the default of every AI design tool",
+            "a two-stop ramp on one chosen hue, or a flat ground"
+          ],
+          [
+            "Italic serif over a gradient",
+            "the stock 'editorial' look",
+            "one family used deliberately, with weight for emphasis"
+          ],
+          [
+            "Logo spins or bounces in",
+            "it has no informational job",
+            "a still logo with a 0.3 s fade, or no entrance at all"
+          ],
+          [
+            "Every scene uses the same three moves",
+            "it reads as a preset",
+            "one signature move, used once"
+          ]
         ]
       }
     ],
@@ -475,7 +803,12 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["accessibility", "design", "motion", "type"],
+    "tags": [
+      "accessibility",
+      "design",
+      "motion",
+      "type"
+    ],
     "summary": "Contrast, captions, flashing and motion-sensitivity rules that have to survive delivery, not just the review screen.",
     "trigger": "Use whenever text sits on an image or video, whenever there is fast motion or flashing, and before any delivery.",
     "procedure": [
@@ -491,34 +824,102 @@
     "tables": [
       {
         "title": "Minimums",
-        "columns": ["Element", "Minimum", "Note"],
+        "columns": [
+          "Element",
+          "Minimum",
+          "Note"
+        ],
         "rows": [
-          ["Body text", "4.5:1", "measure on the final plate"],
-          ["Large text", "3:1", "24 px or 18.66 px bold at 1080p"],
-          ["Icons and controls", "3:1", "non-text contrast"],
-          ["Caption size", "40 px at 1080p", "smaller survives the file, not the viewer"],
-          ["Captions per line", "32-42 characters", "two lines maximum"],
-          ["Reading speed", "12-20 characters per second", "slower for technical vocabulary"]
+          [
+            "Body text",
+            "4.5:1",
+            "measure on the final plate"
+          ],
+          [
+            "Large text",
+            "3:1",
+            "24 px or 18.66 px bold at 1080p"
+          ],
+          [
+            "Icons and controls",
+            "3:1",
+            "non-text contrast"
+          ],
+          [
+            "Caption size",
+            "40 px at 1080p",
+            "smaller survives the file, not the viewer"
+          ],
+          [
+            "Captions per line",
+            "32-42 characters",
+            "two lines maximum"
+          ],
+          [
+            "Reading speed",
+            "12-20 characters per second",
+            "slower for technical vocabulary"
+          ]
         ]
       },
       {
         "title": "Motion safety",
-        "columns": ["Hazard", "Limit", "Mitigation"],
+        "columns": [
+          "Hazard",
+          "Limit",
+          "Mitigation"
+        ],
         "rows": [
-          ["Flashing", "no more than 3 per second", "remove or slow the cycle"],
-          ["Large-area luminance swing", "avoid", "fade through a lower-contrast intermediate"],
-          ["Continuous full-frame motion", "no still in 3 s is a warning", "hold between beats"],
-          ["Vestibular trigger", "large zoom or spin", "keep it small, short, or cut it"]
+          [
+            "Flashing",
+            "no more than 3 per second",
+            "remove or slow the cycle"
+          ],
+          [
+            "Large-area luminance swing",
+            "avoid",
+            "fade through a lower-contrast intermediate"
+          ],
+          [
+            "Continuous full-frame motion",
+            "no still in 3 s is a warning",
+            "hold between beats"
+          ],
+          [
+            "Vestibular trigger",
+            "large zoom or spin",
+            "keep it small, short, or cut it"
+          ]
         ]
       },
       {
         "title": "Caption craft",
-        "columns": ["Rule", "Do", "Do not"],
+        "columns": [
+          "Rule",
+          "Do",
+          "Do not"
+        ],
         "rows": [
-          ["Line breaks", "break at a clause", "break after a preposition"],
-          ["Speaker changes", "one line per speaker", "run two speakers into one line"],
-          ["Emphasis", "italics or weight", "ALL CAPS or colour alone"],
-          ["Placement", "inside title-safe, above the caption band floor", "under platform controls"]
+          [
+            "Line breaks",
+            "break at a clause",
+            "break after a preposition"
+          ],
+          [
+            "Speaker changes",
+            "one line per speaker",
+            "run two speakers into one line"
+          ],
+          [
+            "Emphasis",
+            "italics or weight",
+            "ALL CAPS or colour alone"
+          ],
+          [
+            "Placement",
+            "inside title-safe, above the caption band floor",
+            "under platform controls"
+          ]
         ]
       }
     ],
@@ -557,12 +958,18 @@
             "duration": 3.0,
             "shape": {
               "kind": "rect",
-              "size": [720, 160],
+              "size": [
+                720,
+                160
+              ],
               "color": "#0b0d12",
               "radius": 8
             },
             "transform": {
-              "position": [480, 820]
+              "position": [
+                480,
+                820
+              ]
             }
           },
           "reason": "a plate so the name keeps 4.5:1 over every frame of the shot"
@@ -601,7 +1008,11 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P5",
-    "tags": ["design", "assets", "licence"],
+    "tags": [
+      "design",
+      "assets",
+      "licence"
+    ],
     "summary": "Choose a still or a clip for fitness, not popularity, and prove its licence before it reaches a timeline.",
     "trigger": "Use whenever footage, stills, textures or sound are selected, or when a document references an asset with an unknown licence.",
     "procedure": [
@@ -617,37 +1028,125 @@
     "tables": [
       {
         "title": "Fitness by slot",
-        "columns": ["Slot", "Needs", "Rejects"],
+        "columns": [
+          "Slot",
+          "Needs",
+          "Rejects"
+        ],
         "rows": [
-          ["Background plate", "2x pixels, low detail where text sits", "busy centre, competing accent"],
-          ["Cutaway", "clear subject, room to crop", "subject already cropped at the edge"],
-          ["Texture / overlay", "seamless or loopable", "visible seam, baked-in text"],
-          ["Logo or mark", "alpha or exact background", "JPEG artefacts around the mark"],
-          ["Sound bed", "loopable, no 1-4 kHz under dialogue", "a track that swells into the speech"]
+          [
+            "Background plate",
+            "2x pixels, low detail where text sits",
+            "busy centre, competing accent"
+          ],
+          [
+            "Cutaway",
+            "clear subject, room to crop",
+            "subject already cropped at the edge"
+          ],
+          [
+            "Texture / overlay",
+            "seamless or loopable",
+            "visible seam, baked-in text"
+          ],
+          [
+            "Logo or mark",
+            "alpha or exact background",
+            "JPEG artefacts around the mark"
+          ],
+          [
+            "Sound bed",
+            "loopable, no 1-4 kHz under dialogue",
+            "a track that swells into the speech"
+          ]
         ]
       },
       {
         "title": "Licence gate",
-        "columns": ["SPDX", "Commercial", "Attribution", "Ship"],
+        "columns": [
+          "SPDX",
+          "Commercial",
+          "Attribution",
+          "Ship"
+        ],
         "rows": [
-          ["CC0-1.0", "yes", "no", "yes"],
-          ["CC-BY-4.0", "yes", "yes", "with a credit"],
-          ["CC-BY-SA-4.0", "yes", "yes, share-alike", "only if the project can carry it"],
-          ["CC-BY-NC-4.0", "no", "yes", "no for commercial work"],
-          ["MIT / Apache-2.0", "yes", "licence text", "yes for code and fonts"],
-          ["OFL-1.1", "yes", "yes", "yes for fonts, no resale of the font itself"],
-          ["unknown", "unknown", "unknown", "no"]
+          [
+            "CC0-1.0",
+            "yes",
+            "no",
+            "yes"
+          ],
+          [
+            "CC-BY-4.0",
+            "yes",
+            "yes",
+            "with a credit"
+          ],
+          [
+            "CC-BY-SA-4.0",
+            "yes",
+            "yes, share-alike",
+            "only if the project can carry it"
+          ],
+          [
+            "CC-BY-NC-4.0",
+            "no",
+            "yes",
+            "no for commercial work"
+          ],
+          [
+            "MIT / Apache-2.0",
+            "yes",
+            "licence text",
+            "yes for code and fonts"
+          ],
+          [
+            "OFL-1.1",
+            "yes",
+            "yes",
+            "yes for fonts, no resale of the font itself"
+          ],
+          [
+            "unknown",
+            "unknown",
+            "unknown",
+            "no"
+          ]
         ]
       },
       {
         "title": "Reject list",
-        "columns": ["Problem", "Why it matters", "Check"],
+        "columns": [
+          "Problem",
+          "Why it matters",
+          "Check"
+        ],
         "rows": [
-          ["Upscaled", "soft at delivery size", "native pixels >= 2x slot"],
-          ["Burned-in text", "cannot be localised or removed", "look at the full frame, not the thumbnail"],
-          ["Watermark", "unlicensed even if the site says free", "inspect corners at 100%"],
-          ["Palette clash", "brings a second accent", "compare hue to the look accent"],
-          ["Near-duplicate", "wastes attention on a repeated idea", "compare against the previous shot"]
+          [
+            "Upscaled",
+            "soft at delivery size",
+            "native pixels >= 2x slot"
+          ],
+          [
+            "Burned-in text",
+            "cannot be localised or removed",
+            "look at the full frame, not the thumbnail"
+          ],
+          [
+            "Watermark",
+            "unlicensed even if the site says free",
+            "inspect corners at 100%"
+          ],
+          [
+            "Palette clash",
+            "brings a second accent",
+            "compare hue to the look accent"
+          ],
+          [
+            "Near-duplicate",
+            "wastes attention on a repeated idea",
+            "compare against the previous shot"
+          ]
         ]
       }
     ],

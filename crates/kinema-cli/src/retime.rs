@@ -146,7 +146,10 @@ pub fn plan(
 
     // Window in layer-local seconds, and the end of the time the new keys cover.
     let (a, d, end) = match spec {
-        Spec::Freeze { at: t, duration: dur } => {
+        Spec::Freeze {
+            at: t,
+            duration: dur,
+        } => {
             if at.is_some() || duration.is_some() {
                 return Err(refuse(
                     "retime-window-given-twice",
@@ -274,7 +277,10 @@ pub fn plan(
     let layer_path = format!("comp:{comp}/layer:{layer_id}");
     let label = match spec {
         Spec::Ramp { from, to } => format!("ramp {from}:{to}"),
-        Spec::Freeze { at: t, duration: dur } => format!("freeze {t}:{dur}"),
+        Spec::Freeze {
+            at: t,
+            duration: dur,
+        } => format!("freeze {t}:{dur}"),
         Spec::Reverse => "reverse".to_string(),
     };
     let reason = format!("retime {label} on `{layer_id}`");
@@ -350,7 +356,11 @@ mod tests {
     }
 
     fn sample(doc: &Doc, t: f64) -> f64 {
-        let l = &doc.comps["main"].layers.iter().find(|l| l.id == "clip").unwrap();
+        let l = &doc.comps["main"]
+            .layers
+            .iter()
+            .find(|l| l.id == "clip")
+            .unwrap();
         l.media
             .clone()
             .unwrap_or_default()
@@ -361,13 +371,25 @@ mod tests {
     #[test]
     fn a_ramp_from_real_time_to_half_speed_slows_the_source() {
         let mut doc = video_doc(None);
-        let plan = plan(&doc, "main", "clip", Spec::Ramp { from: 1.0, to: 0.5 }, None, None, None)
-            .unwrap();
+        let plan = plan(
+            &doc,
+            "main",
+            "clip",
+            Spec::Ramp { from: 1.0, to: 0.5 },
+            None,
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(plan.ops.len(), 2, "media default then media.time");
         apply_all(&mut doc, &plan.ops);
         assert!(sample(&doc, 0.0).abs() < 1e-6);
         // Mean speed 0.75 over the first 4 s: source reaches about 3 s.
-        assert!((sample(&doc, 4.0) - 3.0).abs() < 0.02, "{}", sample(&doc, 4.0));
+        assert!(
+            (sample(&doc, 4.0) - 3.0).abs() < 0.02,
+            "{}",
+            sample(&doc, 4.0)
+        );
         // Speed is decreasing: the second half advances less than the first.
         assert!(sample(&doc, 2.0) > 1.0 && sample(&doc, 2.0) < 2.0);
     }
@@ -392,7 +414,10 @@ mod tests {
             &doc,
             "main",
             "clip",
-            Spec::Freeze { at: 1.0, duration: 1.0 },
+            Spec::Freeze {
+                at: 1.0,
+                duration: 1.0,
+            },
             None,
             None,
             None,
@@ -405,8 +430,19 @@ mod tests {
             .map(|f| sample(&doc, 1.0 + 0.9 * f as f64 / fps))
             .collect();
         assert!(held.iter().all(|&s| (s - 1.0).abs() < 1e-6), "{held:?}");
-        assert!((sample(&doc, 2.5) - 1.5).abs() < 1e-6, "resumes after the hold");
-        assert_eq!(doc.comps["main"].layers.iter().find(|l| l.id == "clip").unwrap().duration, 5.0);
+        assert!(
+            (sample(&doc, 2.5) - 1.5).abs() < 1e-6,
+            "resumes after the hold"
+        );
+        assert_eq!(
+            doc.comps["main"]
+                .layers
+                .iter()
+                .find(|l| l.id == "clip")
+                .unwrap()
+                .duration,
+            5.0
+        );
     }
 
     #[test]

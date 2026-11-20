@@ -35,17 +35,18 @@ pub fn estimate(prev: &[u8], cur: &[u8], w: usize, h: usize) -> Motion {
     }
     let (wi, hi) = (w as isize, h as isize);
     let (bw, bh) = (wi / 4, hi / 3);
-    let centres = [(w / 4, h / 4), (3 * w / 4, h / 4), (w / 4, 3 * h / 4), (3 * w / 4, 3 * h / 4)];
+    let centres = [
+        (w / 4, h / 4),
+        (3 * w / 4, h / 4),
+        (w / 4, 3 * h / 4),
+        (3 * w / 4, 3 * h / 4),
+    ];
     // (radius x, radius y, vector x, vector y) per block, radii about the frame centre.
     let mut samples: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(4);
     for (cx, cy) in centres {
         let x0 = cx as isize - bw / 2;
         let y0 = cy as isize - bh / 2;
-        if x0 - SEARCH < 0
-            || y0 - SEARCH < 0
-            || x0 + bw + SEARCH > wi
-            || y0 + bh + SEARCH > hi
-        {
+        if x0 - SEARCH < 0 || y0 - SEARCH < 0 || x0 + bw + SEARCH > wi || y0 + bh + SEARCH > hi {
             return still;
         }
         // Lowest cost wins; on a tie the smaller vector wins, so flat blocks report zero.
@@ -103,7 +104,8 @@ mod tests {
             for x in 0..w as i64 {
                 let cx = (x - shift).div_euclid(4);
                 let cy = y.div_euclid(4);
-                let mut v = (cx as u32).wrapping_mul(0x9E37_79B1) ^ (cy as u32).wrapping_mul(0x85EB_CA77);
+                let mut v =
+                    (cx as u32).wrapping_mul(0x9E37_79B1) ^ (cy as u32).wrapping_mul(0x85EB_CA77);
                 v ^= v >> 15;
                 v = v.wrapping_mul(0x2C1B_3C6D);
                 out.push((v >> 8) as u8);

@@ -100,7 +100,9 @@ fn a_video_layer_may_sample_a_compose_asset_but_an_image_layer_may_not() {
     layer.id = "still".into();
     doc.comps.get_mut("main").unwrap().layers.push(layer);
     assert!(
-        doc.validate().iter().any(|p| p.contains("which is a compose asset")),
+        doc.validate()
+            .iter()
+            .any(|p| p.contains("which is a compose asset")),
         "{:?}",
         doc.validate()
     );

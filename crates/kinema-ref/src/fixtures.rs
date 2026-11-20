@@ -37,12 +37,7 @@ pub fn texture(w: u32, h: u32, shift: i32) -> Image {
         for x in 0..w as i32 {
             let cx = (x - shift).div_euclid(4);
             let cy = y.div_euclid(4);
-            rgba.extend_from_slice(&[
-                hash(cx, cy),
-                hash(cy, cx + 7),
-                hash(cx + 3, cy + 11),
-                255,
-            ]);
+            rgba.extend_from_slice(&[hash(cx, cy), hash(cy, cx + 7), hash(cx + 3, cy + 11), 255]);
         }
     }
     Image {

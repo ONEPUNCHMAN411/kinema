@@ -134,8 +134,9 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 9] = [
+const BUNDLED: [&str; 10] = [
     include_str!("../assets/skills/craft.json"),
+    include_str!("../assets/skills/motion-curves.json"),
     include_str!("../assets/skills/design.json"),
     include_str!("../assets/skills/motion.json"),
     include_str!("../assets/skills/motion-direction.json"),
@@ -426,11 +427,42 @@ mod tests {
         let checks: Vec<&str> = story.asserts.iter().map(|a| a.check.as_str()).collect();
         assert_eq!(
             checks,
-            ["STORY-PROOF", "STORY-CLAIM", "STORY-ARC", "STORY-REAL", "STORY-TIME"]
+            [
+                "STORY-PROOF",
+                "STORY-CLAIM",
+                "STORY-ARC",
+                "STORY-REAL",
+                "STORY-TIME"
+            ]
         );
         assert!(checks.iter().all(|c| DETECTORS.contains(c)));
         assert!(story.sources.iter().any(|s| s.url.contains("moonb.io")));
         assert!(story.sources.iter().any(|s| s.url.contains("milanote.com")));
+    }
+
+    /// The curve skill is bundled, claims only real detectors, and carries numbers rather than a
+    /// pack: no XML, no base64 blob, no preset data.
+    #[test]
+    fn the_motion_curves_skill_is_numbers_not_a_pack() {
+        let skill = skill("motion-curves").expect("motion-curves is bundled");
+        assert!(skill.tables.len() >= 3, "the tables are the point of the skill");
+        let checks: Vec<&str> = skill.asserts.iter().map(|a| a.check.as_str()).collect();
+        assert!(checks.contains(&"EASE-FLAT"), "it must claim the ease detector");
+        assert!(checks.iter().all(|c| DETECTORS.contains(c)));
+        let text = serde_json::to_string(skill).unwrap();
+        assert!(!text.contains("<PremiereData"), "no pack XML is embedded");
+        assert!(!text.contains("<Keyframes>"), "no pack keyframes are embedded");
+        assert!(
+            !text.contains(";\"") || !text.contains("254016000000"),
+            "no raw keyframe ticks are embedded"
+        );
+        assert!(
+            skill
+                .notes
+                .iter()
+                .any(|n| n.to_lowercase().contains("no pack file")),
+            "the provenance note says the packs are not redistributed"
+        );
     }
 
     #[test]

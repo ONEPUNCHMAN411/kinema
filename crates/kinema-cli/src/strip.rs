@@ -164,7 +164,9 @@ fn parse_range(s: &str) -> Result<(i64, i64), Value> {
         .parse()
         .map_err(|_| usage("--frames: the second offset is not a whole number"))?;
     if hi < lo {
-        return Err(usage("--frames: the second offset must not be below the first"));
+        return Err(usage(
+            "--frames: the second offset must not be below the first",
+        ));
     }
     Ok((lo, hi))
 }
@@ -172,8 +174,12 @@ fn parse_range(s: &str) -> Result<(i64, i64), Value> {
 /// Mean Rec. 709 luma of straight RGBA pixels, from 0 (black) to 1 (white).
 fn mean_luma(px: &[u8]) -> f64 {
     let n = (px.len() / 4).max(1) as f64;
-    px.as_chunks::<4>().0.iter()
-        .map(|p| (0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])) / 255.0)
+    px.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| {
+            (0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])) / 255.0
+        })
         .sum::<f64>()
         / n
 }
@@ -223,15 +229,31 @@ mod tests {
 
         let out = format!("{root}/strip.png");
         let r = call(&[
-            "strip", "--project", &root, "--comp", "main", "--around", "1.0", "--frames", "-2:2",
-            "--step", "1", "--scale", "0.1", "-o", &out,
+            "strip",
+            "--project",
+            &root,
+            "--comp",
+            "main",
+            "--around",
+            "1.0",
+            "--frames",
+            "-2:2",
+            "--step",
+            "1",
+            "--scale",
+            "0.1",
+            "-o",
+            &out,
         ])
         .unwrap();
         assert_eq!(r["frames"].as_array().unwrap().len(), 5, "{r}");
         assert_eq!(r["flash"], true, "{r}");
         assert_eq!(r["flash_gap_frames"], 1, "{r}");
         assert!(r["largest_luminance_step"].as_f64().unwrap() > 0.25, "{r}");
-        assert!(fs::metadata(&out).unwrap().len() > 0, "the strip is written");
+        assert!(
+            fs::metadata(&out).unwrap().len() > 0,
+            "the strip is written"
+        );
         assert!(r["dead_frames"].as_array().unwrap().is_empty(), "{r}");
     }
 
@@ -241,8 +263,21 @@ mod tests {
         let out = format!("{root}/dead.png");
         // The starter's first frames show only its background, one flat colour.
         let r = call(&[
-            "strip", "--project", &root, "--comp", "main", "--around", "0.0", "--frames", "-2:2",
-            "--step", "1", "--scale", "0.1", "-o", &out,
+            "strip",
+            "--project",
+            &root,
+            "--comp",
+            "main",
+            "--around",
+            "0.0",
+            "--frames",
+            "-2:2",
+            "--step",
+            "1",
+            "--scale",
+            "0.1",
+            "-o",
+            &out,
         ])
         .unwrap();
         assert_eq!(r["dead_frames"], json!([0, 1, 2]), "{r}");
@@ -254,7 +289,18 @@ mod tests {
     fn a_bad_range_is_a_typed_error() {
         let root = fresh("range");
         let out = format!("{root}/x.png");
-        let e = call(&["strip", "--project", &root, "--around", "0.0", "--frames", "5:-5", "-o", &out]).unwrap_err();
+        let e = call(&[
+            "strip",
+            "--project",
+            &root,
+            "--around",
+            "0.0",
+            "--frames",
+            "5:-5",
+            "-o",
+            &out,
+        ])
+        .unwrap_err();
         assert_eq!(e["error"]["code"], "usage", "{e}");
     }
 }

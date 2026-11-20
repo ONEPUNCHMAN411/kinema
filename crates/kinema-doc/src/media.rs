@@ -112,6 +112,11 @@ pub struct AudioClip {
     /// Seconds into the file at which the layer starts playing it.
     #[serde(default)]
     pub offset: f64,
+    /// The role this cue was sourced for (`impact`, `tick`, `whoosh`, `bed`, `riser`), when it came
+    /// from a cue sheet. `role` above is the mix bus; this says what the sound is, which is what
+    /// the mix gate needs to know before it calls a 19 ms whoosh too dry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cue: Option<String>,
 }
 
 impl Default for AudioClip {
@@ -122,6 +127,7 @@ impl Default for AudioClip {
             fade_in: 0.0,
             fade_out: 0.0,
             offset: 0.0,
+            cue: None,
         }
     }
 }

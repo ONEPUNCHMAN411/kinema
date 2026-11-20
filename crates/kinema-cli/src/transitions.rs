@@ -14,7 +14,10 @@ fn transition_err(e: kinema_moves::Error) -> Value {
 }
 
 fn unknown(id: &str) -> Value {
-    let ids: Vec<&str> = transition::transitions().iter().map(|t| t.id.as_str()).collect();
+    let ids: Vec<&str> = transition::transitions()
+        .iter()
+        .map(|t| t.id.as_str())
+        .collect();
     json!({
         "ok": false,
         "error": {
@@ -92,8 +95,8 @@ fn apply(argv: &[String], pos: &[String]) -> R {
     let project = Project::open(argv)?;
     let doc = project.load()?;
     check_expect_version(argv, &doc)?;
-    let plan = transition::plan(t, &doc, &comp, out_id, in_id, at, duration)
-        .map_err(transition_err)?;
+    let plan =
+        transition::plan(t, &doc, &comp, out_id, in_id, at, duration).map_err(transition_err)?;
     let ops = Value::Array(plan.ops.clone());
     let count = plan.ops.len();
     let out = get(argv, "-o").or_else(|| get(argv, "--out-file"));
@@ -173,11 +176,34 @@ mod tests {
         root
     }
 
-    fn apply_pair(root: &str, id: &str, out: &str, inn: &str, at: &str, dur: &str, file: &str) -> Result<Value, Value> {
+    fn apply_pair(
+        root: &str,
+        id: &str,
+        out: &str,
+        inn: &str,
+        at: &str,
+        dur: &str,
+        file: &str,
+    ) -> Result<Value, Value> {
         let ops_path = format!("{root}/{file}");
         call(&[
-            "transitions", "apply", id, "--project", root, "--comp", "main", "--out", out, "--in", inn,
-            "--at", at, "--duration", dur, "-o", &ops_path,
+            "transitions",
+            "apply",
+            id,
+            "--project",
+            root,
+            "--comp",
+            "main",
+            "--out",
+            out,
+            "--in",
+            inn,
+            "--at",
+            at,
+            "--duration",
+            dur,
+            "-o",
+            &ops_path,
         ])
     }
 
@@ -191,7 +217,16 @@ mod tests {
             .iter()
             .map(|t| t["id"].as_str().unwrap())
             .collect();
-        for id in ["push-left", "push-right", "push-up", "push-down", "whip-left", "whip-right", "scale-through", "cross-dolly"] {
+        for id in [
+            "push-left",
+            "push-right",
+            "push-up",
+            "push-down",
+            "whip-left",
+            "whip-right",
+            "scale-through",
+            "cross-dolly",
+        ] {
             assert!(ids.contains(&id), "missing {id}");
         }
         let shown = call(&["transitions", "show", "push-left"]).unwrap();
@@ -206,18 +241,47 @@ mod tests {
     #[test]
     fn push_left_applies_as_a_matched_pair_that_validates() {
         let root = two_shots("push");
-        let r = apply_pair(&root, "push-left", "shot-a", "shot-b", "1.0", "0.4", "push.ops.json").unwrap();
+        let r = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "1.0",
+            "0.4",
+            "push.ops.json",
+        )
+        .unwrap();
         assert_eq!(r["ok"], true);
         let c = &r["continuity"];
         assert!(c["speed_match_error"].as_f64().unwrap() < 0.02, "{c}");
-        let (pa, pb) = (c["out"]["peak_px_s"].as_f64().unwrap(), c["in"]["peak_px_s"].as_f64().unwrap());
-        assert!(pa > 1000.0, "a 1920 px push should peak well above 1000 px/s, got {pa}");
+        let (pa, pb) = (
+            c["out"]["peak_px_s"].as_f64().unwrap(),
+            c["in"]["peak_px_s"].as_f64().unwrap(),
+        );
+        assert!(
+            pa > 1000.0,
+            "a 1920 px push should peak well above 1000 px/s, got {pa}"
+        );
         assert!((pa - pb).abs() / pa < 0.02, "peaks {pa} and {pb}");
         let ops = r["ops"].as_array().unwrap();
         let paths: Vec<&str> = ops.iter().map(|o| o["path"].as_str().unwrap()).collect();
-        assert!(paths.contains(&"comp:main/layer:shot-a/transform.position"), "{paths:?}");
-        assert!(paths.contains(&"comp:main/layer:shot-b/transform.position"), "{paths:?}");
-        let dry = call(&["apply", "--project", &root, "--ops", &format!("{root}/push.ops.json"), "--dry-run"]).unwrap();
+        assert!(
+            paths.contains(&"comp:main/layer:shot-a/transform.position"),
+            "{paths:?}"
+        );
+        assert!(
+            paths.contains(&"comp:main/layer:shot-b/transform.position"),
+            "{paths:?}"
+        );
+        let dry = call(&[
+            "apply",
+            "--project",
+            &root,
+            "--ops",
+            &format!("{root}/push.ops.json"),
+            "--dry-run",
+        ])
+        .unwrap();
         assert_eq!(dry["ok"], true, "{dry}");
     }
 
@@ -225,12 +289,39 @@ mod tests {
     fn a_window_the_shots_cannot_cover_is_refused() {
         let root = two_shots("window");
         // Outgoing shot A ends at 3 s, so it cannot carry a window that runs to 3.4 s.
-        let late = apply_pair(&root, "push-left", "shot-a", "shot-b", "3.0", "0.4", "late.json").unwrap_err();
+        let late = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "3.0",
+            "0.4",
+            "late.json",
+        )
+        .unwrap_err();
         assert_eq!(late["error"]["code"], "transition-window");
         // Incoming shot B starts at 1 s, after a cut at 0.5 s.
-        let early = apply_pair(&root, "push-left", "shot-a", "shot-b", "0.5", "0.4", "early.json").unwrap_err();
+        let early = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "0.5",
+            "0.4",
+            "early.json",
+        )
+        .unwrap_err();
         assert_eq!(early["error"]["code"], "transition-window");
-        let short = apply_pair(&root, "push-left", "shot-a", "shot-b", "1.0", "0.1", "short.json").unwrap_err();
+        let short = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "1.0",
+            "0.1",
+            "short.json",
+        )
+        .unwrap_err();
         assert_eq!(short["error"]["code"], "move-bad-duration");
     }
 
@@ -238,7 +329,16 @@ mod tests {
     #[test]
     fn a_whip_raises_the_comp_shutter_and_says_so() {
         let root = two_shots("whip");
-        let r = apply_pair(&root, "whip-left", "shot-a", "shot-b", "1.0", "0.3", "whip.ops.json").unwrap();
+        let r = apply_pair(
+            &root,
+            "whip-left",
+            "shot-a",
+            "shot-b",
+            "1.0",
+            "0.3",
+            "whip.ops.json",
+        )
+        .unwrap();
         assert_eq!(r["shutter"]["after"], 360.0);
         assert_eq!(r["shutter"]["scope"], "comp");
         assert!(r["continuity"]["speed_match_error"].as_f64().unwrap() < 0.02);
@@ -262,7 +362,16 @@ mod tests {
         fs::write(&shots_path, shots.to_string()).unwrap();
         call(&["apply", "--project", &root, "--ops", &shots_path]).unwrap();
 
-        let full = apply_pair(&root, "push-left", "shot-a", "shot-b", "1.0", "0.4", "join-full.json").unwrap();
+        let full = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "1.0",
+            "0.4",
+            "join-full.json",
+        )
+        .unwrap();
         let all_ops = full["ops"].as_array().unwrap();
         let exit_only: Vec<Value> = all_ops
             .iter()
@@ -289,11 +398,36 @@ mod tests {
     #[test]
     fn a_later_exit_keeps_the_earlier_entrance_on_the_same_layer() {
         let root = two_shots("chain");
-        let first = apply_pair(&root, "push-left", "shot-a", "shot-b", "1.0", "0.4", "first.json").unwrap();
+        let first = apply_pair(
+            &root,
+            "push-left",
+            "shot-a",
+            "shot-b",
+            "1.0",
+            "0.4",
+            "first.json",
+        )
+        .unwrap();
         assert_eq!(first["ok"], true);
-        call(&["apply", "--project", &root, "--ops", &format!("{root}/first.json")]).unwrap();
+        call(&[
+            "apply",
+            "--project",
+            &root,
+            "--ops",
+            &format!("{root}/first.json"),
+        ])
+        .unwrap();
         // Shot B now exits at 2.5 s, over shot A, which takes the entrance role.
-        let second = apply_pair(&root, "whip-left", "shot-b", "shot-a", "2.5", "0.3", "second.json").unwrap();
+        let second = apply_pair(
+            &root,
+            "whip-left",
+            "shot-b",
+            "shot-a",
+            "2.5",
+            "0.3",
+            "second.json",
+        )
+        .unwrap();
         assert_eq!(second["ok"], true, "{second}");
         let b_pos = second["ops"]
             .as_array()
@@ -307,8 +441,14 @@ mod tests {
             .iter()
             .map(|k| k[0].as_f64().unwrap())
             .collect();
-        assert!(times.iter().any(|t| (t - 1.0).abs() < 1e-6), "entrance key lost: {times:?}");
-        assert!(times.iter().any(|t| (t - 2.5).abs() < 1e-6), "exit key missing: {times:?}");
+        assert!(
+            times.iter().any(|t| (t - 1.0).abs() < 1e-6),
+            "entrance key lost: {times:?}"
+        );
+        assert!(
+            times.iter().any(|t| (t - 2.5).abs() < 1e-6),
+            "exit key missing: {times:?}"
+        );
         assert!(second["continuity"]["speed_match_error"].as_f64().unwrap() < 0.02);
     }
 }

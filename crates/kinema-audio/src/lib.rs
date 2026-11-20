@@ -16,7 +16,10 @@
 pub mod dsp;
 pub mod fingerprint;
 pub mod hear;
+pub mod import;
+pub mod master;
 pub mod mix;
+pub mod pick;
 pub mod synth;
 pub mod timeline;
 pub mod wavwrite;
@@ -358,6 +361,34 @@ pub fn integrated_lufs(wav: &Wav) -> Option<f64> {
         return None;
     }
     Some(lufs(kept.iter().sum::<f64>() / kept.len() as f64))
+}
+
+/// Momentary loudness in LUFS: BS.1770-4 K-weighting over the whole file, ungated. Unlike
+/// [`integrated_lufs`] it has no 400 ms minimum, so a 40 ms tick can be levelled against a hit.
+/// `None` for silence.
+pub fn momentary_lufs(wav: &Wav) -> Option<f64> {
+    let ch = wav.channels as usize;
+    let rate = wav.sample_rate as f64;
+    if ch == 0 || wav.frames() == 0 {
+        return None;
+    }
+    let (shelf, high_pass) = k_weighting(rate);
+    let (weights, _) = channel_weights(ch);
+    let mut energy = 0.0f64;
+    for (c, &w) in weights.iter().enumerate() {
+        if w == 0.0 {
+            continue;
+        }
+        let x = wav.samples.chunks_exact(ch).map(|f| f[c] as f64);
+        let y = high_pass.apply(shelf.apply(x).into_iter());
+        let sum: f64 = y.iter().map(|v| v * v).sum();
+        energy += w * sum / wav.frames() as f64;
+    }
+    if energy <= 0.0 || !energy.is_finite() {
+        return None;
+    }
+    let lufs = -0.691 + 10.0 * energy.log10();
+    (lufs > -70.0).then_some(lufs)
 }
 
 /// Everything `kin audio info` reports, as one bounded JSON bundle.

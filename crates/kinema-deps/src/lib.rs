@@ -169,11 +169,15 @@ pub fn hash_frame(doc: &Doc, comp: &str, frame: u32, variant: &str) -> String {
         }
         for id in needed_assets {
             if let Some(a) = doc.assets.get(&id) {
-                let mut identity = serde_json::json!({ "kind": a.kind, "path": a.path, "digest": a.digest });
+                let mut identity =
+                    serde_json::json!({ "kind": a.kind, "path": a.path, "digest": a.digest });
                 // A baked composition is identified by its bake's manifest too, so a re-bake
                 // invalidates every frame that sampled it. Other assets keep their old hashes.
                 if let (Some(c), Some(map)) = (&a.compose, identity.as_object_mut()) {
-                    map.insert("manifest_digest".into(), Value::String(c.manifest_digest.clone()));
+                    map.insert(
+                        "manifest_digest".into(),
+                        Value::String(c.manifest_digest.clone()),
+                    );
                 }
                 assets.insert(id, identity);
             }
@@ -431,8 +435,14 @@ mod tests {
         l.media = Some(MediaOpts {
             time: Some(Prop::keyframed(
                 vec![
-                    Keyframe { t: 0.0, v: json!(0.0) },
-                    Keyframe { t: 5.0, v: json!(end_src) },
+                    Keyframe {
+                        t: 0.0,
+                        v: json!(0.0),
+                    },
+                    Keyframe {
+                        t: 5.0,
+                        v: json!(end_src),
+                    },
                 ],
                 None,
             )),
@@ -519,7 +529,13 @@ mod compose_identity_tests {
     fn a_re_bake_with_a_new_manifest_changes_every_frame_that_samples_it() {
         let a = doc_with_manifest("aaaa");
         let b = doc_with_manifest("bbbb");
-        assert_ne!(hash_frame(&a, "main", 0, "v"), hash_frame(&b, "main", 0, "v"));
-        assert_eq!(hash_frame(&a, "main", 0, "v"), hash_frame(&doc_with_manifest("aaaa"), "main", 0, "v"));
+        assert_ne!(
+            hash_frame(&a, "main", 0, "v"),
+            hash_frame(&b, "main", 0, "v")
+        );
+        assert_eq!(
+            hash_frame(&a, "main", 0, "v"),
+            hash_frame(&doc_with_manifest("aaaa"), "main", 0, "v")
+        );
     }
 }

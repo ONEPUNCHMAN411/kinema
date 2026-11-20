@@ -15,12 +15,20 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod assets;
+mod audio_source;
+mod agents;
 mod brief;
+mod requests;
+mod studio;
 mod cache;
 mod compose;
+mod events;
 mod ref_cmd;
 mod retime;
 mod story_cmd;
+mod blender;
+mod cue_events;
+mod review;
 mod strip;
 mod transitions;
 mod video;
@@ -167,6 +175,8 @@ fn dispatch(argv: &[String]) -> R {
         "palette" => cmd_palette(argv),
         "look" => cmd_look(argv),
         "skills" | "taste" => cmd_skills(argv),
+        "requests" | "request" => requests::cmd(argv),
+        "studio" => studio::cmd(argv),
         "brief" => brief::cmd(argv),
         "corpus" => cmd_corpus(argv),
         "net" => cmd_net(argv),
@@ -181,7 +191,10 @@ fn dispatch(argv: &[String]) -> R {
         "apply" => cmd_apply(argv),
         "render" => cmd_render(argv),
         "check" => cmd_check(argv),
+        "events" => events::cmd(argv),
         "strip" => strip::cmd(argv),
+        "review" => review::cmd(argv),
+        "blender" => blender::cmd(argv),
         "credits" => cmd_credits(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
@@ -261,10 +274,13 @@ fn capabilities() -> Value {
             {"name": "eval", "summary": "evaluate one expression against the document", "args": ["<expr>", "--at <seconds>", "--project <dir>"]},
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
-            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look); MOTION-KINK, MOTION-ABRUPT and the TRANS-* detectors read motion and joins between shots", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
+            {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look); MOTION-KINK, MOTION-ABRUPT and the TRANS-* detectors read motion and joins between shots; LAYOUT-* grades type boxes against each other, the frame and the safe area; CAMERA-* reads the bake hashes and motion-manifest.json for frozen, linear, stepped and rolling moves; CUE-ALIGN and CUE-SILENT grade sound against the events; LIGHT-* grades a 3D scene's sky, sun, key and exposure", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
             {"name": "story", "summary": "the story layer: show the ordered beats, check them with the STORY-* detectors, or set, remove and move a beat as ops for kin apply (each beat has a one-sentence claim and a named proof)", "args": ["show", "check", "set <id> --role R --claim \"...\" --proof-kind K --proof \"what\" [--ref X] --start S --duration D [--comp C] [--note N] [--metaphor M] [--index N] [-o ops.json]", "remove <id> [-o ops.json]", "move <id> --to N [-o ops.json]"]},
             {"name": "animatic", "summary": "render the main comp at the midpoint of each beat and tile the frames in beat order into one contact-sheet PNG, with each beat's claim, proof and timing as JSON; a beat with nothing on screen yet is a grey placeholder", "args": ["--comp <id>", "--scale <f>", "-o <sheet.png>", "--tier strict|gpu"]},
+            {"name": "events", "summary": "what the picture does, as data: every layer entry and exit with its frame, every cut where one shot leaves as another arrives (with the join midpoint, the incoming shot’s entry and the outgoing shot’s exit), every type arrival with its block, and one motion-energy value per frame; the output is a valid --motion file and a valid --events file for kin audio cue, so cue placement reads the document instead of a hand-made series", "args": ["--comp <id>", "--out <file.json>"]},
             {"name": "strip", "summary": "render the frames around one moment (--around seconds, --frames -12:12 offsets, --step frames) into one contact strip PNG, and report per-frame mean luminance, the largest step, flash (a luminance step above 0.25) and dead (flat-colour) frames", "args": ["--around <seconds>", "--comp <id>", "--frames a:b", "--step <n>", "--scale <f>", "--tier strict|gpu", "-o <file.png>"]},
+            {"name": "review", "summary": "the whole film on one sheet: evenly spaced frames tiled in order, with each cell's frame and seconds as JSON, so a pass can be looked at instead of described", "args": ["--comp <id>", "--frames <n>", "--columns <n>", "--scale <f>", "-o <sheet.png>"]},
+            {"name": "blender", "summary": "path-traced frames for a 3D beat through Cycles, built from the same assets/scenes/<name>.json spec the LIGHT-* gate checks: check finds Blender and its GPU backend, render writes a PNG sequence a video layer takes directly; an external dependency, not a bundled renderer", "args": ["check", "render --scene <spec.json> --out <dir> [--frames a:b] [--samples n]"]},
             {"name": "credits", "summary": "licence roll-up and release gate; --emit writes credits.json, credits.txt and end_slate_required", "args": ["--emit <dir>"]},
             {"name": "assets verify", "summary": "measure each asset: digest, decode, pixel size and cover scale per comp, alpha, blank frames, duplicates, licence, use; burned-in text, watermarks and NSFW are named as not measured", "args": ["[<asset-id>...]", "--min-width <n>", "--min-height <n>", "--need-alpha", "--max-duration <s>", "--project <dir>"]},
             {"name": "license", "summary": "show an asset's licence datablock in plain language, or set it through the journaled set-asset op; unknown SPDX ids are refused with the accepted list", "args": ["<asset-id>", "--spdx <id>", "--credit <text>", "--url <url>", "--author <name>", "--attribution-required"]},
@@ -275,6 +291,13 @@ fn capabilities() -> Value {
             {"name": "audio compare", "summary": "loudness-matched, onset-aligned comparison of two sounds with a winner and why; --sheet writes labelled spectrograms", "args": ["<a.wav>", "<b.wav>", "--slot <role>", "--sheet <prefix>"]},
             {"name": "audio synth", "summary": "rights-clean riser, tick, impact or whoosh, deterministic from --seed", "args": ["riser|tick|impact|whoosh", "-o <out.wav>", "--duration <s>", "--hz <n>", "--from-hz <n>", "--to-hz <n>", "--seed <n>", "--bits 16|24|32"]},
             {"name": "audio mix", "summary": "dialogue to the target loudness, beds 6 LU under with ducking, 100 Hz high-pass, -1 dBTP limit; every change is reported", "args": ["--dialogue <wav>", "--bed <wav>", "--sfx <wav>[@seconds]", "--target youtube|podcast|broadcast", "-o <out.wav>"]},
+            {"name": "assets audio search", "summary": "search real recorded sound anonymously (Openverse: CC0, CC BY, CC BY-SA; ND and NC refused with the reason on the item); reports the licence, the credit line and the anonymous quota", "args": ["\"<query>\"", "--limit <n>", "--from-file <response.json>"]},
+            {"name": "assets audio pull", "summary": "fetch one item, decode it (symphonia, already in the tree), resample to 48 kHz with the engine's own sinc, pin the WAV with its sha256 and a record beside it, and optionally record it as a project asset with its licence", "args": ["--search <response.json>", "(--index <n> | --key <source:id>)", "--out <dir>", "--from-file <audio>", "--project <dir>", "--rate <hz>"]},
+            {"name": "assets audio doctor", "summary": "whether this build can fetch sound, which optional keys are set (names only), the licence policy and the quota; --probe spends one anonymous search to check the endpoint", "args": ["--probe"]},
+            {"name": "audio pick", "summary": "choose the sound for a role by measurement: octave shares (sub, body, click), attack, tail, centroid and its movement, internal range; the winner passes every check, otherwise the set is refused with the failing numbers", "args": ["--role impact|tick|whoosh|bed|riser", "<file>...", "--candidates <dir>"]},
+            {"name": "audio cue", "summary": "place cues from the picture: --events reads `kin events` and puts a hit on each cut’s incoming frame (impacts on the louder half, whooshes elsewhere), one tick on each text block’s first frame, and one riser into the last cut with a two second lead, each at its role’s loudness from the master table, emitting the cue sheet and the insert-layer ops so CUE-ALIGN can pass by construction; --motion keeps the older luminance path (peaks, round-robin per role, trim and up to 5% speed)", "args": ["--events <events.json>", "--motion <motion.json>", "--pool <dir>", "--project <dir>", "--duration <s>", "--bed <wav>", "--bed-from <s>", "--min-gap <s>", "--headroom <db>", "-o <sheet.json>", "--ops <ops.json>"]},
+            {"name": "audio master", "summary": "render a cue sheet with each cue set to its role's loudness (impact -18, whoosh -24, riser -25, tick -27, bed -30 LUFS), master to -14 LUFS, limit true peaks at -1 dBTP only, and report LRA against a 6 LU gate with AUDIO-FLAT when the arrangement has no range", "args": ["--sheet <sheet.json>", "--in <mix.wav>", "--lufs <n>", "--min-lra <n>", "--rate <hz>", "-o <out.wav>", "--bits 16|24|32"]},
+            {"name": "audio audit", "summary": "what one sound is wrong for, in the mix's vocabulary: AUDIO-FLAT, AUDIO-THIN, AUDIO-BEEP, AUDIO-DRY, each with the number that failed", "args": ["<file>..."]},
             {"name": "palette from", "summary": "extract roles from a PNG or brand colours in OKLab, gamut-mapped to Rec.709, every text pair proven", "args": ["<image.png>", "--colors '#a,#b'", "--scheme dark|light|auto", "--clusters <n>", "--accent <#hex>"]},
             {"name": "template save", "summary": "extract a layer into a template manifest, promoting literal text, size and colour to params; reports what was promoted", "args": ["--from comp:<id>/layer:<id>", "--id <name>", "-o <file.json>"]},
             {"name": "template check", "summary": "validate a template manifest", "args": ["<template.json>"]},
@@ -301,6 +324,8 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
+            {"name": "studio", "summary": "launch the local editing app: a client of the engine that shells out to kin for every read and write", "args": ["--project <dir>", "--port <n>", "--window", "--dir <packages/studio>", "--print"]},
+            {"name": "requests", "summary": "the pin as a file: a note on a frame or range, answered with ops that are accepted against the version they were written for", "args": ["new|list|show <id>|claim <id>|propose <id> --ops <file>|resolve <id> --accept|--reject --reason <text>", "--comp <c>", "--frame <n>", "--from <s> --to <s>", "--layer <id>", "--box x,y,w,h", "--crop <png>", "--check <CODE>", "--note <text>", "--status <s>", "--project <dir>"]},
             {"name": "skills", "summary": "the craft layer as data: every bundled skill with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
             {"name": "brief", "summary": "the context pack an agent reads before a film task: matched craft skills, corpus slices, banned habits; JSON by default, deterministic, under 14 KB unless --full", "args": ["--for <task>", "--tag <tag>", "--tokens <file>", "--full", "--markdown", "--project <dir>"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
@@ -753,7 +778,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "story", "animatic"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "review", "blender", "story", "animatic", "requests", "studio"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -878,9 +903,15 @@ fn cmd_new(argv: &[String]) -> R {
         "reason": "created from the starter document",
         "doc_after": deps::hash_doc(&doc),
     }))?;
+    // The page an outside agent reads first, in the project, not only in this repo.
+    let agents = dir.join("AGENTS.md");
+    if !agents.exists() {
+        fs::write(&agents, agents::TEXT).map_err(|e| io_err(&agents, &e))?;
+    }
     Ok(json!({
         "ok": true,
         "project": dir.display().to_string(),
+        "agents": agents.display().to_string(),
         "doc": doc_path.display().to_string(),
         "version": doc.version,
         "doc_hash": deps::hash_doc(&doc),
@@ -1113,7 +1144,23 @@ fn cmd_render(argv: &[String]) -> R {
         return render_sequence(argv, spec);
     }
     let project = Project::open(argv)?;
-    let doc = project.load()?;
+    let mut doc = project.load()?;
+    // `--ops` renders a proposal without saving it, so a fix can be looked at beside the
+    // original before anyone accepts it.
+    if let Some(path) = get(argv, "--ops") {
+        let src = fs::read_to_string(path).map_err(|e| io_err(Path::new(path), &e))?;
+        let parsed: Value = serde_json::from_str(&src).map_err(|e| op_err(&e))?;
+        let ops: Vec<Op> = match &parsed {
+            Value::Array(_) => serde_json::from_value(parsed.clone()).map_err(|e| op_err(&e))?,
+            Value::Object(_) => {
+                vec![serde_json::from_value(parsed.clone()).map_err(|e| op_err(&e))?]
+            }
+            _ => return Err(usage("ops must be an array or a single op object")),
+        };
+        for op in &ops {
+            doc.apply(op).map_err(|e| doc_err(&e))?;
+        }
+    }
     let comp = get(argv, "--comp").unwrap_or("main").to_string();
     let frame: u32 = get(argv, "--frame")
         .map(|s| s.parse())
@@ -1592,8 +1639,8 @@ fn cmd_check(argv: &[String]) -> R {
             .transpose()
             .map_err(|_| usage("--max-steps expects an integer"))?
             .unwrap_or(20);
-        let report = checks::fixpoint_with(&doc, comp, frame, max, Some(decode))
-            .map_err(|e| doc_err(&e))?;
+        let report =
+            checks::fixpoint_with(&doc, comp, frame, max, Some(decode)).map_err(|e| doc_err(&e))?;
         for step in &report.steps {
             project.append_journal(&json!({
                 "seq": step.version,
@@ -1625,6 +1672,14 @@ fn cmd_check(argv: &[String]) -> R {
     for comp in &comps {
         let mut here = checks::run_with(&doc, comp, frame, Some(decode));
         here.extend(checks::compose::compose_stale(&doc, comp, &project.dir));
+        // The bake's own manifests: where the type sat (LAYOUT-*), and what moved inside it
+        // (CAMERA-*). Both read files the bake wrote, so a film whose motion lives in TSX is
+        // measurable instead of invisible.
+        here.extend(checks::layout::layout(&doc, comp, &project.dir));
+        here.extend(checks::camera::camera(&doc, comp, &project.dir));
+        here.extend(checks::cue::cue_align(&doc, comp, &project.dir));
+        here.extend(checks::light::light(&project.dir));
+        here.extend(checks::palette::pixels(&doc, comp, &project.dir));
         here.extend(checks::text::text_defects(&doc, comp, &project.dir));
         for d in &here {
             let mut j = d.to_json();
@@ -1633,6 +1688,13 @@ fn cmd_check(argv: &[String]) -> R {
         }
         found.extend(here);
     }
+    // The craft layer, graded project-wide: was a brief written, does it cover what the film
+    // actually contains, and has a skill been reworded since it was read.
+    let skill_defects = checks::skills::check(&doc, &project.dir);
+    for d in &skill_defects {
+        defects.push(d.to_json());
+    }
+    found.extend(skill_defects);
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);
@@ -1640,6 +1702,15 @@ fn cmd_check(argv: &[String]) -> R {
     }
     let errors = found.iter().filter(|d| d.severity == "error").count();
     let warnings = found.len() - errors;
+    // A fired detector points at the skill whose asserts claim it, so the reading that
+    // explains a finding is one lookup away.
+    let mut fired = serde_json::Map::new();
+    for d in &found {
+        let ids = checks::skills::skills_for_code(d.code);
+        if !ids.is_empty() {
+            fired.insert(d.code.to_string(), json!(ids));
+        }
+    }
     Ok(json!({
         "ok": errors == 0,
         "version": doc.version,
@@ -1649,6 +1720,7 @@ fn cmd_check(argv: &[String]) -> R {
         "errors": errors,
         "warnings": warnings,
         "counts": counts,
+        "skills_for_fired": fired,
         "fixed": if has(argv, "--fix") { json!(fixes) } else { Value::Null },
         "fix_conflict": conflict,
         "defects": defects,
@@ -1662,6 +1734,23 @@ fn cmd_credits(argv: &[String]) -> R {
     let mut entries = Vec::new();
     for (id, asset) in &doc.assets {
         let credit = asset.licence.as_ref().and_then(|l| l.credit_line(asset));
+        // A compose asset is this project's own output: frames rendered from a composition in this
+        // repository. It has no upstream licence to declare, and demanding one for it would make
+        // every baked shot a release blocker. What the frames were built from (a model, a photo)
+        // is a separate asset with its own datablock and its own credit.
+        if asset.kind == "compose" {
+            entries.push(json!({
+                "id": id,
+                "kind": asset.kind,
+                "path": asset.path,
+                "spdx": Value::Null,
+                "credit": Value::Null,
+                "release_ok": true,
+                "problem": Value::Null,
+                "note": "this project's own render of a composition; its sources carry the credits",
+            }));
+            continue;
+        }
         let known = asset
             .licence
             .as_ref()
@@ -1687,12 +1776,24 @@ fn cmd_credits(argv: &[String]) -> R {
             },
         }));
     }
-    let release_ok = entries.iter().all(|e| e["release_ok"] == json!(true));
+    let licences_ok = entries.iter().all(|e| e["release_ok"] == json!(true));
+    // A release render also refuses a film that was made without the craft layer: a missing
+    // or tampered brief is a SKILL-BRIEF error, and an incomplete one is a SKILL-GAP. Bake
+    // and render stay unblocked, so the engine remains headless.
+    let skill_errors: Vec<Value> = checks::skills::check(&doc, &project.dir)
+        .iter()
+        .filter(|d| d.severity == "error")
+        .map(|d| d.to_json())
+        .collect();
+    let release_ok = licences_ok && skill_errors.is_empty();
     let mut out = json!({
         "ok": true,
         "assets": entries,
+        "licences_ok": licences_ok,
+        "skills_ok": skill_errors.is_empty(),
+        "skill_errors": skill_errors,
         "release_ok": release_ok,
-        "note": "a release render refuses unknown licences and missing credits",
+        "note": "a release render refuses unknown licences, missing credits, and a missing or incomplete brief",
     });
     // With --emit the same report is also written to credits.json and credits.txt.
     if let Some(dir) = get(argv, "--emit") {
@@ -1819,6 +1920,10 @@ fn cmd_audio(argv: &[String]) -> R {
         "compare" => return cmd_audio_compare(argv, &pos),
         "synth" => return cmd_audio_synth(argv, &pos),
         "mix" => return cmd_audio_mix(argv),
+        "pick" => return cmd_audio_pick(argv, &pos),
+        "master" => return cmd_audio_master(argv),
+        "cue" => return cmd_audio_cue(argv, &pos),
+        "audit" => return cmd_audio_audit(&pos),
         _ => return Err(not_implemented("audio")),
     }
     let Some(target) = pos.get(2) else {
@@ -2289,10 +2394,133 @@ fn cmd_moves(argv: &[String]) -> R {
                 },
             }))
         }
+        "curves" => cmd_moves_curves(argv),
+        "presets" => {
+            // The generated catalogue, so an agent gets the curve numbers offline.
+            match kinema_moves::curves::bundled() {
+                Some(catalog) => Ok(json!({
+                    "ok": true,
+                    "catalog": catalog,
+                    "skill": "motion-curves",
+                    "tip": "kin skills show motion-curves reads the prose; kin moves curves --from <pack.prfpset> re-derives the numbers from a Premiere pack",
+                })),
+                None => Err(json!({
+                    "ok": false,
+                    "error": {
+                        "code": "curves-missing",
+                        "message": "the bundled curve catalogue could not be read",
+                        "hint": "regenerate it with `kin moves curves --from <pack.prfpset> -o crates/kinema-moves/assets/curves.json`",
+                        "fix_op": null,
+                        "doc": kinema_moves::MOVE_DOC,
+                    }
+                })),
+            }
+        }
         other => Err(usage(&format!(
-            "moves is list, show or apply, not `{other}`"
+            "moves is list, show, apply, curves or presets, not `{other}`"
         ))),
     }
+}
+
+/// `kin moves curves --from <pack.prfpset> [--from <pack2>] [--field-map a|b] [--min-count <n>] [-o out.json]`:
+/// decode Premiere packs into curve families with their numbers and durations. The packs are read
+/// where they lie and nothing of theirs is copied out; only the curve numbers and timings are
+/// reported.
+fn cmd_moves_curves(argv: &[String]) -> R {
+    const USAGE: &str = "kin moves curves --from <pack.prfpset> [--from <pack2>] [--field-map a|b] [--min-count <n>] [-o <out.json>]";
+    let mut froms: Vec<PathBuf> = Vec::new();
+    let mut i = 0usize;
+    while i < argv.len() {
+        if argv[i] == "--from" {
+            match argv.get(i + 1) {
+                Some(v) => froms.push(PathBuf::from(v)),
+                None => return Err(usage(USAGE)),
+            }
+            i += 2;
+            continue;
+        }
+        i += 1;
+    }
+    if froms.is_empty() {
+        return Err(usage(USAGE));
+    }
+    let forced = match get(argv, "--field-map").unwrap_or("auto") {
+        "a" | "out-first" => Some(kinema_moves::curves::HYPOTHESES[0]),
+        "b" | "in-first" => Some(kinema_moves::curves::HYPOTHESES[1]),
+        "auto" => None,
+        other => {
+            return Err(json!({
+                "ok": false,
+                "error": {
+                    "code": "curves-bad-field-map",
+                    "message": format!("`{other}` is not a field map"),
+                    "hint": "--field-map takes auto (default), a (out handle first) or b (in handle first)",
+                    "fix_op": null,
+                    "doc": kinema_moves::MOVE_DOC,
+                }
+            }))
+        }
+    };
+    let min_count = flag_f64(argv, "--min-count")?.unwrap_or(3.0).max(1.0) as usize;
+    let mut packs = Vec::new();
+    for path in &froms {
+        packs.push(
+            kinema_moves::curves::read_pack(path, forced).map_err(|message| {
+                json!({
+                    "ok": false,
+                    "error": {
+                        "code": "curves-unreadable",
+                        "message": message,
+                        "hint": "pass a Premiere .prfpset (XML) file; the two reference packs are \"Lava's Everything Editing Pack.prfpset\" and \"Malice Smooth Editing Pack.prfpset\"",
+                        "fix_op": null,
+                        "doc": kinema_moves::MOVE_DOC,
+                    }
+                })
+            })?,
+        );
+    }
+    let mut catalog = kinema_moves::curves::catalogue_json(&packs);
+    // Re-derive the families at the requested minimum, which the shared helper fixed at 3. Only
+    // the segments the compositor model explains are counted, so a non-Bézier mode cannot put a
+    // shape into a family it does not belong to.
+    let segments = kinema_moves::curves::plausible_segments(&packs);
+    if let Some(obj) = catalog.as_object_mut() {
+        let rows: Vec<Value> = kinema_moves::curves::catalogue(&segments, min_count)
+            .into_iter()
+            .map(|f| {
+                json!({
+                    "id": f.id,
+                    "ease": f.bezier.css(),
+                    "count": f.count,
+                    "share": (f.share * 1000.0).round() / 1000.0,
+                    "median_duration_s": (f.median_duration_s * 1000.0).round() / 1000.0,
+                    "duration_range_s": [
+                        (f.duration_range_s[0] * 1000.0).round() / 1000.0,
+                        (f.duration_range_s[1] * 1000.0).round() / 1000.0,
+                    ],
+                    "median_frames": (f.median_frames * 10.0).round() / 10.0,
+                })
+            })
+            .collect();
+        obj.insert("families".into(), Value::Array(rows));
+    }
+    let out = get(argv, "-o").or_else(|| get(argv, "--out"));
+    if let Some(path) = out {
+        let p = PathBuf::from(path);
+        fs::write(
+            &p,
+            serde_json::to_string_pretty(&catalog)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .map_err(|e| io_err(&p, &e))?;
+    }
+    Ok(json!({
+        "ok": true,
+        "catalog": catalog,
+        "out": out,
+        "tip": "write the families into the motion-curves skill; the numbers are the reference, the prose is the judgement",
+    }))
 }
 
 /// The default ease for a camera move: the house ease-out, the one the starter document uses.
@@ -2310,7 +2538,8 @@ fn required_f64(argv: &[String], name: &str) -> Result<f64, Value> {
 /// `--no-fit`, which keeps its coordinates as written.
 fn cmd_shape(argv: &[String]) -> R {
     let pos = positionals(argv);
-    const USAGE: &str = "kin shape svg \"<path data>\" --comp <comp> --layer <id> [--no-fit] [-o <ops.json>]";
+    const USAGE: &str =
+        "kin shape svg \"<path data>\" --comp <comp> --layer <id> [--no-fit] [-o <ops.json>]";
     if pos.get(1).map(String::as_str) != Some("svg") {
         return Err(usage(USAGE));
     }
@@ -2338,15 +2567,22 @@ fn cmd_shape(argv: &[String]) -> R {
                "reason": "svg path: closed when the data ends with Z"}),
     ];
     if let Some(s) = size {
-        ops.push(json!({"op": "set-prop", "path": format!("{base}.size"), "value": s,
-                        "reason": "fit the layer box to the path"}));
+        ops.push(
+            json!({"op": "set-prop", "path": format!("{base}.size"), "value": s,
+                        "reason": "fit the layer box to the path"}),
+        );
     }
     let count = ops.len();
     let out = get(argv, "-o").or_else(|| get(argv, "--out"));
     if let Some(p) = out {
         let p = PathBuf::from(p);
-        fs::write(&p, serde_json::to_string_pretty(&ops).unwrap_or_default().as_bytes())
-            .map_err(|e| io_err(&p, &e))?;
+        fs::write(
+            &p,
+            serde_json::to_string_pretty(&ops)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .map_err(|e| io_err(&p, &e))?;
     }
     Ok(json!({
         "ok": true,
@@ -2531,6 +2767,693 @@ fn parse_role(
                 })
             }),
     }
+}
+
+// ---------------------------------------------------------------- audio: choosing and placing
+
+/// The extensions `kin audio pick` reads off a folder.
+const AUDIO_EXTS: [&str; 6] = ["wav", "mp3", "ogg", "flac", "aif", "aiff"];
+
+/// Load audio at its own rate, WAV or compressed. Unlike `load_wav` this is the decode path, because
+/// a library hand-back is usually an mp3 or an ogg and refusing it would send the user to ffmpeg.
+fn load_audio_any(path: &Path) -> Result<kinema_audio::Wav, Value> {
+    kinema_media::audio::decode_audio(path)
+        .map_err(|e| json!({ "ok": false, "error": e.to_json() }))
+}
+
+fn looks_like_audio(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| AUDIO_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+/// Every audio file directly inside `dir`, in name order, so a ranking never depends on the
+/// filesystem's iteration order.
+fn audio_in_dir(dir: &Path) -> Result<Vec<PathBuf>, Value> {
+    let entries = fs::read_dir(dir).map_err(|e| io_err(dir, &e))?;
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && looks_like_audio(p))
+        .collect();
+    files.sort();
+    // A pulled sound is stored twice on purpose: the decoded 48 kHz WAV and the provider's
+    // original. The WAV is what a bake reads, so the original is not a second candidate.
+    let stems: std::collections::BTreeSet<String> = files
+        .iter()
+        .filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+        })
+        .filter_map(|p| p.file_stem().and_then(|s| s.to_str()).map(str::to_string))
+        .collect();
+    files.retain(|p| {
+        let is_wav = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        is_wav || !stems.contains(stem)
+    });
+    Ok(files)
+}
+
+/// `kin audio pick --role impact --candidates <dir>` or `kin audio pick --role tick a.wav b.wav`.
+///
+/// The app chooses the sound, not the film. Each candidate is graded against the role's targets and
+/// ranked; a candidate that fails prints the number that failed, so "the only download" is not a
+/// quiet pass.
+fn cmd_audio_pick(argv: &[String], pos: &[String]) -> R {
+    use kinema_audio::pick::PickRole;
+    let Some(role_raw) = get(argv, "--role").or_else(|| get(argv, "--slot")) else {
+        return Err(usage(
+            "kin audio pick --role impact|tick|whoosh|bed|riser (<file>... | --candidates <dir>)",
+        ));
+    };
+    let Some(role) = PickRole::parse(role_raw) else {
+        return Err(usage(&format!(
+            "--role is impact, tick, whoosh, bed or riser, not `{role_raw}`"
+        )));
+    };
+    let mut files: Vec<PathBuf> = pos
+        .get(2..)
+        .unwrap_or(&[])
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+    if let Some(dir) = get(argv, "--candidates") {
+        files.extend(audio_in_dir(Path::new(dir))?);
+    }
+    if files.is_empty() {
+        return Err(usage(
+            "nothing to pick from: name files, or point --candidates at a folder of audio",
+        ));
+    }
+    let mut candidates = Vec::new();
+    let mut unreadable = Vec::new();
+    for file in &files {
+        match load_audio_any(file) {
+            Ok(wav) => candidates.push((file.display().to_string(), wav)),
+            Err(e) => unreadable.push(json!({
+                "file": file.display().to_string(),
+                "why": e["error"]["message"].clone(),
+            })),
+        }
+    }
+    if candidates.is_empty() {
+        return Err(json!({
+            "ok": false,
+            "error": {
+                "code": "audio-nothing-readable",
+                "message": "not one of the candidates could be decoded",
+                "hint": "supported: wav, mp3, ogg, flac, m4a and aiff; the decode error is in `unreadable`",
+                "fix_op": null,
+                "doc": "docs/AUDIO-SOURCING.md",
+                "unreadable": unreadable,
+            }
+        }));
+    }
+    let mut out = kinema_audio::pick::pick(role, &candidates);
+    out["ok"] = json!(true);
+    out["unreadable"] = json!(unreadable);
+    out["how"] = json!(
+        "checks are measured from the samples; the winner passes every one, otherwise the set is refused"
+    );
+    Ok(out)
+}
+
+/// `kin audio master --sheet <sheet.json> -o out.wav [--lufs -14] [--min-lra 6]`
+///
+/// Render the placed cues, then master to the loudness target. The master only normalises and
+/// limits peaks; the contrast comes from the role targets and the gaps between cues.
+fn cmd_audio_master(argv: &[String]) -> R {
+    use kinema_audio::master;
+    let Some(out_path) = get(argv, "-o").or_else(|| get(argv, "--out")) else {
+        return Err(usage(
+            "kin audio master (--sheet <sheet.json> | --in <mix.wav>) -o out.wav [--lufs -14] [--min-lra 6] [--rate 48000]",
+        ));
+    };
+    let target = flag_f64(argv, "--lufs")?.unwrap_or(-14.0);
+    let min_lra = flag_f64(argv, "--min-lra")?.unwrap_or(master::MIN_LRA_LU);
+    let rate = get(argv, "--rate")
+        .map(|s| {
+            s.parse::<f64>()
+                .map_err(|_| usage(&format!("--rate takes a number, got `{s}`")))
+        })
+        .transpose()?
+        .unwrap_or(48_000.0);
+
+    let (rendered, sheet_report) = if let Some(sheet_file) = get(argv, "--sheet") {
+        let path = PathBuf::from(sheet_file);
+        let raw = fs::read_to_string(&path).map_err(|e| io_err(&path, &e))?;
+        let parsed: Value = serde_json::from_str(&raw).map_err(|e| {
+            json!({
+                "ok": false,
+                "error": {
+                    "code": "audio-bad-cue-sheet",
+                    "message": format!("{} is not JSON: {e}", path.display()),
+                    "hint": "a cue sheet is {\"duration_s\":24.5,\"cues\":[{\"file\":\"a.wav\",\"role\":\"impact\",\"at\":1.95}],\"bed\":{...}}",
+                    "fix_op": null,
+                    "doc": "docs/AUDIO-SOURCING.md",
+                }
+            })
+        })?;
+        let sheet = master::sheet_from_json(&parsed).map_err(audio_err)?;
+        // Cue paths are read relative to the sheet first, then as written, so a sheet and its
+        // folder travel together.
+        let base = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let mut load = |file: &str| -> Result<kinema_audio::Wav, kinema_audio::AudioError> {
+            let given = PathBuf::from(file);
+            let resolved = if given.exists() {
+                given
+            } else if base.join(file).exists() {
+                base.join(file)
+            } else {
+                return Err(kinema_audio::AudioError {
+                    code: "audio-cue-missing",
+                    message: format!("the cue sheet names `{file}` and it is not on disk"),
+                    hint: "pull the sound first, or write the path relative to the sheet's folder",
+                });
+            };
+            kinema_media::audio::decode_audio(&resolved).map_err(|e| kinema_audio::AudioError {
+                code: "audio-cue-unreadable",
+                message: format!("{}: {}", resolved.display(), e.message),
+                hint:
+                    "a cue is a wav, mp3, ogg, flac or m4a; a broken file is reported, not skipped",
+            })
+        };
+        let (wav, report) =
+            master::render(&sheet, rate, master::Room::default(), &mut load).map_err(audio_err)?;
+        (wav, report)
+    } else if let Some(input) = get(argv, "--in") {
+        let wav = load_audio_any(Path::new(input))?;
+        (
+            wav,
+            json!({ "source": input, "note": "a premixed file: the master normalises and limits it and can only report its range" }),
+        )
+    } else {
+        return Err(usage(
+            "give --sheet <sheet.json> to place cues, or --in <mix.wav> to master a mix you already have",
+        ));
+    };
+
+    let (mastered, report) = master::master(&rendered, target, min_lra);
+    let bits: u16 = get(argv, "--bits")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(24);
+    let (bytes, clipped) =
+        kinema_audio::wavwrite::write_wav_counted(&mastered, bits).map_err(audio_err)?;
+    let path = PathBuf::from(out_path);
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+    }
+    fs::write(&path, &bytes).map_err(|e| io_err(&path, &e))?;
+    let findings = report
+        .get("findings")
+        .and_then(Value::as_array)
+        .map(|f| f.len())
+        .unwrap_or(0);
+    Ok(json!({
+        "ok": findings == 0,
+        "file": out_path,
+        "bits": bits,
+        "clipped_samples": clipped,
+        "digest": deps::hash_bytes(&bytes),
+        "render": sheet_report,
+        "master": report,
+        "audio": kinema_audio::analyze(&mastered),
+        "hear": kinema_audio::hear::hear(&mastered),
+    }))
+}
+
+/// Read a motion series: `{"fps":24,"energy":[...]}`, `{"samples":[{"t":s,"energy":e}]}` or a
+/// bare array of energies.
+fn motion_series(v: &Value, default_fps: f64) -> Result<Vec<(f64, f64)>, Value> {
+    let fps = v.get("fps").and_then(Value::as_f64).unwrap_or(default_fps);
+    if fps <= 0.0 || !fps.is_finite() {
+        return Err(usage("fps has to be above zero"));
+    }
+    if let Some(items) = v.get("samples").and_then(Value::as_array) {
+        let mut out = Vec::new();
+        for (i, item) in items.iter().enumerate() {
+            let t = item
+                .get("t")
+                .or_else(|| item.get("time"))
+                .and_then(Value::as_f64)
+                .unwrap_or(i as f64 / fps);
+            let e = item
+                .get("energy")
+                .or_else(|| item.get("e"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            out.push((t.max(0.0), e.max(0.0)));
+        }
+        out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        return Ok(out);
+    }
+    let energies = v
+        .get("energy")
+        .and_then(Value::as_array)
+        .or_else(|| v.as_array());
+    match energies {
+        Some(list) => Ok(list
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (i as f64 / fps, e.as_f64().unwrap_or(0.0).max(0.0)))
+            .collect()),
+        None => Err(json!({
+            "ok": false,
+            "error": {
+                "code": "audio-bad-motion",
+                "message": "the motion file holds no series",
+                "hint": "pass {\"fps\":24,\"energy\":[0.1,0.4,...]} or {\"samples\":[{\"t\":0.25,\"energy\":0.4}]}",
+                "fix_op": null,
+                "doc": "docs/AUDIO-SOURCING.md",
+            }
+        })),
+    }
+}
+
+/// The motion peaks a cue sheet is built from: local maxima above the mean plus half a standard
+/// deviation, thinned so two cues are never closer than `min_gap`.
+fn motion_peaks(series: &[(f64, f64)], min_gap: f64) -> Vec<(f64, f64)> {
+    if series.len() < 3 {
+        return Vec::new();
+    }
+    let n = series.len() as f64;
+    let mean = series.iter().map(|s| s.1).sum::<f64>() / n;
+    let sd = (series.iter().map(|s| (s.1 - mean).powi(2)).sum::<f64>() / n).sqrt();
+    let threshold = (mean + 0.5 * sd).max(1e-6);
+    let mut peaks: Vec<(f64, f64)> = (1..series.len() - 1)
+        .filter(|i| {
+            let (_, e) = series[*i];
+            e >= threshold && e > series[i - 1].1 && e >= series[i + 1].1
+        })
+        .map(|i| series[i])
+        .collect();
+    // Strongest first, then drop anything within min_gap of a kept peak.
+    peaks.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let mut kept: Vec<(f64, f64)> = Vec::new();
+    for peak in peaks {
+        if kept.iter().all(|(t, _)| (t - peak.0).abs() >= min_gap) {
+            kept.push(peak);
+        }
+    }
+    kept.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    kept
+}
+
+/// `kin audio cue`: place real files on the measured motion instead of on a fixed grid.
+///
+/// The roles come from the peaks themselves: the strongest quarter are hits, the next third are
+/// transitions, the rest are accents. Files are taken round-robin from `--pool <dir>/<role>/` so two
+/// cues of the same role are different sounds, which is the audio answer to "the same transition
+/// everywhere". A transition leads its peak by 8 or 12 ms depending on which side of the phrase it
+/// sits, and a cue longer than the gap to the next event is trimmed (and, within 5%, played faster)
+/// to land inside it.
+fn cmd_audio_cue(argv: &[String], _pos: &[String]) -> R {
+    use kinema_audio::pick::PickRole;
+    // The event path places on the picture's moments; the motion path (below) places on brightness.
+    if get(argv, "--events").is_some() {
+        return cue_events::cmd(argv);
+    }
+    let Some(motion) = get(argv, "--motion") else {
+        return Err(usage(
+            "kin audio cue (--events <events.json> | --motion <motion.json>) --pool <dir> [--duration <s>] [-o sheet.json] [--bed <wav>] [--min-gap <s>]"
+        ));
+    };
+    let motion_path = PathBuf::from(motion);
+    let raw = fs::read_to_string(&motion_path).map_err(|e| io_err(&motion_path, &e))?;
+    let parsed: Value = serde_json::from_str(&raw).map_err(|e| {
+        json!({
+            "ok": false,
+            "error": {
+                "code": "audio-bad-motion",
+                "message": format!("{} is not JSON: {e}", motion_path.display()),
+                "hint": "the motion file is {\"fps\":24,\"energy\":[...]}, one energy per frame",
+                "fix_op": null,
+                "doc": "docs/AUDIO-SOURCING.md",
+            }
+        })
+    })?;
+    let default_fps = flag_f64(argv, "--fps")?.unwrap_or(24.0);
+    let series = motion_series(&parsed, default_fps)?;
+    let duration = flag_f64(argv, "--duration")?.or_else(|| series.last().map(|(t, _)| *t));
+    let Some(duration) = duration.filter(|d| *d > 0.0) else {
+        return Err(usage(
+            "--duration <s> is required when the motion series does not end at the film's last frame",
+        ));
+    };
+    let min_gap = flag_f64(argv, "--min-gap")?.unwrap_or(0.35).max(0.05);
+    let pool = get(argv, "--pool").map(PathBuf::from);
+
+    // The pool: one folder per role, or a flat folder used for every role.
+    let mut role_files: Vec<(PickRole, Vec<PathBuf>)> = Vec::new();
+    let mut roles_missing = Vec::new();
+    for role in [
+        PickRole::Impact,
+        PickRole::Tick,
+        PickRole::Whoosh,
+        PickRole::Riser,
+    ] {
+        let files = match &pool {
+            Some(dir) => {
+                let sub = dir.join(role.name());
+                if sub.is_dir() {
+                    audio_in_dir(&sub)?
+                } else {
+                    Vec::new()
+                }
+            }
+            None => Vec::new(),
+        };
+        if files.is_empty() {
+            roles_missing.push(role.name());
+        }
+        role_files.push((role, files));
+    }
+    let flat: Vec<PathBuf> = match &pool {
+        Some(dir) => audio_in_dir(dir)?,
+        None => Vec::new(),
+    };
+
+    // Vet the pool before placing anything: a role only draws from files that pass its checks. If
+    // nothing passes, the best-scoring file is used and marked, because silent cuts are worse than
+    // a cue the report already names as weak.
+    let mut vetted = std::collections::BTreeMap::<&'static str, usize>::new();
+    let mut unvetted = Vec::new();
+    for (role, files) in role_files.iter_mut() {
+        if files.is_empty() {
+            continue;
+        }
+        let mut passing = Vec::new();
+        let mut best: Option<(f64, PathBuf, Vec<&'static str>)> = None;
+        for file in files.iter() {
+            let Ok(wav) = load_audio_any(file) else {
+                continue;
+            };
+            let checks = kinema_audio::pick::grade(&wav, *role);
+            let ok = checks.iter().all(|c| c.pass);
+            let share = kinema_audio::pick::score(&checks);
+            if ok {
+                passing.push(file.clone());
+            } else if best.as_ref().map(|(s, _, _)| share > *s).unwrap_or(true) {
+                let failed = checks.iter().filter(|c| !c.pass).map(|c| c.name).collect();
+                best = Some((share, file.clone(), failed));
+            }
+        }
+        if !passing.is_empty() {
+            vetted.insert(role.name(), passing.len());
+            *files = passing;
+        } else if let Some((share, file, failed)) = best {
+            unvetted.push(json!({
+                "role": role.name(),
+                "file": file.display().to_string(),
+                "score": (share * 100.0).round() / 100.0,
+                "failed": failed,
+            }));
+            *files = vec![file];
+        }
+    }
+
+    let peaks = motion_peaks(&series, min_gap);
+    if peaks.is_empty() {
+        return Err(json!({
+            "ok": false,
+            "error": {
+                "code": "audio-no-motion-peaks",
+                "message": "the motion series has no peak above the mean",
+                "hint": "an all-quiet or one-frame series has nothing to cue; check that the energy came from the frame differences, not a constant",
+                "fix_op": null,
+                "doc": "docs/AUDIO-SOURCING.md",
+                "samples": series.len(),
+            }
+        }));
+    }
+
+    // Rank the peaks so the strongest quarter are hits.
+    let mut order: Vec<usize> = (0..peaks.len()).collect();
+    order.sort_by(|a, b| {
+        peaks[*b]
+            .1
+            .partial_cmp(&peaks[*a].1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let hits = (peaks.len() as f64 * 0.25).ceil() as usize;
+    let moves = (peaks.len() as f64 * 0.35).ceil() as usize;
+    let mut role_of = vec![PickRole::Tick; peaks.len()];
+    for (rank, index) in order.iter().enumerate() {
+        role_of[*index] = if rank < hits {
+            PickRole::Impact
+        } else if rank < hits + moves {
+            PickRole::Whoosh
+        } else {
+            PickRole::Tick
+        };
+    }
+
+    let mut used = std::collections::BTreeMap::<&'static str, Vec<String>>::new();
+    let mut cues = Vec::new();
+    let mut offsets = Vec::new();
+    for (i, (t, energy)) in peaks.iter().enumerate() {
+        let role = role_of[i];
+        let files = role_files
+            .iter()
+            .find(|(r, _)| *r == role)
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default();
+        // Round-robin: the same role never repeats a file until the pool is used up.
+        let picked = if files.is_empty() {
+            flat.get(i % flat.len().max(1)).cloned()
+        } else {
+            Some(files[i % files.len()].clone())
+        };
+        let Some(file) = picked else {
+            continue;
+        };
+        let next_gap = peaks.get(i + 1).map(|(n, _)| n - t).filter(|g| *g > 0.0);
+        let mut rate = 1.0;
+        let mut trim: Option<(f64, f64)> = None;
+        if let Some(gap) = next_gap {
+            let len = load_audio_any(&file).map(|w| w.duration()).unwrap_or(0.0);
+            if len > gap * 0.98 {
+                // Stretch the source rather than let it cross the next event, within a semitone.
+                rate = (len / gap).clamp(1.0, 1.05);
+                trim = Some((0.0, (gap * rate).max(0.01)));
+            } else if len > 0.0 && len < gap * 0.35 {
+                // A short cue in a long space stays as it is: space is arrangement, not a defect.
+            }
+        }
+        // A transition leads its peak; hits and accents land on it.
+        let lead = match role {
+            PickRole::Whoosh | PickRole::Riser => {
+                if i % 2 == 0 {
+                    0.012
+                } else {
+                    0.008
+                }
+            }
+            _ => 0.0,
+        };
+        let at = (t - lead).max(0.0);
+        let mut cue = json!({
+            "file": file.display().to_string(),
+            "role": role.name(),
+            "at": (at * 1000.0).round() / 1000.0,
+            "rate": (rate * 1000.0).round() / 1000.0,
+            "send": if role == PickRole::Bed { 0.1 } else { 0.25 },
+        });
+        if let Some((from, to)) = trim {
+            cue["trim"] = json!([
+                (from * 1000.0).round() / 1000.0,
+                (to * 1000.0).round() / 1000.0
+            ]);
+        }
+        offsets.push(json!({
+            "peak_s": (t * 1000.0).round() / 1000.0,
+            "energy": (energy * 1000.0).round() / 1000.0,
+            "role": role.name(),
+            "lead_ms": (lead * 1000.0).round(),
+            "rate": (rate * 1000.0).round() / 1000.0,
+        }));
+        used.entry(role.name())
+            .or_default()
+            .push(file.display().to_string());
+        cues.push(cue);
+    }
+
+    // The bed: one real track, trimmed to the film, with a hole around the strongest hit.
+    //
+    // Arrangement space is the point. A bed that runs unbroken under every cue leaves nothing for
+    // the hit to land in, and that is the flat mix this work exists to avoid.
+    let bed = Value::Null;
+    let mut bed_gaps = Vec::new();
+    let mut bed_to_short = Value::Null;
+    if let Some(file) = get(argv, "--bed") {
+        let from = flag_f64(argv, "--bed-from")?.unwrap_or(0.0).max(0.0);
+        let len = load_audio_any(Path::new(file))
+            .map(|w| w.duration())
+            .unwrap_or(0.0);
+        if len > 0.0 && from >= len {
+            return Err(usage(&format!(
+                "--bed-from {from} is past the end of a {len:.2} s bed"
+            )));
+        }
+        let to = if len > 0.0 {
+            (from + duration).min(len)
+        } else {
+            duration
+        };
+        if len > 0.0 && to - from < duration - 0.05 {
+            bed_to_short =
+                json!({ "bed_s": ((to - from) * 1000.0).round() / 1000.0, "film_s": duration });
+        }
+        let gap = flag_f64(argv, "--bed-gap")?.unwrap_or(0.6).max(0.0);
+        let mut spans = vec![(from, to)];
+        if gap > 0.0 {
+            if let Some((hit_t, _)) = order.first().map(|i| peaks[*i]) {
+                let cut_in = (hit_t - 0.15).max(from);
+                let cut_out = (hit_t + gap).min(to);
+                if cut_in > from + 0.25 && cut_out < to - 0.25 {
+                    spans = vec![(from, cut_in), (cut_out, to)];
+                    bed_gaps.push(json!({
+                        "from_s": (cut_in * 1000.0).round() / 1000.0,
+                        "to_s": (cut_out * 1000.0).round() / 1000.0,
+                        "why": "the strongest hit gets a hole to land in",
+                    }));
+                }
+            }
+        }
+        for (a, b) in spans {
+            cues.push(json!({
+                "file": file,
+                "role": "bed",
+                "at": (a * 1000.0).round() / 1000.0,
+                "trim": [(a * 1000.0).round() / 1000.0, (b * 1000.0).round() / 1000.0],
+                "send": 0.1,
+            }));
+        }
+    }
+
+    // A riser that lands on the strongest hit: the one place a cue has to peak on a frame.
+    if let Some((_, risers)) = role_files.iter().find(|(r, _)| *r == PickRole::Riser) {
+        if let (Some(file), Some((hit_t, _))) = (risers.first(), order.first().map(|i| peaks[*i])) {
+            let len = load_audio_any(file).map(|w| w.duration()).unwrap_or(0.0);
+            // Its peak is its end, so a riser longer than the lead is trimmed from the head and
+            // the last `lead` seconds are what plays: the rise still lands on the frame.
+            let lead = hit_t.min(len);
+            if len > 0.0 && lead > 0.3 {
+                let head = len - lead;
+                cues.push(json!({
+                    "file": file.display().to_string(),
+                    "role": "riser",
+                    "at": ((hit_t - lead) * 1000.0).round() / 1000.0,
+                    "trim": if head > 0.005 {
+                        json!([(head * 1000.0).round() / 1000.0, (len * 1000.0).round() / 1000.0])
+                    } else {
+                        Value::Null
+                    },
+                    "send": 0.25,
+                }));
+                offsets.push(json!({
+                    "peak_s": (hit_t * 1000.0).round() / 1000.0,
+                    "energy": 1.0,
+                    "role": "riser",
+                    "lead_ms": (lead * 1000.0).round() / 1000.0,
+                    "rate": 1.0,
+                }));
+                used.entry("riser")
+                    .or_default()
+                    .push(file.display().to_string());
+            }
+        }
+    }
+
+    let mut variety = Vec::new();
+    for (role, files) in &used {
+        let distinct: std::collections::BTreeSet<&String> = files.iter().collect();
+        variety.push(json!({
+            "role": role,
+            "cues": files.len(),
+            "distinct": distinct.len(),
+            "same_sound": distinct.len() < files.len(),
+        }));
+    }
+    let caught = json!({
+        "duration_s": (duration * 1000.0).round() / 1000.0,
+        "cues": cues,
+        "bed": bed,
+    });
+    let report = json!({
+        "ok": true,
+        "peaks": peaks.len(),
+        "cues": cues.len(),
+        "offsets": offsets,
+        "variety": variety,
+        "vetted": vetted,
+        "unvetted": unvetted,
+        "bed_gaps": bed_gaps,
+        "bed_short": bed_to_short,
+        "roles_without_pool": roles_missing,
+        "flat_pool": flat.len(),
+        "min_gap_s": min_gap,
+        "source": motion,
+        "how": "peaks from the motion series; strongest quarter impact, next third transition, rest accent; round-robin per role",
+    });
+    match get(argv, "-o").or_else(|| get(argv, "--out")) {
+        Some(out) => {
+            let path = PathBuf::from(out);
+            if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+            }
+            fs::write(
+                &path,
+                format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&caught).unwrap_or_default()
+                ),
+            )
+            .map_err(|e| io_err(&path, &e))?;
+            let mut out = report;
+            out["sheet"] = json!(path.display().to_string());
+            Ok(out)
+        }
+        None => Ok(report),
+    }
+}
+
+/// `kin audio audit <file>...`: what each sound is wrong for, in the mix's vocabulary.
+fn cmd_audio_audit(pos: &[String]) -> R {
+    let files: Vec<&String> = pos.get(2..).unwrap_or(&[]).iter().collect();
+    if files.is_empty() {
+        return Err(usage("kin audio audit <file>... [--role <role>]"));
+    }
+    let mut audited = Vec::new();
+    let mut by_code = std::collections::BTreeMap::<String, usize>::new();
+    for file in files {
+        let wav = load_audio_any(Path::new(file.as_str()))?;
+        let findings = kinema_audio::master::audit(&wav);
+        for f in &findings {
+            let code = f["code"].as_str().unwrap_or("?").to_string();
+            *by_code.entry(code).or_default() += 1;
+        }
+        audited.push(json!({
+            "file": file,
+            "duration_s": (wav.duration() * 1000.0).round() / 1000.0,
+            "findings": findings,
+            "audio": kinema_audio::analyze(&wav),
+        }));
+    }
+    let total: usize = by_code.values().sum();
+    Ok(json!({
+        "ok": total == 0,
+        "files": audited,
+        "findings": total,
+        "by_code": by_code,
+        "how": "each finding names the number that failed; AUDIO-FLAT, AUDIO-THIN, AUDIO-BEEP and AUDIO-DRY are measured from the samples",
+    }))
 }
 
 /// `kin audio hear <file.wav>`: the bounded bundle an agent reads instead of listening.
@@ -2835,6 +3758,23 @@ fn read_pack(path: &Path) -> Result<Vec<kinema_taste::Skill>, Value> {
 fn cmd_skills(argv: &[String]) -> R {
     let pos = positionals(argv);
     match pos.get(1).map(String::as_str).unwrap_or("list") {
+        "for" => {
+            let codes: Vec<String> = pos.iter().skip(2).cloned().collect();
+            if codes.is_empty() {
+                return Err(usage(
+                    "kin skills for <DETECTOR> [<DETECTOR>...]: the skills whose asserts claim a detector",
+                ));
+            }
+            let rows: Vec<Value> = codes
+                .iter()
+                .map(|c| json!({ "code": c, "skills": kinema_checks::skills::skills_for_code(c) }))
+                .collect();
+            Ok(json!({
+                "ok": true,
+                "codes": rows,
+                "tip": "`kin check` prints the same map as skills_for_fired",
+            }))
+        }
         "list" => {
             let all = skills_for(argv)?;
             let tag = get(argv, "--tag");
@@ -3177,6 +4117,9 @@ fn cmd_net(argv: &[String]) -> R {
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
+    if sub == "audio" {
+        return audio_source::cmd_audio(argv);
+    }
     if sub == "verify" {
         let project = Project::open(argv)?;
         let doc = project.load()?;
@@ -3436,6 +4379,21 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--props",
         "--as",
         "--into",
+        "--search",
+        "--key",
+        "--index",
+        "--from-file",
+        "--limit",
+        "--candidates",
+        "--pool",
+        "--motion",
+        "--lufs",
+        "--min-lra",
+        "--min-gap",
+        "--bed-from",
+        "--query",
+        "--in",
+        "--fps",
     ];
     let mut out = Vec::new();
     let mut i = 0;
@@ -3508,11 +4466,26 @@ mod tests {
         p.to_string_lossy().to_string()
     }
 
+    /// The brief a film needs, for a test that is about something else. The gate itself is
+    /// tested in `kinema-checks`; here it only has to be satisfied the way an agent must.
+    fn skill_brief(dir: &str) {
+        let doc = Project::at(std::path::PathBuf::from(dir))
+            .load()
+            .expect("the project loads");
+        kinema_checks::skills::scaffold_brief(&doc, std::path::Path::new(dir), "a test film")
+            .expect("the brief is written");
+    }
+
     /// `kin brief` always carries the two skills every film needs, picks the transition skills
     /// for a whip brief, stays under the default budget, and its markdown form is text.
     #[test]
     fn brief_carries_the_always_skills_and_matches_a_whip() {
-        let out = call(&["brief", "--for", "smooth whip transition between two scenes"]).unwrap();
+        let out = call(&[
+            "brief",
+            "--for",
+            "smooth whip transition between two scenes",
+        ])
+        .unwrap();
         assert_eq!(out["ok"], true);
         let ids: Vec<&str> = out["skills"]
             .as_array()
@@ -3523,11 +4496,21 @@ mod tests {
         assert_eq!(&ids[..2], &["craft-contract", "agent-tells"]);
         assert!(ids.contains(&"transitions"), "{ids:?}");
         assert!(serde_json::to_string(&out).unwrap().len() <= 22 * 1024);
-        let again = call(&["brief", "--for", "smooth whip transition between two scenes"]).unwrap();
+        let again = call(&[
+            "brief",
+            "--for",
+            "smooth whip transition between two scenes",
+        ])
+        .unwrap();
         assert_eq!(out, again, "the same input gives the same brief");
         let err = call(&["brief"]).unwrap_err();
         assert_eq!(err["error"]["code"], "usage");
-        let md = brief::markdown(&["brief".to_string(), "--for".to_string(), "a whip".to_string()]).unwrap();
+        let md = brief::markdown(&[
+            "brief".to_string(),
+            "--for".to_string(),
+            "a whip".to_string(),
+        ])
+        .unwrap();
         assert!(md.starts_with("# kin brief"), "{md}");
     }
 
@@ -3546,7 +4529,13 @@ mod tests {
             args.extend_from_slice(&["--project", &root, "-o", &path]);
             call(&args).unwrap();
             let applied = call(&[
-                "apply", "--project", &root, "--ops", &path, "--expect-version", expect,
+                "apply",
+                "--project",
+                &root,
+                "--ops",
+                &path,
+                "--expect-version",
+                expect,
             ])
             .unwrap();
             assert_eq!(applied["ok"], true, "{applied}");
@@ -3554,36 +4543,110 @@ mod tests {
             applied
         };
 
-        let created = step(&["camera", "create", "main", "--focal", "480"], "create", "0");
+        let created = step(
+            &["camera", "create", "main", "--focal", "480"],
+            "create",
+            "0",
+        );
         assert_eq!(created["version"], 1);
         let doc = Project::open(&args(&["probe", "--project", &root]))
             .unwrap()
             .load()
             .unwrap();
-        assert_eq!(doc.comp("main").unwrap().camera.as_ref().unwrap().focal.as_ref().unwrap().value, Some(json!(480.0)));
+        assert_eq!(
+            doc.comp("main")
+                .unwrap()
+                .camera
+                .as_ref()
+                .unwrap()
+                .focal
+                .as_ref()
+                .unwrap()
+                .value,
+            Some(json!(480.0))
+        );
 
         let pushed = step(
-            &["camera", "push", "main", "--from-z", "-480", "--to-z", "0", "--at", "0", "--duration", "2"],
+            &[
+                "camera",
+                "push",
+                "main",
+                "--from-z",
+                "-480",
+                "--to-z",
+                "0",
+                "--at",
+                "0",
+                "--duration",
+                "2",
+            ],
             "push",
             "1",
         );
-        assert_eq!(pushed["applied"].as_array().unwrap().len(), 1, "the camera exists, so no set-camera");
+        assert_eq!(
+            pushed["applied"].as_array().unwrap().len(),
+            1,
+            "the camera exists, so no set-camera"
+        );
         assert_eq!(pushed["applied"][0]["op"], "set-prop");
         let doc = Project::open(&args(&["probe", "--project", &root]))
             .unwrap()
             .load()
             .unwrap();
-        let kf = doc.comp("main").unwrap().camera.as_ref().unwrap().position.as_ref().unwrap().kf.clone().unwrap();
+        let kf = doc
+            .comp("main")
+            .unwrap()
+            .camera
+            .as_ref()
+            .unwrap()
+            .position
+            .as_ref()
+            .unwrap()
+            .kf
+            .clone()
+            .unwrap();
         assert_eq!(kf.len(), 2, "a dolly has two keys");
         assert_eq!(kf[1].t, 2.0);
 
         // A keyframed camera position is not overwritten by a second push.
-        let refused = call(&["camera", "push", "main", "--from-z", "0", "--to-z", "1", "--project", &root]);
+        let refused = call(&[
+            "camera",
+            "push",
+            "main",
+            "--from-z",
+            "0",
+            "--to-z",
+            "1",
+            "--project",
+            &root,
+        ]);
         assert!(refused.is_err(), "a keyed x or y is refused, not replaced");
 
-        let exploded = step(&["camera", "explode", "main", "--spread", "200", "--at", "0", "--duration", "1"], "explode", "2");
-        assert_eq!(exploded["applied"].as_array().unwrap().len(), 3, "the starter has three layers");
-        assert_eq!(exploded["version"], 5, "each op bumps the version once: 1 create + 1 push + 3 explode");
+        let exploded = step(
+            &[
+                "camera",
+                "explode",
+                "main",
+                "--spread",
+                "200",
+                "--at",
+                "0",
+                "--duration",
+                "1",
+            ],
+            "explode",
+            "2",
+        );
+        assert_eq!(
+            exploded["applied"].as_array().unwrap().len(),
+            3,
+            "the starter has three layers"
+        );
+        assert_eq!(
+            exploded["version"], 5,
+            "each op bumps the version once: 1 create + 1 push + 3 explode"
+        );
+        skill_brief(&root);
 
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0, "{check}");
@@ -3601,6 +4664,7 @@ mod tests {
         )
         .unwrap();
         call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
+        skill_brief(&root);
 
         // The default check covers every comp and says so.
         let all = call(&["check", "--project", &root]).unwrap();
@@ -3617,7 +4681,10 @@ mod tests {
         let unknown = call(&["check", "--project", &root, "--comp", "nope"]).unwrap_err();
         assert_eq!(unknown["ok"], false, "{unknown}");
         let hint = unknown["error"]["hint"].as_str().unwrap_or_default();
-        assert!(hint.contains("main") && hint.contains("second"), "the hint lists the valid ids: {unknown}");
+        assert!(
+            hint.contains("main") && hint.contains("second"),
+            "the hint lists the valid ids: {unknown}"
+        );
     }
 
     #[test]
@@ -3630,11 +4697,24 @@ mod tests {
             let root = scratch(&format!("explode-order-{tag}"));
             let _ = fs::remove_dir_all(&root);
             call(&["new", &root]).unwrap();
-            let doc = Project::open(&args(&["probe", "--project", &root])).unwrap().load().unwrap();
-            let ids: Vec<String> = doc.comp("main").unwrap().layers.iter().map(|l| l.id.clone()).collect();
+            let doc = Project::open(&args(&["probe", "--project", &root]))
+                .unwrap()
+                .load()
+                .unwrap();
+            let ids: Vec<String> = doc
+                .comp("main")
+                .unwrap()
+                .layers
+                .iter()
+                .map(|l| l.id.clone())
+                .collect();
             assert_eq!(ids.len(), 3, "the starter has three layers");
             // Depth is camera z, larger is farther. Far-first gives the list 2000, 1000, 0.
-            let zs: Vec<f64> = if far_first { vec![2000.0, 1000.0, 0.0] } else { vec![0.0, 1000.0, 2000.0] };
+            let zs: Vec<f64> = if far_first {
+                vec![2000.0, 1000.0, 0.0]
+            } else {
+                vec![0.0, 1000.0, 2000.0]
+            };
             let ops: Vec<Value> = ids
                 .iter()
                 .zip(&zs)
@@ -3646,14 +4726,36 @@ mod tests {
             assert_eq!(applied["ok"], true, "{applied}");
 
             let out = format!("{root}/explode.json");
-            let exploded = call(&["camera", "explode", "main", "--spread", "200", "--at", "0", "--duration", "1", "--project", &root, "-o", &out]).unwrap();
+            let exploded = call(&[
+                "camera",
+                "explode",
+                "main",
+                "--spread",
+                "200",
+                "--at",
+                "0",
+                "--duration",
+                "1",
+                "--project",
+                &root,
+                "-o",
+                &out,
+            ])
+            .unwrap();
             let target: std::collections::HashMap<String, f64> = exploded["ops"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(|op| {
                     let path = op["path"].as_str().unwrap();
-                    let id = path.split("layer:").nth(1).unwrap().split('/').next().unwrap().to_string();
+                    let id = path
+                        .split("layer:")
+                        .nth(1)
+                        .unwrap()
+                        .split('/')
+                        .next()
+                        .unwrap()
+                        .to_string();
                     (id, op["value"]["kf"][1][1].as_f64().unwrap())
                 })
                 .collect();
@@ -4107,12 +5209,27 @@ mod tests {
             .unwrap()
             .iter()
             .any(|v| v.as_str().unwrap().contains("watermarks")));
-        assert_eq!(c["license"]["accepted_spdx"].as_array().unwrap().len(), assets::ACCEPTED_SPDX.len());
-        assert!(c["license"]["accepted_spdx"].as_array().unwrap().contains(&json!("CC0-1.0")));
+        assert_eq!(
+            c["license"]["accepted_spdx"].as_array().unwrap().len(),
+            assets::ACCEPTED_SPDX.len()
+        );
+        assert!(c["license"]["accepted_spdx"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("CC0-1.0")));
 
         // The motion vocabulary is part of the surface too, and the entry must agree
         // with the library it advertises.
-        for name in ["moves list", "moves show", "moves apply", "ref probe", "ref diff", "ref motion", "ref acquire", "ref doctor"] {
+        for name in [
+            "moves list",
+            "moves show",
+            "moves apply",
+            "ref probe",
+            "ref diff",
+            "ref motion",
+            "ref acquire",
+            "ref doctor",
+        ] {
             assert!(
                 verbs.iter().any(|v| v["name"] == name),
                 "capabilities has no `{name}`"
@@ -4136,8 +5253,7 @@ mod tests {
         let ops = c["ops"]["oneOf"].as_array().unwrap();
         for name in ["set-prop", "unset-prop", "insert-layer", "delete-layer"] {
             assert!(
-                ops.iter()
-                    .any(|o| o["properties"]["op"]["const"] == name),
+                ops.iter().any(|o| o["properties"]["op"]["const"] == name),
                 "capabilities' op schema has no `{name}`"
             );
         }
@@ -4148,7 +5264,9 @@ mod tests {
             .any(|v| v.as_str().unwrap().starts_with("kin moves apply")));
         // `retime` emits set-prop ops for media.time; it must be listed with its flags.
         let retime_verbs = c["retime"]["verbs"].as_array().unwrap();
-        assert!(retime_verbs.iter().any(|v| v.as_str().unwrap().contains("--ramp")));
+        assert!(retime_verbs
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("--ramp")));
     }
 
     #[test]
@@ -4198,7 +5316,16 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         call(&["new", &root]).unwrap();
 
-        let before = call(&["probe", "--project", &root, "--at", "0.0", "--layer", "title"]).unwrap();
+        let before = call(&[
+            "probe",
+            "--project",
+            &root,
+            "--at",
+            "0.0",
+            "--layer",
+            "title",
+        ])
+        .unwrap();
         assert_eq!(before["layers"][0]["position"], json!([960.0, 700.0]));
         assert_eq!(before["layers"][0]["scale"], json!([1.0, 1.0]));
 
@@ -4224,7 +5351,8 @@ mod tests {
         assert_eq!(applied["ok"], true);
         assert_eq!(applied["count"], 1, "rise only moves position");
         assert_eq!(applied["version"], 0);
-        let ops: Vec<Value> = serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
+        let ops: Vec<Value> =
+            serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
         assert_eq!(ops.len(), 1);
         assert_eq!(ops[0]["path"], "comp:main/layer:title/transform.position");
         assert!(ops[0]["reason"].as_str().unwrap().contains("rise"));
@@ -4250,7 +5378,16 @@ mod tests {
         );
 
         // The keyframes are in the document, and they are the recipe's.
-        let after = call(&["probe", "--project", &root, "--at", "0.0", "--layer", "title"]).unwrap();
+        let after = call(&[
+            "probe",
+            "--project",
+            &root,
+            "--at",
+            "0.0",
+            "--layer",
+            "title",
+        ])
+        .unwrap();
         assert_eq!(after["layers"][0]["position"], json!([960.0, 780.0]));
         assert_eq!(after["layers"][0]["opacity_prop"], "value");
         let doc = Project::open(&args(&["probe", "--project", &root]))
@@ -4258,10 +5395,18 @@ mod tests {
             .load()
             .unwrap();
         let layer = doc.layer("main", "title").unwrap();
-        let kf = layer.transform.position.as_ref().unwrap().kf.as_ref().unwrap();
+        let kf = layer
+            .transform
+            .position
+            .as_ref()
+            .unwrap()
+            .kf
+            .as_ref()
+            .unwrap();
         assert_eq!(kf.len(), 2, "rise has two stages, so two keyframes");
         assert_eq!(kf[0].t, 0.0);
         assert_eq!(kf[1].t, 0.6);
+        skill_brief(&root);
 
         // And the craft detectors have nothing to say about it.
         let check = call(&["check", "--project", &root]).unwrap();
@@ -4346,13 +5491,20 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(applied["ok"], true);
-        assert_eq!(applied["count"], 1, "push-in on a still centre is scale only");
-        let ops: Vec<Value> = serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
+        assert_eq!(
+            applied["count"], 1,
+            "push-in on a still centre is scale only"
+        );
+        let ops: Vec<Value> =
+            serde_json::from_str(&fs::read_to_string(&ops_path).unwrap()).unwrap();
         assert_eq!(ops[0]["path"], "comp:main/layer:bg/transform.scale");
         // A distant plane travels a fifth of the way, and the recipe scales 1.0 -> 1.06.
         let kf = ops[0]["value"]["kf"].as_array().unwrap();
         assert_eq!(kf[0][0], json!(0.0));
-        assert!((kf[1][1][0].as_f64().unwrap() - 1.012).abs() < 1e-9, "{kf:?}");
+        assert!(
+            (kf[1][1][0].as_f64().unwrap() - 1.012).abs() < 1e-9,
+            "{kf:?}"
+        );
 
         let out = call(&[
             "apply",
@@ -4393,6 +5545,7 @@ mod tests {
         assert_eq!(kf.len(), 2);
         assert_eq!(kf[0].t, 0.0);
         assert_eq!(kf[1].t, 1.2);
+        skill_brief(&root);
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0);
         assert_eq!(check["warnings"], 0, "{check}");
@@ -4406,7 +5559,11 @@ mod tests {
             d.as_object_mut().unwrap().remove("version");
             d
         };
-        assert_eq!(strip(after), strip(before), "undo must restore the document");
+        assert_eq!(
+            strip(after),
+            strip(before),
+            "undo must restore the document"
+        );
         let clean = call(&["check", "--project", &root]).unwrap();
         assert_eq!(clean["errors"], 0);
         assert_eq!(clean["warnings"], 0, "{clean}");
@@ -4414,7 +5571,8 @@ mod tests {
     }
 
     #[test]
-    fn a_parallax_target_moves_the_plane_by_its_own_factor() {        let root = scratch("moves-parallax");
+    fn a_parallax_target_moves_the_plane_by_its_own_factor() {
+        let root = scratch("moves-parallax");
         let _ = fs::remove_dir_all(&root);
         call(&["new", &root]).unwrap();
         let out = call(&[
@@ -4444,7 +5602,11 @@ mod tests {
                 .unwrap()
         };
         // bg starts at the frame centre and only travels a fifth of the way.
-        assert!((first("bg") - (960.0 - 28.0)).abs() < 0.01, "{}", first("bg"));
+        assert!(
+            (first("bg") - (960.0 - 28.0)).abs() < 0.01,
+            "{}",
+            first("bg")
+        );
         assert!(
             (first("title") - (960.0 - 140.0)).abs() < 0.01,
             "{}",

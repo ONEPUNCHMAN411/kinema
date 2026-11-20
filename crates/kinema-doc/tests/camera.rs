@@ -88,7 +88,7 @@ fn set_prop_reaches_camera_leaves_and_its_inverse_restores_them() {
         .apply(&op(json!({
             "op": "set-prop", "path": "comp:main/camera.focal", "value": 2000.0, "reason": "zoom"
         })))
-    .unwrap();
+        .unwrap();
     assert_eq!(camera_state(&doc, 0.0).focal, 2000.0);
 
     let inverse = applied.inverse.expect("set-prop has an inverse");
@@ -145,12 +145,19 @@ fn transform_z_is_settable_and_omitted_at_zero() {
     let path = format!("comp:main/layer:{id}/transform.z");
 
     let applied = doc
-        .apply(&op(json!({"op": "set-prop", "path": path, "value": 250.0, "reason": "push back"})))
+        .apply(&op(
+            json!({"op": "set-prop", "path": path, "value": 250.0, "reason": "push back"}),
+        ))
         .unwrap();
     let v = serde_json::to_value(&doc).unwrap();
-    assert_eq!(v["comps"]["main"]["layers"][0]["transform"]["z"], json!(250.0));
+    assert_eq!(
+        v["comps"]["main"]["layers"][0]["transform"]["z"],
+        json!(250.0)
+    );
 
     doc.apply(&applied.inverse.unwrap()).unwrap();
     let v = serde_json::to_value(&doc).unwrap();
-    assert!(v["comps"]["main"]["layers"][0]["transform"].get("z").is_none());
+    assert!(v["comps"]["main"]["layers"][0]["transform"]
+        .get("z")
+        .is_none());
 }

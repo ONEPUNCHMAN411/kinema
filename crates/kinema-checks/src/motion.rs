@@ -39,6 +39,13 @@ const SHOT_COVER: f64 = 0.6;
 const BACKGROUND_COVER: f64 = 0.9;
 /// Speeds at the cut may differ by this fraction of the larger one.
 const VEL_MATCH: f64 = 0.15;
+/// The picture's summed speed may change by this fraction of its mean across a boundary before
+/// the join reads as a stutter. Measured: a library push join changes it by 0.48 and is fine, so
+/// the gate sits well above that; it fires when the motion collapses (or doubles), not when it
+/// steps.
+const JERK_STEP: f64 = 0.75;
+/// Below this summed speed (px per frame) a join is a hold, and a hold is not a jerk.
+const JERK_FLOOR: f64 = 4.0;
 /// A move faster than this many pixels per frame at 1080p strobes without motion blur.
 const STROBE_PX_1080: f64 = 60.0;
 /// Shutter angles below this do not integrate a fast move.
@@ -55,7 +62,12 @@ pub(super) fn motion(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     super::ease_flat(doc, comp, &mut flat);
     let flat_tracks: HashSet<(String, String)> = flat
         .iter()
-        .filter_map(|d| Some((d.layer.clone()?, d.evidence["property"].as_str()?.to_string())))
+        .filter_map(|d| {
+            Some((
+                d.layer.clone()?,
+                d.evidence["property"].as_str()?.to_string(),
+            ))
+        })
         .collect();
     for layer in &c.layers {
         for (field, prop) in animated(layer) {
@@ -96,7 +108,8 @@ fn track_checks(
     if peak <= 1e-9 {
         return;
     }
-    kink(doc, comp, layer, field, &times, &v, peak, out);
+    let kf_times: Vec<f64> = kfs.iter().map(|k| k.t).collect();
+    kink(doc, comp, layer, field, &kf_times, &times, &v, peak, out);
     if flat.contains(&(layer.id.clone(), field.to_string())) {
         return;
     }
@@ -106,14 +119,25 @@ fn track_checks(
     abrupt(doc, comp, layer, field, &times, &v, peak, out);
 }
 
-/// Velocity kinks: a speed jump between adjacent frames above a third of the peak, that is not
-/// the start or end of a stop held for three frames or more.
+/// Velocity kinks: a speed jump across a keyframe above a third of the peak, that is not the start
+/// or end of a stop held for three frames or more.
+///
+/// The comparison is made at the keyframes, not between every pair of frames. Within one segment a
+/// track follows one ease from one pose to the next, so its sampled speed can only change as fast as
+/// that ease curves; there is no break to find. Measured: a cubic-bezier ease over 18 frames at
+/// 60 fps changes speed by about a third of its peak between two frames — `bezier(0.7,0,0.25,1)`
+/// exits a push at 220 then 351 px per frame — and a steep ease stays steep at any length, so no
+/// frame-by-frame threshold can separate that curve from a break. Comparing across keyframes is
+/// also the only reading that does not depend on unrelated moves: the old frame-by-frame limit was
+/// scaled by the number of moving frames in the whole track, so adding a second, unrelated move to
+/// a layer made its already-smooth exit report a kink.
 #[allow(clippy::too_many_arguments)]
 fn kink(
     doc: &Doc,
     comp: &str,
     layer: &Layer,
     field: &str,
+    kf_times: &[f64],
     times: &[f64],
     v: &[f64],
     peak: f64,
@@ -124,17 +148,18 @@ fn kink(
     let run_back = |i: usize| (0..=i).rev().take_while(|&k| still(v[k])).count();
     let mut worst: Option<(usize, f64)> = None;
     let mut count = 0usize;
-    // A smooth bell curve over N moving frames changes speed by about 6/N to 8/N of its peak between
-    // adjacent frames, so a short move (12 frames) legitimately jumps by half its peak. The
-    // limit is a third of the peak or that natural step, whichever is larger.
-    let active = v.iter().filter(|x| !still(**x)).count().max(1) as f64;
-    let limit = KINK_JUMP.max(8.0 / active);
-    for i in 0..v.len().saturating_sub(1) {
-        let jump = (v[i + 1] - v[i]).abs();
-        if jump <= limit * peak {
+    for k in kf_times.iter().skip(1).take(kf_times.len().saturating_sub(2)) {
+        // The first sample at or after the keyframe: the speed arriving is the pair before it, the
+        // speed leaving is the pair that starts there.
+        let split = times.partition_point(|t| *t < *k);
+        if split == 0 || split >= v.len() {
             continue;
         }
-        if run_fwd(i + 1) >= STOP_FRAMES || run_back(i) >= STOP_FRAMES {
+        let (i, jump) = (split - 1, (v[split] - v[split - 1]).abs());
+        if jump <= KINK_JUMP * peak {
+            continue;
+        }
+        if run_fwd(split) >= STOP_FRAMES || run_back(i) >= STOP_FRAMES {
             continue;
         }
         count += 1;
@@ -238,7 +263,8 @@ fn join_checks(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                 continue;
             }
             let tb = (a_end + b.start) / 2.0;
-            let (Some(ea), Some(eb)) = (sample_at(doc, comp, a, tb), sample_at(doc, comp, b, tb)) else {
+            let (Some(ea), Some(eb)) = (sample_at(doc, comp, a, tb), sample_at(doc, comp, b, tb))
+            else {
                 continue;
             };
             if coverage(&ea, area) < SHOT_COVER || coverage(&eb, area) < SHOT_COVER {
@@ -249,7 +275,11 @@ fn join_checks(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
             let moves_a = moves_in(a, ws, we);
             let moves_b = moves_in(b, ws, we);
             if moves_a != moves_b {
-                let (moving, still) = if moves_a { (&a.id, &b.id) } else { (&b.id, &a.id) };
+                let (moving, still) = if moves_a {
+                    (&a.id, &b.id)
+                } else {
+                    (&b.id, &a.id)
+                };
                 out.push(Defect {
                     code: "TRANS-ONESIDED",
                     severity: "error",
@@ -292,12 +322,45 @@ fn join_checks(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                     });
                 }
             }
+            // TRANS-JERK: what the eye tracks across a join is the picture's *total* motion, not
+            // one shot's. A pair whose summed speed collapses or doubles in a single frame stutters
+            // even when the two shots' own speeds match, which is what VELMATCH measures.
+            let total_speed = |t: f64| -> f64 {
+                c.layers
+                    .iter()
+                    .filter(|l| sample_at(doc, comp, l, t).is_some_and(|e| on_screen(&e, size)))
+                    .map(|l| position_speed(doc, comp, l, t, fps))
+                    .sum()
+            };
+            let before = total_speed(tb - 1.0 / fps);
+            let after = total_speed(tb + 1.0 / fps);
+            let mean = (before + after) / 2.0;
+            if mean > JERK_FLOOR && (after - before).abs() > JERK_STEP * mean {
+                out.push(Defect {
+                    code: "TRANS-JERK",
+                    severity: "warn",
+                    comp: comp.into(),
+                    layer: Some(a.id.clone()),
+                    frame: Some(frame_at(doc, tb)),
+                    evidence: json!({
+                        "exit": a.id,
+                        "entrance": b.id,
+                        "boundary_s": round3(tb),
+                        "motion_before": round2(before),
+                        "motion_after": round2(after),
+                        "change_of_mean": round2((after - before).abs() / mean),
+                        "unit": "px per frame summed over the visible layers",
+                    }),
+                    hint: "the whole frame's motion stops or doubles in one frame at the cut, so the join reads as a stutter even if each shot's speed looks matched. Give the outgoing shot a longer deceleration and the incoming one a matching acceleration, as transitions apply does".into(),
+                    fix_op: None,
+                });
+            }
             let dead: Vec<f64> = window_times(ws, we, fps)
                 .into_iter()
                 .filter(|&t| {
-                    let shot = [a, b].iter().any(|l| {
-                        sample_at(doc, comp, l, t).is_some_and(|e| on_screen(&e, size))
-                    });
+                    let shot = [a, b]
+                        .iter()
+                        .any(|l| sample_at(doc, comp, l, t).is_some_and(|e| on_screen(&e, size)));
                     if shot {
                         return false;
                     }
@@ -358,7 +421,11 @@ fn strobe(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
         let Some(v) = speeds_at(doc, comp, layer, "transform.position", &times, fps) else {
             continue;
         };
-        let Some((at, peak)) = v.iter().copied().enumerate().max_by(|a, b| a.1.total_cmp(&b.1))
+        let Some((at, peak)) = v
+            .iter()
+            .copied()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(&b.1))
         else {
             continue;
         };
@@ -407,8 +474,10 @@ fn moves_in(layer: &Layer, ws: f64, we: f64) -> bool {
 /// Speed of a layer's position at a time, in pixels per frame, by a central difference.
 fn position_speed(doc: &Doc, comp: &str, layer: &Layer, t: f64, fps: f64) -> f64 {
     let h = 1.0 / fps;
-    let (Some(before), Some(after)) = (sample_at(doc, comp, layer, t - h), sample_at(doc, comp, layer, t + h))
-    else {
+    let (Some(before), Some(after)) = (
+        sample_at(doc, comp, layer, t - h),
+        sample_at(doc, comp, layer, t + h),
+    ) else {
         return 0.0;
     };
     let dx = after.position[0] - before.position[0];
@@ -572,6 +641,7 @@ mod tests {
             "TRANS-VELMATCH",
             "TRANS-DEAD",
             "TRANS-STROBE",
+            "TRANS-JERK",
         ] {
             assert!(!has(&found, code), "{code} fired on a good join: {found:?}");
         }
@@ -603,7 +673,10 @@ mod tests {
     fn a_gap_between_shots_fails_dead() {
         let doc = doc_with(vec![solid("shot-a", 0.0, 1.0), solid("shot-b", 1.3, 2.0)]);
         let found = defects(&doc);
-        let d = found.iter().find(|d| d.code == "TRANS-DEAD").expect("TRANS-DEAD");
+        let d = found
+            .iter()
+            .find(|d| d.code == "TRANS-DEAD")
+            .expect("TRANS-DEAD");
         assert_eq!(d.severity, "error");
         let first = d.evidence["first_dead_s"].as_f64().unwrap();
         assert!((first - 1.0).abs() < 0.05, "first dead frame at {first}");
@@ -624,11 +697,16 @@ mod tests {
         doc.comps.get_mut("main").unwrap().shutter = 0.0;
         let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
         layer.transform.position = Some(
-            serde_json::from_value(json!({"kf": [[0.0, [0.0, 540.0]], [0.5, [2000.0, 540.0]]], "ease": "linear"}))
-                .unwrap(),
+            serde_json::from_value(
+                json!({"kf": [[0.0, [0.0, 540.0]], [0.5, [2000.0, 540.0]]], "ease": "linear"}),
+            )
+            .unwrap(),
         );
         let found = defects(&doc);
-        let d = found.iter().find(|d| d.code == "TRANS-STROBE").expect("TRANS-STROBE");
+        let d = found
+            .iter()
+            .find(|d| d.code == "TRANS-STROBE")
+            .expect("TRANS-STROBE");
         assert!(d.evidence["pixels_per_frame"].as_f64().unwrap() > 60.0);
         let op: kinema_doc::Op = serde_json::from_value(d.fix_op.clone().unwrap()).unwrap();
         doc.apply(&op).unwrap();
@@ -658,13 +736,18 @@ mod tests {
         let mut doc = doc_with(vec![solid("slider", 0.0, 2.0)]);
         let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
         layer.transform.position = Some(
-            serde_json::from_value(json!({"kf": [[0.0, [0.0, 540.0]], [1.0, [600.0, 540.0]]], "ease": "linear"}))
-                .unwrap(),
+            serde_json::from_value(
+                json!({"kf": [[0.0, [0.0, 540.0]], [1.0, [600.0, 540.0]]], "ease": "linear"}),
+            )
+            .unwrap(),
         );
         let mut all = Vec::new();
         super::super::ease_flat(&doc, "main", &mut all);
         assert!(has(&all, "EASE-FLAT"));
-        assert!(!has(&defects(&doc), "MOTION-ABRUPT"), "EASE-FLAT already reports it");
+        assert!(
+            !has(&defects(&doc), "MOTION-ABRUPT"),
+            "EASE-FLAT already reports it"
+        );
     }
 
     #[test]
@@ -695,6 +778,41 @@ mod tests {
         assert!(has(&found, "MOTION-KINK"), "{found:?}");
     }
 
+    /// The film's push exit: 1920 px in 18 frames at 60 fps on `bezier(0.7,0,0.25,1)`, sampled at
+    /// 220 then 351 px per frame. That is one ease curving hard, not a break, and the verdict must
+    /// not change because the same track also carries an unrelated move in its first 24 frames.
+    #[test]
+    fn a_steep_ease_is_not_a_kink_and_another_move_does_not_change_that() {
+        let with_two = json!({
+            "kf": [
+                [0.0, [2880.0, 540.0]],
+                [0.4, [960.0, 540.0]],
+                [2.0, [960.0, 540.0]],
+                [2.3, [-960.0, 540.0]]
+            ],
+            "ease": "bezier(0.7,0,0.25,1)"
+        });
+        let mut doc = doc_with(vec![solid("shot", 0.0, 3.0)]);
+        let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
+        layer.transform.position = Some(serde_json::from_value(with_two.clone()).unwrap());
+        let found = defects(&doc);
+        assert!(!has(&found, "MOTION-KINK"), "a steep ease on a two-move track: {found:?}");
+
+        // The exit alone, over the same window: the old frame-by-frame limit scaled with the whole
+        // track's moving frames, so it reported the exit here and not there.
+        let mut doc = doc_with(vec![solid("shot", 2.0, 1.0)]);
+        let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
+        layer.transform.position = Some(
+            serde_json::from_value(json!({
+                "kf": [[2.0, [960.0, 540.0]], [2.3, [-960.0, 540.0]]],
+                "ease": "bezier(0.7,0,0.25,1)"
+            }))
+            .unwrap(),
+        );
+        let found = defects(&doc);
+        assert!(!has(&found, "MOTION-KINK"), "the exit on its own: {found:?}");
+    }
+
     #[test]
     fn mismatched_speeds_at_the_cut_fail_velmatch() {
         let doc = doc_with(vec![
@@ -710,5 +828,37 @@ mod tests {
             .expect("TRANS-VELMATCH");
         assert_eq!(d.severity, "warn");
     }
+    #[test]
+    fn a_join_that_stops_the_picture_dead_fails_jerk() {
+        // A keeps sliding through its exit while B is still parked, so the frame's total motion
+        // drops to nothing in one frame at the boundary.
+        let doc = doc_with(vec![
+            json!({"id": "shot-a", "kind": "solid", "start": 0.0, "duration": 1.2, "solid": {"color": "#202020"},
+                   "transform": {"position": {"kf": [[0.2, [960.0, 540.0]], [1.2, [-400.0, 540.0]]], "ease": "linear"}}}),
+            json!({"id": "shot-b", "kind": "solid", "start": 1.2, "duration": 1.5, "solid": {"color": "#404040"},
+                   "transform": {"position": {"kf": [[1.2, [960.0, 540.0]], [1.5, [960.0, 540.0]], [2.4, [1600.0, 540.0]]], "ease": "linear"}}}),
+        ]);
+        let found = defects(&doc);
+        let d = found
+            .iter()
+            .find(|d| d.code == "TRANS-JERK")
+            .expect("TRANS-JERK");
+        assert_eq!(d.severity, "warn");
+        assert!(d.evidence["motion_before"].as_f64().unwrap() > 1.0);
+        assert!(d.evidence["motion_after"].as_f64().unwrap() < 1.0);
+        assert!(d.evidence["change_of_mean"].as_f64().unwrap() > 0.75);
+    }
 
+    #[test]
+    fn a_pair_whose_motion_carries_across_the_cut_is_not_a_jerk() {
+        // A decelerates into the boundary while B accelerates out of it: the sum holds.
+        let doc = doc_with(vec![
+            json!({"id": "shot-a", "kind": "solid", "start": 0.0, "duration": 1.4, "solid": {"color": "#202020"},
+                   "transform": {"position": {"kf": [[0.6, [960.0, 540.0]], [1.4, [200.0, 540.0]]], "ease": "bezier(0.65,0,0.35,1)"}}}),
+            json!({"id": "shot-b", "kind": "solid", "start": 1.0, "duration": 2.0, "solid": {"color": "#404040"},
+                   "transform": {"position": {"kf": [[1.0, [960.0, 540.0]], [1.8, [1720.0, 540.0]]], "ease": "bezier(0.65,0,0.35,1)"}}}),
+        ]);
+        assert!(!has(&defects(&doc), "TRANS-JERK"));
+    }
 }
+

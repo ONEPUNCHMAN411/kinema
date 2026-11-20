@@ -49,8 +49,12 @@ pub fn sheet_png(cells: &[Cell]) -> Result<Vec<u8>, RefError> {
                 let sx = (x as usize * THUMB_W) / CELL_W as usize;
                 let o = (sy * THUMB_W + sx) * 3;
                 let at = (((y0 + y) * w + x0 + x) * 4) as usize;
-                canvas.data[at..at + 4]
-                    .copy_from_slice(&[cell.rgb[o], cell.rgb[o + 1], cell.rgb[o + 2], 255]);
+                canvas.data[at..at + 4].copy_from_slice(&[
+                    cell.rgb[o],
+                    cell.rgb[o + 1],
+                    cell.rgb[o + 2],
+                    255,
+                ]);
             }
         }
         canvas.draw_text_block(&TextDraw {
@@ -77,9 +81,13 @@ pub fn sheet_png(cells: &[Cell]) -> Result<Vec<u8>, RefError> {
             time: 0.0,
         });
     }
-    canvas
-        .to_png()
-        .map_err(|e| RefError::new("ref-sheet", format!("{e:?}"), "the sheet could not be encoded"))
+    canvas.to_png().map_err(|e| {
+        RefError::new(
+            "ref-sheet",
+            format!("{e:?}"),
+            "the sheet could not be encoded",
+        )
+    })
 }
 
 #[cfg(test)]

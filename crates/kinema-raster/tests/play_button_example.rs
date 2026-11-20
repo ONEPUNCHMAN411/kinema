@@ -25,7 +25,10 @@ fn three_frames_render_to_stable_hashes_and_differ() {
     let first = render_three();
     let second = render_three();
     assert_eq!(first, second, "two runs give the same bytes");
-    assert_ne!(first[0], first[1], "the ring is drawing on after the circle grew");
+    assert_ne!(
+        first[0], first[1],
+        "the ring is drawing on after the circle grew"
+    );
     assert_ne!(first[1], first[2], "the play button has faded in");
     assert_ne!(first[0], first[2]);
 }

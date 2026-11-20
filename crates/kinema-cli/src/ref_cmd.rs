@@ -41,7 +41,9 @@ fn probe(argv: &[String], pos: &[String]) -> R {
         ));
     };
     let Some(out) = get(argv, "--out") else {
-        return Err(usage("kin ref probe needs --out <dir> for reference.json and the sheets"));
+        return Err(usage(
+            "kin ref probe needs --out <dir> for reference.json and the sheets",
+        ));
     };
     let defaults = ProbeOptions::default();
     let opts = ProbeOptions {
@@ -75,9 +77,12 @@ fn motion(argv: &[String], pos: &[String]) -> R {
 
 fn diff(argv: &[String], pos: &[String]) -> R {
     let (Some(reference), Some(render)) = (pos.get(2), pos.get(3)) else {
-        return Err(usage("kin ref diff needs a reference and a render: kin ref diff reference.json render.mp4"));
+        return Err(usage(
+            "kin ref diff needs a reference and a render: kin ref diff reference.json render.mp4",
+        ));
     };
-    let tolerance = number(argv, "--tolerance", "0.25")?.unwrap_or(kinema_ref::diff::DEFAULT_TOLERANCE_S);
+    let tolerance =
+        number(argv, "--tolerance", "0.25")?.unwrap_or(kinema_ref::diff::DEFAULT_TOLERANCE_S);
     let run = || -> Result<serde_json::Value, kinema_ref::RefError> {
         let a = kinema_ref::diff::load(Path::new(reference))?;
         let b = kinema_ref::diff::load(Path::new(render))?;
@@ -99,7 +104,10 @@ mod tests {
         let err = dispatch(&args(&["ref", "probe", "no-such.mp4", "--out", "target/x"]))
             .expect_err("missing video is an error");
         assert_eq!(err["error"]["code"], "ref-missing-file");
-        assert!(err["error"]["hint"].as_str().unwrap().contains("kin ref probe"));
+        assert!(err["error"]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("kin ref probe"));
     }
 
     #[test]
@@ -116,8 +124,16 @@ mod tests {
 
     #[test]
     fn probe_refuses_a_non_numeric_window() {
-        let err = dispatch(&args(&["ref", "probe", "a.mp4", "--out", "o", "--max-seconds", "soon"]))
-            .expect_err("bad number");
+        let err = dispatch(&args(&[
+            "ref",
+            "probe",
+            "a.mp4",
+            "--out",
+            "o",
+            "--max-seconds",
+            "soon",
+        ]))
+        .expect_err("bad number");
         assert_eq!(err["error"]["code"], "usage");
     }
 
@@ -125,8 +141,14 @@ mod tests {
     fn motion_refuses_a_missing_video_and_a_bad_threshold() {
         let err = dispatch(&args(&["ref", "motion"])).expect_err("a video is needed");
         assert_eq!(err["error"]["code"], "usage");
-        let err = dispatch(&args(&["ref", "motion", "no-such.mp4", "--min-energy", "lots"]))
-            .expect_err("bad number");
+        let err = dispatch(&args(&[
+            "ref",
+            "motion",
+            "no-such.mp4",
+            "--min-energy",
+            "lots",
+        ]))
+        .expect_err("bad number");
         assert_eq!(err["error"]["code"], "usage");
         let err = dispatch(&args(&["ref", "motion", "no-such.mp4"])).expect_err("no file");
         assert_eq!(err["error"]["code"], "ref-missing-file");

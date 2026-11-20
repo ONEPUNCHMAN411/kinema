@@ -6,7 +6,14 @@
 use kinema_doc::{Doc, LayerKind, Rgba};
 use serde_json::{json, Value};
 
+pub mod audio;
+pub mod camera;
 pub mod compose;
+pub mod cue;
+pub mod layout;
+pub mod light;
+pub mod palette;
+pub mod skills;
 mod cut;
 mod jump;
 pub mod loud;
@@ -55,8 +62,8 @@ fn set_prop(path: String, value: Value, reason: &str) -> Value {
     json!({ "op": "set-prop", "path": path, "value": value, "reason": reason })
 }
 
-/// Run every check over one comp. Audio is not measured: LOUD needs the decoded files, so
-/// callers that have them use [`run_with`].
+/// Run every check over one comp. Audio is not measured: LOUD and the AUDIO-* graders need the
+/// decoded files, so callers that have them use [`run_with`].
 pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
     run_with(doc, comp, frame, None)
 }
@@ -98,6 +105,8 @@ pub fn run_with(
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
         cut::cut_timing(doc, comp, decode, &mut out);
+        // The sounds themselves: AUDIO-FLAT, AUDIO-THIN, AUDIO-BEEP, AUDIO-DRY, AUDIO-SAME.
+        audio::audio(doc, comp, decode, &mut out);
     }
     let _ = c;
     out
@@ -335,8 +344,7 @@ fn layer_z(layer: &kinema_doc::Layer, t: f64, doc: &Doc) -> Option<f64> {
 
 /// The times a keyframed property changes at, or none for a constant one.
 fn keyframe_times(p: &kinema_doc::Prop) -> Vec<f64> {
-    p.kf
-        .as_ref()
+    p.kf.as_ref()
         .map(|kfs| kfs.iter().map(|k| k.t).collect())
         .unwrap_or_default()
 }
@@ -932,7 +940,9 @@ fn banding(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
 fn look_drift(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
     // A comp with its own look is measured against it; otherwise the document look applies.
-    let Some(look) = c.look.as_ref().or(doc.look.as_ref()) else { return };
+    let Some(look) = c.look.as_ref().or(doc.look.as_ref()) else {
+        return;
+    };
     let accent_hue = look.accent.oklab_hue();
     for layer in &c.layers {
         let mut colours: Vec<(&'static str, kinema_doc::Rgba)> = Vec::new();
@@ -2289,8 +2299,14 @@ mod tests {
             time: Some(if keyframed {
                 Prop::keyframed(
                     vec![
-                        Keyframe { t: 0.0, v: json!(0.0) },
-                        Keyframe { t: 5.0, v: json!(2.0) },
+                        Keyframe {
+                            t: 0.0,
+                            v: json!(0.0),
+                        },
+                        Keyframe {
+                            t: 5.0,
+                            v: json!(2.0),
+                        },
                     ],
                     None,
                 )
@@ -2317,9 +2333,21 @@ mod tests {
     #[test]
     fn a_ramped_clip_with_sound_raises_retime_audio_and_nothing_else_does() {
         let hit = |d: &Doc| defects(d).into_iter().any(|x| x.code == "RETIME-AUDIO");
-        assert!(hit(&retimed_clip(true, true, false)), "channels on the asset");
-        assert!(hit(&retimed_clip(true, false, true)), "an audio layer on the same asset");
-        assert!(!hit(&retimed_clip(false, true, true)), "a constant time is not a ramp");
-        assert!(!hit(&retimed_clip(true, false, false)), "no sound, nothing to disagree");
+        assert!(
+            hit(&retimed_clip(true, true, false)),
+            "channels on the asset"
+        );
+        assert!(
+            hit(&retimed_clip(true, false, true)),
+            "an audio layer on the same asset"
+        );
+        assert!(
+            !hit(&retimed_clip(false, true, true)),
+            "a constant time is not a ramp"
+        );
+        assert!(
+            !hit(&retimed_clip(true, false, false)),
+            "no sound, nothing to disagree"
+        );
     }
 }

@@ -53,7 +53,10 @@ pub enum ProofKind {
 impl ProofKind {
     /// True for evidence that is the product itself rather than an abstract shape.
     pub fn is_real(self) -> bool {
-        matches!(self, ProofKind::Artifact | ProofKind::CauseEffect | ProofKind::Number)
+        matches!(
+            self,
+            ProofKind::Artifact | ProofKind::CauseEffect | ProofKind::Number
+        )
     }
 }
 

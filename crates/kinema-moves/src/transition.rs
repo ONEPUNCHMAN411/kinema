@@ -83,7 +83,9 @@ pub fn vet_transitions(library: &[Transition]) -> Vec<String> {
     for t in library {
         let at = |field: &str| format!("transition `{}`: {field}", t.id);
         if !kebab(&t.id) {
-            problems.push(at("id must be lowercase letters, digits and single hyphens"));
+            problems.push(at(
+                "id must be lowercase letters, digits and single hyphens",
+            ));
         }
         if !seen.insert(t.id.as_str()) {
             problems.push(at("id is used twice"));
@@ -97,7 +99,10 @@ pub fn vet_transitions(library: &[Transition]) -> Vec<String> {
             problems.push(at("default_duration is outside [min, max]"));
         }
         if !ease_ok(&t.ease) {
-            problems.push(at(&format!("ease `{}` is not linear, hold or bezier(x1,y1,x2,y2)", t.ease)));
+            problems.push(at(&format!(
+                "ease `{}` is not linear, hold or bezier(x1,y1,x2,y2)",
+                t.ease
+            )));
         }
         if !matches!(t.stack.as_str(), "any" | "in-above") {
             problems.push(at("stack must be `any` or `in-above`"));
@@ -115,7 +120,9 @@ pub fn vet_transitions(library: &[Transition]) -> Vec<String> {
             problems.push(at("each side needs at least two stages"));
         }
         if t.out.len() != t.inn.len() || t.out.iter().zip(&t.inn).any(|(a, b)| a.at != b.at) {
-            problems.push(at("out and in must share the same `at` grid so they pair up"));
+            problems.push(at(
+                "out and in must share the same `at` grid so they pair up",
+            ));
         }
         for (side, stages) in [("out", &t.out), ("in", &t.inn)] {
             let mut last = -1.0;
@@ -243,7 +250,12 @@ pub enum Side {
 }
 
 /// The recipe's own speeds for one side, in comp pixels for a comp `size` wide and high.
-pub fn recipe_rates(t: &Transition, side: Side, size: [u32; 2], n: usize) -> Result<Vec<(f64, f64)>, Error> {
+pub fn recipe_rates(
+    t: &Transition,
+    side: Side,
+    size: [u32; 2],
+    n: usize,
+) -> Result<Vec<(f64, f64)>, Error> {
     let ease = Ease::parse(Some(&t.ease));
     let unit = [size[0] as f64 / 1920.0, size[1] as f64 / 1080.0];
     let stages = match side {
@@ -321,7 +333,9 @@ pub fn plan(
             "`{out_id}` is both shots; name two different layers"
         )));
     }
-    let c = doc.comp(comp).map_err(|_| Error::BadComposition(comp.to_string()))?;
+    let c = doc
+        .comp(comp)
+        .map_err(|_| Error::BadComposition(comp.to_string()))?;
     let a = doc
         .layer(comp, out_id)
         .map_err(|_| Error::UnknownLayer(out_id.to_string()))?;
@@ -363,8 +377,12 @@ pub fn plan(
     let unit = [size[0] as f64 / 1920.0, size[1] as f64 / 1080.0];
     let ease = t.ease.clone();
     let mut ops = Vec::new();
-    ops.extend(side_ops(doc, comp, a, &t.out, at, duration, unit, &ease, &t.id, "exit")?);
-    ops.extend(side_ops(doc, comp, b, &t.inn, at, duration, unit, &ease, &t.id, "entrance")?);
+    ops.extend(side_ops(
+        doc, comp, a, &t.out, at, duration, unit, &ease, &t.id, "exit",
+    )?);
+    ops.extend(side_ops(
+        doc, comp, b, &t.inn, at, duration, unit, &ease, &t.id, "entrance",
+    )?);
     let shutter_before = c.shutter;
     if c.shutter < f64::from(t.shutter) {
         ops.push(json!({
@@ -376,8 +394,22 @@ pub fn plan(
     }
     let shutter_after = shutter_before.max(f64::from(t.shutter));
     let half_w = size[0] as f64 / 2.0;
-    let ra = measured(&ops, &format!("comp:{comp}/layer:{out_id}"), doc, at, duration, half_w)?;
-    let rb = measured(&ops, &format!("comp:{comp}/layer:{in_id}"), doc, at, duration, half_w)?;
+    let ra = measured(
+        &ops,
+        &format!("comp:{comp}/layer:{out_id}"),
+        doc,
+        at,
+        duration,
+        half_w,
+    )?;
+    let rb = measured(
+        &ops,
+        &format!("comp:{comp}/layer:{in_id}"),
+        doc,
+        at,
+        duration,
+        half_w,
+    )?;
     let (speed_err, op_err) = match_errors(&ra, &rb);
     if speed_err >= MAX_SPEED_MISMATCH || op_err >= MAX_SPEED_MISMATCH {
         return Err(Error::SpeedMismatch(speed_err.max(op_err)));
@@ -468,7 +500,12 @@ fn side_ops(
     if stages.iter().any(|s| s.opacity != 1.0) {
         let new: Vec<(f64, Value)> = stages
             .iter()
-            .map(|s| (round4(at + duration * s.at), json!(round3(ev.opacity * s.opacity))))
+            .map(|s| {
+                (
+                    round4(at + duration * s.at),
+                    json!(round3(ev.opacity * s.opacity)),
+                )
+            })
             .collect();
         ops.push(track_op(
             comp,
@@ -553,7 +590,12 @@ fn measured(
             Some(p) => p.eval_f64(t, doc).map_err(ev_err)?,
             None => 1.0,
         };
-        Ok(Pose { x: p[0], y: p[1], scale: s, opacity: o })
+        Ok(Pose {
+            x: p[0],
+            y: p[1],
+            scale: s,
+            opacity: o,
+        })
     };
     rates(&sample, duration, half_width, SAMPLES)
 }
@@ -626,14 +668,26 @@ mod tests {
                     .enumerate()
                     .fold(0usize, |best, (i, v)| if *v > r[best] { i } else { best });
                 for i in 1..=top {
-                    assert!(r[i] >= r[i - 1] - 1e-6 * peak, "{} dips before its peak", t.id);
+                    assert!(
+                        r[i] >= r[i - 1] - 1e-6 * peak,
+                        "{} dips before its peak",
+                        t.id
+                    );
                 }
                 for i in top + 1..r.len() {
-                    assert!(r[i] <= r[i - 1] + 1e-6 * peak, "{} rises after its peak", t.id);
+                    assert!(
+                        r[i] <= r[i - 1] + 1e-6 * peak,
+                        "{} rises after its peak",
+                        t.id
+                    );
                 }
                 for w in r.windows(3) {
                     let second = (w[2] - 2.0 * w[1] + w[0]).abs();
-                    assert!(second < peak, "{} has a jump of {second} at peak {peak}", t.id);
+                    assert!(
+                        second < peak,
+                        "{} has a jump of {second} at peak {peak}",
+                        t.id
+                    );
                 }
             }
         }
@@ -679,7 +733,10 @@ mod tests {
         let mut lib = crate::moves().to_vec();
         lib[0].stages[0].opacity = 0.5;
         let problems = crate::vet(&lib).join("\n");
-        assert!(problems.contains("opacity is written only by transitions"), "{problems}");
+        assert!(
+            problems.contains("opacity is written only by transitions"),
+            "{problems}"
+        );
     }
 
     #[test]
@@ -688,7 +745,10 @@ mod tests {
             let t = find_transition(id).unwrap();
             let d_out = t.out.last().unwrap().scale - t.out[0].scale;
             let d_in = t.inn.last().unwrap().scale - t.inn[0].scale;
-            assert!((d_out.abs() - d_in.abs()).abs() < 1e-9, "{id}: {d_out} vs {d_in}");
+            assert!(
+                (d_out.abs() - d_in.abs()).abs() < 1e-9,
+                "{id}: {d_out} vs {d_in}"
+            );
         }
     }
 }

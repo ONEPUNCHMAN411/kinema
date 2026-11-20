@@ -364,9 +364,8 @@ fn dimensions(cx: &Ctx, w: u32, h: u32, out: &mut Vec<Defect>) {
             None,
         ));
     }
-    let scale = |u: &Use| {
-        (f64::from(u.size[0]) / f64::from(w)).max(f64::from(u.size[1]) / f64::from(h))
-    };
+    let scale =
+        |u: &Use| (f64::from(u.size[0]) / f64::from(w)).max(f64::from(u.size[1]) / f64::from(h));
     let worst = cx
         .uses
         .iter()
@@ -401,7 +400,13 @@ fn dimensions(cx: &Ctx, w: u32, h: u32, out: &mut Vec<Defect>) {
 
 /// Reads one asset's file and records what it shows. Returns the still's difference
 /// hash (for videos, the middle frame) for the duplicate pass.
-fn measure(cx: &Ctx, bytes: &[u8], digest: &str, out: &mut Vec<Defect>, row: &mut Value) -> Option<u64> {
+fn measure(
+    cx: &Ctx,
+    bytes: &[u8],
+    digest: &str,
+    out: &mut Vec<Defect>,
+    row: &mut Value,
+) -> Option<u64> {
     let asset = cx.asset;
     let at = cx.at;
     row["digest"] = json!(digest);
@@ -638,7 +643,10 @@ pub(crate) fn verify(project: &Project, doc: &Doc, argv: &[String], ids: &[Strin
             } else {
                 (
                     Some(remove_op(&a.id, &format!("duplicate of {}", first.id))),
-                    format!("same file as `{}`, and nothing uses it: remove it", first.id),
+                    format!(
+                        "same file as `{}`, and nothing uses it: remove it",
+                        first.id
+                    ),
                 )
             };
             findings.push(finding(
@@ -714,7 +722,9 @@ fn licence_findings(asset: &Asset, lic: &Licence, at: &At, out: &mut Vec<Defect>
             None,
         ));
     }
-    if lic.attribution_required && (lic.author.trim().is_empty() || lic.source_url.trim().is_empty()) {
+    if lic.attribution_required
+        && (lic.author.trim().is_empty() || lic.source_url.trim().is_empty())
+    {
         out.push(finding(
             at,
             "LICENCE-CREDIT-INCOMPLETE",
@@ -741,9 +751,15 @@ pub(crate) fn cmd_license(argv: &[String]) -> R {
     let Some(asset) = doc.assets.get(id).cloned() else {
         return Err(unknown_asset(id));
     };
-    let touched = ["--spdx", "--credit", "--url", "--author", "--attribution-required"]
-        .iter()
-        .any(|f| has(argv, f));
+    let touched = [
+        "--spdx",
+        "--credit",
+        "--url",
+        "--author",
+        "--attribution-required",
+    ]
+    .iter()
+    .any(|f| has(argv, f));
     if !touched {
         return Ok(licence_view(&asset, false));
     }
@@ -836,11 +852,19 @@ fn licence_view(asset: &Asset, changed: bool) -> Value {
             let text = format!(
                 "{}: attribution {}, commercial use {}, derivatives {}, share-alike {}{}",
                 l.spdx,
-                if l.attribution_required { "required" } else { "not required" },
+                if l.attribution_required {
+                    "required"
+                } else {
+                    "not required"
+                },
                 yn(l.commercial_ok),
                 yn(l.derivatives_ok),
                 yn(l.share_alike),
-                if l.model_release { "; model release on file" } else { "" }
+                if l.model_release {
+                    "; model release on file"
+                } else {
+                    ""
+                }
             );
             (text, json!(l.credit_line(asset)), l.commercial_ok)
         }
@@ -870,7 +894,11 @@ pub(crate) fn emit_credits(dir: &Path, doc: &Doc, report: &Value) -> Result<Valu
         .collect();
     let end_slate_required = !needing.is_empty();
     let reason = if end_slate_required {
-        format!("{} asset(s) require attribution: {}", needing.len(), needing.join(", "))
+        format!(
+            "{} asset(s) require attribution: {}",
+            needing.len(),
+            needing.join(", ")
+        )
     } else {
         "no asset requires attribution".to_string()
     };
@@ -946,7 +974,11 @@ mod tests {
                 rgba.extend_from_slice(&[v, v, v, 255]);
             }
         }
-        Image { width: 16, height: 16, rgba }
+        Image {
+            width: 16,
+            height: 16,
+            rgba,
+        }
     }
 
     fn png(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
@@ -964,18 +996,30 @@ mod tests {
     #[test]
     fn the_hash_matches_itself_and_flips_when_the_picture_reverses() {
         let a = dhash(&gradient(false));
-        assert_eq!(a, dhash(&gradient(false)), "the same picture hashes the same");
+        assert_eq!(
+            a,
+            dhash(&gradient(false)),
+            "the same picture hashes the same"
+        );
         assert_eq!((a ^ dhash(&gradient(true))).count_ones(), 64);
     }
 
     #[test]
     fn a_flat_frame_is_blank_and_a_dark_one_is_near_black() {
-        let flat = Image { width: 4, height: 4, rgba: [40, 40, 40, 255].repeat(16) };
+        let flat = Image {
+            width: 4,
+            height: 4,
+            rgba: [40, 40, 40, 255].repeat(16),
+        };
         assert_eq!(picture_flag(&pixels(&flat)), Some("blank"));
         // Black everywhere but one pixel: not one colour, but the mean is near black.
         let mut rgba = [0, 0, 0, 255].repeat(16);
         rgba[..4].copy_from_slice(&[40, 40, 40, 255]);
-        let dark = Image { width: 4, height: 4, rgba };
+        let dark = Image {
+            width: 4,
+            height: 4,
+            rgba,
+        };
         assert_eq!(picture_flag(&pixels(&dark)), Some("near-black"));
         assert_eq!(picture_flag(&pixels(&gradient(false))), None);
     }
@@ -984,7 +1028,11 @@ mod tests {
     fn alpha_is_counted_and_transparent_pixels_do_not_count_as_picture() {
         let mut rgba = [200, 0, 0, 255].repeat(8);
         rgba.extend([0, 0, 0, 0].repeat(8));
-        let p = pixels(&Image { width: 4, height: 4, rgba });
+        let p = pixels(&Image {
+            width: 4,
+            height: 4,
+            rgba,
+        });
         assert_eq!((p.transparent, p.opaque), (8, 8));
         assert_eq!(p.measured, 8, "only the opaque half is measured");
     }
@@ -992,7 +1040,10 @@ mod tests {
     #[test]
     fn licence_ids_are_all_described_by_the_flags_table() {
         for id in ACCEPTED_SPDX {
-            assert!(licence_flags(id).is_some(), "`{id}` is accepted but not described");
+            assert!(
+                licence_flags(id).is_some(),
+                "`{id}` is accepted but not described"
+            );
         }
     }
 
@@ -1019,7 +1070,10 @@ mod tests {
             model_release: false,
             credit: Some("Hero photo: Someone, CC BY 4.0".into()),
         };
-        assert_eq!(lic.credit_line(&asset).as_deref(), Some("Hero photo: Someone, CC BY 4.0"));
+        assert_eq!(
+            lic.credit_line(&asset).as_deref(),
+            Some("Hero photo: Someone, CC BY 4.0")
+        );
     }
 
     #[test]
@@ -1034,8 +1088,15 @@ mod tests {
         fs::write(format!("{root}/assets/flat.png"), &flat).unwrap();
         for (file, id) in [("a.png", "a"), ("b.png", "b"), ("flat.png", "flat")] {
             call(&[
-                "asset", "add", &format!("{root}/assets/{file}"), "--id", id,
-                "--spdx", "CC0-1.0", "--project", &root,
+                "asset",
+                "add",
+                &format!("{root}/assets/{file}"),
+                "--id",
+                id,
+                "--spdx",
+                "CC0-1.0",
+                "--project",
+                &root,
             ])
             .expect("asset add");
         }
@@ -1063,9 +1124,13 @@ mod tests {
         assert!(codes.contains(&"ASSET-BLANK"), "{codes:?}");
         assert_eq!(r["pass"], json!(false), "a too-small asset is an error");
         let not = r["not_measured"].as_array().unwrap();
-        assert!(not.iter().any(|v| v.as_str().unwrap().contains("watermarks")));
+        assert!(not
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("watermarks")));
         assert!(not.iter().any(|v| v.as_str().unwrap().contains("NSFW")));
-        assert!(not.iter().any(|v| v.as_str().unwrap().contains("burned-in")));
+        assert!(not
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("burned-in")));
     }
 
     #[test]
@@ -1082,17 +1147,42 @@ mod tests {
         let root = scratch("license");
         let _ = fs::create_dir_all(format!("{root}/assets"));
         call(&["new", &root]).expect("new project");
-        fs::write(format!("{root}/assets/a.png"), png(2, 2, &[1, 2, 3, 255].repeat(4))).unwrap();
-        call(&["asset", "add", &format!("{root}/assets/a.png"), "--id", "a", "--project", &root])
-            .expect("asset add");
+        fs::write(
+            format!("{root}/assets/a.png"),
+            png(2, 2, &[1, 2, 3, 255].repeat(4)),
+        )
+        .unwrap();
+        call(&[
+            "asset",
+            "add",
+            &format!("{root}/assets/a.png"),
+            "--id",
+            "a",
+            "--project",
+            &root,
+        ])
+        .expect("asset add");
 
         let err = call(&["license", "a", "--spdx", "WTFPL", "--project", &root]).unwrap_err();
         assert_eq!(err["error"]["code"], "unknown-licence");
-        assert!(err["error"]["accepted"].as_array().unwrap().contains(&json!("CC0-1.0")));
+        assert!(err["error"]["accepted"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("CC0-1.0")));
 
         let set = call(&[
-            "license", "a", "--spdx", "CC-BY-4.0", "--url", "https://example.test/a",
-            "--author", "Jane", "--credit", "Photo by Jane, CC BY 4.0", "--project", &root,
+            "license",
+            "a",
+            "--spdx",
+            "CC-BY-4.0",
+            "--url",
+            "https://example.test/a",
+            "--author",
+            "Jane",
+            "--credit",
+            "Photo by Jane, CC BY 4.0",
+            "--project",
+            &root,
         ])
         .expect("license set");
         assert_eq!(set["changed"], json!(true));
@@ -1102,8 +1192,12 @@ mod tests {
         assert_eq!(shown["licence"]["spdx"], json!("CC-BY-4.0"));
         assert_eq!(shown["changed"], json!(false));
 
+        // A release render also needs the craft layer, so the fixture writes the brief.
+        let doc = Project::at(PathBuf::from(&root)).load().expect("the project loads");
+        kinema_checks::skills::scaffold_brief(&doc, Path::new(&root), "a licence test")
+            .expect("the brief is written");
         let credits = call(&["credits", "--project", &root]).expect("credits");
-        assert_eq!(credits["release_ok"], json!(true));
+        assert_eq!(credits["release_ok"], json!(true), "{credits}");
     }
 
     #[test]
@@ -1111,10 +1205,25 @@ mod tests {
         let root = scratch("emit");
         let _ = fs::create_dir_all(format!("{root}/assets"));
         call(&["new", &root]).expect("new project");
-        fs::write(format!("{root}/assets/a.png"), png(2, 2, &[1, 2, 3, 255].repeat(4))).unwrap();
+        fs::write(
+            format!("{root}/assets/a.png"),
+            png(2, 2, &[1, 2, 3, 255].repeat(4)),
+        )
+        .unwrap();
         call(&[
-            "asset", "add", &format!("{root}/assets/a.png"), "--id", "a", "--spdx", "CC-BY-4.0",
-            "--source-url", "https://example.test/a", "--author", "Jane", "--project", &root,
+            "asset",
+            "add",
+            &format!("{root}/assets/a.png"),
+            "--id",
+            "a",
+            "--spdx",
+            "CC-BY-4.0",
+            "--source-url",
+            "https://example.test/a",
+            "--author",
+            "Jane",
+            "--project",
+            &root,
         ])
         .expect("asset add");
         let out_dir = format!("{root}/out");
@@ -1122,7 +1231,9 @@ mod tests {
         assert_eq!(r["end_slate_required"], json!(true));
         let txt = fs::read_to_string(format!("{out_dir}/credits.txt")).unwrap();
         assert!(txt.contains("Jane"), "{txt}");
-        let js: Value = serde_json::from_str(&fs::read_to_string(format!("{out_dir}/credits.json")).unwrap()).unwrap();
+        let js: Value =
+            serde_json::from_str(&fs::read_to_string(format!("{out_dir}/credits.json")).unwrap())
+                .unwrap();
         assert_eq!(js["end_slate_required"], json!(true));
         // Without --emit the report keeps its old keys and gains none of the new ones.
         let plain = call(&["credits", "--project", &root]).expect("credits");

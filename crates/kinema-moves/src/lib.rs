@@ -17,8 +17,10 @@ use std::sync::OnceLock;
 
 const BUNDLED: &str = include_str!("../assets/moves.json");
 
+pub mod curves;
 pub mod transition;
 pub use transition::{find_transition, transitions, vet_transitions, Transition};
+pub use curves::{catalogue, catalogue_json, read_pack, Bezier, CurveFamily, Pack, Segment};
 
 /// Where the recipes, their ranges and their honest limits are written down.
 pub const MOVE_DOC: &str = "docs/PLAN.md#motion-moves";
@@ -225,7 +227,9 @@ pub fn vet(library: &[Move]) -> Vec<String> {
     for m in library {
         let at = |field: &str| format!("move `{}`: {field}", m.id);
         if !kebab(&m.id) {
-            problems.push(at("id must be lowercase letters, digits and single hyphens"));
+            problems.push(at(
+                "id must be lowercase letters, digits and single hyphens",
+            ));
         }
         if !seen.insert(m.id.as_str()) {
             problems.push(at("id is used twice"));
@@ -259,9 +263,7 @@ pub fn vet(library: &[Move]) -> Vec<String> {
             if !s.scale.is_finite() || s.scale <= 0.0 {
                 problems.push(at(&format!("stage {i} has a non-positive scale")));
             }
-            if !s.pos.iter().all(|v| v.is_finite())
-                || !s.rotation.is_finite()
-                || !s.at.is_finite()
+            if !s.pos.iter().all(|v| v.is_finite()) || !s.rotation.is_finite() || !s.at.is_finite()
             {
                 problems.push(at(&format!("stage {i} has a non-finite value")));
             }
@@ -272,7 +274,9 @@ pub fn vet(library: &[Move]) -> Vec<String> {
             }
         }
         if m.stages.iter().any(|s| s.opacity != 1.0) {
-            problems.push(at("opacity is written only by transitions; a move must keep it at 1"));
+            problems.push(at(
+                "opacity is written only by transitions; a move must keep it at 1",
+            ));
         }
         if m.hold_s < 0.0 || m.shutter > 360 {
             problems.push(at("hold_s must be >= 0 and shutter <= 360"));
@@ -289,7 +293,9 @@ pub(crate) fn kebab(s: &str) -> bool {
         && !s.starts_with('-')
         && !s.ends_with('-')
         && s.split('-').all(|p| {
-            !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
         })
 }
 
@@ -350,7 +356,10 @@ pub fn apply(
         let wants_pos = m.stages.iter().any(|s| s.pos != [0.0, 0.0]);
         let wants_scale = m.stages.iter().any(|s| s.scale != 1.0);
         let wants_rot = m.stages.iter().any(|s| s.rotation != 0.0);
-        let reason = format!("moves {}: {} on {} (parallax {factor:.2})", m.id, m.title, id);
+        let reason = format!(
+            "moves {}: {} on {} (parallax {factor:.2})",
+            m.id, m.title, id
+        );
         if wants_pos {
             let pairs: Vec<Value> = m
                 .stages
@@ -376,10 +385,7 @@ pub fn apply(
                     let f = 1.0 + (s.scale - 1.0) * factor * intensity;
                     json!([
                         round4(at + duration * s.at),
-                        [
-                            round3(ev.scale[0] * f),
-                            round3(ev.scale[1] * f)
-                        ]
+                        [round3(ev.scale[0] * f), round3(ev.scale[1] * f)]
                     ])
                 })
                 .collect();
@@ -476,13 +482,12 @@ mod tests {
             op["path"],
             format!("comp:main/layer:{layer}/transform.scale")
         );
-        assert_eq!(
-            op["value"]["kf"].as_array().unwrap().len(),
-            2,
-            "two stages"
-        );
+        assert_eq!(op["value"]["kf"].as_array().unwrap().len(), 2, "two stages");
         let end = op["value"]["kf"][1][1][0].as_f64().unwrap();
-        assert!((end - base * 1.06).abs() < 0.001, "ended at {end}, base {base}");
+        assert!(
+            (end - base * 1.06).abs() < 0.001,
+            "ended at {end}, base {base}"
+        );
         assert_eq!(op["value"]["kf"][1][0].as_f64().unwrap(), 1.2);
     }
 
@@ -655,10 +660,7 @@ mod tests {
             assert_eq!(j["code"], code, "{j}");
             assert_eq!(j["doc"], MOVE_DOC);
             assert!(j["fix_op"].is_null());
-            assert!(
-                j["message"].as_str().is_some_and(|m| !m.is_empty()),
-                "{j}"
-            );
+            assert!(j["message"].as_str().is_some_and(|m| !m.is_empty()), "{j}");
             let hint = j["hint"].as_str().unwrap_or_default();
             assert!(hint.len() > 20, "hint for {code} says nothing: {j}");
         }

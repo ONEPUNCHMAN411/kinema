@@ -149,7 +149,10 @@ fn draw_into(
             .map_err(|e| RenderError::Doc(e.to_string()))?;
         let alpha = ev.opacity;
         // Behind the camera lens: not drawn, and reported as skipped, as the CPU tier does.
-        if ev.camera_depth.is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR) {
+        if ev
+            .camera_depth
+            .is_some_and(|d| d <= kinema_doc::model::CAMERA_NEAR)
+        {
             skipped.insert(layer.id.clone());
             continue;
         }

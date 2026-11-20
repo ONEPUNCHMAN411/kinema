@@ -26,6 +26,33 @@ pub const WEIGHT_STEP_MAX_SPREAD: u16 = 300;
 /// The house minimum for any on-screen text at 1080p. Matches the film's TYPE.min.
 pub const MIN_SIZE_1080P: f64 = 40.0;
 
+/// The box a run occupied on the frame it was first seen, in composition pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Bbox {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Bbox {
+    pub fn right(&self) -> f64 {
+        self.x + self.w
+    }
+    pub fn bottom(&self) -> f64 {
+        self.y + self.h
+    }
+    pub fn area(&self) -> f64 {
+        (self.w.max(0.0)) * (self.h.max(0.0))
+    }
+    /// The area both boxes cover.
+    pub fn intersection(&self, other: &Bbox) -> f64 {
+        let w = (self.right().min(other.right()) - self.x.max(other.x)).max(0.0);
+        let h = (self.bottom().min(other.bottom()) - self.y.max(other.y)).max(0.0);
+        w * h
+    }
+}
+
 /// One run of type as the bake recorded it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
@@ -39,6 +66,7 @@ pub struct Run {
     pub colour: String,
     pub first_frame: u32,
     pub last_frame: u32,
+    pub bbox: Bbox,
     pub small: bool,
     pub allow_mixed: Option<String>,
 }
@@ -96,12 +124,25 @@ pub fn read_runs(project: &Path, compose: &ComposeAsset) -> Option<Vec<Run>> {
     parse_runs(&serde_json::from_slice::<Value>(&bytes).ok()?)
 }
 
+/// One number out of a nested object in a manifest, zero when it is missing.
+fn f64_of(value: &Value, object: &str, key: &str) -> f64 {
+    value
+        .get(object)
+        .and_then(|o| o.get(key))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0)
+}
+
 /// Parse the `runs` array of a text manifest. Unknown or malformed runs are skipped, never guessed.
 pub fn parse_runs(manifest: &Value) -> Option<Vec<Run>> {
     let arr = manifest.get("runs")?.as_array()?;
     let mut out = Vec::new();
     for r in arr {
-        let style = r.get("style").and_then(Value::as_str).unwrap_or("normal").to_string();
+        let style = r
+            .get("style")
+            .and_then(Value::as_str)
+            .unwrap_or("normal")
+            .to_string();
         let (Some(block), Some(text), Some(family)) = (
             r.get("block").and_then(Value::as_str),
             r.get("text").and_then(Value::as_str),
@@ -119,9 +160,21 @@ pub fn parse_runs(manifest: &Value) -> Option<Vec<Run>> {
             size: r.get("size").and_then(Value::as_f64).unwrap_or(0.0),
             colour: r.get("colour").and_then(Value::as_str).unwrap_or("").into(),
             first_frame: r.get("first_frame").and_then(Value::as_u64).unwrap_or(0) as u32,
-            last_frame: r.get("last_frame").and_then(Value::as_u64).unwrap_or(u32::MAX as u64) as u32,
+            last_frame: r
+                .get("last_frame")
+                .and_then(Value::as_u64)
+                .unwrap_or(u32::MAX as u64) as u32,
+            bbox: Bbox {
+                x: f64_of(r, "bbox", "x"),
+                y: f64_of(r, "bbox", "y"),
+                w: f64_of(r, "bbox", "w"),
+                h: f64_of(r, "bbox", "h"),
+            },
             small: r.get("small").and_then(Value::as_bool).unwrap_or(false),
-            allow_mixed: r.get("allow_mixed").and_then(Value::as_str).map(str::to_string),
+            allow_mixed: r
+                .get("allow_mixed")
+                .and_then(Value::as_str)
+                .map(str::to_string),
         });
     }
     Some(out)
@@ -131,7 +184,11 @@ pub fn parse_runs(manifest: &Value) -> Option<Vec<Run>> {
 /// alias (which keeps a failed load from reaching a system copy) dropped.
 pub fn normalise_family(raw: &str) -> String {
     let unquoted = raw.trim().trim_matches(|c| c == '"' || c == '\'').trim();
-    unquoted.strip_prefix("Kinema ").unwrap_or(unquoted).trim().to_string()
+    unquoted
+        .strip_prefix("Kinema ")
+        .unwrap_or(unquoted)
+        .trim()
+        .to_string()
 }
 
 /// A block mixes styles when its runs differ in family, colour or slant, or in weight by more
@@ -157,7 +214,12 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
                 }
             }
         }
-        let members: Vec<&Run> = all.iter().zip(&keep).filter(|(_, k)| **k).map(|(r, _)| *r).collect();
+        let members: Vec<&Run> = all
+            .iter()
+            .zip(&keep)
+            .filter(|(_, k)| **k)
+            .map(|(r, _)| *r)
+            .collect();
         if members.len() < 2 {
             continue;
         }
@@ -165,7 +227,11 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
         // monospace face may differ in colour.
         let all_mono = members.iter().all(|r| is_mono(&r.family));
         let families = distinct(members.iter().map(|r| r.family.to_lowercase()));
-        let colours = if all_mono { 1 } else { distinct(members.iter().map(|r| r.colour.clone())) };
+        let colours = if all_mono {
+            1
+        } else {
+            distinct(members.iter().map(|r| r.colour.clone()))
+        };
         let italic = members.iter().any(|r| r.italic);
         let roman = members.iter().any(|r| !r.italic);
         let lo = members.iter().map(|r| r.weight).min().unwrap_or(0);
@@ -201,8 +267,16 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
             });
         }
         if italic && roman {
-            let italic_runs: Vec<&str> = members.iter().filter(|r| r.italic).map(|r| r.text.as_str()).collect();
-            let roman_runs: Vec<&str> = members.iter().filter(|r| !r.italic).map(|r| r.text.as_str()).collect();
+            let italic_runs: Vec<&str> = members
+                .iter()
+                .filter(|r| r.italic)
+                .map(|r| r.text.as_str())
+                .collect();
+            let roman_runs: Vec<&str> = members
+                .iter()
+                .filter(|r| !r.italic)
+                .map(|r| r.text.as_str())
+                .collect();
             out.push(Defect {
                 code: "TYPE-ITALIC-EMPHASIS",
                 severity: "warn",
@@ -220,7 +294,9 @@ fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
 /// A monospace face: code, terminal and counter text.
 fn is_mono(family: &str) -> bool {
     let f = family.to_lowercase();
-    ["mono", "code", "courier", "consolas", "menlo"].iter().any(|k| f.contains(k))
+    ["mono", "code", "courier", "consolas", "menlo"]
+        .iter()
+        .any(|k| f.contains(k))
 }
 
 fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> usize {
@@ -234,7 +310,9 @@ fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> usize {
 /// TYPE-FAKE on a run: a family the bundle does not ship, a slant it has no face for, or a weight
 /// no face of that family and slant ships. Each is what Chrome would have substituted silently.
 fn fake_face(run: &Run, out: &mut Vec<Defect>) {
-    let bundled = kinema_text::families().iter().any(|f| f.eq_ignore_ascii_case(&run.family));
+    let bundled = kinema_text::families()
+        .iter()
+        .any(|f| f.eq_ignore_ascii_case(&run.family));
     if !bundled {
         out.push(fake(
             "error",
@@ -268,7 +346,13 @@ fn fake_face(run: &Run, out: &mut Vec<Defect>) {
     }
 }
 
-fn fake(severity: &'static str, reason: &str, mut evidence: Value, hint: String, frame: u32) -> Defect {
+fn fake(
+    severity: &'static str,
+    reason: &str,
+    mut evidence: Value,
+    hint: String,
+    frame: u32,
+) -> Defect {
     evidence["reason"] = json!(reason);
     Defect {
         code: "TYPE-FAKE",
@@ -360,7 +444,15 @@ mod tests {
         dir
     }
 
-    fn run(block: &str, text: &str, family: &str, weight: u16, style: &str, colour: &str, size: f64) -> String {
+    fn run(
+        block: &str,
+        text: &str,
+        family: &str,
+        weight: u16,
+        style: &str,
+        colour: &str,
+        size: f64,
+    ) -> String {
         format!(
             r##"{{"block":"{block}","text":"{text}","family":"{family}","weight":{weight},"style":"{style}","size":{size},"colour":"{colour}","bbox":{{"x":0,"y":0,"w":1,"h":1}},"first_frame":0,"last_frame":0,"small":false}}"##
         )
@@ -389,15 +481,39 @@ mod tests {
     fn a_block_that_swaps_family_colour_and_slant_is_mixed() {
         // The old B1 headline: "Motion," black sans, "written." cobalt serif italic.
         let runs = [
-            run("headline", "Motion,", "Kinema Lato", 700, "normal", "#111214", 200.0),
-            run("headline", "written.", "Kinema PT Serif", 400, "italic", "#2b50ff", 200.0),
+            run(
+                "headline",
+                "Motion,",
+                "Kinema Lato",
+                700,
+                "normal",
+                "#111214",
+                200.0,
+            ),
+            run(
+                "headline",
+                "written.",
+                "Kinema PT Serif",
+                400,
+                "italic",
+                "#2b50ff",
+                200.0,
+            ),
         ];
         let (project, doc) = project_with("old-b1", &runs, 1920);
         let found = text_defects(&doc, "main", &project);
-        let mixed = found.iter().find(|d| d.code == "TYPE-MIXED-RUN").expect("TYPE-MIXED-RUN");
+        let mixed = found
+            .iter()
+            .find(|d| d.code == "TYPE-MIXED-RUN")
+            .expect("TYPE-MIXED-RUN");
         assert_eq!(mixed.severity, "warn");
         assert_eq!(mixed.layer.as_deref(), Some("shot"));
-        let differs: Vec<&str> = mixed.evidence["differs"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let differs: Vec<&str> = mixed.evidence["differs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
         // 400 to 700 is one step, so weight is not in the list here.
         assert_eq!(differs, ["family", "colour", "slant"]);
         assert_eq!(mixed.evidence["runs"][1]["text"], "written.");
@@ -410,14 +526,46 @@ mod tests {
     #[test]
     fn colours_that_never_share_a_frame_and_syntax_colours_in_mono_are_not_mixed() {
         // The same node shows ink in one hit and paper in the next: never on screen together.
-        let early = run("counter", "19", "Kinema Lato", 700, "normal", "#111214", 300.0)
-            .replace("\"last_frame\":0", "\"last_frame\":10");
-        let late = run("counter", "19", "Kinema Lato", 700, "normal", "#F4F2ED", 300.0)
-            .replace("\"first_frame\":0", "\"first_frame\":20")
-            .replace("\"last_frame\":0", "\"last_frame\":30");
+        let early = run(
+            "counter",
+            "19",
+            "Kinema Lato",
+            700,
+            "normal",
+            "#111214",
+            300.0,
+        )
+        .replace("\"last_frame\":0", "\"last_frame\":10");
+        let late = run(
+            "counter",
+            "19",
+            "Kinema Lato",
+            700,
+            "normal",
+            "#F4F2ED",
+            300.0,
+        )
+        .replace("\"first_frame\":0", "\"first_frame\":20")
+        .replace("\"last_frame\":0", "\"last_frame\":30");
         // A code line with syntax colours, all in Space Mono, on screen together.
-        let kw = run("code", "kin", "Kinema Space Mono", 400, "normal", "#9DB4FF", 40.0);
-        let arg = run("code", "demo", "Kinema Space Mono", 400, "normal", "#E8EBF2", 40.0);
+        let kw = run(
+            "code",
+            "kin",
+            "Kinema Space Mono",
+            400,
+            "normal",
+            "#9DB4FF",
+            40.0,
+        );
+        let arg = run(
+            "code",
+            "demo",
+            "Kinema Space Mono",
+            400,
+            "normal",
+            "#E8EBF2",
+            40.0,
+        );
         let (project, doc) = project_with("co-visible", &[early, late, kw, arg], 1920);
         let found = text_defects(&doc, "main", &project);
         assert!(!codes(&found).contains(&"TYPE-MIXED-RUN"), "{found:?}");
@@ -427,9 +575,33 @@ mod tests {
     #[test]
     fn a_single_style_block_passes_and_one_step_of_weight_is_emphasis() {
         let runs = [
-            run("headline", "Motion,", "Kinema Lato", 400, "normal", "#111214", 200.0),
-            run("headline", "written.", "Kinema Lato", 700, "normal", "#111214", 200.0),
-            run("kicker", "Plain line", "Kinema Lato", 400, "normal", "#111214", 56.0),
+            run(
+                "headline",
+                "Motion,",
+                "Kinema Lato",
+                400,
+                "normal",
+                "#111214",
+                200.0,
+            ),
+            run(
+                "headline",
+                "written.",
+                "Kinema Lato",
+                700,
+                "normal",
+                "#111214",
+                200.0,
+            ),
+            run(
+                "kicker",
+                "Plain line",
+                "Kinema Lato",
+                400,
+                "normal",
+                "#111214",
+                56.0,
+            ),
         ];
         let (project, doc) = project_with("one-style", &runs, 1920);
         let found = text_defects(&doc, "main", &project);
@@ -447,7 +619,10 @@ mod tests {
         ];
         let (project, doc) = project_with("wide", &wide, 1920);
         let found = text_defects(&doc, "main", &project);
-        let mixed = found.iter().find(|d| d.code == "TYPE-MIXED-RUN").expect("mixed");
+        let mixed = found
+            .iter()
+            .find(|d| d.code == "TYPE-MIXED-RUN")
+            .expect("mixed");
         assert_eq!(mixed.evidence["differs"], json!(["weight"]));
         let _ = std::fs::remove_dir_all(&project);
 
@@ -463,22 +638,60 @@ mod tests {
     #[test]
     fn a_block_that_opts_out_with_a_reason_is_not_mixed() {
         let runs = [
-            run("quote", "Quote,", "Kinema Lato", 700, "normal", "#111214", 200.0),
-            run("quote", "said.", "Kinema PT Serif", 400, "italic", "#2b50ff", 200.0)
-                .replace("\"first_frame\"", "\"allow_mixed\":\"a quote set in its own voice\",\"first_frame\""),
+            run(
+                "quote",
+                "Quote,",
+                "Kinema Lato",
+                700,
+                "normal",
+                "#111214",
+                200.0,
+            ),
+            run(
+                "quote",
+                "said.",
+                "Kinema PT Serif",
+                400,
+                "italic",
+                "#2b50ff",
+                200.0,
+            )
+            .replace(
+                "\"first_frame\"",
+                "\"allow_mixed\":\"a quote set in its own voice\",\"first_frame\"",
+            ),
         ];
         let (project, doc) = project_with("opt-out", &runs, 1920);
         let found = text_defects(&doc, "main", &project);
         assert!(!codes(&found).contains(&"TYPE-MIXED-RUN"), "{found:?}");
-        assert!(!codes(&found).contains(&"TYPE-ITALIC-EMPHASIS"), "{found:?}");
+        assert!(
+            !codes(&found).contains(&"TYPE-ITALIC-EMPHASIS"),
+            "{found:?}"
+        );
         let _ = std::fs::remove_dir_all(&project);
     }
 
     #[test]
     fn a_face_the_bundle_does_not_ship_is_a_fake_error() {
         let runs = [
-            run("b", "Oops", "Times New Roman", 400, "normal", "#111214", 200.0),
-            run("c", "Slant", "Kinema Space Mono", 400, "italic", "#111214", 200.0),
+            run(
+                "b",
+                "Oops",
+                "Times New Roman",
+                400,
+                "normal",
+                "#111214",
+                200.0,
+            ),
+            run(
+                "c",
+                "Slant",
+                "Kinema Space Mono",
+                400,
+                "italic",
+                "#111214",
+                200.0,
+            ),
             run("d", "Thin", "Kinema Lato", 300, "normal", "#111214", 200.0),
         ];
         let (project, doc) = project_with("fake", &runs, 1920);
@@ -486,8 +699,18 @@ mod tests {
         let fakes: Vec<&Defect> = found.iter().filter(|d| d.code == "TYPE-FAKE").collect();
         assert_eq!(fakes.len(), 3, "{found:?}");
         assert!(fakes.iter().all(|d| d.severity == "error"));
-        let reasons: Vec<&str> = fakes.iter().map(|d| d.evidence["reason"].as_str().unwrap()).collect();
-        assert_eq!(reasons, ["font not bundled", "synthetic oblique", "weight not available"]);
+        let reasons: Vec<&str> = fakes
+            .iter()
+            .map(|d| d.evidence["reason"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            reasons,
+            [
+                "font not bundled",
+                "synthetic oblique",
+                "weight not available"
+            ]
+        );
         let _ = std::fs::remove_dir_all(&project);
     }
 
@@ -495,7 +718,8 @@ mod tests {
     fn text_under_40_px_at_1080p_is_small_unless_marked() {
         let runs = [
             run("n", "tiny", "Kinema Lato", 400, "normal", "#111214", 30.0),
-            run("n", "marked", "Kinema Lato", 400, "normal", "#111214", 30.0).replace("\"small\":false", "\"small\":true"),
+            run("n", "marked", "Kinema Lato", 400, "normal", "#111214", 30.0)
+                .replace("\"small\":false", "\"small\":true"),
         ];
         let (project, doc) = project_with("scale", &runs, 1920);
         let found = text_defects(&doc, "main", &project);

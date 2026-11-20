@@ -28,15 +28,13 @@ pub fn dispatch(argv: &[String]) -> R {
 }
 
 fn parse_role(s: &str) -> Result<Role, Value> {
-    serde_json::from_value(json!(s)).map_err(|_| {
-        usage("--role is hook, problem, action, proof or cta")
-    })
+    serde_json::from_value(json!(s))
+        .map_err(|_| usage("--role is hook, problem, action, proof or cta"))
 }
 
 fn parse_kind(s: &str) -> Result<ProofKind, Value> {
-    serde_json::from_value(json!(s)).map_err(|_| {
-        usage("--proof-kind is artifact, cause-effect, number, comparison or none")
-    })
+    serde_json::from_value(json!(s))
+        .map_err(|_| usage("--proof-kind is artifact, cause-effect, number, comparison or none"))
 }
 
 fn beat_json(b: &Beat, index: usize) -> Value {
@@ -60,7 +58,13 @@ fn show(argv: &[String]) -> R {
     let beats: Vec<Value> = doc
         .story
         .as_ref()
-        .map(|s| s.beats.iter().enumerate().map(|(i, b)| beat_json(b, i)).collect())
+        .map(|s| {
+            s.beats
+                .iter()
+                .enumerate()
+                .map(|(i, b)| beat_json(b, i))
+                .collect()
+        })
         .unwrap_or_default();
     let runtime = doc.story.as_ref().map_or(0.0, |s| s.runtime());
     Ok(json!({
@@ -109,8 +113,13 @@ fn emit(argv: &[String], op: Value, usage_line: &str) -> R {
     let out = get(argv, "-o").or_else(|| get(argv, "--out-file"));
     if let Some(path) = out {
         let p = PathBuf::from(path);
-        fs::write(&p, serde_json::to_string_pretty(&ops).unwrap_or_default().as_bytes())
-            .map_err(|e| io_err(&p, &e))?;
+        fs::write(
+            &p,
+            serde_json::to_string_pretty(&ops)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
+        .map_err(|e| io_err(&p, &e))?;
     }
     Ok(json!({
         "ok": true,
@@ -154,15 +163,22 @@ fn set(argv: &[String], pos: &[String]) -> R {
             .map(|b| b.duration)
             .ok_or_else(|| usage("a new beat needs --duration <seconds>"))?,
     };
-    let old_proof = existing.as_ref().map(|b| b.proof.clone()).unwrap_or_default();
+    let old_proof = existing
+        .as_ref()
+        .map(|b| b.proof.clone())
+        .unwrap_or_default();
     let kind = match get(argv, "--proof-kind") {
         Some(k) => parse_kind(k)?,
         None => old_proof.kind,
     };
     let proof = Proof {
         kind,
-        what: get(argv, "--proof").map(str::to_string).unwrap_or(old_proof.what),
-        reference: get(argv, "--ref").map(str::to_string).or(old_proof.reference),
+        what: get(argv, "--proof")
+            .map(str::to_string)
+            .unwrap_or(old_proof.what),
+        reference: get(argv, "--ref")
+            .map(str::to_string)
+            .or(old_proof.reference),
     };
     let beat = Beat {
         id: id.clone(),
@@ -307,7 +323,9 @@ pub fn animatic(argv: &[String]) -> R {
         } else {
             let rendered = tier.frame(&doc, &comp, frame, scale)?;
             if rendered.width != tw || rendered.height != th {
-                return Err(json!({ "ok": false, "error": { "code": "size-mismatch", "message": "a rendered frame is not the comp's size", "hint": "check the comp size", "fix_op": null } }));
+                return Err(
+                    json!({ "ok": false, "error": { "code": "size-mismatch", "message": "a rendered frame is not the comp's size", "hint": "check the comp size", "fix_op": null } }),
+                );
             }
             tiles.push(rendered.pixels);
         }
@@ -329,7 +347,10 @@ pub fn animatic(argv: &[String]) -> R {
     let gutter = 4u32;
     let cols = (tiles.len() as u32).clamp(1, 4);
     let rows_n = (tiles.len() as u32).div_ceil(cols);
-    let (sw, sh) = (cols * tw + (cols - 1) * gutter, rows_n * th + (rows_n - 1) * gutter);
+    let (sw, sh) = (
+        cols * tw + (cols - 1) * gutter,
+        rows_n * th + (rows_n - 1) * gutter,
+    );
     let mut sheet: Vec<u8> = [16u8, 16, 16, 255].repeat((sw * sh) as usize);
     for (n, tile) in tiles.iter().enumerate() {
         let (col, row) = (n as u32 % cols, n as u32 / cols);
@@ -351,7 +372,11 @@ pub fn animatic(argv: &[String]) -> R {
     fs::write(&path, &png).map_err(|e| io_err(&path, &e))?;
 
     // Totals: runtime, the share of beat time per proof kind, and the count per role.
-    let total: f64 = story.beats.iter().map(|b| b.duration.max(0.0)).fold(0.0, |a, x| a + x);
+    let total: f64 = story
+        .beats
+        .iter()
+        .map(|b| b.duration.max(0.0))
+        .fold(0.0, |a, x| a + x);
     let kinds = [
         ProofKind::Artifact,
         ProofKind::CauseEffect,
@@ -369,10 +394,19 @@ pub fn animatic(argv: &[String]) -> R {
             .fold(0.0, |a, x| a + x);
         let share = if total > 0.0 { secs / total } else { 0.0 };
         let key = serde_json::to_value(k).unwrap_or(Value::Null);
-        shares.insert(key.as_str().unwrap_or("").to_string(), json!((share * 1000.0).round() / 1000.0));
+        shares.insert(
+            key.as_str().unwrap_or("").to_string(),
+            json!((share * 1000.0).round() / 1000.0),
+        );
     }
     let mut roles = serde_json::Map::new();
-    for r in [Role::Hook, Role::Problem, Role::Action, Role::Proof, Role::Cta] {
+    for r in [
+        Role::Hook,
+        Role::Problem,
+        Role::Action,
+        Role::Proof,
+        Role::Cta,
+    ] {
         let n = story.beats.iter().filter(|b| b.role == r).count();
         let key = serde_json::to_value(r).unwrap_or(Value::Null);
         roles.insert(key.as_str().unwrap_or("").to_string(), json!(n));
@@ -450,7 +484,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kinema-story-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("doc.json"), serde_json::to_string(&Doc::starter()).unwrap()).unwrap();
+        fs::write(
+            dir.join("doc.json"),
+            serde_json::to_string(&Doc::starter()).unwrap(),
+        )
+        .unwrap();
         let project = dir.to_string_lossy().to_string();
         let ops = dir.join("ops.json").to_string_lossy().to_string();
         let apply = |ops: &str| {
@@ -463,9 +501,25 @@ mod tests {
                 _ => "cta",
             };
             crate::dispatch(&argv(&[
-                "story", "set", id, "--role", role, "--claim", "One specific thing.",
-                "--proof-kind", "artifact", "--proof", "the rendered frame", "--start", start,
-                "--duration", "3", "--project", &project, "-o", &ops,
+                "story",
+                "set",
+                id,
+                "--role",
+                role,
+                "--claim",
+                "One specific thing.",
+                "--proof-kind",
+                "artifact",
+                "--proof",
+                "the rendered frame",
+                "--start",
+                start,
+                "--duration",
+                "3",
+                "--project",
+                &project,
+                "-o",
+                &ops,
             ]))
             .unwrap();
             apply(&ops);
@@ -473,24 +527,63 @@ mod tests {
         let shown = crate::dispatch(&argv(&["story", "show", "--project", &project])).unwrap();
         assert_eq!(shown["count"], 3);
         let ids = |v: &Value| -> Vec<String> {
-            v["beats"].as_array().unwrap().iter().map(|b| b["id"].as_str().unwrap().to_string()).collect()
+            v["beats"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| b["id"].as_str().unwrap().to_string())
+                .collect()
         };
         assert_eq!(ids(&shown), ["hook-1", "proof-1", "cta-1"]);
 
-        crate::dispatch(&argv(&["story", "move", "cta-1", "--to", "1", "--project", &project, "-o", &ops])).unwrap();
+        crate::dispatch(&argv(&[
+            "story",
+            "move",
+            "cta-1",
+            "--to",
+            "1",
+            "--project",
+            &project,
+            "-o",
+            &ops,
+        ]))
+        .unwrap();
         apply(&ops);
         let moved = crate::dispatch(&argv(&["story", "show", "--project", &project])).unwrap();
         assert_eq!(ids(&moved), ["hook-1", "cta-1", "proof-1"]);
 
-        crate::dispatch(&argv(&["story", "remove", "cta-1", "--project", &project, "-o", &ops])).unwrap();
+        crate::dispatch(&argv(&[
+            "story",
+            "remove",
+            "cta-1",
+            "--project",
+            &project,
+            "-o",
+            &ops,
+        ]))
+        .unwrap();
         apply(&ops);
         let removed = crate::dispatch(&argv(&["story", "show", "--project", &project])).unwrap();
         assert_eq!(ids(&removed), ["hook-1", "proof-1"]);
 
         // A missing beat is refused before any op is written.
-        assert!(crate::dispatch(&argv(&["story", "remove", "ghost", "--project", &project])).is_err());
+        assert!(
+            crate::dispatch(&argv(&["story", "remove", "ghost", "--project", &project])).is_err()
+        );
         // A bad role is refused with the list of roles.
-        let bad = crate::dispatch(&argv(&["story", "set", "x", "--role", "outro", "--start", "0", "--duration", "1", "--project", &project]));
+        let bad = crate::dispatch(&argv(&[
+            "story",
+            "set",
+            "x",
+            "--role",
+            "outro",
+            "--start",
+            "0",
+            "--duration",
+            "1",
+            "--project",
+            &project,
+        ]));
         assert!(bad.unwrap_err().to_string().contains("hook"));
         let _ = fs::remove_dir_all(&dir);
     }

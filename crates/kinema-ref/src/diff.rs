@@ -120,7 +120,12 @@ fn parse(doc: &Value) -> Result<Side, RefError> {
             }
         }
         let start_frame = s["start_frame"].as_u64().unwrap_or(0) as usize;
-        for (k, v) in s["energy_curve"].as_array().into_iter().flatten().enumerate() {
+        for (k, v) in s["energy_curve"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
             if let (Some(e), Some(slot)) = (v.as_f64(), energy.get_mut(start_frame + k)) {
                 *slot = e;
             }
@@ -316,7 +321,11 @@ fn shot_metric(r: &Side, m: &Side, findings: &mut Vec<Value>) -> (Scored, Vec<(u
             Some(&(_, j)) => {
                 let b = &m.shots[j];
                 let render_dur = b.end_s - b.start_s;
-                let ratio = if ref_dur > 0.0 { render_dur / ref_dur } else { 0.0 };
+                let ratio = if ref_dur > 0.0 {
+                    render_dur / ref_dur
+                } else {
+                    0.0
+                };
                 per_shot.push((1.0 - ratio.max(1e-9).ln().abs()).max(0.0));
                 if ratio < RATIO_BAND.0 || ratio > RATIO_BAND.1 {
                     findings.push(finding(
@@ -330,7 +339,11 @@ fn shot_metric(r: &Side, m: &Side, findings: &mut Vec<Value>) -> (Scored, Vec<(u
         }
     }
     let score = if per_shot.is_empty() {
-        if m.shots.is_empty() { 1.0 } else { 0.0 }
+        if m.shots.is_empty() {
+            1.0
+        } else {
+            0.0
+        }
     } else {
         per_shot.iter().sum::<f64>() / per_shot.len() as f64
     };
@@ -571,7 +584,10 @@ mod tests {
         let r = reference();
         let mut m = reference();
         m["sampling"]["fps_sample"] = json!(4.0);
-        assert_eq!(compare(&r, &m, 0.25).unwrap(), compare(&r, &m, 0.25).unwrap());
+        assert_eq!(
+            compare(&r, &m, 0.25).unwrap(),
+            compare(&r, &m, 0.25).unwrap()
+        );
     }
 
     #[test]
@@ -588,7 +604,12 @@ mod tests {
             ],
         );
         let out = compare(&r, &m, 0.25).unwrap();
-        let codes: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        let codes: Vec<&str> = out["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["code"].as_str().unwrap())
+            .collect();
         assert!(codes.contains(&"ref-insert-as-cut"), "{codes:?}");
         assert!(out["scores"]["insert_vs_cut"].as_f64().unwrap() < 1.0);
     }
@@ -596,9 +617,22 @@ mod tests {
     #[test]
     fn a_cut_outside_tolerance_is_missing_and_extra() {
         let r = reference();
-        let m = doc(4.0, 12.0, &[5.0], &[("static", 0.0, 5.0, "#ffffff"), ("static", 5.0, 12.0, "#ffffff")]);
+        let m = doc(
+            4.0,
+            12.0,
+            &[5.0],
+            &[
+                ("static", 0.0, 5.0, "#ffffff"),
+                ("static", 5.0, 12.0, "#ffffff"),
+            ],
+        );
         let out = compare(&r, &m, 0.25).unwrap();
-        let codes: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        let codes: Vec<&str> = out["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["code"].as_str().unwrap())
+            .collect();
         assert!(codes.contains(&"ref-cut-missing"), "{codes:?}");
         assert!(codes.contains(&"ref-cut-extra"), "{codes:?}");
         assert_eq!(out["scores"]["cut_alignment"], 0.0);
@@ -607,7 +641,15 @@ mod tests {
     #[test]
     fn a_cut_within_tolerance_aligns() {
         let r = reference();
-        let m = doc(4.0, 12.0, &[4.1], &[("static", 0.0, 4.1, "#ffffff"), ("static", 4.1, 12.0, "#ffffff")]);
+        let m = doc(
+            4.0,
+            12.0,
+            &[4.1],
+            &[
+                ("static", 0.0, 4.1, "#ffffff"),
+                ("static", 4.1, 12.0, "#ffffff"),
+            ],
+        );
         let out = compare(&r, &m, 0.25).unwrap();
         assert_eq!(out["scores"]["cut_alignment"], 1.0);
         assert_eq!(out["detail"]["cut_alignment"]["matched"], 1);
@@ -627,22 +669,37 @@ mod tests {
             ],
         );
         let out = compare(&r, &m, 0.25).unwrap();
-        let codes: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        let codes: Vec<&str> = out["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["code"].as_str().unwrap())
+            .collect();
         assert!(codes.contains(&"ref-shot-duration"), "{codes:?}");
     }
 
     #[test]
     fn a_colour_far_from_the_reference_is_a_palette_finding() {
         let r = reference();
-        let m = doc(4.0, 12.0, &[4.0], &[
-            ("static", 0.0, 4.0, "#ff0000"),
-            ("cut", 4.0, 4.0, "#000000"),
-            ("graphic-insert", 4.0, 8.0, "#ff0000"),
-            ("static", 8.0, 12.0, "#ff0000"),
-        ]);
+        let m = doc(
+            4.0,
+            12.0,
+            &[4.0],
+            &[
+                ("static", 0.0, 4.0, "#ff0000"),
+                ("cut", 4.0, 4.0, "#000000"),
+                ("graphic-insert", 4.0, 8.0, "#ff0000"),
+                ("static", 8.0, 12.0, "#ff0000"),
+            ],
+        );
         let out = compare(&r, &m, 0.25).unwrap();
         assert!(out["scores"]["palette"].as_f64().unwrap() < 1.0);
-        let codes: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        let codes: Vec<&str> = out["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["code"].as_str().unwrap())
+            .collect();
         assert!(codes.contains(&"ref-palette-distance"), "{codes:?}");
     }
 

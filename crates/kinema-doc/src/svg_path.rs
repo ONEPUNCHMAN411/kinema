@@ -31,7 +31,9 @@ struct Cursor<'a> {
 
 impl Cursor<'_> {
     fn skip_sep(&mut self) {
-        while self.i < self.s.len() && (self.s[self.i].is_ascii_whitespace() || self.s[self.i] == b',') {
+        while self.i < self.s.len()
+            && (self.s[self.i].is_ascii_whitespace() || self.s[self.i] == b',')
+        {
             self.i += 1;
         }
     }
@@ -105,7 +107,10 @@ impl Cursor<'_> {
 
 /// Build the path from SVG path data. The first command must be a move.
 pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
-    let mut cur_cursor = Cursor { s: d.as_bytes(), i: 0 };
+    let mut cur_cursor = Cursor {
+        s: d.as_bytes(),
+        i: 0,
+    };
     let c = &mut cur_cursor;
     let mut points: Vec<[f64; 2]> = Vec::new();
     let mut ctrl_in: Vec<Option<[f64; 2]>> = Vec::new();
@@ -119,7 +124,11 @@ pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
     let mut last_cubic: Option<[f64; 2]> = None;
     let mut last_quad: Option<[f64; 2]> = None;
 
-    let push_anchor = |p: [f64; 2], pin: Option<[f64; 2]>, pts: &mut Vec<[f64; 2]>, cin: &mut Vec<Option<[f64; 2]>>, cout: &mut Vec<Option<[f64; 2]>>| {
+    let push_anchor = |p: [f64; 2],
+                       pin: Option<[f64; 2]>,
+                       pts: &mut Vec<[f64; 2]>,
+                       cin: &mut Vec<Option<[f64; 2]>>,
+                       cout: &mut Vec<Option<[f64; 2]>>| {
         pts.push(p);
         cin.push(pin);
         cout.push(None);
@@ -204,7 +213,15 @@ pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
                     let c2x = c.number()? + base[0];
                     let c2y = c.number()? + base[1];
                     let p = [c.number()? + base[0], c.number()? + base[1]];
-                    cubic_to(cur, c1, [c2x, c2y], p, &mut points, &mut ctrl_in, &mut ctrl_out);
+                    cubic_to(
+                        cur,
+                        c1,
+                        [c2x, c2y],
+                        p,
+                        &mut points,
+                        &mut ctrl_in,
+                        &mut ctrl_out,
+                    );
                     last_cubic = Some([c2x, c2y]);
                     last_quad = None;
                     cur = p;
@@ -223,8 +240,14 @@ pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
                     };
                     let p = [c.number()? + base[0], c.number()? + base[1]];
                     // A quadratic with control q is the cubic with controls at 2/3 of the way to q.
-                    let c1 = [cur[0] + 2.0 / 3.0 * (q[0] - cur[0]), cur[1] + 2.0 / 3.0 * (q[1] - cur[1])];
-                    let c2 = [p[0] + 2.0 / 3.0 * (q[0] - p[0]), p[1] + 2.0 / 3.0 * (q[1] - p[1])];
+                    let c1 = [
+                        cur[0] + 2.0 / 3.0 * (q[0] - cur[0]),
+                        cur[1] + 2.0 / 3.0 * (q[1] - cur[1]),
+                    ];
+                    let c2 = [
+                        p[0] + 2.0 / 3.0 * (q[0] - p[0]),
+                        p[1] + 2.0 / 3.0 * (q[1] - p[1]),
+                    ];
                     cubic_to(cur, c1, c2, p, &mut points, &mut ctrl_in, &mut ctrl_out);
                     last_quad = Some(q);
                     last_cubic = None;
@@ -265,7 +288,10 @@ pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
     if !opened || points.len() < 2 {
         return Err(bad(
             "svg-too-few-points",
-            format!("the path has {} point(s); it needs at least 2", points.len()),
+            format!(
+                "the path has {} point(s); it needs at least 2",
+                points.len()
+            ),
             "start with M x y and add at least one more point or curve",
         ));
     }
@@ -274,8 +300,12 @@ pub fn parse_svg_path(d: &str) -> Result<SvgPath, DocError> {
         .enumerate()
         .map(|(i, p)| {
             let (i_in, o_out) = (ctrl_in[i], ctrl_out[i]);
-            let vin = i_in.map(|c| [c[0] - p[0], c[1] - p[1]]).unwrap_or([0.0, 0.0]);
-            let vout = o_out.map(|c| [c[0] - p[0], c[1] - p[1]]).unwrap_or([0.0, 0.0]);
+            let vin = i_in
+                .map(|c| [c[0] - p[0], c[1] - p[1]])
+                .unwrap_or([0.0, 0.0]);
+            let vout = o_out
+                .map(|c| [c[0] - p[0], c[1] - p[1]])
+                .unwrap_or([0.0, 0.0]);
             [vin[0], vin[1], vout[0], vout[1]]
         })
         .collect();
@@ -335,12 +365,20 @@ impl SvgPath {
                 hi[k] = hi[k].max(p[k]);
             }
         };
-        for (p, h) in self.points.iter().zip(self.handles.iter().chain(std::iter::repeat(&[0.0; 4]))) {
+        for (p, h) in self
+            .points
+            .iter()
+            .zip(self.handles.iter().chain(std::iter::repeat(&[0.0; 4])))
+        {
             take(*p);
             take([p[0] + h[0], p[1] + h[1]]);
             take([p[0] + h[2], p[1] + h[3]]);
         }
-        let points = self.points.iter().map(|p| [p[0] - lo[0], p[1] - lo[1]]).collect();
+        let points = self
+            .points
+            .iter()
+            .map(|p| [p[0] - lo[0], p[1] - lo[1]])
+            .collect();
         let handles = self.handles.clone();
         (
             SvgPath {
@@ -379,18 +417,30 @@ mod tests {
         let d = "M 100 50 C 100 77.614 77.614 100 50 100 C 22.386 100 0 77.614 0 50 \
                  C 0 22.386 22.386 0 50 0 C 77.614 0 100 22.386 100 50 Z";
         let p = parse_svg_path(d).unwrap();
-        assert_eq!(p.points.len(), 4, "four anchors: the closing point is the start");
+        assert_eq!(
+            p.points.len(),
+            4,
+            "four anchors: the closing point is the start"
+        );
         assert_eq!(p.handles.len(), 4);
         assert!(p.closed);
         let h0 = p.handles[0];
-        assert!((h0[0]).abs() < 1e-9 && (h0[1] + 27.614).abs() < 1e-9, "in handle {h0:?}");
-        assert!((h0[2]).abs() < 1e-9 && (h0[3] - 27.614).abs() < 1e-9, "out handle {h0:?}");
+        assert!(
+            (h0[0]).abs() < 1e-9 && (h0[1] + 27.614).abs() < 1e-9,
+            "in handle {h0:?}"
+        );
+        assert!(
+            (h0[2]).abs() < 1e-9 && (h0[3] - 27.614).abs() < 1e-9,
+            "out handle {h0:?}"
+        );
     }
 
     #[test]
     fn quadratics_raise_to_the_same_cubic() {
         let quad = parse_svg_path("M 0 0 Q 50 100 100 0").unwrap();
-        let cub = parse_svg_path("M 0 0 C 33.333333333 66.666666667 66.666666667 66.666666667 100 0").unwrap();
+        let cub =
+            parse_svg_path("M 0 0 C 33.333333333 66.666666667 66.666666667 66.666666667 100 0")
+                .unwrap();
         for (h1, h2) in quad.handles.iter().zip(&cub.handles) {
             for k in 0..4 {
                 assert!((h1[k] - h2[k]).abs() < 1e-6, "{h1:?} vs {h2:?}");
@@ -409,18 +459,33 @@ mod tests {
     #[test]
     fn an_arc_is_refused_with_a_hint() {
         let err = parse_svg_path("M 0 0 A 10 10 0 0 1 20 0").unwrap_err();
-        assert!(matches!(err, DocError::Invalid { code: "svg-unsupported-command", .. }), "{err}");
+        assert!(
+            matches!(
+                err,
+                DocError::Invalid {
+                    code: "svg-unsupported-command",
+                    ..
+                }
+            ),
+            "{err}"
+        );
     }
 
     #[test]
     fn a_path_must_start_with_a_move_and_hold_two_points() {
         assert!(matches!(
             parse_svg_path("L 1 1 2 2").unwrap_err(),
-            DocError::Invalid { code: "svg-no-move", .. }
+            DocError::Invalid {
+                code: "svg-no-move",
+                ..
+            }
         ));
         assert!(matches!(
             parse_svg_path("M 1 1").unwrap_err(),
-            DocError::Invalid { code: "svg-too-few-points", .. }
+            DocError::Invalid {
+                code: "svg-too-few-points",
+                ..
+            }
         ));
     }
 

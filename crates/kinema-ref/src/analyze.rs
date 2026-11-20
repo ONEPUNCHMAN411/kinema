@@ -523,7 +523,9 @@ fn span(i: usize, out: usize, src: usize) -> (usize, usize) {
 
 /// Rec.709-like integer luma from RGB bytes.
 fn luma(rgb: &[u8]) -> Vec<u8> {
-    rgb.as_chunks::<3>().0.iter()
+    rgb.as_chunks::<3>()
+        .0
+        .iter()
         .map(|p| ((54 * p[0] as u32 + 183 * p[1] as u32 + 19 * p[2] as u32) >> 8) as u8)
         .collect()
 }
@@ -638,9 +640,7 @@ fn join_equal(runs: &mut Vec<Run>) {
     let mut out: Vec<Run> = Vec::with_capacity(runs.len());
     for r in runs.drain(..) {
         match out.last_mut() {
-            Some(p) if p.kind == r.kind && r.kind != Kind::Cut && p.end == r.start => {
-                p.end = r.end
-            }
+            Some(p) if p.kind == r.kind && r.kind != Kind::Cut && p.end == r.start => p.end = r.end,
             _ => out.push(r),
         }
     }
@@ -813,7 +813,10 @@ mod tests {
         assert!((a.cuts[0].t - 3.0).abs() < 1e-9);
         assert_eq!(kinds(&a), vec!["static", "cut", "static"]);
         assert_partition(&a);
-        assert!((a.cut_threshold - 0.15).abs() < 1e-9, "quiet footage keeps the floor");
+        assert!(
+            (a.cut_threshold - 0.15).abs() < 1e-9,
+            "quiet footage keeps the floor"
+        );
         let first = a.segments[0].palette.as_ref().expect("palette");
         assert_eq!(first.background, "black");
     }
@@ -844,7 +847,10 @@ mod tests {
             .find(|s| s.kind == Kind::Local)
             .expect("a graphic-insert segment");
         assert_eq!(insert.start_frame, 0);
-        assert!(insert.end_frame >= 40, "the hold is inside the insert: {insert:?}");
+        assert!(
+            insert.end_frame >= 40,
+            "the hold is inside the insert: {insert:?}"
+        );
         assert!(insert.regions_mean.unwrap_or(0.0) >= 1.0);
         let palette = insert.palette.as_ref().expect("palette");
         assert_eq!(palette.background, "white");
@@ -863,7 +869,10 @@ mod tests {
             .expect("a camera-motion segment");
         let c = cam.camera.as_ref().expect("camera stats");
         assert_eq!(c.direction, "right");
-        assert!((c.dx_px_s - 20.0).abs() < 1e-6, "2 px a frame at 10 fps: {c:?}");
+        assert!(
+            (c.dx_px_s - 20.0).abs() < 1e-6,
+            "2 px a frame at 10 fps: {c:?}"
+        );
         assert_eq!(c.zoom, "none");
         assert_partition(&a);
     }
@@ -880,9 +889,15 @@ mod tests {
 
     #[test]
     fn a_fade_to_black_is_a_fade_and_not_a_cut() {
-        let frames: Vec<Image> = (0..30).map(|i| fade_frame(160, 90, 255 - 8 * i as u8)).collect();
+        let frames: Vec<Image> = (0..30)
+            .map(|i| fade_frame(160, 90, 255 - 8 * i as u8))
+            .collect();
         let a = run(&frames);
-        assert!(a.cuts.is_empty(), "a fade must not read as a cut: {:?}", a.cuts);
+        assert!(
+            a.cuts.is_empty(),
+            "a fade must not read as a cut: {:?}",
+            a.cuts
+        );
         assert!(kinds(&a).contains(&"fade"), "{:?}", kinds(&a));
         assert_partition(&a);
     }
@@ -899,7 +914,11 @@ mod tests {
             frames.push(f);
         }
         let a = run(&frames);
-        assert!(a.cuts.is_empty(), "an object on a dark background is not a cut: {:?}", a.cuts);
+        assert!(
+            a.cuts.is_empty(),
+            "an object on a dark background is not a cut: {:?}",
+            a.cuts
+        );
         assert_partition(&a);
     }
 
@@ -910,7 +929,11 @@ mod tests {
         frames.extend(vec![solid(160, 90, [128, 128, 128]); 3]);
         frames.extend(vec![solid(160, 90, [16, 16, 16]); 15]);
         let a = run(&frames);
-        assert!(a.cuts.is_empty(), "a dip to the same background is not a cut: {:?}", a.cuts);
+        assert!(
+            a.cuts.is_empty(),
+            "a dip to the same background is not a cut: {:?}",
+            a.cuts
+        );
         assert_partition(&a);
     }
 
@@ -932,7 +955,11 @@ mod tests {
             .collect();
         let a = run(&frames);
         assert!(a.cuts.is_empty());
-        assert!(a.cut_threshold > 0.15, "the threshold adapts to noisy footage: {}", a.cut_threshold);
+        assert!(
+            a.cut_threshold > 0.15,
+            "the threshold adapts to noisy footage: {}",
+            a.cut_threshold
+        );
         assert_eq!(kinds(&a), vec!["static"]);
     }
 

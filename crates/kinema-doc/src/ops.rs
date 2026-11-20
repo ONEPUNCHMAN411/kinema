@@ -271,7 +271,10 @@ pub fn check_prop_shape(path: &str, value: &Prop) -> Result<(), DocError> {
             seg("layer:"),
             shape.describe()
         ),
-        hint: format!("write `{leaf}` as {}, or as a keyframed track of those", shape.describe()),
+        hint: format!(
+            "write `{leaf}` as {}, or as a keyframed track of those",
+            shape.describe()
+        ),
     })
 }
 
@@ -509,9 +512,11 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
             })),
             None => Ok(None),
         },
-        Op::SetBeat { beat, reason, .. } => match before.story.as_ref().and_then(|s| {
-            s.index_of(&beat.id).map(|i| (i, s.beats[i].clone()))
-        }) {
+        Op::SetBeat { beat, reason, .. } => match before
+            .story
+            .as_ref()
+            .and_then(|s| s.index_of(&beat.id).map(|i| (i, s.beats[i].clone())))
+        {
             Some((index, old)) => Ok(Some(Op::SetBeat {
                 beat: old,
                 index: Some(index),
@@ -522,9 +527,11 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
                 reason: format!("undo of: {reason}"),
             })),
         },
-        Op::RemoveBeat { id, reason } => match before.story.as_ref().and_then(|s| {
-            s.index_of(id).map(|i| (i, s.beats[i].clone()))
-        }) {
+        Op::RemoveBeat { id, reason } => match before
+            .story
+            .as_ref()
+            .and_then(|s| s.index_of(id).map(|i| (i, s.beats[i].clone())))
+        {
             Some((index, old)) => Ok(Some(Op::SetBeat {
                 beat: old,
                 index: Some(index),
@@ -532,7 +539,8 @@ fn inverse_of(before: &Doc, op: &Op) -> Result<Option<Op>, DocError> {
             })),
             None => Ok(None),
         },
-        Op::MoveBeat { id, reason, .. } => match before.story.as_ref().and_then(|s| s.index_of(id)) {
+        Op::MoveBeat { id, reason, .. } => match before.story.as_ref().and_then(|s| s.index_of(id))
+        {
             Some(from) => Ok(Some(Op::MoveBeat {
                 id: id.clone(),
                 to: from,
@@ -821,7 +829,10 @@ impl Doc {
                 if existing.is_none() && index.is_some_and(|i| i > len) {
                     return Err(DocError::Invalid {
                         code: "out-of-range",
-                        message: format!("index {} is past the end of {len} beats", index.unwrap_or(0)),
+                        message: format!(
+                            "index {} is past the end of {len} beats",
+                            index.unwrap_or(0)
+                        ),
                         hint: "use an index from 0 to the number of beats".to_string(),
                     });
                 }
@@ -834,7 +845,8 @@ impl Doc {
             Op::RemoveBeat { id, .. } => {
                 let story = self.story.as_mut().ok_or_else(|| DocError::NotFound {
                     path: format!("beat:{id}"),
-                    hint: "the document has no story yet; add beats with `kin story set`".to_string(),
+                    hint: "the document has no story yet; add beats with `kin story set`"
+                        .to_string(),
                 })?;
                 let i = story.index_of(id).ok_or_else(|| DocError::NotFound {
                     path: format!("beat:{id}"),
@@ -858,7 +870,10 @@ impl Doc {
                 if *to >= story.beats.len() {
                     return Err(DocError::Invalid {
                         code: "out-of-range",
-                        message: format!("cannot move to {to}: the story has {} beats", story.beats.len()),
+                        message: format!(
+                            "cannot move to {to}: the story has {} beats",
+                            story.beats.len()
+                        ),
                         hint: "the target is a position from 0 to beats minus one".to_string(),
                     });
                 }
@@ -1432,20 +1447,33 @@ mod tests {
         assert!(message.contains("layer `bg`"), "{message}");
         assert!(message.contains("transform.scale"), "{message}");
         assert!(message.contains("a pair [x, y] of numbers"), "{message}");
-        assert_eq!(state(&doc), before, "a refused op leaves the document alone");
+        assert_eq!(
+            state(&doc),
+            before,
+            "a refused op leaves the document alone"
+        );
 
         // A keyframed scalar is refused too, and a pair is accepted.
         let kf_scalar = Op::SetProp {
             path: "comp:main/layer:bg/transform.scale".into(),
             value: Prop {
-                kf: Some(vec![crate::prop::Keyframe { t: 0.0, v: json!(1.0) }]),
+                kf: Some(vec![crate::prop::Keyframe {
+                    t: 0.0,
+                    v: json!(1.0),
+                }]),
                 ..Prop::empty()
             },
             reason: String::new(),
         };
-        assert_eq!(doc.apply(&kf_scalar).unwrap_err().to_json()["code"], "invalid-prop");
-        doc.apply(&op_on("comp:main/layer:bg/transform.scale", json!([1.7, 1.7])))
-            .expect("a pair is the right shape");
+        assert_eq!(
+            doc.apply(&kf_scalar).unwrap_err().to_json()["code"],
+            "invalid-prop"
+        );
+        doc.apply(&op_on(
+            "comp:main/layer:bg/transform.scale",
+            json!([1.7, 1.7]),
+        ))
+        .expect("a pair is the right shape");
         // A scalar z is the right shape for depth.
         doc.apply(&op_on("comp:main/layer:bg/transform.z", json!(300.0)))
             .expect("depth is a number");
@@ -1469,11 +1497,20 @@ mod tests {
     #[test]
     fn validate_names_a_wrong_shape_already_in_the_document() {
         let mut doc = Doc::starter();
-        let layer = doc.comps.get_mut("main").unwrap().layers.iter_mut().find(|l| l.id == "bg").unwrap();
+        let layer = doc
+            .comps
+            .get_mut("main")
+            .unwrap()
+            .layers
+            .iter_mut()
+            .find(|l| l.id == "bg")
+            .unwrap();
         layer.transform.scale = Some(Prop::constant(json!(1.7)));
         let problems = doc.validate();
         assert!(
-            problems.iter().any(|p| p.contains("layer `bg`") && p.contains("transform.scale")),
+            problems
+                .iter()
+                .any(|p| p.contains("layer `bg`") && p.contains("transform.scale")),
             "{problems:?}"
         );
     }
@@ -1568,7 +1605,10 @@ mod tests {
     fn a_beat_is_added_undone_and_the_empty_story_goes_away() {
         let mut doc = Doc::starter();
         let before = serde_json::to_value(&doc).unwrap();
-        let op: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "test"})).unwrap();
+        let op: Op = serde_json::from_value(
+            json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "test"}),
+        )
+        .unwrap();
         let res = doc.apply(&op).unwrap();
         assert_eq!(doc.story.as_ref().unwrap().beats.len(), 1);
         let inverse = res.inverse.expect("a new beat is undone by removing it");
@@ -1578,21 +1618,43 @@ mod tests {
         // Each applied op bumps the version, so compare everything but that counter.
         let mut after = serde_json::to_value(&doc).unwrap();
         after["version"] = before["version"].clone();
-        assert_eq!(after, before, "the document is what it was apart from its version");
+        assert_eq!(
+            after, before,
+            "the document is what it was apart from its version"
+        );
     }
 
     #[test]
     fn a_beat_replaced_by_id_is_restored_by_its_inverse() {
         let mut doc = Doc::starter();
-        doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "a"})).unwrap()).unwrap();
+        doc.apply(
+            &serde_json::from_value(
+                json!({"op": "set-beat", "beat": beat_json("b1", 0.0), "reason": "a"}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
         let mut changed = beat_json("b1", 1.0);
         changed["claim"] = json!("a different claim");
-        let res = doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": changed, "reason": "b"})).unwrap()).unwrap();
-        assert_eq!(doc.story.as_ref().unwrap().beats[0].claim, "a different claim");
-        let inverse = res.inverse.expect("a replaced beat is undone by restoring it");
+        let res = doc
+            .apply(
+                &serde_json::from_value(json!({"op": "set-beat", "beat": changed, "reason": "b"}))
+                    .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(
+            doc.story.as_ref().unwrap().beats[0].claim,
+            "a different claim"
+        );
+        let inverse = res
+            .inverse
+            .expect("a replaced beat is undone by restoring it");
         assert_eq!(inverse.name(), "set-beat");
         doc.apply(&inverse).unwrap();
-        assert_eq!(doc.story.as_ref().unwrap().beats[0].claim, "the cut shows the cause");
+        assert_eq!(
+            doc.story.as_ref().unwrap().beats[0].claim,
+            "the cut shows the cause"
+        );
         assert_eq!(doc.story.as_ref().unwrap().beats.len(), 1);
     }
 
@@ -1600,12 +1662,30 @@ mod tests {
     fn removing_a_beat_puts_it_back_at_its_index() {
         let mut doc = Doc::starter();
         for (id, t) in [("a", 0.0), ("b", 2.0), ("c", 4.0)] {
-            doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"})).unwrap()).unwrap();
+            doc.apply(
+                &serde_json::from_value(
+                    json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
         }
-        let res = doc.apply(&serde_json::from_value(json!({"op": "remove-beat", "id": "b", "reason": "cut"})).unwrap()).unwrap();
+        let res = doc
+            .apply(
+                &serde_json::from_value(json!({"op": "remove-beat", "id": "b", "reason": "cut"}))
+                    .unwrap(),
+            )
+            .unwrap();
         assert_eq!(doc.story.as_ref().unwrap().beats.len(), 2);
         doc.apply(&res.inverse.unwrap()).unwrap();
-        let ids: Vec<_> = doc.story.as_ref().unwrap().beats.iter().map(|b| b.id.clone()).collect();
+        let ids: Vec<_> = doc
+            .story
+            .as_ref()
+            .unwrap()
+            .beats
+            .iter()
+            .map(|b| b.id.clone())
+            .collect();
         assert_eq!(ids, ["a", "b", "c"]);
     }
 
@@ -1613,10 +1693,31 @@ mod tests {
     fn moving_a_beat_reorders_and_its_inverse_moves_it_back() {
         let mut doc = Doc::starter();
         for (id, t) in [("a", 0.0), ("b", 2.0), ("c", 4.0)] {
-            doc.apply(&serde_json::from_value(json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"})).unwrap()).unwrap();
+            doc.apply(
+                &serde_json::from_value(
+                    json!({"op": "set-beat", "beat": beat_json(id, t), "reason": "t"}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
         }
-        let res = doc.apply(&serde_json::from_value(json!({"op": "move-beat", "id": "c", "to": 0, "reason": "lead with it"})).unwrap()).unwrap();
-        let ids = |d: &Doc| d.story.as_ref().unwrap().beats.iter().map(|b| b.id.clone()).collect::<Vec<_>>();
+        let res = doc
+            .apply(
+                &serde_json::from_value(
+                    json!({"op": "move-beat", "id": "c", "to": 0, "reason": "lead with it"}),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let ids = |d: &Doc| {
+            d.story
+                .as_ref()
+                .unwrap()
+                .beats
+                .iter()
+                .map(|b| b.id.clone())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(ids(&doc), ["c", "a", "b"]);
         doc.apply(&res.inverse.unwrap()).unwrap();
         assert_eq!(ids(&doc), ["a", "b", "c"]);
@@ -1626,12 +1727,26 @@ mod tests {
     fn a_bad_beat_op_is_refused_and_changes_nothing() {
         let mut doc = Doc::starter();
         let before = serde_json::to_value(&doc).unwrap();
-        let past_end: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("x", 0.0), "index": 3})).unwrap();
-        assert_eq!(doc.apply(&past_end).unwrap_err().to_json()["code"], "out-of-range");
-        let no_id: Op = serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("", 0.0)})).unwrap();
-        assert_eq!(doc.apply(&no_id).unwrap_err().to_json()["code"], "invalid-beat");
-        let missing: Op = serde_json::from_value(json!({"op": "remove-beat", "id": "nope"})).unwrap();
-        assert_eq!(doc.apply(&missing).unwrap_err().to_json()["code"], "not-found");
+        let past_end: Op = serde_json::from_value(
+            json!({"op": "set-beat", "beat": beat_json("x", 0.0), "index": 3}),
+        )
+        .unwrap();
+        assert_eq!(
+            doc.apply(&past_end).unwrap_err().to_json()["code"],
+            "out-of-range"
+        );
+        let no_id: Op =
+            serde_json::from_value(json!({"op": "set-beat", "beat": beat_json("", 0.0)})).unwrap();
+        assert_eq!(
+            doc.apply(&no_id).unwrap_err().to_json()["code"],
+            "invalid-beat"
+        );
+        let missing: Op =
+            serde_json::from_value(json!({"op": "remove-beat", "id": "nope"})).unwrap();
+        assert_eq!(
+            doc.apply(&missing).unwrap_err().to_json()["code"],
+            "not-found"
+        );
         assert_eq!(serde_json::to_value(&doc).unwrap(), before);
     }
 

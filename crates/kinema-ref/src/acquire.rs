@@ -101,8 +101,14 @@ mod tests {
     #[test]
     fn the_url_must_be_plain_http() {
         assert!(check_url("https://www.youtube.com/watch?v=cpQzSKuEAkM").is_ok());
-        assert_eq!(check_url("ftp://example.com/x.mp4").unwrap_err().code, "ref-bad-url");
-        assert_eq!(check_url("https://a b.example/x").unwrap_err().code, "ref-bad-url");
+        assert_eq!(
+            check_url("ftp://example.com/x.mp4").unwrap_err().code,
+            "ref-bad-url"
+        );
+        assert_eq!(
+            check_url("https://a b.example/x").unwrap_err().code,
+            "ref-bad-url"
+        );
     }
 
     #[test]

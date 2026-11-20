@@ -34,7 +34,12 @@ fn render(doc: &Doc) -> RenderOutput {
 
 fn at(out: &RenderOutput, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * out.width + x) * 4) as usize;
-    [out.pixels[i], out.pixels[i + 1], out.pixels[i + 2], out.pixels[i + 3]]
+    [
+        out.pixels[i],
+        out.pixels[i + 1],
+        out.pixels[i + 2],
+        out.pixels[i + 3],
+    ]
 }
 
 fn is_red(p: [u8; 4]) -> bool {
@@ -69,7 +74,10 @@ fn a_camera_at_its_defaults_with_layers_on_the_plane_renders_like_no_camera() {
     ];
     let without = render(&doc_with(None, layers.clone()));
     let with = render(&doc_with(Some(json!({})), layers));
-    assert_eq!(with.pixels, without.pixels, "a flat comp at the default lens is unchanged");
+    assert_eq!(
+        with.pixels, without.pixels,
+        "a flat comp at the default lens is unchanged"
+    );
 }
 
 #[test]
@@ -77,12 +85,21 @@ fn a_layer_at_twice_the_lens_distance_draws_at_half_scale() {
     // z = 480 is 960 from the lens; 480 / 960 = 0.5, so the 100 px square becomes 50 px.
     let doc = doc_with(
         Some(json!({})),
-        vec![rect("red", [200.0, 200.0], [100.0, 100.0], 480.0, "#ff0000")],
+        vec![rect(
+            "red",
+            [200.0, 200.0],
+            [100.0, 100.0],
+            480.0,
+            "#ff0000",
+        )],
     );
     let out = render(&doc);
     assert!(is_red(at(&out, 224, 200)), "inside the half-scale edge");
     assert!(!is_red(at(&out, 227, 200)), "outside the half-scale edge");
-    assert!(!is_red(at(&out, 200, 150)), "a full-scale edge would have been red here");
+    assert!(
+        !is_red(at(&out, 200, 150)),
+        "a full-scale edge would have been red here"
+    );
 }
 
 #[test]
@@ -91,8 +108,14 @@ fn moving_the_camera_sideways_shifts_near_layers_more_than_far_ones() {
         rect("near", [120.0, 200.0], [40.0, 40.0], 0.0, "#ff0000"),
         rect("far", [280.0, 200.0], [40.0, 40.0], 480.0, "#0000ff"),
     ];
-    let still = render(&doc_with(Some(json!({"position": [200.0, 200.0, -480.0]})), layers.clone()));
-    let moved = render(&doc_with(Some(json!({"position": [240.0, 200.0, -480.0]})), layers));
+    let still = render(&doc_with(
+        Some(json!({"position": [200.0, 200.0, -480.0]})),
+        layers.clone(),
+    ));
+    let moved = render(&doc_with(
+        Some(json!({"position": [240.0, 200.0, -480.0]})),
+        layers,
+    ));
 
     let (rx0, _) = centroid(&still, is_red).expect("near layer drawn");
     let (rx1, _) = centroid(&moved, is_red).expect("near layer drawn");
@@ -103,7 +126,10 @@ fn moving_the_camera_sideways_shifts_near_layers_more_than_far_ones() {
     let far_shift = bx1 - bx0;
     // The camera moves 40 px right. A plane at the comp plane moves 40 px, and a plane at half
     // scale moves 20 px: that is parallax.
-    assert!((near_shift + 40.0).abs() < 1.5, "near shift was {near_shift}");
+    assert!(
+        (near_shift + 40.0).abs() < 1.5,
+        "near shift was {near_shift}"
+    );
     assert!((far_shift + 20.0).abs() < 1.5, "far shift was {far_shift}");
     assert!(near_shift.abs() > far_shift.abs() * 1.5);
 }
@@ -113,9 +139,13 @@ fn a_layer_behind_the_lens_is_not_drawn_and_is_reported_skipped() {
     // z = -1000 is 520 behind the lens at z = -480: it is behind the camera.
     let doc = doc_with(
         Some(json!({})),
-        vec![
-                rect("ghost", [200.0, 200.0], [100.0, 100.0], -1000.0, "#00ff00"),
-        ],
+        vec![rect(
+            "ghost",
+            [200.0, 200.0],
+            [100.0, 100.0],
+            -1000.0,
+            "#00ff00",
+        )],
     );
     let out = render(&doc);
     let green = (0..out.height)
@@ -126,7 +156,11 @@ fn a_layer_behind_the_lens_is_not_drawn_and_is_reported_skipped() {
         })
         .count();
     assert_eq!(green, 0, "nothing of the layer is on the image plane");
-    assert!(out.skipped.iter().any(|s| s == "ghost"), "skipped: {:?}", out.skipped);
+    assert!(
+        out.skipped.iter().any(|s| s == "ghost"),
+        "skipped: {:?}",
+        out.skipped
+    );
 }
 
 #[test]
@@ -141,7 +175,10 @@ fn a_camera_paints_far_to_near_whatever_the_layer_order() {
     assert!(is_red(at(&with, 200, 200)), "the nearer layer is on top");
 
     let without = render(&doc_with(None, layers));
-    assert!(is_blue(at(&without, 200, 200)), "without a camera the layer order is kept");
+    assert!(
+        is_blue(at(&without, 200, 200)),
+        "without a camera the layer order is kept"
+    );
 }
 
 #[test]
@@ -151,7 +188,10 @@ fn equal_depth_layers_keep_their_layer_order() {
         rect("second", [200.0, 200.0], [100.0, 100.0], 0.0, "#0000ff"),
     ];
     let out = render(&doc_with(Some(json!({})), layers));
-    assert!(is_blue(at(&out, 200, 200)), "ties keep layer order, so the later one is on top");
+    assert!(
+        is_blue(at(&out, 200, 200)),
+        "ties keep layer order, so the later one is on top"
+    );
 }
 
 fn red_variance(out: &RenderOutput) -> f64 {
@@ -173,7 +213,10 @@ fn zero_aperture_is_the_same_frame_as_no_depth_of_field() {
         ]
     };
     let plain = render(&doc_with(Some(json!({})), layers()));
-    let zero = render(&doc_with(Some(json!({"aperture": 0.0, "focus_z": -300.0})), layers()));
+    let zero = render(&doc_with(
+        Some(json!({"aperture": 0.0, "focus_z": -300.0})),
+        layers(),
+    ));
     assert_eq!(zero.pixels, plain.pixels);
 }
 
@@ -182,7 +225,13 @@ fn a_layer_on_the_focus_plane_is_sharp() {
     // Focus at z = 0 and the square at z = 0: every edge pixel is pure red or pure black.
     let doc = doc_with(
         Some(json!({"aperture": 40.0, "focus_z": 0.0})),
-        vec![rect("sharp", [200.0, 200.0], [100.0, 100.0], 0.0, "#ff0000")],
+        vec![rect(
+            "sharp",
+            [200.0, 200.0],
+            [100.0, 100.0],
+            0.0,
+            "#ff0000",
+        )],
     );
     let out = render(&doc);
     let partial = (140..260)
@@ -206,7 +255,10 @@ fn a_layer_off_the_focus_plane_is_blurrier_than_a_sharp_one() {
     ));
     let (vs, vf) = (red_variance(&sharp), red_variance(&soft));
     assert!(vf > 0.0, "the far layer is drawn");
-    assert!(vf < vs * 0.8, "far variance {vf} should be well below sharp {vs}");
+    assert!(
+        vf < vs * 0.8,
+        "far variance {vf} should be well below sharp {vs}"
+    );
 }
 
 #[test]
@@ -264,9 +316,18 @@ fn a_projected_path_fills_its_projected_box_and_nothing_beyond_it() {
             }
         }
     }
-    assert!(lo[0] >= 174 && lo[1] >= 174, "red starts at {lo:?}, past the projected box");
-    assert!(hi[0] <= 226 && hi[1] <= 226, "red ends at {hi:?}, past the projected box");
-    assert!(is_red(at(&out, 200, 200)), "the centre of the box is painted");
+    assert!(
+        lo[0] >= 174 && lo[1] >= 174,
+        "red starts at {lo:?}, past the projected box"
+    );
+    assert!(
+        hi[0] <= 226 && hi[1] <= 226,
+        "red ends at {hi:?}, past the projected box"
+    );
+    assert!(
+        is_red(at(&out, 200, 200)),
+        "the centre of the box is painted"
+    );
 }
 
 #[test]
@@ -282,13 +343,19 @@ fn a_defocused_projected_path_stays_inside_its_blur_box() {
     let far = 200.0 - 50.0 - 60.0;
     for y in 0..out.height {
         for x in 0..out.width {
-            let inside = (x as f64) > far && (x as f64) < 400.0 - far && (y as f64) > far && (y as f64) < 400.0 - far;
+            let inside = (x as f64) > far
+                && (x as f64) < 400.0 - far
+                && (y as f64) > far
+                && (y as f64) < 400.0 - far;
             if !inside {
-                assert!(at(&out, x, y)[3] == 0 || !is_red(at(&out, x, y)), "red outside at ({x}, {y})");
+                assert!(
+                    at(&out, x, y)[3] == 0 || !is_red(at(&out, x, y)),
+                    "red outside at ({x}, {y})"
+                );
             }
         }
-    }}
-
+    }
+}
 
 #[test]
 fn a_defocused_path_curve_that_bulges_past_its_box_blurs_without_a_hard_edge() {
@@ -307,7 +374,14 @@ fn a_defocused_path_curve_that_bulges_past_its_box_blurs_without_a_hard_edge() {
     let doc = doc_with(Some(json!({"aperture": 40.0, "focus_z": 0.0})), vec![layer]);
     let out = render(&doc);
     let column: Vec<u8> = (0..out.height).map(|y| at(&out, 200, y)[3]).collect();
-    let step = column.windows(2).map(|w| (w[1] as i32 - w[0] as i32).abs()).max().unwrap_or(0);
-    assert!(column.iter().any(|&a| a > 0 && a < 250), "the edge is soft, not solid");
+    let step = column
+        .windows(2)
+        .map(|w| (w[1] as i32 - w[0] as i32).abs())
+        .max()
+        .unwrap_or(0);
+    assert!(
+        column.iter().any(|&a| a > 0 && a < 250),
+        "the edge is soft, not solid"
+    );
     assert!(step < 60, "a hard step of {step} along the column");
 }

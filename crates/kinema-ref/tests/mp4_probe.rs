@@ -35,7 +35,10 @@ fn a_two_shot_mp4_probes_to_one_hard_cut_at_the_join() {
     let mut sink = match kinema_encode::open(&path, &spec, None, Backend::MediaFoundation) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("skipping mp4 probe test: cannot open an encoder ({})", e.message);
+            eprintln!(
+                "skipping mp4 probe test: cannot open an encoder ({})",
+                e.message
+            );
             return;
         }
     };

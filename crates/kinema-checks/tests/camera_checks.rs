@@ -34,7 +34,11 @@ fn has(doc: &Doc, code: &str) -> bool {
 fn three_layers_on_one_depth_under_a_camera_are_flat() {
     let doc = doc_with(
         Some(json!({})),
-        vec![shape("a", json!(0.0)), shape("b", json!(0.0)), shape("c", json!(0.0))],
+        vec![
+            shape("a", json!(0.0)),
+            shape("b", json!(0.0)),
+            shape("c", json!(0.0)),
+        ],
     );
     assert!(has(&doc, "DEPTH-FLAT"));
 }
@@ -54,7 +58,10 @@ fn layers_spread_in_depth_are_not_flat() {
 
 #[test]
 fn two_layers_are_too_few_to_call_flat() {
-    let doc = doc_with(Some(json!({})), vec![shape("a", json!(0.0)), shape("b", json!(0.0))]);
+    let doc = doc_with(
+        Some(json!({})),
+        vec![shape("a", json!(0.0)), shape("b", json!(0.0))],
+    );
     assert!(!has(&doc, "DEPTH-FLAT"));
 }
 
@@ -62,7 +69,11 @@ fn two_layers_are_too_few_to_call_flat() {
 fn a_comp_without_a_camera_is_not_judged_for_depth() {
     let doc = doc_with(
         None,
-        vec![shape("a", json!(0.0)), shape("b", json!(0.0)), shape("c", json!(0.0))],
+        vec![
+            shape("a", json!(0.0)),
+            shape("b", json!(0.0)),
+            shape("c", json!(0.0)),
+        ],
     );
     assert!(!has(&doc, "DEPTH-FLAT"));
     assert!(!has(&doc, "CAMERA-INSIDE"));
@@ -74,7 +85,9 @@ fn a_layer_on_the_lens_plane_is_caught_and_named() {
     let doc = doc_with(Some(json!({})), vec![shape("lens", json!(-480.0))]);
     let found = codes(&doc);
     assert!(
-        found.iter().any(|(c, l)| *c == "CAMERA-INSIDE" && l.as_deref() == Some("lens")),
+        found
+            .iter()
+            .any(|(c, l)| *c == "CAMERA-INSIDE" && l.as_deref() == Some("lens")),
         "{found:?}"
     );
 }
