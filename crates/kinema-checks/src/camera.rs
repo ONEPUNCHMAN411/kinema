@@ -19,6 +19,13 @@
 //!   least eight steps; a bell-eased move sits far above it.
 //! - A speed change over 2.5 times between steps is a visible pump, not an ease.
 //! - Roll over 3 degrees per second reads as a camera falling over.
+//! - CAMERA-JERK reads the 3D camera a canvas reports (`camera` in the motion manifest: eye and a
+//!   look point 3 units ahead, per sampled frame). A spline through camera keys has continuous
+//!   velocity but a step in acceleration at every key, which reads as the camera hitting each
+//!   keyframe. The step is a jerk spike against its own neighbourhood: at least 5 times the median
+//!   jerk of the surrounding second and at least 2 units/s^3. Calibrated on the v5 launch film: its
+//!   raw key spline spiked 5.9-14.8 times at the keys the user called out as not smooth; the damped
+//!   rig (`dampedTrack`) the user accepted peaks at 4.4 times, and only inside the deliberate lunge.
 //!
 //! Both detectors are advisory about *where* the fault is when the bake is a single comp layer: the
 //! document names one layer, the manifest names a track, and the report says both.
@@ -40,6 +47,10 @@ pub const LINEAR_CV: f64 = 0.05;
 pub const ACCEL_RATIO: f64 = 2.5;
 /// Degrees per second of roll that read as a fall.
 pub const ROLL_DEG_PER_S: f64 = 3.0;
+/// A camera jerk this many times the median of its surrounding second is an acceleration step.
+pub const JERK_RATIO: f64 = 5.0;
+/// Below this jerk (world units per second cubed) a spike is too small to see.
+pub const JERK_FLOOR: f64 = 2.0;
 
 /// Every camera defect in `comp`, per compose layer whose bake directory is intact enough to read.
 pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
@@ -74,6 +85,7 @@ pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
         if let Ok(bytes) = std::fs::read(dir.join("motion-manifest.json")) {
             if let Ok(manifest) = serde_json::from_slice::<Value>(&bytes) {
                 motion_defects(&manifest, fps, &mut found);
+                camera3d_defects(&manifest, fps, &mut found);
             }
         }
         for d in found.iter_mut() {
@@ -319,6 +331,113 @@ pub fn motion_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
     }
 }
 
+/// Finite differences on a possibly uneven grid (the last sample is the last frame).
+fn diff6(vals: &[[f64; 6]], times: &[f64]) -> (Vec<[f64; 6]>, Vec<f64>) {
+    let mut d = Vec::with_capacity(vals.len().saturating_sub(1));
+    let mut tm = Vec::with_capacity(vals.len().saturating_sub(1));
+    for i in 1..vals.len() {
+        let dt = (times[i] - times[i - 1]).max(1e-9);
+        let mut v = [0.0; 6];
+        for (k, slot) in v.iter_mut().enumerate() {
+            *slot = (vals[i][k] - vals[i - 1][k]) / dt;
+        }
+        d.push(v);
+        tm.push(0.5 * (times[i] + times[i - 1]));
+    }
+    (d, tm)
+}
+
+fn vec3s(cam: &Value, key: &str) -> Vec<[f64; 3]> {
+    cam.get(key)
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| {
+                    let v = v.as_array()?;
+                    Some([v.first()?.as_f64()?, v.get(1)?.as_f64()?, v.get(2)?.as_f64()?])
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// CAMERA-JERK from the 3D camera track (`camera`: frames, eye, look), when a canvas reported one.
+pub fn camera3d_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
+    let Some(cam) = manifest.get("camera") else {
+        return;
+    };
+    let frames: Vec<f64> = cam
+        .get("frames")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_f64).collect())
+        .unwrap_or_default();
+    let eye = vec3s(cam, "eye");
+    let look = vec3s(cam, "look");
+    let n = frames.len();
+    if n < 12 || eye.len() != n || look.len() != n {
+        return;
+    }
+    let fps = fps.max(1.0);
+    let t: Vec<f64> = frames.iter().map(|f| f / fps).collect();
+    let p: Vec<[f64; 6]> = (0..n)
+        .map(|i| [eye[i][0], eye[i][1], eye[i][2], look[i][0], look[i][1], look[i][2]])
+        .collect();
+    let (v, tv) = diff6(&p, &t);
+    let (a, ta) = diff6(&v, &tv);
+    let (j, tj) = diff6(&a, &ta);
+    let mag: Vec<f64> = j.iter().map(|x| x.iter().map(|c| c * c).sum::<f64>().sqrt()).collect();
+    let stride = manifest.get("stride").and_then(Value::as_f64).unwrap_or(3.0).max(1.0);
+    let per_second = (fps / stride).round().max(1.0) as usize;
+    let mut flagged: Vec<(usize, f64, f64)> = Vec::new();
+    for i in 0..mag.len() {
+        let lo = i.saturating_sub(per_second);
+        let hi = (i + per_second).min(mag.len() - 1);
+        let mut around: Vec<f64> = (lo..=hi).filter(|k| k.abs_diff(i) > 2).map(|k| mag[k]).collect();
+        if around.is_empty() {
+            continue;
+        }
+        around.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+        let median = around[around.len() / 2].max(0.05);
+        let ratio = mag[i] / median;
+        if mag[i] >= JERK_FLOOR && ratio >= JERK_RATIO {
+            flagged.push((i, mag[i], ratio));
+        }
+    }
+    // One defect per spike: neighbouring flagged samples are the same key.
+    let mut groups: Vec<(usize, f64, f64)> = Vec::new();
+    for f in flagged {
+        match groups.last_mut() {
+            Some(g) if f.0 <= g.0 + 3 => {
+                if f.1 > g.1 {
+                    *g = f;
+                }
+            }
+            _ => groups.push(f),
+        }
+    }
+    for (i, jerk, ratio) in groups {
+        let at = tj[i];
+        out.push(Defect {
+            code: "CAMERA-JERK",
+            severity: "error",
+            comp: String::new(),
+            layer: None,
+            frame: Some((at * fps).round() as u32),
+            evidence: json!({
+                "track": "camera",
+                "seconds": (at * 100.0).round() / 100.0,
+                "jerk": (jerk * 100.0).round() / 100.0,
+                "ratio_to_neighbourhood": (ratio * 10.0).round() / 10.0,
+                "ratio_limit": JERK_RATIO,
+            }),
+            hint: format!(
+                "the 3D camera's acceleration steps at {at:.2} s ({ratio:.1} times the jerk around it): that is a key the path hits instead of flowing through. Damp the keyed path (compose `dampedTrack`, sigma 0.4-0.6 s) rather than adding keys; see the camera-language skill"
+            ),
+            fix_op: None,
+        });
+    }
+}
+
 fn matrix_of(value: &Value) -> Option<[f64; 6]> {
     let arr = value.as_array()?;
     if arr.len() < 6 {
@@ -338,6 +457,51 @@ fn same(a: &[f64; 6], b: &[f64; 6]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A camera manifest at 60 fps, stride 3, from a path function of seconds.
+    fn camera_manifest(path: impl Fn(f64) -> f64, seconds: f64) -> Value {
+        let mut frames = Vec::new();
+        let mut eye = Vec::new();
+        let mut look = Vec::new();
+        let mut f = 0u32;
+        while f as f64 / 60.0 <= seconds {
+            let x = path(f as f64 / 60.0);
+            frames.push(f);
+            eye.push(json!([x, 1.5, 3.0]));
+            look.push(json!([x, 1.5, 0.0]));
+            f += 3;
+        }
+        json!({"stride": 3, "tracks": [], "camera": {"frames": frames, "eye": eye, "look": look, "fov": []}})
+    }
+
+    #[test]
+    fn camera_jerk_flags_an_acceleration_step_at_a_key() {
+        // Accelerate to 1 unit/s by t = 2, then cruise: the step a spline leaves at a key.
+        let kinked = |t: f64| if t < 2.0 { 0.25 * t * t } else { 1.0 + (t - 2.0) };
+        let mut out = Vec::new();
+        camera3d_defects(&camera_manifest(kinked, 4.0), 60.0, &mut out);
+        let d = out.iter().find(|d| d.code == "CAMERA-JERK").expect("jerk");
+        let at = d.evidence["seconds"].as_f64().unwrap();
+        assert!((at - 2.0).abs() < 0.15, "{d:#?}");
+    }
+
+    #[test]
+    fn camera_jerk_passes_a_smooth_move() {
+        let eased = |t: f64| {
+            let x = (t / 4.0).clamp(0.0, 1.0);
+            3.0 * x * x * (3.0 - 2.0 * x)
+        };
+        let mut out = Vec::new();
+        camera3d_defects(&camera_manifest(eased, 4.0), 60.0, &mut out);
+        assert!(!out.iter().any(|d| d.code == "CAMERA-JERK"), "{out:#?}");
+    }
+
+    #[test]
+    fn camera_jerk_ignores_a_manifest_without_a_camera() {
+        let mut out = Vec::new();
+        camera3d_defects(&json!({"stride": 3, "tracks": []}), 60.0, &mut out);
+        assert!(out.is_empty());
+    }
 
     fn manifest_with(runs: &[(&str, usize)]) -> Value {
         let mut frames = Vec::new();

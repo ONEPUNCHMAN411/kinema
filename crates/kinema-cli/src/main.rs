@@ -296,7 +296,7 @@ fn capabilities() -> Value {
             {"name": "assets audio doctor", "summary": "whether this build can fetch sound, which optional keys are set (names only), the licence policy and the quota; --probe spends one anonymous search to check the endpoint", "args": ["--probe"]},
             {"name": "audio pick", "summary": "choose the sound for a role by measurement: octave shares (sub, body, click), attack, tail, centroid and its movement, internal range; the winner passes every check, otherwise the set is refused with the failing numbers", "args": ["--role impact|tick|whoosh|bed|riser", "<file>...", "--candidates <dir>"]},
             {"name": "audio cue", "summary": "place cues from the picture: --events reads `kin events` and puts a hit on each cut’s incoming frame (impacts on the louder half, whooshes elsewhere), one tick on each text block’s first frame, and one riser into the last cut with a two second lead, each at its role’s loudness from the master table, emitting the cue sheet and the insert-layer ops so CUE-ALIGN can pass by construction; --motion keeps the older luminance path (peaks, round-robin per role, trim and up to 5% speed)", "args": ["--events <events.json>", "--motion <motion.json>", "--pool <dir>", "--project <dir>", "--duration <s>", "--bed <wav>", "--bed-from <s>", "--min-gap <s>", "--headroom <db>", "-o <sheet.json>", "--ops <ops.json>"]},
-            {"name": "audio master", "summary": "render a cue sheet with each cue set to its role's loudness (impact -18, whoosh -24, riser -25, tick -27, bed -30 LUFS), master to -14 LUFS, limit true peaks at -1 dBTP only, and report LRA against a 6 LU gate with AUDIO-FLAT when the arrangement has no range", "args": ["--sheet <sheet.json>", "--in <mix.wav>", "--lufs <n>", "--min-lra <n>", "--rate <hz>", "-o <out.wav>", "--bits 16|24|32"]},
+            {"name": "audio master", "summary": "render a cue sheet with each cue set to its role's loudness (impact -18, whoosh -24, riser -25, tick -27, bed -30 LUFS), master to -16 LUFS (pass --lufs -14 for a platform that normalises to -14), limit true peaks at -1 dBTP only, and report LRA against a 6 LU gate with AUDIO-FLAT when the arrangement has no range", "args": ["--sheet <sheet.json>", "--in <mix.wav>", "--lufs <n>", "--min-lra <n>", "--rate <hz>", "-o <out.wav>", "--bits 16|24|32"]},
             {"name": "audio audit", "summary": "what one sound is wrong for, in the mix's vocabulary: AUDIO-FLAT, AUDIO-THIN, AUDIO-BEEP, AUDIO-DRY, each with the number that failed", "args": ["<file>..."]},
             {"name": "palette from", "summary": "extract roles from a PNG or brand colours in OKLab, gamut-mapped to Rec.709, every text pair proven", "args": ["<image.png>", "--colors '#a,#b'", "--scheme dark|light|auto", "--clusters <n>", "--accent <#hex>"]},
             {"name": "template save", "summary": "extract a layer into a template manifest, promoting literal text, size and colour to params; reports what was promoted", "args": ["--from comp:<id>/layer:<id>", "--id <name>", "-o <file.json>"]},
@@ -2884,7 +2884,10 @@ fn cmd_audio_pick(argv: &[String], pos: &[String]) -> R {
     Ok(out)
 }
 
-/// `kin audio master --sheet <sheet.json> -o out.wav [--lufs -14] [--min-lra 6]`
+/// `kin audio master --sheet <sheet.json> -o out.wav [--lufs -16] [--min-lra 6]`
+///
+/// The default is -16 LUFS: the v5 launch film mastered at -14 was heard as "slightly loud" on the
+/// owner's speakers (2026-11-20). -14 is still one flag away for platform delivery.
 ///
 /// Render the placed cues, then master to the loudness target. The master only normalises and
 /// limits peaks; the contrast comes from the role targets and the gaps between cues.
@@ -2892,10 +2895,10 @@ fn cmd_audio_master(argv: &[String]) -> R {
     use kinema_audio::master;
     let Some(out_path) = get(argv, "-o").or_else(|| get(argv, "--out")) else {
         return Err(usage(
-            "kin audio master (--sheet <sheet.json> | --in <mix.wav>) -o out.wav [--lufs -14] [--min-lra 6] [--rate 48000]",
+            "kin audio master (--sheet <sheet.json> | --in <mix.wav>) -o out.wav [--lufs -16] [--min-lra 6] [--rate 48000]",
         ));
     };
-    let target = flag_f64(argv, "--lufs")?.unwrap_or(-14.0);
+    let target = flag_f64(argv, "--lufs")?.unwrap_or(-16.0);
     let min_lra = flag_f64(argv, "--min-lra")?.unwrap_or(master::MIN_LRA_LU);
     let rate = get(argv, "--rate")
         .map(|s| {

@@ -54,6 +54,22 @@ pub fn layout(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
         let Some(runs) = read_runs(project, compose) else {
             continue;
         };
+        if runs.is_empty() {
+            // The v5 launch film drew all of its type into canvas textures inside a 3D scene: the
+            // manifest was empty, every LAYOUT-* detector stayed silent, and the silence read as a
+            // pass. Say that nothing was measured instead.
+            out.push(Defect {
+                code: "LAYOUT-BLIND",
+                severity: "warn",
+                comp: comp.into(),
+                layer: Some(l.id.clone()),
+                frame: None,
+                evidence: json!({ "bake_dir": compose.bake_dir, "text_runs": 0 }),
+                hint: "the bake's text manifest records no text, so LAYOUT-SAFE, -CLIP, -OVERLAP and -CROWD measured nothing. If the comp sets type inside a canvas (textures in a 3D scene), check framing on a contact sheet (`kin strip`) and sign `rubric:layout` in the brief; a silent layout check is not a pass".into(),
+                fix_op: None,
+            });
+            continue;
+        }
         let mut found = defects_for_runs(&runs, compose.width as f64, compose.height as f64);
         for d in found.iter_mut() {
             d.comp = comp.into();

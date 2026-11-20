@@ -172,7 +172,7 @@
   {
     "id": "kinetic-type",
     "title": "Kinetic type",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": ["motion", "type", "titles"],
@@ -186,7 +186,8 @@
       "If the block is longer than one line, stagger lines last and characters first, or let lines follow with 0.08-0.12 s.",
       "Hold the finished line for at least 0.4 s before any other event.",
       "For an exit, reverse the order or use a fast accelerate. Exits should be shorter than entrances.",
-      "Look at the midpoint frame. If it is unreadable, the stagger is too slow or the travel too far."
+      "Look at the midpoint frame. If it is unreadable, the stagger is too slow or the travel too far.",
+      "A typed line (a prompt, a command, an agent at work) types at 25-30 characters a second: a 40-character line in about 1.4 s, inside the title budget, then the caret holds. Calibration, the v5 launch film (2026-11-20): 15.6 characters a second over 2.5 s was called too slow."
     ],
     "tables": [
       {
@@ -242,6 +243,11 @@
         "tell": "Fake italic on a rising word",
         "why": "Synthetic slant is the classic type tell, and motion makes it more visible",
         "instead": "Use the real italic face or weight"
+      },
+      {
+        "tell": "A prompt typed at human speed",
+        "why": "A launch film's first seconds spent watching keys land; the idea is the sentence, not the typing",
+        "instead": "25-30 characters a second, one keystroke sound per character, then hold"
       }
     ],
     "example": {

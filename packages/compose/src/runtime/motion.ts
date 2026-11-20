@@ -110,3 +110,30 @@ function structuralPath(el: Element, root: Element): string {
   }
   return `path:${parts.join('/')}`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The 3D camera. A three.js canvas draws its own camera, which no DOM transform reveals, so a
+// camera move inside a <CineCanvas> was invisible to every CAMERA-* detector. A canvas reports the
+// pose it drew each frame here; the renderer samples it on the motion frames and the checker
+// derives speed, acceleration and jerk from it (CAMERA-JERK: an acceleration step at a key).
+
+export interface CameraSample {
+  /** Eye position, world units. */
+  eye: [number, number, number];
+  /** A point 3 world units along the view direction: carries the rotation into the same units. */
+  look: [number, number, number];
+  /** Vertical field of view, degrees. */
+  fov: number;
+}
+
+let cameraNow: CameraSample | null = null;
+
+/** Called by a canvas each frame with the pose it drew (the shutter-centre pose, before lens offsets). */
+export function reportCamera(sample: CameraSample | null): void {
+  cameraNow = sample;
+}
+
+/** The pose the current frame was drawn with, or null when no canvas reported one. */
+export function readCamera(): CameraSample | null {
+  return cameraNow;
+}

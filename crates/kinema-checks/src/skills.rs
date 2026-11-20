@@ -275,6 +275,49 @@ pub fn scaffold_brief(doc: &Doc, project: &Path, task: &str) -> Result<PathBuf, 
     Ok(path)
 }
 
+/// Grace between a brief and a bake that counts as "at the same time" (seconds).
+pub const LATE_GRACE_S: u64 = 60;
+
+/// SKILL-LATE: every compose bake older than the brief. The brief exists to shape the work; one
+/// written after the frames were rendered records skills nothing read in time. The v5 launch film
+/// was baked first and briefed afterwards to clear SKILL-BRIEF, and the check could not tell.
+/// Re-baking after the brief clears it.
+pub fn late(doc: &Doc, project: &Path, brief: &Value) -> Vec<Defect> {
+    let mut out = Vec::new();
+    let Some(written) = brief["generated"]["unix"].as_u64() else {
+        return out;
+    };
+    let mut ids: Vec<&String> = doc.assets.keys().collect();
+    ids.sort();
+    for id in ids {
+        let asset = &doc.assets[id];
+        let Some(compose) = asset.compose.as_ref() else {
+            continue;
+        };
+        let manifest = project.join(&compose.bake_dir).join("manifest.json");
+        let Some(baked) = std::fs::metadata(&manifest)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+        else {
+            continue;
+        };
+        if written > baked + LATE_GRACE_S {
+            out.push(defect(
+                "SKILL-LATE",
+                "error",
+                format!(
+                    "the brief was written {} s after `{id}` was baked: the skills it records could not have shaped those frames",
+                    written - baked
+                ),
+                format!("read the brief's skills, then re-bake: `kin compose bake --project <dir> {id} --force`"),
+            ));
+        }
+    }
+    out
+}
+
 /// SKILL-BRIEF, SKILL-GAP, SKILL-DRIFT and the sign-off note. Project-wide, not per comp.
 pub fn check(doc: &Doc, project: &Path) -> Vec<Defect> {
     let mut out = Vec::new();
@@ -311,6 +354,8 @@ pub fn check(doc: &Doc, project: &Path) -> Vec<Defect> {
             "rewrite it with `kin brief --for \"<task>\" --project <dir> --save`".to_string(),
         ));
     }
+
+    out.extend(late(doc, project, &brief));
 
     let recorded = recorded(&brief);
     for (id, version, digest) in &recorded {
@@ -412,6 +457,50 @@ mod tests {
             .layers
             .retain(|l| l.kind == LayerKind::Text);
         doc
+    }
+
+    /// A starter doc with one compose asset whose bake manifest exists under `dir`.
+    fn with_bake(dir: &Path) -> Doc {
+        let mut doc = Doc::starter();
+        let bake = dir.join(".kinema/cache/compose/film/abc");
+        std::fs::create_dir_all(&bake).expect("bake dir");
+        std::fs::write(bake.join("manifest.json"), "{}").expect("manifest");
+        let asset: kinema_doc::Asset = serde_json::from_value(json!({
+            "id": "film", "kind": "compose", "path": ".kinema/cache/compose/film/abc",
+            "compose": {
+                "entry": "film.tsx", "comp": "film", "fps": 60.0, "frames": 60,
+                "width": 1920, "height": 1080, "bake_dir": ".kinema/cache/compose/film/abc"
+            }
+        }))
+        .expect("asset");
+        doc.assets.insert("film".into(), asset);
+        doc
+    }
+
+    fn now() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn a_brief_written_after_the_bake_is_late() {
+        let dir = tmp("late");
+        let doc = with_bake(&dir);
+        // Written an hour after the frames: it could not have shaped them.
+        let brief = json!({ "generated": { "unix": now() + 3600 } });
+        let out = late(&doc, &dir, &brief);
+        let d = out.iter().find(|d| d.code == "SKILL-LATE").expect("late");
+        assert_eq!(d.severity, "error");
+    }
+
+    #[test]
+    fn a_brief_written_before_the_bake_is_on_time() {
+        let dir = tmp("ontime");
+        let doc = with_bake(&dir);
+        let brief = json!({ "generated": { "unix": now().saturating_sub(3600) } });
+        assert!(late(&doc, &dir, &brief).is_empty());
     }
 
     #[test]

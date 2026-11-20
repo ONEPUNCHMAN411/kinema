@@ -11,7 +11,7 @@
  * which is short enough for an impulse and long enough not to slow a bake.
  */
 
-import type { MotionSample } from '../runtime/motion.ts';
+import type { CameraSample, MotionSample } from '../runtime/motion.ts';
 
 export const MOTION_MANIFEST_SCHEMA = 'kinema.compose.motion/1';
 export const MOTION_MANIFEST_FILE = 'motion-manifest.json';
@@ -33,6 +33,14 @@ export interface MotionTrack {
   box: { x: number; y: number; w: number; h: number };
 }
 
+/** The 3D camera a canvas drew, one entry per sampled frame that reported one. */
+export interface CameraTrack {
+  frames: number[];
+  eye: number[][];
+  look: number[][];
+  fov: number[];
+}
+
 export interface MotionManifest {
   schema: typeof MOTION_MANIFEST_SCHEMA;
   tool: { name: string; version: string };
@@ -42,6 +50,8 @@ export interface MotionManifest {
   stride: number;
   sampled_frames: number[];
   tracks: MotionTrack[];
+  /** Present only when a canvas reported a camera; older manifests have no such key. */
+  camera?: CameraTrack;
 }
 
 /** True on a frame the motion is read on: the first, the last, and every stride. */
@@ -107,6 +117,19 @@ function moves(track: MotionTrack): boolean {
 }
 
 /** Serialised the same way on every bake: two-space indent, trailing newline. */
+/** Merge per-frame camera reports into one track, or undefined when no frame reported a camera. */
+export function mergeCameraSamples(perFrame: ReadonlyArray<{ frame: number; camera: CameraSample | null }>): CameraTrack | undefined {
+  const track: CameraTrack = { frames: [], eye: [], look: [], fov: [] };
+  for (const { frame, camera } of perFrame) {
+    if (camera === null) continue;
+    track.frames.push(frame);
+    track.eye.push([...camera.eye]);
+    track.look.push([...camera.look]);
+    track.fov.push(camera.fov);
+  }
+  return track.frames.length > 0 ? track : undefined;
+}
+
 export function motionManifestJSON(manifest: MotionManifest): string {
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }

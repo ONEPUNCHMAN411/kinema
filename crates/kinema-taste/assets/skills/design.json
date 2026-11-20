@@ -2,7 +2,7 @@
   {
     "id": "shot-composition",
     "title": "Shot composition",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": [
@@ -20,7 +20,8 @@
       "Set the horizon deliberately: low for scale, level for calm, off-centre for unease. Write the choice down.",
       "Use reading direction: left to right means forward, right to left means return. Do not fight it for decoration.",
       "Check the exit: where the eye leaves the frame is where the next shot should pick it up.",
-      "Render the most visible frame and look at it before moving anything."
+      "Render the most visible frame and look at it before moving anything.",
+      "Type drawn inside a canvas (textures in a 3D scene) is invisible to the layout detectors: LAYOUT-BLIND says so instead of passing silently. Check its framing on a contact sheet (`kin strip`) and sign rubric:layout."
     ],
     "tables": [
       {
@@ -185,7 +186,7 @@
   {
     "id": "colour-system",
     "title": "Colour system",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": [
@@ -203,7 +204,8 @@
       "Prove every text pair: 4.5:1 for body, 3:1 for large text and UI. On dark grounds push text to L 0.85 or above; on light grounds keep text at L 0.32 or below.",
       "Gamut-map by reducing chroma until the colour fits Rec.709. Never clip channels: clipping shifts hue.",
       "Check small saturated text: below 32 px on a saturated ground it will be destroyed by 4:2:0.",
-      "Write the result as a look (accent, scheme, scale, pairing) so every later decision can be measured against it."
+      "Write the result as a look (accent, scheme, scale, pairing) so every later decision can be measured against it.",
+      "In a 3D scene, colour comes from the world first: an environment (a sky, a star map, a room) and its motivated light give the frame its hue; the accent and the props ride on top. A black void with off-white type reads as 'black and white' however good the accent is."
     ],
     "tables": [
       {
@@ -343,6 +345,11 @@
         "tell": "Saturated small text on saturated ground",
         "why": "4:2:0 chroma subsampling destroys the edges; the letters blur into the plate",
         "instead": "Put the text on a neutral plate, or take the ground down in chroma"
+      },
+      {
+        "tell": "Colouring a scene with tinted fill lights, a gradient backdrop and a split tone",
+        "why": "Calibration, the v5 launch film (2026-11-20): a navy cyclorama, a cyan rim and a blue shadow tone were rejected: 'the lighting from the colours is off'. Colour from light with no source in the frame reads as wrong even when the palette is good",
+        "instead": "Take colour from a real environment and its sources; keep grading to a light touch"
       }
     ],
     "example": {

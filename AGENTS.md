@@ -9,7 +9,8 @@ at the root.
 
 1. `docs/PLAN-QUALITY-AND-STUDIO.md` — what the engine is for, what is built, what is not.
 2. `docs/HANDOFF-*.md` — the state of the film and the gates, newest first.
-3. `kin brief --for "<task>" --project <dir> --save` — the craft skills for the task, written
+3. `kin brief --for "<task>" --project <dir> --save`, **before the first bake** (`SKILL-LATE`
+   fails a brief written after the frames) — the craft skills for the task, written
    into the project and graded by `kin check` as `SKILL-BRIEF`, `SKILL-GAP` and `SKILL-DRIFT`.
 
 ## The shape of the work

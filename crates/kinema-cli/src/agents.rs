@@ -28,6 +28,13 @@ The brief is graded, not trusted. `kin check` reports:
 - `SKILL-DRIFT` — a skill was reworded after the brief was written, so the text you read is
   stale. Re-read it with `kin skills show <id>`.
 - `SKILL-SIGNOFF` — a skill asserts something no detector measures and nobody has signed off.
+- `SKILL-LATE` — the brief was written after a compose asset was baked, so its skills could not
+  have shaped those frames. Brief first, read, then bake; a brief saved only to clear
+  `SKILL-BRIEF` after the fact is exactly what this catches.
+
+Two more gates exist because a silent check was once read as a pass: `LAYOUT-BLIND` (the bake
+recorded no text, so the layout detectors measured nothing) and `CAMERA-JERK` (a 3D camera
+that hits its keys; a `<CineCanvas>` reports its pose so the check can see it).
 
 Re-run `kin brief --check --project .` to compare the stored brief with what this build
 would produce now.

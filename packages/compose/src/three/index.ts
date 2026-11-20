@@ -46,3 +46,11 @@ export {
   type StudioLighting,
   type StudioLightingOptions,
 } from './studio.ts';
+export {
+  CineCanvas,
+  type CineCanvasProps,
+  type CineContext,
+  type CineLens,
+  type CinePost,
+} from './CineCanvas.tsx';
+export { dampedTrack, type DampOptions } from './damp.ts';

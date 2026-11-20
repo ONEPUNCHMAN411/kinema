@@ -466,7 +466,7 @@
   {
     "id": "camera-language",
     "title": "Camera language",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P6",
     "tags": ["3d", "motion", "camera", "design"],
@@ -481,7 +481,9 @@
       "Anchor the subject. If the subject must stay the same size, combine dolly and zoom rather than drifting both.",
       "Put something in the near foreground. A move without a near plane has no parallax and reads as a slide.",
       "Ease in and out, and hold at both ends. A camera that starts and stops at full speed reads as a slider preset.",
-      "Check comfort and continuity: no unmotivated roll, no shake without a source, and the move direction should match the next cut."
+      "Check comfort and continuity: no unmotivated roll, no shake without a source, and the move direction should match the next cut.",
+      "Key the path for shape, then damp it for motion. A spline through camera keys keeps velocity continuous but steps the acceleration at every key, and on screen the camera visibly hits each keyframe. Sample the keyed path and smooth it (compose `dampedTrack`, sigma 0.4-0.6 s, narrowing to about 0.3 s where a move must land on a beat); remove a bump by damping, not by adding keys. CAMERA-JERK measures the step from the camera a <CineCanvas> reports.",
+      "Light belongs to the world, not to the camera. Fix the key's direction for the whole take (a sun, a window, a practical) and move the camera through it; a key that follows the aim relights every object as the shot moves."
     ],
     "tables": [
       {
@@ -574,6 +576,16 @@
         "tell": "Handheld shake with no source",
         "why": "The viewer cannot locate the body or the event causing it",
         "instead": "Motivate it, or use a stable move"
+      },
+      {
+        "tell": "A camera that speeds up and slows down at every key",
+        "why": "Calibration, the v5 launch film (2026-11-20): the keyed spline's acceleration steps were the first thing the owner named ('camera movement and keyframes could be more smooth'); CAMERA-JERK finds them at 5-15 times the surrounding jerk",
+        "instead": "Keep the keys for shape and damp the path (dampedTrack); check CAMERA-JERK"
+      },
+      {
+        "tell": "Lights parented to the camera's aim",
+        "why": "The light on every surface changes as the camera moves, so nothing looks lit by anything",
+        "instead": "One fixed key with a source in the world; let the camera discover it"
       }
     ],
     "example": {
@@ -597,6 +609,10 @@
       {
         "check": "HOLD-NONE",
         "why": "a move with no settle never lands"
+      },
+      {
+        "check": "CAMERA-JERK",
+        "why": "an acceleration step at a camera key is measured from the 3D camera pose the canvas reports into the motion manifest"
       }
     ],
     "sources": [
@@ -618,14 +634,15 @@
       }
     ],
     "notes": [
-      "Kinema has no 3D camera yet. These rules govern the layer-based parallax rig today and the Blender bridge later; they are written as direction, not as a promise of a camera object.",
-      "The 45-degree pan figures come from SIGGRAPH's traditional camera guidance: about 22 frames for a quick pan and 66 for a casual one at 30 fps, which is roughly 60 and 20 degrees per second."
+      "Kinema's 3D camera is the compose <CineCanvas>: it reports its pose each frame into the motion manifest, so CAMERA-JERK can measure a 3D move. The layer-based parallax rig and the Blender bridge follow the same rules.",
+      "The 45-degree pan figures come from SIGGRAPH's traditional camera guidance: about 22 frames for a quick pan and 66 for a casual one at 30 fps, which is roughly 60 and 20 degrees per second.",
+      "Things at infinity (a star field) smear into rings of lens samples under accumulated depth of field. Draw them through CineCanvas's onSample hook with each lens sample's tilt removed, so they stay points while the foreground defocuses."
     ]
   },
   {
     "id": "3d-asset-craft",
     "title": "3D asset craft",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P6",
     "tags": ["3d", "assets", "pipeline", "validation"],
@@ -641,7 +658,8 @@
       "Set texel density from screen coverage, not from texture size: a close-up needs more pixels per metre than a background prop.",
       "Place the pivot at the functional contact or hinge. Apply rotation and scale; a child transform is for articulation, not for a stray 1.3 scale.",
       "Export GLB with tangents when normal maps are used, then re-import into a clean viewer and check scale, orientation, materials, animation and file size.",
-      "Record provenance and licence beside the asset, and keep the editable source separate from the runtime export."
+      "Record provenance and licence beside the asset, and keep the editable source separate from the runtime export.",
+      "Give a 3D scene a place. A floor plane, fog and a gradient backdrop in a void read as a product shot or as 'weird'; a real environment from a free, licensed source reads as a world: NASA's Deep Star Maps and the LRO Moon for space (public domain), Poly Haven HDRIs and models (CC0). Record each with `kin asset add`, its licence and its source URL."
     ],
     "tables": [
       {
@@ -750,6 +768,11 @@
         "tell": "Using an AI multi-view sheet as geometry truth",
         "why": "The views disagree on proportion and detail; the generator never had a 3D model",
         "instead": "Treat it as a concept reference and rebuild the form"
+      },
+      {
+        "tell": "A studio floor, fog and a tinted backdrop standing in for a world",
+        "why": "Calibration, the v5 launch film (2026-11-20): the owner called the cyclorama-and-floor world 'weird'; the same film in NASA's star map above the Moon was accepted",
+        "instead": "Choose a real place for the scene and source it from a licensed library"
       }
     ],
     "example": {

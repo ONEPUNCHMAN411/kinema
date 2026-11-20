@@ -16,7 +16,8 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { useFrame, useVideoConfig } from '../../src/index.ts';
+import { useFrame, useVideoConfig } from '../context.ts';
+import { reportCamera } from '../runtime/motion.ts';
 
 export interface CineContext {
   scene: THREE.Scene;
@@ -26,7 +27,7 @@ export interface CineContext {
   frame: number;
   /** The output frame this sample belongs to. */
   baseFrame: number;
-  /** Sample index within the frame. */
+  /** Sample index within the frame; -1 for the pose-only call that reports the camera. */
   sample: number;
   fps: number;
   width: number;
@@ -358,6 +359,15 @@ export function CineCanvas(props: CineCanvasProps) {
     const n = Math.max(1, props.samples ?? 16);
     const shutter = (props.shutter ?? 180) / 360;
     const { renderer, scene, camera } = p;
+
+    // The pose this frame is drawn around (the shutter centre, before any lens offset) is what the
+    // motion manifest records, so CAMERA-JERK and the other camera checks can see a 3D camera.
+    camera.clearViewOffset();
+    props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+    {
+      const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
+      reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
+    }
 
     // Clear the accumulator.
     renderer.setRenderTarget(p.acc[0]);

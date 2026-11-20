@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Composition } from '../../src/index.ts';
 import { useHdr } from '../../src/three/index.ts';
-import { CineCanvas } from './cine.tsx';
+import { CineCanvas } from '../../src/three/index.ts';
 import { SANS, useFonts } from './fonts.ts';
 
 function textTexture(text: string, font: string, color: string, w: number, h: number): THREE.CanvasTexture {

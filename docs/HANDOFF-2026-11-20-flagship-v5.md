@@ -180,6 +180,34 @@ the world is weird" — and the user asked for a space world from a free source.
   (0.5) and saturation 1.05 in the grade.
 - **Quieter**: mastered at **-16 LUFS** instead of -14.
 
+## Revision 3: the lessons, moved into the pipeline and the skills
+
+The owner asked for what went wrong to be fixed in the pipeline and the skill files, and whether the
+skills were used. **They mostly were not.** No skill body was read (`kin skills show`) before v5 was
+designed; the brief was saved after the first bake only to clear `SKILL-BRIEF`; and three of the
+owner's notes were already rules in unread skills (`colour-system`: pure black ground and white
+text; `motion-curves`: overshoot only on hits; `kinetic-type`: a title's entrance inside 1.2 s).
+What changed, so the next film cannot repeat it:
+
+| lesson | pipeline change | skill change |
+|---|---|---|
+| a keyed camera spline "hits" each key | `<CineCanvas>` (now `@kinema/compose/three`) reports its pose each frame; the motion manifest gains a `camera` track; **`CAMERA-JERK`** (error) flags a jerk spike ≥ 5× its surrounding second and ≥ 2 units/s³ — calibrated on this film: the raw spline is caught at its keys, the accepted damped rig passes (`tests/camera_checks.rs`, fixtures from `camfixture.ts`) | `camera-language` 1.1.0: key for shape, damp for motion (`dampedTrack`); anti-pattern; assert `CAMERA-JERK` |
+| the damped rig was ad hoc film code | `dampedTrack` in `@kinema/compose/three`, unit-tested (jerk at a key drops to the analytic 1/(σ√2π)) | — |
+| lights that followed the camera looked "off" | — | `camera-language`: light belongs to the world; anti-pattern |
+| overshoot on every landing; staggers too wide | — | `motion-curves` 1.1.0: groups land on the bell or flat start; 0.07-0.10 s stagger, group inside 0.8 s |
+| typing too slow | — | `kinetic-type` 1.1.0: 25-30 characters a second |
+| black void read as "black and white"; tinted light rigs read as "off"; studio floor read as "weird" | — | `colour-system` 1.1.0 and `3d-asset-craft` 1.1.0: colour and place from a real, licensed environment (NASA, Poly Haven) and its own light |
+| -14 LUFS slightly loud | `kin audio master` defaults to **-16 LUFS** (`--lufs -14` still available) | `sound-design` 1.1.0 |
+| layout checks silent on type drawn in 3D | **`LAYOUT-BLIND`** (warn): an empty text manifest is reported, not passed | `shot-composition` 1.1.0: check canvas type on a contact sheet, sign `rubric:layout` |
+| brief written after the bake | **`SKILL-LATE`** (error): any compose bake older than the brief; the scaffolded agent rules and `AGENTS.md` say brief → read → bake | `craft-contract` 1.1.0: read before the first frame |
+
+Verified: `cargo test --release --no-fail-fast` 879 passed, 0 failed; `cargo clippy --all-targets
+-D warnings` clean; release build; `bun test` 172 pass; `tsc` clean. On the v5 project the new build
+reports `LAYOUT-BLIND` (true: its type is in textures) and `SKILL-DRIFT` ×4 (the skills it was briefed
+on changed); a camera-reporting render of frames 1380-1560 wrote 61 camera samples to its manifest.
+The film itself was not re-baked: its next `build.sh` run re-briefs before baking and records the
+camera, which clears the drift and puts CAMERA-JERK on the real track.
+
 ## Not done, and known limits
 
 - **Nobody has watched it at speed with ears.** Stills, strips, a camera audit and audio measurements

@@ -116,3 +116,28 @@ fn a_layer_that_moves_through_the_lens_plane_is_caught_at_its_keyframe() {
     assert_eq!(hit.evidence["at"], json!(2.0));
     assert!(hit.fix_op.is_none(), "advisory: the author picks the depth");
 }
+
+/// Calibration on the v5 launch film's real camera (tests/fixtures, written by
+/// packages/compose/examples/flagship-v5/camfixture.ts): the raw key spline the user called "could be
+/// more smooth" must be caught at its keys; the damped rig the user accepted must pass.
+#[test]
+fn camera_jerk_is_calibrated_on_the_v5_film() {
+    let read = |name: &str| -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+        serde_json::from_slice(&std::fs::read(path).expect("fixture")).expect("json")
+    };
+    let mut raw = Vec::new();
+    kinema_checks::camera::camera3d_defects(&read("v5_camera_raw.json"), 60.0, &mut raw);
+    let raw_jerks: Vec<f64> = raw
+        .iter()
+        .filter(|d| d.code == "CAMERA-JERK")
+        .map(|d| d.evidence["seconds"].as_f64().unwrap())
+        .collect();
+    assert!(raw_jerks.len() >= 3, "raw spline keys should be caught: {raw:#?}");
+    let mut damped = Vec::new();
+    kinema_checks::camera::camera3d_defects(&read("v5_camera_damped.json"), 60.0, &mut damped);
+    assert!(
+        !damped.iter().any(|d| d.code == "CAMERA-JERK"),
+        "the accepted damped rig should pass: {damped:#?}"
+    );
+}

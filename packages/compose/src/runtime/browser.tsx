@@ -14,7 +14,7 @@ import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/d
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
 import { store, type AudioPlacement } from './store.ts';
 import { readText, type TextSample } from './text.ts';
-import { readMotion, type MotionSample } from './motion.ts';
+import { readCamera, readMotion, type CameraSample, type MotionSample } from './motion.ts';
 
 export interface SeekRequest {
   compositionId: string;
@@ -43,6 +43,8 @@ export interface KinemaPageApi {
   readText(): TextSample[];
   /** The elements moving on the current frame; call after seek. */
   readMotion(): MotionSample[];
+  /** The 3D camera pose a canvas reported for the current frame, if any; call after seek. */
+  readCamera(): CameraSample | null;
   compositions(): VideoConfig[];
 }
 
@@ -87,6 +89,9 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     },
     readMotion() {
       return readMotion();
+    },
+    readCamera() {
+      return readCamera();
     },
     async seek(request) {
       try {

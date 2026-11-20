@@ -2,7 +2,7 @@
   {
     "id": "motion-curves",
     "title": "Motion curves, measured",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": ["motion", "easing", "curves", "timing", "film", "keyframes"],
@@ -16,7 +16,9 @@
       "For a long drift, allow the small anticipation. A hold at 100-250 frames uses bezier(0.333,-0.217,0.667,1): the negative y1 is a few frames of settling backwards before the drift commits. This is the one place a backwards handle is right.",
       "Never write linear for a move. Across 21,063 decoded segments from both packs, the linear family has zero members. If the ease reads as a straight line the move has no weight, and EASE-FLAT will name it.",
       "Use one personality per film. Pick three curves from the table and repeat them; a film with eleven different eases reads as generated. The packs are consistent: 97.7 per cent one shape, 3.3 per cent everything else.",
-      "Measure after writing. `kin check` runs EASE-FLAT (a move whose ease is linear), MOTION-KINK (a speed break at a keyframe), MOTION-ABRUPT and STAGGER. `kin moves presets` prints this catalogue as data; `kin moves curves --from <pack>` re-derives it from any pack."
+      "Measure after writing. `kin check` runs EASE-FLAT (a move whose ease is linear), MOTION-KINK (a speed break at a keyframe), MOTION-ABRUPT and STAGGER. `kin moves presets` prints this catalogue as data; `kin moves curves --from <pack>` re-derives it from any pack.",
+      "Landings in a group do not bounce. Cards, screens and list items arriving together take the bell or the flat start (bezier(0.167,0,0.833,1)); keep the settle's overshoot for the one hit the film is built around. Calibration, the v5 launch film (2026-11-20): settles on every card and screen read to the owner as not smooth.",
+      "Stagger tight. Items in a group arrive 0.07-0.10 s apart (4-6 frames at 60 fps) and the whole group lands inside about 0.8 s. Calibration, the v5 launch film (2026-11-20): 0.16 s per card and a second per row read as spread out ('some of the keyframes need to be slightly closer together')."
     ],
     "tables": [
       {
@@ -77,6 +79,11 @@
         "tell": "Eleven different eases across one short film, each chosen per shot.",
         "why": "The packs are strikingly consistent: one shape covers almost everything, and the shaped curves appear where physics needs them. Per-shot variety reads as indecision.",
         "instead": "Choose the personality once (see motion-direction), take two or three curves from this table, and hold them for the whole film."
+      },
+      {
+        "tell": "A settle (overshoot) on every arrival in a stack or grid",
+        "why": "Every item bouncing reads as a preset and as jitter, not as weight",
+        "instead": "One personality: the bell or the flat start for the group, the settle once"
       }
     ],
     "example": {

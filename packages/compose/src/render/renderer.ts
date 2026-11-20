@@ -25,7 +25,7 @@ import { serveDirectory, type AssetServer } from './assetServer.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
 import type { TextSample } from '../runtime/text.ts';
-import type { MotionSample } from '../runtime/motion.ts';
+import type { CameraSample, MotionSample } from '../runtime/motion.ts';
 import {
   isTextSampleFrame,
   mergeTextSamples,
@@ -37,6 +37,7 @@ import {
 } from './textManifest.ts';
 import {
   isMotionSampleFrame,
+  mergeCameraSamples,
   mergeMotionSamples,
   MOTION_MANIFEST_FILE,
   MOTION_MANIFEST_SCHEMA,
@@ -396,6 +397,10 @@ async function readTextSamples(session: Session): Promise<TextSample[]> {
   return (await session.page.evaluate(() => window.__kinema!.readText())) as TextSample[];
 }
 
+async function readCameraSample(session: Session): Promise<CameraSample | null> {
+  return (await session.page.evaluate(() => window.__kinema!.readCamera())) as CameraSample | null;
+}
+
 async function readMotionSamples(session: Session): Promise<MotionSample[]> {
   return (await session.page.evaluate(() => window.__kinema!.readMotion())) as MotionSample[];
 }
@@ -442,6 +447,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const frames: FrameRecord[] = [];
     const text: Array<{ frame: number; samples: TextSample[] }> = [];
     const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
+    const cameras: Array<{ frame: number; camera: CameraSample | null }> = [];
     const duration = session.config.durationInFrames;
     for (const index of options.frames) {
       const frame = compositionFrameFor(index, handles, duration);
@@ -455,6 +461,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       // the same moments.
       if (real && isMotionSampleFrame(frame, duration)) {
         motion.push({ frame, samples: await readMotionSamples(session) });
+        cameras.push({ frame, camera: await readCameraSample(session) });
       }
       const bytes = await capture(session);
       const file = frameFileName(index);
@@ -484,6 +491,8 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       sampled_frames: motion.map((m) => m.frame),
       tracks: mergeMotionSamples(motion),
     };
+    const cameraTrack = mergeCameraSamples(cameras);
+    if (cameraTrack !== undefined) motionManifest.camera = cameraTrack;
     await writeFile(path.join(options.outDir, MOTION_MANIFEST_FILE), motionManifestJSON(motionManifest));
     const manifest: Manifest = {
       schema: MANIFEST_SCHEMA,

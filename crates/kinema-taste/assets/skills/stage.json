@@ -139,7 +139,7 @@
   {
     "id": "sound-design",
     "title": "Sound design",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P5",
     "tags": ["sound", "motion", "design"],
@@ -153,7 +153,8 @@
       "Land the marks: risers end on the cut, impacts on the cut, whooshes 0.4-0.8 s across the transition.",
       "Fade every clip by at least 5-20 ms at head and tail so no sample clicks.",
       "Limit the mix to -1 dBTP and re-measure after the limit; the limiter changes the loudness it was set for.",
-      "Report the integrated loudness, the true peak and every change the mixer made. Do not say it sounds right."
+      "Report the integrated loudness, the true peak and every change the mixer made. Do not say it sounds right.",
+      "Master a launch film to -16 LUFS integrated with the true peak under -1 dBTP: it is `kin audio master`'s default. Calibration, the v5 launch film (2026-11-20): -14 was heard as slightly loud on the owner's speakers. Pass --lufs -14 only for a platform that normalises to it."
     ],
     "tables": [
       {

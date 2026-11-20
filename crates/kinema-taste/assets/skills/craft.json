@@ -2,7 +2,7 @@
   {
     "id": "craft-contract",
     "title": "The craft contract",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": ["craft", "process", "review"],
@@ -17,7 +17,8 @@
       "Hold. After an entrance or a change, leave at least 0.4 s of stillness so the eye can land. Constant motion is the loudest generated tell.",
       "Run kin check. Every finding is either fixed or explained. A warning you keep is a decision, not an oversight.",
       "Subtract one thing. The last pass is removal: a rule, a gradient, a second accent, a logo animation that no one asked for.",
-      "Report what you checked and what you did not. Never imply a frame was inspected when only its hash was compared."
+      "Report what you checked and what you did not. Never imply a frame was inspected when only its hash was compared.",
+      "Read before the first frame. Save the brief (`kin brief --for ... --save`) and read the skills it lists before the first bake; SKILL-LATE fails a brief written after the frames it claims to have shaped. Calibration, the v5 launch film (2026-11-20): the brief was saved after the bake to clear SKILL-BRIEF, and three of the owner's notes were rules already in skills that had not been read."
     ],
     "tables": [
       {

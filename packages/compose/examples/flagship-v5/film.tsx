@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Composition } from '../../src/index.ts';
 import { useHdr } from '../../src/three/index.ts';
-import { CineCanvas, type CineContext } from './cine.tsx';
+import { CineCanvas, dampedTrack, type CineContext } from '../../src/three/index.ts';
 import { useFonts } from './fonts.ts';
 import { useSpace, type SpaceAssets } from './space.ts';
 import {
@@ -169,18 +169,20 @@ const LENS: Key<number[]>[] = [
   { t: TL.end, v: [34, 0.02] },
 ];
 
+/** The unsmoothed key spline, for the audit's before/after. */
+export function rawCameraAtForAudit(t: number): number[] {
+  return [...spline(EYE, t), ...spline(AIM, t)];
+}
+
 export function cameraAtForAudit(t: number) {
   return cameraAt(t);
 }
 
 /**
- * The keys give the shape of the move; a damped rig gives the motion. The key spline is sampled at
- * 240 Hz and smoothed with a Gaussian (sigma 0.55 s, narrowing to 0.32 s around the hit so the lunge
- * still lands on the beat), which removes the acceleration steps a spline leaves at every key. The
- * ends are point-reflected, so the camera keeps its velocity at frame 0 instead of easing in.
+ * The keys give the shape of the move; a damped rig gives the motion: `dampedTrack` (compose/three)
+ * smooths the key spline with a Gaussian (sigma 0.55 s, narrowing to 0.32 s around the hit so the
+ * lunge still lands on the beat), removing the acceleration step a spline leaves at every key.
  */
-const CAM_HZ = 240;
-const CAM_N = Math.round(TL.end * CAM_HZ) + 1;
 function camSigma(t: number): number {
   const nearHit = Math.exp(-((t - (TL.hit - 0.15)) ** 2) / (2 * 0.55 ** 2));
   return mix(0.55, 0.32, nearHit);
@@ -188,33 +190,10 @@ function camSigma(t: number): number {
 function rawCam(t: number): number[] {
   return [...spline(EYE, t), ...spline(AIM, t), ...spline(LENS, t)];
 }
-const CAM_TABLE: number[][] = (() => {
-  const raw = Array.from({ length: CAM_N }, (_, i) => rawCam(i / CAM_HZ));
-  const at = (i: number): number[] => {
-    if (i < 0) return raw[0].map((v, j) => 2 * v - raw[Math.min(-i, CAM_N - 1)][j]);
-    if (i >= CAM_N) return raw[CAM_N - 1].map((v, j) => 2 * v - raw[Math.max(2 * (CAM_N - 1) - i, 0)][j]);
-    return raw[i];
-  };
-  return raw.map((_, i) => {
-    const s = camSigma(i / CAM_HZ) * CAM_HZ;
-    const r = Math.ceil(3 * s);
-    const acc = new Array(raw[0].length).fill(0);
-    let wsum = 0;
-    for (let k = -r; k <= r; k++) {
-      const w = Math.exp(-(k * k) / (2 * s * s));
-      const v = at(i + k);
-      for (let j = 0; j < acc.length; j++) acc[j] += v[j] * w;
-      wsum += w;
-    }
-    return acc.map((v) => v / wsum);
-  });
-})();
+const CAM = dampedTrack(rawCam, TL.end, { hz: 240, sigma: camSigma });
 
 function cameraAt(t: number) {
-  const x = Math.min(Math.max(t * CAM_HZ, 0), CAM_N - 1);
-  const i = Math.min(Math.floor(x), CAM_N - 2);
-  const f = x - i;
-  const v = CAM_TABLE[i].map((a, j) => a + (CAM_TABLE[i + 1][j] - a) * f);
+  const v = CAM(t);
   const eye = v.slice(0, 3);
   const aim = v.slice(3, 6);
   const [fov, aperture] = v.slice(6, 8);
