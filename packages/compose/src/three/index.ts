@@ -1,5 +1,21 @@
 /** Subpath `@kinema/compose/three`: the three.js track. */
 
+export {
+  applySceneSpec,
+  parseSceneSpec,
+  sceneSpecProblems,
+  skyColor,
+  sunPosition,
+  EXPOSURE_RANGE,
+  MIN_KEY_INTENSITY,
+  MIN_SUN_ELEVATION_DEG,
+  type AppliedScene,
+  type SceneCamera,
+  type SceneFill,
+  type SceneSky,
+  type SceneSpec,
+  type SceneSun,
+} from './sceneSpec.ts';
 export { ThreeCanvas, type ThreeCanvasProps, type ThreeCameraSpec, type ThreeFrameContext } from './ThreeCanvas.tsx';
 export { addLitCube, LIT_CUBE_CAMERA } from './testScene.ts';
 export {

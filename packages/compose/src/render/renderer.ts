@@ -25,6 +25,7 @@ import { serveDirectory, type AssetServer } from './assetServer.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
 import type { TextSample } from '../runtime/text.ts';
+import type { MotionSample } from '../runtime/motion.ts';
 import {
   isTextSampleFrame,
   mergeTextSamples,
@@ -34,6 +35,15 @@ import {
   textManifestJSON,
   type TextManifest,
 } from './textManifest.ts';
+import {
+  isMotionSampleFrame,
+  mergeMotionSamples,
+  MOTION_MANIFEST_FILE,
+  MOTION_MANIFEST_SCHEMA,
+  MOTION_SAMPLE_STRIDE,
+  motionManifestJSON,
+  type MotionManifest,
+} from './motionManifest.ts';
 
 export const MANIFEST_SCHEMA = 'kinema.compose.manifest/1';
 
@@ -386,6 +396,10 @@ async function readTextSamples(session: Session): Promise<TextSample[]> {
   return (await session.page.evaluate(() => window.__kinema!.readText())) as TextSample[];
 }
 
+async function readMotionSamples(session: Session): Promise<MotionSample[]> {
+  return (await session.page.evaluate(() => window.__kinema!.readMotion())) as MotionSample[];
+}
+
 async function collectAudio(session: Session): Promise<AudioSamples[]> {
   const result = (await session.page.evaluate(
     (compositionId: string) => window.__kinema!.collectAudio(compositionId),
@@ -427,6 +441,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     await mkdir(options.outDir, { recursive: true });
     const frames: FrameRecord[] = [];
     const text: Array<{ frame: number; samples: TextSample[] }> = [];
+    const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
     const duration = session.config.durationInFrames;
     for (const index of options.frames) {
       const frame = compositionFrameFor(index, handles, duration);
@@ -435,6 +450,11 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       const real = index - handles === frame;
       if (options.textManifest && real && isTextSampleFrame(frame, duration)) {
         text.push({ frame, samples: await readTextSamples(session) });
+      }
+      // Authored motion is sampled on the same frames as the text, so the two manifests describe
+      // the same moments.
+      if (real && isMotionSampleFrame(frame, duration)) {
+        motion.push({ frame, samples: await readMotionSamples(session) });
       }
       const bytes = await capture(session);
       const file = frameFileName(index);
@@ -454,6 +474,17 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       };
       await writeFile(path.join(options.outDir, TEXT_MANIFEST_FILE), textManifestJSON(textManifest));
     }
+    const motionManifest: MotionManifest = {
+      schema: MOTION_MANIFEST_SCHEMA,
+      tool: { name: TOOL_NAME, version: VERSION },
+      composition: session.config.id,
+      width: session.config.width,
+      height: session.config.height,
+      stride: MOTION_SAMPLE_STRIDE,
+      sampled_frames: motion.map((m) => m.frame),
+      tracks: mergeMotionSamples(motion),
+    };
+    await writeFile(path.join(options.outDir, MOTION_MANIFEST_FILE), motionManifestJSON(motionManifest));
     const manifest: Manifest = {
       schema: MANIFEST_SCHEMA,
       tool: { name: TOOL_NAME, version: VERSION },

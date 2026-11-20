@@ -88,8 +88,19 @@ describe.skipIf(!CHROME)('deterministic render (needs Chrome)', () => {
       const manifestA = await readFile(path.join(a, 'manifest.json'), 'utf8');
       const manifestB = await readFile(path.join(b, 'manifest.json'), 'utf8');
       expect(manifestA).toBe(manifestB);
+      // The motion manifest is what CAMERA-* reads, so it has to be as deterministic as the frames.
+      const motionA = await readFile(path.join(a, 'motion-manifest.json'), 'utf8');
+      const motionB = await readFile(path.join(b, 'motion-manifest.json'), 'utf8');
+      expect(motionA).toBe(motionB);
+      expect(JSON.parse(motionA).schema).toBe('kinema.compose.motion/1');
       expect(first.composition).toEqual({ id: 'basic', width: 320, height: 180, fps: 30, durationInFrames: 60 });
-      expect((await readdir(a)).sort()).toEqual(['frame-000000.png', 'frame-000012.png', 'frame-000040.png', 'manifest.json']);
+      expect((await readdir(a)).sort()).toEqual([
+        'frame-000000.png',
+        'frame-000012.png',
+        'frame-000040.png',
+        'manifest.json',
+        'motion-manifest.json',
+      ]);
     } finally {
       await rm(a, { recursive: true, force: true });
       await rm(b, { recursive: true, force: true });

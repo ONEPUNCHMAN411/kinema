@@ -30,7 +30,9 @@ export type KinemaComposeErrorCode =
   /** A `<Video>` was used without a frame extractor installed. */
   | 'VIDEO_EXTRACTOR_MISSING'
   /** An audio/image source could not be read. */
-  | 'ASSET_NOT_FOUND';
+  | 'ASSET_NOT_FOUND'
+  /** A three.js scene spec fails the same rules the LIGHT-* gate applies. */
+  | 'SCENE_SPEC_INVALID';
 
 export interface KinemaErrorJSON {
   code: KinemaComposeErrorCode;
@@ -99,6 +101,8 @@ function defaultHint(code: KinemaComposeErrorCode): string {
       return 'install a video frame extractor with setVideoFrameExtractor() (for example a Kinema CLI hook that exports frames) or replace <Video> with <Img>';
     case 'ASSET_NOT_FOUND':
       return 'pass an absolute path or a path relative to the entry file, and check the file exists';
+    case 'SCENE_SPEC_INVALID':
+      return 'fix the scene spec under assets/scenes/; `kin check` reports the same rules as LIGHT-SUN, LIGHT-KEY, LIGHT-ENV and LIGHT-EXPOSURE';
   }
 }
 
