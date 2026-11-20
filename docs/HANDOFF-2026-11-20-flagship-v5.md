@@ -208,6 +208,39 @@ on changed); a camera-reporting render of frames 1380-1560 wrote 61 camera sampl
 The film itself was not re-baked: its next `build.sh` run re-briefs before baking and records the
 camera, which clears the drift and puts CAMERA-JERK on the real track.
 
+## Revision 4: a drone, flying through the scenes
+
+The owner asked for "an actual camera like in Blender that flies through the scenes like a drone".
+`droneRig` (`@kinema/compose/three`, `src/three/drone.ts`, 7 tests) is that camera:
+
+- **Path**: the eye flies a centripetal Catmull-Rom curve through waypoints; the shape is spatial only.
+- **Progress**: arc length is a monotone cubic (Fritsch-Carlson) of time through each waypoint's
+  arrival time, so the drone never stops dead, reverses or overshoots — it only speeds up and slows.
+- **Gimbal**: where it looks is keyed separately (points of interest at times).
+- **Bank**: the airframe rolls into turns, relative to its direction of travel, 3.5°/(m/s²) up to 5°.
+- **Damping**: the whole pose through `dampedTrack` (σ 0.45 s, 0.28 s around the hit).
+
+The set was re-laid out so it can be flown: the document is now a **corridor** — seven cards side by
+side down the right of a flight line, facing it — and the screens are an **amphitheatre** at its end
+with the wordmark at its centre. The flight: glide in on the prompt (0.5 m/s), fly down the corridor
+past the cards in a soft S (to 1.4 m/s, ~1° of bank), ease into a hover in front of the pulled-out
+op for the check (0.06 m/s), climb out swinging left then right (±3° of bank) to reveal the
+amphitheatre, hold for the breath, dive into the wordmark on the hit (2.3 m/s), settle.
+`bun examples/flagship-v5/dronecheck.ts` prints the profile; the flight is the third CAMERA-JERK
+calibration fixture and passes. `camera-language` 1.2.0 carries the rule: fly a drone through a set
+laid out as a route, rather than keying eye and aim through a set that cannot be flown.
+
+The first drone build failed `PALETTE` (two saturated families, hue 269 and hue 28). Desaturating the
+screens changed nothing — the evidence was identical — because the cause was the star field: in the
+drone's framing the Milky Way fills the sampled frames, and a few coloured star pixels (50 of 2.07
+million in frame 900) were being counted as hue families. Two fixes: the sky shader sits a touch
+under the photograph's saturation (×0.78), and `PALETTE` now needs saturated pixels to cover at least
+0.2 % of the frame (`MIN_SATURATED_SHARE`) before it counts families — a few stars or a lens fringe
+are a detail, not a palette (tested both ways). Final build: `kin check` 0 errors, 5 warnings
+(LAYOUT-BLIND, 4 SKILL-SIGNOFF); 601 camera samples in the manifest and no CAMERA-JERK; -16.07 LUFS;
+credits release_ok; no cut-like spikes or still spans on the encoded film. 880 Rust tests and 179
+compose tests pass, clippy and tsc clean.
+
 ## Not done, and known limits
 
 - **Nobody has watched it at speed with ears.** Stills, strips, a camera audit and audio measurements

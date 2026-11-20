@@ -466,7 +466,7 @@
   {
     "id": "camera-language",
     "title": "Camera language",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "licence": "MIT",
     "phase": "P6",
     "tags": ["3d", "motion", "camera", "design"],
@@ -483,7 +483,8 @@
       "Ease in and out, and hold at both ends. A camera that starts and stops at full speed reads as a slider preset.",
       "Check comfort and continuity: no unmotivated roll, no shake without a source, and the move direction should match the next cut.",
       "Key the path for shape, then damp it for motion. A spline through camera keys keeps velocity continuous but steps the acceleration at every key, and on screen the camera visibly hits each keyframe. Sample the keyed path and smooth it (compose `dampedTrack`, sigma 0.4-0.6 s, narrowing to about 0.3 s where a move must land on a beat); remove a bump by damping, not by adding keys. CAMERA-JERK measures the step from the camera a <CineCanvas> reports.",
-      "Light belongs to the world, not to the camera. Fix the key's direction for the whole take (a sun, a window, a practical) and move the camera through it; a key that follows the aim relights every object as the shot moves."
+      "Light belongs to the world, not to the camera. Fix the key's direction for the whole take (a sun, a window, a practical) and move the camera through it; a key that follows the aim relights every object as the shot moves.",
+      "For a move through a scene, fly a drone rather than keying the eye and the aim: a path through waypoints for the shape, an arrival time per waypoint (progress is monotone, so the camera never stops dead or backs up), gimbal targets for where it looks, and a bank of a few degrees into each turn. Compose `droneRig` does this and damps the result. Build the set so it can be flown: things stand beside the flight line, not stacked in front of each other. Calibration, the v5 launch film (2026-11-20): the owner asked for 'an actual camera like in Blender that flies through the scenes like a drone'."
     ],
     "tables": [
       {
@@ -586,6 +587,11 @@
         "tell": "Lights parented to the camera's aim",
         "why": "The light on every surface changes as the camera moves, so nothing looks lit by anything",
         "instead": "One fixed key with a source in the world; let the camera discover it"
+      },
+      {
+        "tell": "A camera that interpolates position and aim as separate keyed curves through a set it cannot fly through",
+        "why": "The path's shape follows the timing, the camera drifts sideways and slows between keys, and a stacked set blocks every flight line",
+        "instead": "A drone rig (path, timing, gimbal, bank) through a set laid out as a route"
       }
     ],
     "example": {

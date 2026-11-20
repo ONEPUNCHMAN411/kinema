@@ -54,3 +54,4 @@ export {
   type CinePost,
 } from './CineCanvas.tsx';
 export { dampedTrack, type DampOptions } from './damp.ts';
+export { droneRig, monotoneCubic, type DronePose, type DroneKey, type DroneSpec } from './drone.ts';

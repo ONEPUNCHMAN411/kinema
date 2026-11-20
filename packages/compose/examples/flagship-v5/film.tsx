@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Composition } from '../../src/index.ts';
 import { useHdr } from '../../src/three/index.ts';
-import { CineCanvas, dampedTrack, type CineContext } from '../../src/three/index.ts';
+import { CineCanvas, droneRig, type CineContext, type DroneKey } from '../../src/three/index.ts';
 import { useFonts } from './fonts.ts';
 import { useSpace, type SpaceAssets } from './space.ts';
 import {
@@ -66,36 +66,43 @@ const CHECK_CARD = 3;
 const GRAPH_Y0 = -0.25;
 const GRAPH_H = 0.4;
 
-/** Where each card rests in the document: a staggered row receding to the right. */
+/**
+ * The document is a corridor: seven glass cards stand side by side down the right of a flight line
+ * that runs along -z, each turned to face the line and the oncoming drone. The drone flies down it
+ * and the cards pass like billboards; a stacked deck (the first cut) cannot be flown past.
+ */
+const CARD_X = 1.6;
+const CARD_Z0 = -1.0;
+const CARD_DZ = -2.0;
 function cardHome(i: number): THREE.Vector3 {
-  return new THREE.Vector3(0.15 + i * 1.05, 1.12 + (i % 2 === 0 ? 0.0 : 0.16), -0.35 - i * 1.15);
+  return new THREE.Vector3(CARD_X + (i % 2) * 0.25, 1.22 + (i % 2 === 0 ? 0.0 : 0.1), CARD_Z0 + CARD_DZ * i);
 }
-const CARD_YAW = -0.42;
-/** Where the checked op is pulled out to: in open air in front of the deck, square to the camera. */
-const PRESENT = new THREE.Vector3(0.95, 1.38, 0.9);
-/** A card's resting pose at time t: its place in the deck, or, for the checked op, pulled out. */
+/** Faces -x (the flight line) and +z (the oncoming drone). */
+const CARD_YAW = -0.96;
+/** Where the checked op is pulled out to: into the flight line, square to the drone. */
+const PRESENT = new THREE.Vector3(0.4, 1.4, -8.2);
+/** A card's resting pose at time t: its place in the corridor, or, for the checked op, pulled out. */
 function restOf(i: number, t: number): { pos: THREE.Vector3; yaw: number } {
   const home = cardHome(i);
   if (i !== CHECK_CARD) return { pos: home, yaw: CARD_YAW };
-  // Pulled out for the check, slid back into the document as it turns into a screen.
+  // Pulled out for the check, slid back into the corridor as it turns into a screen.
   const p = bell(prog(t, TL.check - 1.0, 1.5)) * (1 - bell(prog(t, TL.rise + 0.1, 1.7)));
   const pos = home.clone().lerp(PRESENT, p);
   pos.y += Math.sin(p * Math.PI) * 0.18;
   return { pos, yaw: mix(CARD_YAW, 0, p) };
 }
 
-/** The screen wall in the rise: a shallow arc of screens, rows above the document. */
+/** The screens in the rise: an amphitheatre at the end of the corridor, facing back up it. */
 const WALL_COLS = 8;
 const WALL_COUNT = 32;
+const WALL_C = new THREE.Vector3(0.4, 0, -14);
 function wallHome(j: number): { pos: THREE.Vector3; yaw: number } {
   const row = Math.floor(j / WALL_COLS);
   const col = j % WALL_COLS;
   const a = (col - (WALL_COLS - 1) / 2) * 0.235;
   const r = 7.6;
-  const cx = 3.4;
-  const cz = 0.4;
   return {
-    pos: new THREE.Vector3(cx + Math.sin(a) * r, 0.95 + row * 1.12, cz - Math.cos(a) * r - (row % 2) * 0.35),
+    pos: new THREE.Vector3(WALL_C.x + Math.sin(a) * r, 0.95 + row * 1.12, WALL_C.z - Math.cos(a) * r - (row % 2) * 0.35),
     yaw: -a,
   };
 }
@@ -118,43 +125,54 @@ const SKY_ROT = new THREE.Matrix3().setFromMatrix4(
     .multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2)),
 );
 
-/** The wordmark's place: centred over the document, facing the final camera. */
-const MARK = new THREE.Vector3(3.4, 2.15, -4.6);
+/** The wordmark's place: the centre of the amphitheatre, facing back up the corridor. */
+const MARK = new THREE.Vector3(0.4, 2.15, -18.5);
 
 // ---------------------------------------------------------------------------------------------
-// Camera: one take. [x, y, z] eye, [x, y, z] target, fov, focus, aperture.
+// Camera: a drone. `droneRig` (compose/three) flies the eye along a smooth path through these
+// waypoints, arriving at each at its time with progress that only ever moves forward; the gimbal
+// aims at the points of interest; the airframe banks into turns; everything is damped. Times land on
+// the score's bars (timeline.ts).
 
-const EYE: Key<number[]>[] = [
-  { t: 0.0, v: [0.38, 1.2, 3.75] },
-  { t: TL.unfold - 0.1, v: [0.12, 1.15, 3.3] },
-  { t: TL.unfold + 1.4, v: [-0.85, 1.42, 3.7] },
-  { t: TL.docTitle + 1.2, v: [-1.45, 1.66, 4.2] },
-  { t: TL.check - 0.9, v: [-0.15, 1.58, 3.95] },
-  { t: TL.check + 0.7, v: [0.92, 1.44, 3.38] },
-  { t: (TL.check + 0.7 + TL.checkEnd - 0.2) / 2, v: [0.96, 1.42, 3.12] },
-  { t: TL.checkEnd - 0.2, v: [1.0, 1.4, 2.86] },
-  { t: TL.rise + 2.2, v: [2.2, 2.0, 4.3] },
-  { t: TL.breath - 0.2, v: [3.28, 2.62, 3.05] },
-  { t: TL.swell, v: [3.33, 2.6, 3.18] },
-  { t: TL.hit + 0.9, v: [3.4, 2.24, 0.3] },
-  { t: TL.end - 0.3, v: [3.4, 2.2, -0.2] },
-  { t: TL.end, v: [3.4, 2.2, -0.21] },
+const FLIGHT: DroneKey[] = [
+  { t: 0.0, at: [0.25, 1.28, 4.4] },
+  { t: 2.6, at: [0.08, 1.24, 2.9] },
+  { t: TL.unfold + 1.5, at: [-0.15, 1.36, 0.3] },
+  { t: TL.docTitle + 0.2, at: [-0.45, 1.46, -1.9] },
+  { t: TL.docTitle + 2.2, at: [-0.7, 1.5, -3.9] },
+  { t: TL.check - 0.8, at: [0.0, 1.44, -5.4] },
+  { t: TL.check + 1.0, at: [0.36, 1.42, -6.05] },
+  { t: TL.checkEnd - 0.25, at: [0.4, 1.41, -6.4] },
+  { t: TL.rise + 2.2, at: [-0.55, 3.0, -8.6] },
+  { t: TL.rise + 4.5, at: [0.95, 3.7, -10.4] },
+  { t: TL.breath - 0.1, at: [0.42, 2.85, -11.3] },
+  { t: TL.swell, at: [0.4, 2.72, -11.55] },
+  { t: TL.hit + 0.9, at: [0.4, 2.25, -14.6] },
+  { t: TL.end, at: [0.4, 2.2, -15.0] },
 ];
-const AIM: Key<number[]>[] = [
-  { t: 0.0, v: [0.1, 1.1, 0.0] },
-  { t: TL.unfold - 0.1, v: [0.0, 1.1, 0.0] },
-  { t: TL.unfold + 1.4, v: [1.1, 1.2, -1.2] },
-  { t: TL.docTitle + 1.2, v: [1.5, 1.35, -2.0] },
-  { t: TL.check - 0.9, v: [1.4, 1.35, -0.9] },
-  { t: TL.check + 0.7, v: [PRESENT.x, PRESENT.y + 0.04, PRESENT.z] },
-  { t: (TL.check + 0.7 + TL.checkEnd - 0.2) / 2, v: [PRESENT.x + 0.01, PRESENT.y + 0.03, PRESENT.z] },
-  { t: TL.checkEnd - 0.2, v: [PRESENT.x + 0.02, PRESENT.y + 0.02, PRESENT.z] },
-  { t: TL.rise + 2.2, v: [3.2, 1.9, -3.6] },
-  { t: TL.breath - 0.2, v: [3.4, 2.45, -5.2] },
-  { t: TL.swell, v: [3.4, 2.43, -5.1] },
-  { t: TL.hit + 0.9, v: [MARK.x, MARK.y - 0.12, MARK.z] },
-  { t: TL.end, v: [MARK.x, MARK.y - 0.16, MARK.z] },
+const GIMBAL: DroneKey[] = [
+  { t: 0.0, at: [0.0, 1.1, 0.0] },
+  { t: 2.6, at: [0.0, 1.12, -0.5] },
+  { t: TL.unfold + 1.5, at: [0.9, 1.25, -3.5] },
+  { t: TL.docTitle + 0.2, at: [1.4, 1.3, -4.6] },
+  { t: TL.docTitle + 2.2, at: [1.2, 1.32, -6.4] },
+  { t: TL.check - 0.8, at: [0.5, 1.4, -8.0] },
+  { t: TL.check + 1.0, at: [PRESENT.x, PRESENT.y + 0.02, PRESENT.z] },
+  { t: TL.checkEnd - 0.25, at: [PRESENT.x + 0.01, PRESENT.y + 0.01, PRESENT.z] },
+  { t: TL.rise + 2.2, at: [0.4, 2.2, -15.0] },
+  { t: TL.rise + 4.5, at: [0.4, 2.4, -19.0] },
+  { t: TL.breath - 0.1, at: [0.4, 2.35, -18.5] },
+  { t: TL.hit + 0.9, at: [MARK.x, MARK.y - 0.12, MARK.z] },
+  { t: TL.end, at: [MARK.x, MARK.y - 0.16, MARK.z] },
 ];
+const DRONE = droneRig({
+  duration: TL.end,
+  path: FLIGHT,
+  look: GIMBAL,
+  bank: { gain: 3.5, maxDeg: 5 },
+  damp: { hz: 240, sigma: (t) => mix(0.45, 0.28, Math.exp(-((t - (TL.hit - 0.15)) ** 2) / (2 * 0.55 ** 2))) },
+});
+
 const LENS: Key<number[]>[] = [
   // fov, aperture
   { t: 0.0, v: [30, 0.045] },
@@ -169,36 +187,17 @@ const LENS: Key<number[]>[] = [
   { t: TL.end, v: [34, 0.02] },
 ];
 
-/** The unsmoothed key spline, for the audit's before/after. */
-export function rawCameraAtForAudit(t: number): number[] {
-  return [...spline(EYE, t), ...spline(AIM, t)];
-}
-
 export function cameraAtForAudit(t: number) {
   return cameraAt(t);
 }
 
-/**
- * The keys give the shape of the move; a damped rig gives the motion: `dampedTrack` (compose/three)
- * smooths the key spline with a Gaussian (sigma 0.55 s, narrowing to 0.32 s around the hit so the
- * lunge still lands on the beat), removing the acceleration step a spline leaves at every key.
- */
-function camSigma(t: number): number {
-  const nearHit = Math.exp(-((t - (TL.hit - 0.15)) ** 2) / (2 * 0.55 ** 2));
-  return mix(0.55, 0.32, nearHit);
-}
-function rawCam(t: number): number[] {
-  return [...spline(EYE, t), ...spline(AIM, t), ...spline(LENS, t)];
-}
-const CAM = dampedTrack(rawCam, TL.end, { hz: 240, sigma: camSigma });
-
 function cameraAt(t: number) {
-  const v = CAM(t);
-  const eye = v.slice(0, 3);
-  const aim = v.slice(3, 6);
-  const [fov, aperture] = v.slice(6, 8);
+  const pose = DRONE(t);
+  const [fov, aperture] = spline(LENS, t);
+  const eye = pose.eye;
+  const aim = pose.look;
   const focus = Math.hypot(eye[0] - aim[0], eye[1] - aim[1], eye[2] - aim[2]);
-  return { eye, aim, fov, aperture, focus };
+  return { eye, aim, up: pose.up, roll: pose.rollDeg, fov, aperture, focus };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -416,7 +415,11 @@ function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, hdr: THRE
       void main() {
         vec3 d = normalize(rot * (lensFix * normalize(vDir)));
         vec2 uv = vec2(atan(d.z, d.x) / 6.28318530718 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265359 + 0.5);
-        gl_FragColor = vec4(texture2D(map, uv).rgb * gain, 1.0);
+        vec3 c = texture2D(map, uv).rgb * gain;
+        // A touch under the photograph's saturation, so the sky sits below the palette's chroma ceiling
+        // and the ember accent stays the one saturated hue (PALETTE).
+        c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.78);
+        gl_FragColor = vec4(c, 1.0);
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), skyMat);
@@ -696,9 +699,14 @@ function update(ctx: CineContext): void {
   camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]);
   camera.fov = cam.fov;
   camera.updateProjectionMatrix();
+  // The drone's banked up vector, so its roll survives the lookAt.
+  camera.up.set(cam.up[0], cam.up[1], cam.up[2]);
   camera.lookAt(cam.aim[0], cam.aim[1], cam.aim[2]);
 
-  // Lights follow the action: key from the upper left of the aim, rim from behind right.
+  // The sun keeps one direction for the whole take; only its shadow frustum follows the gimbal's
+  // target, so the corridor and the amphitheatre are both inside the shadow map.
+  w.key.target.position.set(cam.aim[0], cam.aim[1], cam.aim[2]);
+  w.key.position.copy(SUN_DIR).multiplyScalar(30).add(w.key.target.position);
   const open = easeOut(prog(t, 0, 1.4));
   // The breath: the light leans back for the 0.75 s the music drops out, then returns with the swell.
   const hush = 1 - 0.35 * smooth(0, 1, prog(t, TL.breath - 0.3, 0.45)) * (1 - smooth(0, 1, prog(t, TL.swell, 0.5)));
@@ -739,7 +747,7 @@ function update(ctx: CineContext): void {
   w.bar.scale.set(1, Math.max(barScale, 0.001), 1);
   for (let i = 0; i < w.cards.length; i++) {
     const card = w.cards[i];
-    const local = glide(prog(t, TL.unfold + 0.1 + i * 0.09, 1.05));
+    const local = glide(prog(t, TL.unfold + 0.1 + i * 0.09, 0.95 + i * 0.14));
     const grow = glide(prog(t, TL.unfold + 0.1 + i * 0.09, 0.5));
     const rest = restOf(i, t);
     const home = rest.pos;
@@ -751,8 +759,8 @@ function update(ctx: CineContext): void {
   // Ops arriving: ember streaks fly from the bar into each card.
   for (let k = 0; k < w.trails.length; k++) {
     const target = k % w.cards.length;
-    const start = TL.unfold + 0.35 + k * 0.11;
-    const p = prog(t, start, 0.55);
+    const start = TL.unfold + 0.15 + k * 0.06;
+    const p = prog(t, start, 0.7);
     const m = w.trails[k];
     m.visible = p > 0 && p < 1;
     if (m.visible) {
@@ -760,6 +768,9 @@ function update(ctx: CineContext): void {
       const home = restOf(target, t).pos;
       tmp.set(mix(-0.6 + (k % 3) * 0.5, home.x, e), mix(1.1, home.y, e) + Math.sin(e * Math.PI) * 0.35, mix(0.1, home.z + 0.05, e));
       m.position.copy(tmp);
+      // A spark that passes close to the lens defocuses into a blob: it shrinks away near the camera.
+      const near = tmp.distanceTo(camera.position);
+      m.scale.setScalar(Math.max(0.001, smooth(0.9, 2.2, near)));
     }
   }
   w.emberLight.position.set(cam.aim[0], 1.2, cam.aim[2] + 0.6);

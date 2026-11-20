@@ -118,7 +118,7 @@ fn a_layer_that_moves_through_the_lens_plane_is_caught_at_its_keyframe() {
 }
 
 /// Calibration on the v5 launch film's real camera (tests/fixtures, written by
-/// packages/compose/examples/flagship-v5/camfixture.ts): the raw key spline the user called "could be
+/// packages/compose/examples/flagship-v5/camfixture.ts at commit 69ea0ea; the drone track by dronecheck.ts): the raw key spline the user called "could be
 /// more smooth" must be caught at its keys; the damped rig the user accepted must pass.
 #[test]
 fn camera_jerk_is_calibrated_on_the_v5_film() {
@@ -139,5 +139,12 @@ fn camera_jerk_is_calibrated_on_the_v5_film() {
     assert!(
         !damped.iter().any(|d| d.code == "CAMERA-JERK"),
         "the accepted damped rig should pass: {damped:#?}"
+    );
+    // The drone flight that replaced the keyed camera (examples/flagship-v5/dronecheck.ts).
+    let mut drone = Vec::new();
+    kinema_checks::camera::camera3d_defects(&read("v5_camera_drone.json"), 60.0, &mut drone);
+    assert!(
+        !drone.iter().any(|d| d.code == "CAMERA-JERK"),
+        "the drone flight should pass: {drone:#?}"
     );
 }

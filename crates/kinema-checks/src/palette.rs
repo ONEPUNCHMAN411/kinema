@@ -37,6 +37,10 @@ use std::path::Path;
 pub const CHROMA_CEILING: f64 = 0.14;
 /// A hue slice has to hold this share of the saturated mass to be a family, not a detail.
 pub const MIN_FAMILY_SHARE: f64 = 0.10;
+/// Below this share of the frame the saturated pixels are a detail, not a palette: a few coloured
+/// stars or a lens fringe. The v5 launch film's star field put 50 saturated pixels (0.002 % of the
+/// frame) into two hues and failed PALETTE for it; a palette starts at 0.2 % of the frame.
+pub const MIN_SATURATED_SHARE: f64 = 0.002;
 /// How many saturated hue families a palette may have: one accent.
 pub const MAX_SATURATED_HUES: usize = 1;
 /// Above this share of the frame the whole picture is a saturated field.
@@ -129,7 +133,7 @@ pub fn measure<I: IntoIterator<Item = [u8; 3]>>(pixels: I) -> Findings {
     }
     let total: f64 = weight.iter().sum();
     let mut families = Vec::new();
-    if total > 0.0 {
+    if total > 0.0 && saturated as f64 >= MIN_SATURATED_SHARE * pixels_n as f64 {
         for bin in 0..BINS {
             let share = weight[bin] / total;
             if share < MIN_FAMILY_SHARE || count[bin] <= 0.0 {
@@ -372,6 +376,16 @@ mod tests {
         let neutral = frame(&[("7A8794", 1)]);
         let (chroma, _) = oklab_chroma_hue(neutral[0][0], neutral[0][1], neutral[0][2]);
         assert!(chroma < CHROMA_CEILING / 4.0, "a tinted neutral is not an accent");
+    }
+
+    #[test]
+    fn a_few_coloured_stars_are_a_detail_not_a_palette() {
+        // A dark sky with a handful of saturated blue and red star pixels: under 0.2 % of the frame.
+        let found = measure(frame(&[("05070C", 40_000), ("2B50FF", 20), ("FF2A20", 20)]));
+        assert!(found.families.is_empty(), "{found:#?}");
+        // The same two hues as real masses are still two families.
+        let found = measure(frame(&[("05070C", 40_000), ("2B50FF", 2_000), ("FF2A20", 2_000)]));
+        assert_eq!(found.families.len(), 2, "{found:#?}");
     }
 
     #[test]
