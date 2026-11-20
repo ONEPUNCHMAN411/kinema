@@ -19,5 +19,6 @@ packages/studio/public/app.js
 packages/studio/src-tauri/target/
 packages/studio/src-tauri/gen/
 
-# flagship v5: third-party assets are fetched (fetch_assets.sh) or pulled (kin assets audio pull), never committed
+# flagship v5 and v6: third-party assets are fetched (fetch_assets.sh) or pulled (kin assets audio pull), never committed
 packages/compose/examples/flagship-v5/assets/
+packages/compose/examples/flagship-v6/assets/

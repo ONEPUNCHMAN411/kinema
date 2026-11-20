@@ -147,3 +147,5 @@ All six went with the recommendation:
 5. Music: v5 build into the hit, two loop passes, cut at film 51.5 to track 111.61 (final G major), composer's ring-out.
 6. Drone flight: yes, a standalone skill with the measured recipe.
 Build is go.
+
+**Built the same day:** see `docs/HANDOFF-2026-11-20-flagship-v6.md`.
