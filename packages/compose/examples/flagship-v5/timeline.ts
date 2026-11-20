@@ -11,8 +11,8 @@ const bar = (n: number) => HIT - n * BAR;
 
 export const TL = {
   bar: BAR,
-  typeStart: 0.45,
-  typeEnd: 2.95,
+  typeStart: 0.7,
+  typeEnd: 2.05,
   unfold: bar(13), // 3.10
   docTitle: bar(11), // 6.43
   check: bar(8), // 11.44

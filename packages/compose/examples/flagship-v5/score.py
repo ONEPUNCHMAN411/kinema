@@ -36,7 +36,7 @@ HIT_TRACK = 28.13
 BAR = 4 * 60.0 / 143.75
 
 # The film's clock (mirrors timeline.ts).
-TYPE_START, TYPE_END = 0.45, 2.95
+TYPE_START, TYPE_END = 0.7, 2.05
 PROMPT_LEN = len("make a 30-second launch film for kinema")
 UNFOLD = HIT_FILM - 13 * BAR
 CHECK = HIT_FILM - 8 * BAR
@@ -94,10 +94,10 @@ def keystrokes(path, count=14):
     clips = []
     for p in picks:
         a = max(0, p - int(0.004 * SR))
-        b = min(len(x), a + int(0.085 * SR))
+        b = min(len(x), a + int(0.055 * SR))
         c = x[a:b].copy()
         c[: int(0.002 * SR)] *= fade(int(0.002 * SR), "in")[:, None]
-        c[-int(0.03 * SR):] *= fade(int(0.03 * SR), "out")[:, None]
+        c[-int(0.022 * SR):] *= fade(int(0.022 * SR), "out")[:, None]
         clips.append(c)
     clips.sort(key=lambda c: -np.abs(c).max())
     return clips[:count]
@@ -192,13 +192,13 @@ def main(audio_dir, out_wav, out_sheet):
 
     # Keystrokes, one per character.
     keys = keystrokes(p("typing.wav"))
-    k_ref = local_music_db(0.4, 3.0)
+    k_ref = local_music_db(0.6, 2.2)
     for k in range(1, PROMPT_LEN + 1):
         at = TYPE_START + k * (TYPE_END - TYPE_START) / PROMPT_LEN
         clip = keys[(k * 5) % len(keys)]
-        g = level_to(clip, k_ref - 3.0) + ((k * 7) % 5 - 2) * 0.8
+        g = level_to(clip, k_ref - 5.0) + ((k * 7) % 5 - 2) * 0.8
         place(mix, clip, at - onset(clip) / SR, g)
-    sheet["cues"].append({"role": "tick", "file": "typing.wav", "at": TYPE_START, "count": PROMPT_LEN, "note": f"{len(keys)} keystrokes cut from the recording, one per character, {round(k_ref - 3.0, 1)} dB RMS (music -3)"})
+    sheet["cues"].append({"role": "tick", "file": "typing.wav", "at": TYPE_START, "count": PROMPT_LEN, "note": f"{len(keys)} keystrokes cut from the recording, one per character, {round(k_ref - 5.0, 1)} dB RMS (music -5)"})
 
     # Air whooshes: the cards fan out; the cards turn into screens.
     air = load(p("whoosh.wav"))

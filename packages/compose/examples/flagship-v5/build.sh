@@ -33,9 +33,10 @@ for f in music typing whoosh tick deep_whoosh impact; do
   [ -f "$HERE/assets/audio/$f.wav" ] || { echo "build.sh: missing assets/audio/$f.wav (see the handoff)" >&2; exit 1; }
 done
 
-step "score: edit, place, master to -14 LUFS"
+step "score: edit, place, master to -16 LUFS"
 python -I "$HERE/score.py" "$HERE/assets/audio" "$OUT/premix.wav" "$OUT/score-sheet.json"
-"$KIN" audio master --in "$OUT/premix.wav" -o "$OUT/master.wav" --lufs -14 > "$OUT/master.json"
+# -16 LUFS: the user heard -14 as slightly loud (2026-11-20).
+"$KIN" audio master --in "$OUT/premix.wav" -o "$OUT/master.wav" --lufs -16 > "$OUT/master.json"
 
 step "project"
 [ -f "$PROJ/doc.json" ] || "$KIN" new "$PROJ" >/dev/null

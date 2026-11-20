@@ -11,3 +11,10 @@ get 'https://github.com/google/fonts/raw/main/ofl/jetbrainsmono/JetBrainsMono%5B
 get 'https://github.com/google/fonts/raw/main/ofl/jetbrainsmono/OFL.txt' fonts/OFL-JetBrainsMono.txt
 get 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/studio_small_09_2k.hdr' hdri/studio_small_09_2k.hdr
 get 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/brown_photostudio_02_2k.hdr' hdri/brown_photostudio_02_2k.hdr
+# Space (NASA, public domain): the Deep Star Maps 2020 (svs.gsfc.nasa.gov/4851), galactic orientation,
+# and the CGI Moon Kit colour map from LRO (svs.gsfc.nasa.gov/4720), converted to JPG for the browser.
+mkdir -p space
+get 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_4k_gal.exr' space/starmap_2020_4k_gal.exr
+get 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_4k.tif' space/lroc_color_poles_4k.tif
+[ -s space/moon_color_4k.jpg ] || python -I -c "from PIL import Image; Image.open('space/lroc_color_poles_4k.tif').convert('RGB').save('space/moon_color_4k.jpg', quality=92)"
+echo "space/moon_color_4k.jpg $(wc -c < space/moon_color_4k.jpg)"

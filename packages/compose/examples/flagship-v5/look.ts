@@ -21,15 +21,22 @@ export const WIDTH = 1920;
 export const HEIGHT = 1080;
 
 export const COLOR = {
-  ground: '#050608',
-  floor: 0x0d0e10,
+  ground: '#060a12',
+  /** The far floor and the fog meet here: a deep blue horizon instead of black. */
+  horizon: '#08121f',
+  zenith: '#03050a',
+  floor: 0x070c15,
+  cyan: '#5EC8FF',
+  indigo: '#2B3A8F',
   ink: '#EEEBE5',
   muted: '#8E8A84',
   dim: '#55524D',
   ember: '#FF8A3D',
   emberHot: new THREE.Color(1.0, 0.5, 0.18),
-  keyLight: 0xfff0dc,
-  rimLight: 0xc4d2ea,
+  keyLight: 0xffd9b0,
+  /** The sun: a slightly warm white. */
+  sun: 0xfff3e6,
+  rimLight: 0x8cc4ff,
 };
 
 /** Corpus curves (assets/curves.json): bell for moves, settle, long drift. */
@@ -38,6 +45,8 @@ export const settle = cubicBezier(0.333, 0.722, 0.667, 1.0);
 export const drift = cubicBezier(0.333, -0.217, 0.667, 1);
 export const easeOut = cubicBezier(0.167, 0.0, 0.0, 1.0);
 export const easeIn = cubicBezier(0.6, 0.0, 0.833, 0.6);
+/** A long, soft ease-out with no overshoot: arrivals that glide in rather than bounce. */
+export const glide = cubicBezier(0.22, 0.61, 0.36, 1);
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

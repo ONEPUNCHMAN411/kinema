@@ -18,6 +18,7 @@ import { Composition } from '../../src/index.ts';
 import { useHdr } from '../../src/three/index.ts';
 import { CineCanvas, type CineContext } from './cine.tsx';
 import { useFonts } from './fonts.ts';
+import { useSpace, type SpaceAssets } from './space.ts';
 import {
   COLOR,
   FPS,
@@ -29,10 +30,10 @@ import {
   easeIn,
   easeOut,
   font,
+  glide,
   mix,
   move,
   prog,
-  settle,
   smooth,
   spline,
   textPlane,
@@ -99,6 +100,24 @@ function wallHome(j: number): { pos: THREE.Vector3; yaw: number } {
   };
 }
 
+/** Space: the Moon below the action, and one sun. */
+const MOON_R = 520;
+const MOON_C = new THREE.Vector3(6, -MOON_R - 20, -150);
+const SUN_DIR = new THREE.Vector3(-0.86, 0.36, 0.36).normalize();
+const SUN_INTENSITY = 3.2;
+const STAR_GAIN = 0.85;
+/**
+ * World view direction -> star-map direction. Galactic centre (+x in the map) is turned onto the
+ * camera's main look (-z), lifted 9 degrees above the Moon's limb, and rolled 32 degrees so the
+ * Milky Way crosses the frame on a diagonal.
+ */
+const SKY_ROT = new THREE.Matrix3().setFromMatrix4(
+  new THREE.Matrix4()
+    .makeRotationZ(-0.157)
+    .multiply(new THREE.Matrix4().makeRotationX(0.56))
+    .multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2)),
+);
+
 /** The wordmark's place: centred over the document, facing the final camera. */
 const MARK = new THREE.Vector3(3.4, 2.15, -4.6);
 
@@ -107,13 +126,13 @@ const MARK = new THREE.Vector3(3.4, 2.15, -4.6);
 
 const EYE: Key<number[]>[] = [
   { t: 0.0, v: [0.38, 1.2, 3.75] },
-  { t: TL.typeEnd + 0.2, v: [0.12, 1.15, 3.3] },
+  { t: TL.unfold - 0.1, v: [0.12, 1.15, 3.3] },
   { t: TL.unfold + 1.4, v: [-0.85, 1.42, 3.7] },
-  { t: TL.docTitle + 1.2, v: [-1.25, 1.62, 4.05] },
+  { t: TL.docTitle + 1.2, v: [-1.45, 1.66, 4.2] },
   { t: TL.check - 0.9, v: [-0.15, 1.58, 3.95] },
-  { t: TL.check + 0.7, v: [0.92, 1.44, 3.25] },
-  { t: (TL.check + 0.7 + TL.checkEnd - 0.2) / 2, v: [0.955, 1.42, 3.105] },
-  { t: TL.checkEnd - 0.2, v: [0.99, 1.4, 2.96] },
+  { t: TL.check + 0.7, v: [0.92, 1.44, 3.38] },
+  { t: (TL.check + 0.7 + TL.checkEnd - 0.2) / 2, v: [0.96, 1.42, 3.12] },
+  { t: TL.checkEnd - 0.2, v: [1.0, 1.4, 2.86] },
   { t: TL.rise + 2.2, v: [2.2, 2.0, 4.3] },
   { t: TL.breath - 0.2, v: [3.28, 2.62, 3.05] },
   { t: TL.swell, v: [3.33, 2.6, 3.18] },
@@ -123,7 +142,7 @@ const EYE: Key<number[]>[] = [
 ];
 const AIM: Key<number[]>[] = [
   { t: 0.0, v: [0.1, 1.1, 0.0] },
-  { t: TL.typeEnd + 0.2, v: [0.0, 1.1, 0.0] },
+  { t: TL.unfold - 0.1, v: [0.0, 1.1, 0.0] },
   { t: TL.unfold + 1.4, v: [1.1, 1.2, -1.2] },
   { t: TL.docTitle + 1.2, v: [1.5, 1.35, -2.0] },
   { t: TL.check - 0.9, v: [1.4, 1.35, -0.9] },
@@ -139,7 +158,7 @@ const AIM: Key<number[]>[] = [
 const LENS: Key<number[]>[] = [
   // fov, aperture
   { t: 0.0, v: [30, 0.045] },
-  { t: TL.typeEnd + 0.2, v: [30, 0.045] },
+  { t: TL.unfold - 0.1, v: [30, 0.045] },
   { t: TL.unfold + 1.4, v: [34, 0.03] },
   { t: TL.check - 0.9, v: [34, 0.03] },
   { t: TL.check + 0.7, v: [30, 0.035] },
@@ -154,10 +173,51 @@ export function cameraAtForAudit(t: number) {
   return cameraAt(t);
 }
 
+/**
+ * The keys give the shape of the move; a damped rig gives the motion. The key spline is sampled at
+ * 240 Hz and smoothed with a Gaussian (sigma 0.55 s, narrowing to 0.32 s around the hit so the lunge
+ * still lands on the beat), which removes the acceleration steps a spline leaves at every key. The
+ * ends are point-reflected, so the camera keeps its velocity at frame 0 instead of easing in.
+ */
+const CAM_HZ = 240;
+const CAM_N = Math.round(TL.end * CAM_HZ) + 1;
+function camSigma(t: number): number {
+  const nearHit = Math.exp(-((t - (TL.hit - 0.15)) ** 2) / (2 * 0.55 ** 2));
+  return mix(0.55, 0.32, nearHit);
+}
+function rawCam(t: number): number[] {
+  return [...spline(EYE, t), ...spline(AIM, t), ...spline(LENS, t)];
+}
+const CAM_TABLE: number[][] = (() => {
+  const raw = Array.from({ length: CAM_N }, (_, i) => rawCam(i / CAM_HZ));
+  const at = (i: number): number[] => {
+    if (i < 0) return raw[0].map((v, j) => 2 * v - raw[Math.min(-i, CAM_N - 1)][j]);
+    if (i >= CAM_N) return raw[CAM_N - 1].map((v, j) => 2 * v - raw[Math.max(2 * (CAM_N - 1) - i, 0)][j]);
+    return raw[i];
+  };
+  return raw.map((_, i) => {
+    const s = camSigma(i / CAM_HZ) * CAM_HZ;
+    const r = Math.ceil(3 * s);
+    const acc = new Array(raw[0].length).fill(0);
+    let wsum = 0;
+    for (let k = -r; k <= r; k++) {
+      const w = Math.exp(-(k * k) / (2 * s * s));
+      const v = at(i + k);
+      for (let j = 0; j < acc.length; j++) acc[j] += v[j] * w;
+      wsum += w;
+    }
+    return acc.map((v) => v / wsum);
+  });
+})();
+
 function cameraAt(t: number) {
-  const eye = spline(EYE, t);
-  const aim = spline(AIM, t);
-  const [fov, aperture] = spline(LENS, t);
+  const x = Math.min(Math.max(t * CAM_HZ, 0), CAM_N - 1);
+  const i = Math.min(Math.floor(x), CAM_N - 2);
+  const f = x - i;
+  const v = CAM_TABLE[i].map((a, j) => a + (CAM_TABLE[i + 1][j] - a) * f);
+  const eye = v.slice(0, 3);
+  const aim = v.slice(3, 6);
+  const [fov, aperture] = v.slice(6, 8);
   const focus = Math.hypot(eye[0] - aim[0], eye[1] - aim[1], eye[2] - aim[2]);
   return { eye, aim, fov, aperture, focus };
 }
@@ -174,7 +234,7 @@ function miniProduct(env: THREE.Texture): Mini {
   const rt = new THREE.WebGLRenderTarget(768, 432, { type: THREE.HalfFloatType });
   rt.texture.colorSpace = THREE.LinearSRGBColorSpace;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x101113);
+  scene.background = new THREE.Color(0x0e2238);
   scene.environment = env;
   scene.environmentIntensity = 0.55;
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 50);
@@ -230,8 +290,8 @@ function miniType(): Mini {
           width: canvas.width,
           height: canvas.height,
           align: 'center',
-          background: '#EEEBE5',
-          lines: [{ text: words[k], font: font.display(Math.round(mix(250, 300, s)), 700), color: '#111214', tracking: mix(30, -10, s), dy: 520 + (1 - s) * 60 }],
+          background: '#1E2766',
+          lines: [{ text: words[k], font: font.display(Math.round(mix(250, 300, s)), 700), color: '#FFE3C7', tracking: mix(30, -10, s), dy: 520 + (1 - s) * 60 }],
         });
         g.fillStyle = '#FF8A3D';
         g.fillRect(canvas.width / 2 - 120 * s, 600, 240 * s, 10);
@@ -246,7 +306,7 @@ function miniType(): Mini {
 function miniLand(): Mini {
   const rt = new THREE.WebGLRenderTarget(768, 432, { type: THREE.HalfFloatType });
   const scene = new THREE.Scene();
-  const sky = new THREE.Color(0xf2a067);
+  const sky = new THREE.Color(0xe08a78);
   scene.background = sky;
   scene.fog = new THREE.Fog(sky, 2, 14);
   const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 60);
@@ -302,18 +362,29 @@ interface World {
   credit: THREE.Mesh;
   flash: THREE.Mesh;
   emberLight: THREE.PointLight;
-  key: THREE.SpotLight;
+  key: THREE.DirectionalLight;
   rim: THREE.DirectionalLight;
   minis: Mini[];
   lastTyped: number;
 }
 
 const W: { world?: World } = {};
+const SKY: { mesh?: THREE.Mesh } = {};
+const skyQ = new THREE.Quaternion();
+
+/** Per sample: the sky rides with the eye and ignores the lens tilt. */
+function onSample(camera: THREE.PerspectiveCamera, base: { position: THREE.Vector3; quaternion: THREE.Quaternion }): void {
+  const sky = SKY.mesh;
+  if (sky === undefined) return;
+  sky.position.copy(camera.position);
+  skyQ.copy(base.quaternion).multiply(camera.quaternion.clone().invert());
+  ((sky.material as THREE.ShaderMaterial).uniforms.lensFix.value as THREE.Matrix3).setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(skyQ));
+}
 
 /** Smoked glass: dark enough that warm off-white type holds 4.5:1 on it, highlights kept soft. */
 function frosted(): THREE.MeshPhysicalMaterial {
   return new THREE.MeshPhysicalMaterial({
-    color: 0x8f8a84,
+    color: 0x8a9ab2,
     transmission: 1,
     thickness: 0.05,
     roughness: 0.4,
@@ -321,7 +392,7 @@ function frosted(): THREE.MeshPhysicalMaterial {
     metalness: 0,
     specularIntensity: 0.45,
     envMapIntensity: 0.45,
-    attenuationColor: new THREE.Color(0x3b3835),
+    attenuationColor: new THREE.Color(0x1c2a40),
     attenuationDistance: 0.35,
   });
 }
@@ -339,30 +410,75 @@ function cardTexture(i: number): THREE.CanvasTexture {
   }).texture;
 }
 
-function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, hdr: THREE.DataTexture): World {
+function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, hdr: THREE.DataTexture, space: SpaceAssets): World {
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromEquirectangular(hdr).texture;
   scene.environment = env;
-  scene.environmentIntensity = 0.32;
-  scene.fog = new THREE.Fog(COLOR.ground, 7, 24);
+  // The studio HDRI stays only as a faint reflection source so glass and metal read; the light is the sun.
+  scene.environmentIntensity = 0.14;
+  // Space. The sky is NASA's Deep Star Maps 2020 (galactic orientation, so the Milky Way is one band),
+  // tilted so the band crosses the frame on a diagonal. It is a backdrop: unlit, no fog, no depth write.
+  // The sky: NASA's Deep Star Maps 2020 (galactic orientation, so the Milky Way is one band), drawn by a
+  // shader that samples the equirect map by view direction (no pole seam, no mip collapse) on a sphere
+  // that rides with the eye. `lensFix` undoes each lens sample's tilt, so stars stay points while the
+  // foreground takes the depth of field; the AA jitter still applies.
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      map: { value: space.stars },
+      gain: { value: STAR_GAIN },
+      rot: { value: SKY_ROT },
+      lensFix: { value: new THREE.Matrix3() },
+    },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
+    fragmentShader: `uniform sampler2D map; uniform float gain; uniform mat3 rot; uniform mat3 lensFix; varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(rot * (lensFix * normalize(vDir)));
+        vec2 uv = vec2(atan(d.z, d.x) / 6.28318530718 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265359 + 0.5);
+        gl_FragColor = vec4(texture2D(map, uv).rgb * gain, 1.0);
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), skyMat);
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  scene.add(sky);
+  SKY.mesh = sky;
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(80, 80),
-    new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.46, metalness: 0, envMapIntensity: 0.1 }),
+  // The Moon (LRO colour map), large and close below the action: its limb is the film's horizon.
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(MOON_R, 384, 192),
+    new THREE.MeshStandardMaterial({ color: 0x6b6b6b, map: space.moon, bumpMap: space.moon, bumpScale: 3, roughness: 0.97, metalness: 0, envMapIntensity: 0 }),
   );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  moon.position.copy(MOON_C);
+  moon.rotation.set(0.2, -0.9, 0.1);
+  scene.add(moon);
 
-  const key = new THREE.SpotLight(COLOR.keyLight, 120, 30, 0.55, 0.9, 1.6);
+  // One sun: a fixed, raking key from the upper left and slightly in front, so every card face
+  // takes the same light from the same side for the whole take. Shadows between the glass.
+  const key = new THREE.DirectionalLight(COLOR.sun, 0);
+  key.position.copy(SUN_DIR).multiplyScalar(30).add(new THREE.Vector3(3, 1.4, -3));
+  key.target.position.set(3, 1.4, -3);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.bias = -0.0003;
-  key.shadow.radius = 6;
+  key.shadow.mapSize.set(4096, 4096);
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  const sc = key.shadow.camera;
+  sc.left = -11;
+  sc.right = 11;
+  sc.top = 11;
+  sc.bottom = -11;
+  sc.near = 1;
+  sc.far = 80;
   scene.add(key);
   scene.add(key.target);
-  // A directional rim: it outlines glass edges from behind without leaving a pool on the floor.
+  // The Moon's bounce: grey-warm light from below, deep space from above.
+  scene.add(new THREE.HemisphereLight(0x0b1222, 0x7d766c, 0.55));
+  // A faint cool rim from behind (earthshine), to separate glass edges from the dark.
   const rim = new THREE.DirectionalLight(COLOR.rimLight, 0);
+  rim.position.set(6, 6, -18);
+  rim.target.position.set(3, 1.4, -3);
   scene.add(rim);
   scene.add(rim.target);
   const emberLight = new THREE.PointLight(COLOR.emberHot, 0, 3.5, 2);
@@ -493,17 +609,39 @@ function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, hdr: THRE
   const mark = textPlane({ width: 2400, height: 600, align: 'center', lines: [{ text: 'kinema', font: font.display(440, 650), color: COLOR.ink, tracking: -14, dy: 420 }] }, 3.2);
   mark.position.copy(MARK);
   scene.add(mark);
+  const haze = new THREE.Mesh(
+    new THREE.PlaneGeometry(9, 5),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      uniforms: { a: { value: 0 }, c1: { value: new THREE.Color(COLOR.indigo) }, c2: { value: new THREE.Color(COLOR.cyan) } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float a; uniform vec3 c1; uniform vec3 c2; varying vec2 vUv;
+        void main() {
+          vec2 d = (vUv - 0.5) * vec2(1.8, 1.0);
+          float r = length(d);
+          vec3 c = mix(c2 * 0.5, c1, smoothstep(0.0, 0.5, r));
+          gl_FragColor = vec4(c * a * exp(-r * r * 6.0), 1.0);
+        }`,
+    }),
+  );
+  haze.position.set(MARK.x, MARK.y - 0.2, MARK.z - 0.8);
+  haze.renderOrder = 5;
+  scene.add(haze);
+  mark.userData.haze = haze;
   const markLine = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.012), new THREE.MeshBasicMaterial({ color: COLOR.emberHot.clone().multiplyScalar(7), toneMapped: false, transparent: true }));
   markLine.position.set(MARK.x, MARK.y - 0.43, MARK.z);
   scene.add(markLine);
   const tagline = textPlane({ width: 2400, height: 160, align: 'center', lines: [{ text: 'The video engine your agent can drive.', font: font.display(96, 400), color: COLOR.muted, tracking: 0, dy: 110 }] }, 2.6);
   tagline.position.set(MARK.x, MARK.y - 0.64, MARK.z);
   scene.add(tagline);
-  const credit = textPlane({ width: 2400, height: 120, align: 'center', lines: [{ text: 'This film was made by an agent, with Kinema.', font: font.mono(50, 400), color: COLOR.muted, dy: 80 }] }, 2.1);
+  const credit = textPlane({ width: 2400, height: 120, align: 'center', lines: [{ text: 'This film was made by an agent, with Kinema.', font: font.mono(50, 400), color: '#D3D8E2', dy: 80 }] }, 2.1);
   credit.position.set(MARK.x, MARK.y - 1.02, MARK.z);
   scene.add(credit);
   // The score is CC BY 3.0: the end slate carries its attribution (kin credits: end_slate_required).
-  const music = textPlane({ width: 2400, height: 100, align: 'center', lines: [{ text: 'Music: "Arctic Orchestral Cue" by graham_makes, CC BY 3.0', font: font.mono(44, 400), color: COLOR.muted, dy: 70 }] }, 1.75);
+  const music = textPlane({ width: 2400, height: 100, align: 'center', lines: [{ text: 'Music: "Arctic Orchestral Cue" by graham_makes, CC BY 3.0', font: font.mono(44, 400), color: '#AEB6C6', dy: 70 }] }, 1.75);
   music.position.set(MARK.x, MARK.y - 1.16, MARK.z);
   scene.add(music);
   credit.userData.music = music;
@@ -582,17 +720,11 @@ function update(ctx: CineContext): void {
   camera.lookAt(cam.aim[0], cam.aim[1], cam.aim[2]);
 
   // Lights follow the action: key from the upper left of the aim, rim from behind right.
-  w.key.position.set(cam.aim[0] - 3.2, 5.2, cam.aim[2] + 3.4);
-  w.key.target.position.set(cam.aim[0], cam.aim[1] - 0.4, cam.aim[2]);
-  // The rim sits high behind the subject and aims slightly above it, so its pool never lands on the
-  // floor in front of the camera.
-  w.rim.position.set(cam.aim[0] + 2.6, cam.aim[1] + 3.0, cam.aim[2] - 4.0);
-  w.rim.target.position.set(cam.aim[0], cam.aim[1], cam.aim[2]);
   const open = easeOut(prog(t, 0, 1.4));
   // The breath: the light leans back for the 0.75 s the music drops out, then returns with the swell.
   const hush = 1 - 0.35 * smooth(0, 1, prog(t, TL.breath - 0.3, 0.45)) * (1 - smooth(0, 1, prog(t, TL.swell, 0.5)));
-  w.key.intensity = 120 * open * hush;
-  w.rim.intensity = 0.45 * open * hush;
+  w.key.intensity = SUN_INTENSITY * open * hush;
+  w.rim.intensity = 0.7 * open * hush;
 
   // I — typing.
   const typed = Math.max(0, Math.min(PROMPT.length, Math.floor((t - TL.typeStart) / ((TL.typeEnd - TL.typeStart) / PROMPT.length))));
@@ -628,8 +760,8 @@ function update(ctx: CineContext): void {
   w.bar.scale.set(1, Math.max(barScale, 0.001), 1);
   for (let i = 0; i < w.cards.length; i++) {
     const card = w.cards[i];
-    const local = settle(prog(t, TL.unfold + 0.12 + i * 0.16, 1.15));
-    const grow = easeOut(prog(t, TL.unfold + 0.12 + i * 0.16, 0.55));
+    const local = glide(prog(t, TL.unfold + 0.1 + i * 0.09, 1.05));
+    const grow = glide(prog(t, TL.unfold + 0.1 + i * 0.09, 0.5));
     const rest = restOf(i, t);
     const home = rest.pos;
     card.visible = grow > 0.001;
@@ -640,12 +772,12 @@ function update(ctx: CineContext): void {
   // Ops arriving: ember streaks fly from the bar into each card.
   for (let k = 0; k < w.trails.length; k++) {
     const target = k % w.cards.length;
-    const start = TL.unfold + 0.5 + k * 0.19;
+    const start = TL.unfold + 0.35 + k * 0.11;
     const p = prog(t, start, 0.55);
     const m = w.trails[k];
     m.visible = p > 0 && p < 1;
     if (m.visible) {
-      const e = easeIn(p);
+      const e = bell(p);
       const home = restOf(target, t).pos;
       tmp.set(mix(-0.6 + (k % 3) * 0.5, home.x, e), mix(1.1, home.y, e) + Math.sin(e * Math.PI) * 0.35, mix(0.1, home.z + 0.05, e));
       m.position.copy(tmp);
@@ -704,8 +836,8 @@ function update(ctx: CineContext): void {
     // Screens arrive row by row through the build, from the centre outwards.
     const col = j % WALL_COLS;
     const row = Math.floor(j / WALL_COLS);
-    const appear = TL.rise + 0.6 + Math.abs(col - (WALL_COLS - 1) / 2) * 0.11 + row * 1.05;
-    const a = settle(prog(t, appear, 0.9));
+    const appear = TL.rise + 0.5 + Math.abs(col - (WALL_COLS - 1) / 2) * 0.07 + row * 0.62;
+    const a = glide(prog(t, appear, 1.0));
     const home = wallHome(j);
     // V — converge: the wall collapses into the wordmark on the swell, landing on the hit.
     const c = easeIn(prog(t, TL.swell + (j % 5) * 0.015, TL.hit - TL.swell - 0.06));
@@ -734,8 +866,10 @@ function update(ctx: CineContext): void {
   }
 
   // V — the hit.
-  const hitIn = settle(prog(t, TL.hit, 0.9));
+  const hitIn = glide(prog(t, TL.hit, 1.1));
   fade(w.mark, smooth(0, 1, prog(t, TL.hit - 0.06, 0.12)));
+  ((w.mark.userData.haze as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.a.value =
+    0.16 * smooth(0, 1, prog(t, TL.hit - 0.1, 1.4)) * (1 - 0.25 * smooth(0, 1, prog(t, TL.end - 1.5, 1.5)));
   w.mark.scale.setScalar(mix(0.9, 1, hitIn));
   const lineP = bell(prog(t, TL.hit + 0.5, 0.9));
   w.markLine.scale.x = Math.max(0.001, lineP * 2.4);
@@ -764,24 +898,28 @@ function post(frame: number) {
     exposure: (0.08 + 1.02 * open) * out * (1 + hitFlash * 0.35),
     bloomStrength: 0.1 + hitFlash * 0.25,
     bloomThreshold: 0.9,
+    saturation: 1.05,
+    split: 0.5,
   };
 }
 
 function Film() {
   const hdr = useHdr('assets/hdri/studio_small_09_2k.hdr');
   const fonts = useFonts();
-  if (hdr === undefined || !fonts) return null;
+  const space = useSpace();
+  if (hdr === undefined || !fonts || space === undefined) return null;
   return (
     <CineCanvas
       samples={20}
       shutter={180}
-      background={COLOR.ground}
+      background="#000000"
       setup={(scene, renderer) => {
-        W.world = buildWorld(scene, renderer, hdr);
+        W.world = buildWorld(scene, renderer, hdr, space);
       }}
       update={update}
       lens={lens}
       post={post}
+      onSample={onSample}
     />
   );
 }

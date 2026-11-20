@@ -149,6 +149,37 @@ Each was a contact sheet or a consecutive-frame strip, read before the next rend
 8. The check title lingered under the first screen; the end credits arrived too late to read → both
    retimed.
 
+## Revision 2 (same day, after the user watched it)
+
+The user's notes: sound good but slightly loud; camera and keyframes could be smoother; typing at
+the start too slow; some keyframes should be closer together; "just black and white". A first colour
+pass (navy cyclorama, cyan rim, split tone) was rejected — "the lighting from the colours is off and
+the world is weird" — and the user asked for a space world from a free source. What changed:
+
+- **Space world** (`space.ts`, all NASA, public domain): the sky is the **Deep Star Maps 2020**
+  (svs.gsfc.nasa.gov/4851, 4k galactic EXR), drawn by a direction-sampling shader with the galactic
+  core turned onto the camera's main look and the Milky Way rolled onto a diagonal; the horizon is
+  the **Moon** (CGI Moon Kit LRO colour map, svs.gsfc.nasa.gov/4720) as a 520 m sphere below the
+  action. The floor, fog and cyclorama are gone.
+- **Motivated light**: one fixed sun (directional, raking from the upper left, 4096² shadows) and a
+  hemisphere bounce (grey-warm from the Moon, deep blue from space), plus a faint cool rim. Lights no
+  longer follow the camera, so every card takes the same light from the same side for the whole take.
+- **Sharp stars under real depth of field**: `<CineCanvas>` gained an `onSample` hook; the film uses
+  it to undo each lens sample's tilt for the sky only, so stars stay points (no rings of 20 dots) while
+  the foreground keeps its defocus.
+- **Smoother camera**: the key spline is now sampled at 240 Hz and Gaussian-smoothed (σ 0.55 s, 0.32 s
+  around the hit), point-reflected at the ends — a damped rig. The speed profile is one smooth curve
+  per move; no acceleration steps at keys.
+- **Smoother, tighter elements**: overshoot easings replaced by a no-overshoot glide
+  (`cubic-bezier(0.22, 0.61, 0.36, 1)`); card stagger 0.16 → 0.09 s, op sparks 0.19 → 0.11 s, wall rows
+  1.05 → 0.62 s, wall columns 0.11 → 0.07 s.
+- **Faster typing**: 39 characters in 1.35 s (~29 per second), keystrokes shortened to 55 ms and 2 dB
+  lower.
+- **Colour** now comes from the world (the Milky Way's warm core, the sun, the Moon) plus the screens'
+  three colourways (indigo type, copper dunes, blue product) and the ember accent; a light split tone
+  (0.5) and saturation 1.05 in the grade.
+- **Quieter**: mastered at **-16 LUFS** instead of -14.
+
 ## Not done, and known limits
 
 - **Nobody has watched it at speed with ears.** Stills, strips, a camera audit and audio measurements

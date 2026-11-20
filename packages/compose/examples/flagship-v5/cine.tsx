@@ -49,6 +49,10 @@ export interface CinePost {
   aberration: number;
   /** Lift in linear units added before tone mapping (milky blacks); keep tiny. */
   lift: number;
+  /** Saturation after tone mapping (1 = unchanged). */
+  saturation: number;
+  /** Split-tone strength: shadows toward blue, highlights toward warm (0 = off). */
+  split: number;
 }
 
 export interface CineCanvasProps {
@@ -60,6 +64,11 @@ export interface CineCanvasProps {
   update: (ctx: CineContext) => void;
   lens?: (frame: number) => CineLens;
   post?: (frame: number) => Partial<CinePost>;
+  /**
+   * Called for each sample after the lens has moved the eye, before the draw, with the pose `update`
+   * set. Lets a scene keep things at infinity (a star field) from smearing into lens-sample rings.
+   */
+  onSample?: (camera: THREE.PerspectiveCamera, base: { position: THREE.Vector3; quaternion: THREE.Quaternion }) => void;
 }
 
 const POST_DEFAULT: CinePost = {
@@ -70,6 +79,8 @@ const POST_DEFAULT: CinePost = {
   grain: 0.035,
   aberration: 0.0012,
   lift: 0,
+  saturation: 1,
+  split: 0,
 };
 
 const QUAD_VS = /* glsl */ `
@@ -145,6 +156,8 @@ uniform float vignette;
 uniform float grain;
 uniform float aberration;
 uniform float lift;
+uniform float saturation;
+uniform float split;
 uniform float frame;
 uniform vec2 resolution;
 varying vec2 vUv;
@@ -183,6 +196,10 @@ void main() {
   c.b = hdr(vUv + d * aberration).b;
   c += lift;
   vec3 mapped = aces(c);
+  float l0 = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+  mapped = mix(vec3(l0), mapped, saturation);
+  mapped += split * (vec3(-0.004, 0.002, 0.012) * (1.0 - smoothstep(0.0, 0.45, l0)) + vec3(0.022, 0.008, -0.014) * smoothstep(0.45, 1.0, l0));
+  mapped = clamp(mapped, 0.0, 1.0);
   float v = 1.0 - vignette * smoothstep(0.25, 0.95, length(d * vec2(resolution.x / resolution.y, 1.0)) * 0.9);
   mapped *= v;
   vec3 outc = srgb(mapped);
@@ -294,6 +311,8 @@ function build(width: number, height: number, host: HTMLElement): Pipeline {
     grain: { value: 0 },
     aberration: { value: 0 },
     lift: { value: 0 },
+    saturation: { value: 1 },
+    split: { value: 0 },
     frame: { value: 0 },
     resolution: { value: new THREE.Vector2(width, height) },
   });
@@ -350,6 +369,7 @@ export function CineCanvas(props: CineCanvasProps) {
       const t = frame + shutter * ((i + 0.5) / n - 0.5);
       camera.clearViewOffset();
       props.update({ scene, camera, renderer, frame: t, baseFrame: frame, sample: i, fps, width, height });
+      const basePose = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
       // Lens: move the eye across the aperture disc, aimed at the focus point.
       const lens = props.lens?.(t);
       if (lens !== undefined && lens.aperture > 0) {
@@ -370,6 +390,8 @@ export function CineCanvas(props: CineCanvasProps) {
       const jy = halton(i + 1, 3) - 0.5;
       camera.setViewOffset(width, height, jx, jy, width, height);
       camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      props.onSample?.(camera, basePose);
       renderer.setRenderTarget(p.sampleRT);
       renderer.setClearColor(new THREE.Color(props.background), 1);
       renderer.clear(true, true, true);
@@ -415,6 +437,8 @@ export function CineCanvas(props: CineCanvasProps) {
     u.grain.value = post.grain;
     u.aberration.value = post.aberration;
     u.lift.value = post.lift;
+    u.saturation.value = post.saturation;
+    u.split.value = post.split;
     u.frame.value = frame;
     pass(p, p.finalMat, null);
   });
