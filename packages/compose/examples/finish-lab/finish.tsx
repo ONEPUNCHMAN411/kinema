@@ -4,7 +4,7 @@
  *   --props '{"variant":"after"}'   night-neon preset: deep glow, halation, white balance, split tone,
  *                                   god rays and lens flares from a beacon, filmic curve, gate weave
  *   --props '{"variant":"film16"}'  the same with the 16 mm film preset on top
- * Frame 0 is the street canyon, frame 1 the skyline.
+ * Frame 0 is the street canyon, frame 1 the skyline, frame 2 street level.
  */
 import * as THREE from 'three';
 import { Composition } from '../../src/index.ts';
@@ -14,6 +14,8 @@ const W: { city?: City; camera?: THREE.PerspectiveCamera } = {};
 const SHOTS: Array<{ eye: [number, number, number]; aim: [number, number, number]; t: number }> = [
   { eye: [0, 26, 170], aim: [0, 24, 40], t: 4.6 },
   { eye: [40, 230, -180], aim: [0, 120, -520], t: 8.0 },
+  // Street level, for the set dressing (lamps, signs, puddles, windows with rooms).
+  { eye: [5, 3.2, 150], aim: [0, 9, 60], t: 2.0 },
 ];
 // A rooftop beacon the god rays and flares come from (world units, on the skyline).
 const BEACON: [number, number, number] = [-30, 160, -420];
@@ -75,5 +77,5 @@ function Lab({ variant }: { variant: string }) {
 }
 
 export default function Root() {
-  return <Composition id="finish-lab" width={1920} height={1080} fps={30} durationInFrames={2} component={Lab} defaultProps={{ variant: 'after' }} />;
+  return <Composition id="finish-lab" width={1920} height={1080} fps={30} durationInFrames={3} component={Lab} defaultProps={{ variant: 'after' }} />;
 }

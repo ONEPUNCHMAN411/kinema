@@ -53,6 +53,11 @@ export const NEON_NIGHT: CityPalette = {
 };
 
 export interface CityOptions {
+  /**
+   * Set dressing (C5): street lamps, aircraft warning lights on towers over 90 m (red, 30 flashes a
+   * minute), rooftop units and water tanks, vertical neon signs and cables between roofs. Default true.
+   */
+  dressing?: boolean;
   seed?: number;
   /** City radius in metres. Default 700. */
   radius?: number;
@@ -188,7 +193,42 @@ ${HASH}`,
     vec3 c = mix(uWarm, uCool, step(0.3, r2));
     c = mix(c, mix(uNeonA, uNeonB, step(0.5, r)), step(0.985, r2));
     float b = 0.35 + 1.4 * kHash(id * 1.7 + 3.0);
-    vec3 near = pane * on * c * b;
+    // Interior mapping (van Dongen, CGI 2008): a room behind each lit window, ray-cast in the
+    // shader. Room space: x across the 2.4 m bay, y up the 3.6 m floor, z 6 m into the building
+    // (depth varies per room, as SimCity did). The ray from the eye picks the back wall, a side
+    // wall, the ceiling (lit) or the floor (dark).
+    vec3 V = normalize(vCityPos - cameraPosition);
+    vec3 tdir = vec3(t2.x, 0.0, t2.y);
+    float depth = 4.0 + 5.0 * kHash(id + 17.0);
+    vec3 rd = vec3(dot(V, tdir) / 2.4, V.y / 3.6, max(dot(V, -n), 1e-4) / depth);
+    vec3 ro = vec3(f.x, f.y, 0.0);
+    float tx = rd.x > 0.0 ? (1.0 - ro.x) / rd.x : ro.x / max(-rd.x, 1e-5);
+    float ty = rd.y > 0.0 ? (1.0 - ro.y) / rd.y : ro.y / max(-rd.y, 1e-5);
+    float tz = 1.0 / rd.z;
+    vec3 room;
+    if (tz <= tx && tz <= ty) {
+      vec3 hp = ro + rd * tz;
+      room = c * (0.5 + 0.5 * hp.y);
+      // A silhouette against the back wall in some rooms: a person, a shelf, a plant.
+      float sx = 0.2 + 0.6 * kHash(id + 7.0);
+      float sw = 0.06 + 0.12 * kHash(id + 2.0);
+      float sh = 0.3 + 0.4 * kHash(id + 5.0);
+      float sil = step(abs(hp.x - sx), sw) * step(hp.y, sh) * step(0.55, kHash(id + 11.0));
+      room *= 1.0 - 0.85 * sil;
+    } else if (ty < tx) {
+      room = rd.y > 0.0 ? c * 1.35 : c * 0.3;
+    } else {
+      vec3 hp = ro + rd * tx;
+      room = c * (0.55 + 0.2 * hp.y) * mix(1.0, 0.6, hp.z);
+    }
+    // Blinds lowered part-way in about half the rooms: lit slats read as a soft band.
+    float drop = step(0.5, kHash(id + 31.0)) * (0.2 + 0.7 * kHash(id + 33.0));
+    float wy = clamp((f.y - 0.22) / 0.56, 0.0, 1.0);
+    // Slats fade to their average where they would be finer than a pixel (no hatching).
+    float slatF = f.y * 22.0;
+    float slat = 0.875 + 0.125 * mix(sign(fract(slatF) - 0.5), 0.0, smoothstep(0.3, 0.7, fwidth(slatF)));
+    room = mix(room, c * 0.85 * slat, step(1.0 - drop, wy));
+    vec3 near = pane * on * room * b;
     vec3 far = 0.43 * uLit * mix(uWarm, uCool, 0.7) * 1.05 * floors;
     totalEmissiveRadiance += mix(far, near, detail) * 2.2;
     // Dark mullions read as glass even where unlit.
@@ -226,6 +266,7 @@ function groundMaterial(pal: CityPalette, o: Required<Pick<CityOptions, 'block' 
     shader.uniforms.uPlaza = { value: o.plaza };
     shader.uniforms.uRadius = { value: o.radius };
     shader.uniforms.uRings = { value: new THREE.Vector4(...[...o.rings, 0, 0, 0, 0].slice(0, 4)) };
+    shader.uniforms.uLampPitch = { value: 30 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -236,9 +277,30 @@ function groundMaterial(pal: CityPalette, o: Required<Pick<CityOptions, 'block' 
 uniform vec3 uTrace, uWarm, uNeonB;
 uniform float uTime, uBlock, uStreet, uPlaza, uRadius;
 uniform vec4 uRings;
+uniform float uLampPitch;
 varying vec3 vGround;
 ${HASH}
-float lineAt(float d, float w) { return smoothstep(w, 0.0, abs(d)); }`,
+float lineAt(float d, float w) { return smoothstep(w, 0.0, abs(d)); }
+float gNoise(vec2 x) { vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(kHash(i), kHash(i + vec2(1.0, 0.0)), f.x), mix(kHash(i + vec2(0.0, 1.0)), kHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float puddleAt(vec2 p) { return smoothstep(0.58, 0.66, 0.6 * gNoise(p * 0.07) + 0.4 * gNoise(p * 0.23 + 9.0)); }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // Rain ripples in puddles: each 1.5 m cell has a drop whose ring grows and fades every ~1.3 s.
+  vec2 q = vGround.xz / 1.5;
+  vec2 cellId = floor(q);
+  vec2 centre = cellId + 0.2 + 0.6 * vec2(kHash(cellId), kHash(cellId + 4.1));
+  float tt = fract(uTime * 0.75 + kHash(cellId + 2.7));
+  vec2 dv = q - centre;
+  float dd = length(dv);
+  float ring = exp(-pow((dd - tt * 0.6) * 18.0, 2.0)) * (1.0 - tt);
+  float wet = puddleAt(vGround.xz);
+  vec2 slope = dd > 1e-4 ? dv / dd * ring * 0.6 * wet : vec2(0.0);
+  normal = normalize(normal + (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);
+}`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -270,8 +332,16 @@ float lineAt(float d, float w) { return smoothstep(w, 0.0, abs(d)); }`,
   e += uTrace * (lineAt(r - uPlaza, 1.2) * 3.0 + smoothstep(uPlaza, 0.0, r) * 0.35);
   e += uNeonB * lineAt(r - uPlaza * 0.55, 0.6) * 1.5;
   totalEmissiveRadiance += e * inside;
-  // Wet asphalt on streets, matte blocks between them.
-  roughnessFactor = mix(0.55, roughnessFactor, onStreet);
+  // Street lamps every uLampPitch metres on alternating sides: warm pools of light on the asphalt.
+  float side = 0.5 * uStreet - 1.2;
+  vec2 lx = vec2(abs(g.x) - side, mod(p.y + 0.5 * uLampPitch, uLampPitch) - 0.5 * uLampPitch);
+  vec2 lz = vec2(abs(g.y) - side, mod(p.x + 0.5 * uLampPitch, uLampPitch) - 0.5 * uLampPitch);
+  float pools = exp(-dot(lx, lx) / 10.0) + exp(-dot(lz, lz) / 10.0);
+  totalEmissiveRadiance += uWarm * pools * 0.3 * inside * step(uPlaza, r);
+  // Wet asphalt on streets, matte blocks between them; puddles are mirror-smooth and darker.
+  float puddle = puddleAt(p) * mix(0.35, 1.0, onStreet);
+  roughnessFactor = mix(mix(0.55, roughnessFactor, onStreet), 0.025, puddle);
+  diffuseColor.rgb *= 1.0 - 0.45 * puddle;
 }`,
       );
   };
@@ -357,6 +427,189 @@ void main() {
   return dome;
 }
 
+/**
+ * Set dressing (C5, S19): the layer that makes a procedural city read as lived in. Every element has
+ * a rule and comes from the seed, so the same city is dressed the same way every time.
+ */
+function dressing(o: ResolvedCity, towers: Tower[], rnd: () => number, time: { value: number }): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'city-dressing';
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const place = (mesh: THREE.InstancedMesh, list: THREE.Matrix4[]) => {
+    list.forEach((m, k) => mesh.setMatrixAt(k, m));
+    mesh.count = list.length;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = false;
+    g.add(mesh);
+    return mesh;
+  };
+
+  // Street lamps: 8 m poles every 30 m on alternating sides of every grid street, outside the plaza.
+  const pitch = 30;
+  const side = 0.5 * o.street - 1.2;
+  const lamps: THREE.Matrix4[] = [];
+  const heads: THREE.Matrix4[] = [];
+  const half = Math.ceil(o.radius / o.block);
+  for (let i = -half; i <= half; i++) {
+    const axis = i * o.block;
+    for (let k = -Math.ceil(o.radius / pitch); k <= Math.ceil(o.radius / pitch); k++) {
+      const along = (k + 0.5) * pitch;
+      const s = k % 2 === 0 ? side : -side;
+      for (const [x, z, ry] of [
+        [axis + s, along, s > 0 ? Math.PI : 0],
+        [along, axis + s, s > 0 ? Math.PI / 2 : -Math.PI / 2],
+      ] as const) {
+        const r = Math.hypot(x, z);
+        if (r > o.radius || r < o.plaza + 6) continue;
+        q.setFromAxisAngle(v(0, 1, 0), ry);
+        lamps.push(new THREE.Matrix4().compose(v(x, 0, z), q, v(1, 1, 1)));
+        // The head hangs 1.2 m out over the road from the top of the pole.
+        const out = v(-1.2, 0, 0).applyQuaternion(q);
+        heads.push(new THREE.Matrix4().compose(v(x + out.x, 7.8, z + out.z), q, v(1, 1, 1)));
+      }
+    }
+  }
+  const pole = new THREE.CylinderGeometry(0.09, 0.14, 8, 6).translate(0, 4, 0);
+  place(new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6, metalness: 0.5 }), lamps.length), lamps);
+  const head = new THREE.BoxGeometry(1.0, 0.18, 0.4);
+  place(new THREE.InstancedMesh(head, new THREE.MeshBasicMaterial({ color: color(o.palette.warm).multiplyScalar(6) }), heads.length), heads);
+
+  // Aircraft warning lights on towers over 90 m: red, 30 flashes a minute (FAA L-864 class), at the
+  // roof corners, each tower on its own phase.
+  const beacons: THREE.Matrix4[] = [];
+  const phases: number[] = [];
+  for (const t of towers) {
+    if (t.h < 90) continue;
+    const ph = rnd();
+    const corners = t.round ? [[0, 0]] : [[t.w, t.d], [-t.w, t.d], [t.w, -t.d], [-t.w, -t.d]];
+    for (const [dx, dz] of corners) {
+      beacons.push(new THREE.Matrix4().compose(v(t.x + dx! * 0.92, t.h + 0.6, t.z + dz! * 0.92), new THREE.Quaternion(), v(1, 1, 1)));
+      phases.push(ph);
+    }
+  }
+  if (beacons.length > 0) {
+    const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.04, 0.02).multiplyScalar(18), fog: false });
+    bm.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aPhase;\nvarying float vPhase;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPhase = aPhase;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vPhase;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  float ph = fract(uTime * 0.5 + vPhase);\n  diffuseColor.rgb *= 0.03 + smoothstep(0.0, 0.04, ph) * smoothstep(0.32, 0.2, ph);');
+    };
+    bm.customProgramCacheKey = () => 'kinema-city-beacon';
+    const geo = new THREE.SphereGeometry(0.55, 10, 6);
+    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(phases), 1));
+    place(new THREE.InstancedMesh(geo, bm, beacons.length), beacons);
+  }
+
+  // Rooftop units and water tanks.
+  const units: THREE.Matrix4[] = [];
+  const tanks: THREE.Matrix4[] = [];
+  for (const t of towers) {
+    if (t.round) continue;
+    const n = 1 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n; k++) {
+      const sx = 1.5 + rnd() * 4;
+      const sz = 1.5 + rnd() * 4;
+      const sy = 1 + rnd() * 2.5;
+      const px = t.x + (rnd() - 0.5) * Math.max(0, t.w * 2 - sx - 1);
+      const pz = t.z + (rnd() - 0.5) * Math.max(0, t.d * 2 - sz - 1);
+      units.push(new THREE.Matrix4().compose(v(px, t.h + sy / 2, pz), new THREE.Quaternion(), v(sx, sy, sz)));
+    }
+    if (rnd() < 0.22 && t.w > 4 && t.d > 4) tanks.push(new THREE.Matrix4().compose(v(t.x + t.w * 0.4, t.h + 2.2, t.z - t.d * 0.4), new THREE.Quaternion(), v(1, 1, 1)));
+  }
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.8, metalness: 0.3 });
+  place(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), roofMat, units.length), units);
+  if (tanks.length > 0) place(new THREE.InstancedMesh(new THREE.CylinderGeometry(1.6, 1.6, 3, 14).translate(0, 0.6, 0), roofMat, tanks.length), tanks);
+
+  // Vertical neon signs on about a third of the towers, facing a street, 1 m off the facade. The
+  // shader draws glyph blocks from an invented pattern (never real brand text) that flicker rarely.
+  const signs: THREE.Matrix4[] = [];
+  const signSeeds: number[] = [];
+  for (const t of towers) {
+    if (t.round || t.h < 30 || rnd() > 0.34) continue;
+    const face = Math.floor(rnd() * 4);
+    const hgt = 8 + rnd() * 14;
+    const y = 8 + rnd() * Math.max(1, Math.min(t.h - hgt - 6, 40));
+    const off = 1.0;
+    const pos = [v(t.x + t.w + off, y, t.z + (rnd() - 0.5) * t.d), v(t.x - t.w - off, y, t.z + (rnd() - 0.5) * t.d), v(t.x + (rnd() - 0.5) * t.w, y, t.z + t.d + off), v(t.x + (rnd() - 0.5) * t.w, y, t.z - t.d - off)][face]!;
+    const ry = [Math.PI / 2, -Math.PI / 2, 0, Math.PI][face]!;
+    signs.push(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), ry), v(2.6, hgt, 1)));
+    signSeeds.push(rnd());
+  }
+  if (signs.length > 0) {
+    const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    sm.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = time;
+      shader.uniforms.uA = { value: color(o.palette.neonA) };
+      shader.uniforms.uB = { value: color(o.palette.neonB) };
+      shader.uniforms.uWarm = { value: color(o.palette.warm) };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aSign;\nvarying float vSign;\nvarying vec2 vSignUv;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSign = aSign;\nvSignUv = uv;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec3 uA, uB, uWarm;\nvarying float vSign;\nvarying vec2 vSignUv;\n${HASH}`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  vec3 col = vSign < 0.4 ? uA : vSign < 0.75 ? uB : uWarm;
+  vec2 uv = vSignUv;
+  // Glyph cells: 1 column, 6-9 rows; each glyph is a few strokes on a 3 x 5 grid.
+  float rows = 6.0 + floor(vSign * 4.0);
+  vec2 cell = vec2(uv.x, uv.y * rows);
+  vec2 gid = floor(cell);
+  vec2 gf = fract(cell);
+  vec2 sub = floor(gf * vec2(3.0, 5.0));
+  float stroke = step(0.45, kHash(gid * 7.3 + sub + vSign * 31.0));
+  float inset = step(0.12, gf.x) * step(gf.x, 0.88) * step(0.1, gf.y) * step(gf.y, 0.9);
+  float frame = 1.0 - step(0.04, uv.x) * step(uv.x, 0.96) * step(0.015, uv.y) * step(uv.y, 0.985);
+  // A rare flicker: some signs drop out for a few frames now and then; one letter is dead.
+  float flick = step(0.04, fract(sin(floor(uTime * 12.0) * 12.9898 + vSign * 78.2) * 43758.5));
+  float dead = step(0.08, abs(gid.y - floor(vSign * rows)));
+  float lit = max(stroke * inset * dead, frame);
+  diffuseColor.rgb = mix(vec3(0.015), col * 7.0 * flick, lit);`,
+        );
+    };
+    sm.customProgramCacheKey = () => 'kinema-city-sign';
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.setAttribute('aSign', new THREE.InstancedBufferAttribute(new Float32Array(signSeeds), 1));
+    place(new THREE.InstancedMesh(geo, sm, signs.length), signs);
+  }
+
+  // Cables between nearby rooftops of similar height: catenaries with a 6-10% sag.
+  const pts: number[] = [];
+  const byPos = towers.filter((t) => !t.round);
+  for (let a = 0; a < byPos.length; a++) {
+    const A = byPos[a]!;
+    for (let b = a + 1; b < byPos.length; b++) {
+      const B = byPos[b]!;
+      const d = Math.hypot(A.x - B.x, A.z - B.z);
+      if (d > 34 || d < 10 || Math.abs(A.h - B.h) > 0.3 * Math.max(A.h, B.h) || rnd() > 0.35) continue;
+      const y0 = A.h - 2;
+      const y1 = B.h - 2;
+      const sag = d * (0.06 + 0.04 * rnd());
+      const segs = 12;
+      for (let k = 0; k < segs; k++) {
+        for (const u of [k / segs, (k + 1) / segs]) {
+          pts.push(A.x + (B.x - A.x) * u, y0 + (y1 - y0) * u - sag * 4 * u * (1 - u), A.z + (B.z - A.z) * u);
+        }
+      }
+    }
+  }
+  if (pts.length > 0) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x0b0c10 }));
+    lines.frustumCulled = false;
+    g.add(lines);
+  }
+  return g;
+}
+
 export type ResolvedCity = Required<Omit<CityOptions, 'palette'>> & { palette: CityPalette };
 
 /**
@@ -378,6 +631,7 @@ export function cityLayout(options: CityOptions = {}): { o: ResolvedCity; towers
     globes: options.globes ?? 6,
     haze: options.haze ?? 0.0016,
     palette: options.palette ?? NEON_NIGHT,
+    dressing: options.dressing ?? true,
   };
   const rnd = createRandom(`city-${o.seed}`);
   // ---- layout: lots inside each block, skipping streets, rings and the plaza
@@ -474,6 +728,8 @@ export function buildCity(options: CityOptions = {}): City {
   rainMesh.frustumCulled = false;
   rainMesh.renderOrder = 10;
   group.add(rainMesh);
+
+  if (o.dressing) group.add(dressing(o, towers, rnd, time));
 
   // ---- holographic globes on the tallest towers
   const tallest = [...towers].sort((a, b) => b.h - a.h).slice(0, o.globes);
