@@ -246,6 +246,44 @@ generated bodies), a skeleton, BVH motion retargeting, hair cards, and skin subs
 diffusion blur, Unreal's subsurface-profile idea). Until this is proven, figures stay silhouettes,
 statues or half-hidden in smoke.
 
+### Workstream K: world building (terrain, moons, planets, skies), added 2026-11-25
+
+The owner found v7's worlds (the Moon sets, space, Earth) lacking "a good bit" of detail. Today's
+Moon is plain fbm noise. Ideas come from Gaea, World Creator, World Machine, Houdini heightfields,
+Unreal Landscape and procedural tools, Terragen (film skies and planets) and the Nuke 2.5D
+projection workflow, all clean-room.
+
+**Hard licence note:** Gaea Community, World Machine Basic and Terragen Free are **non-commercial**.
+Do not use their output. Use Kinema's own terrain graph, Blender's bundled ANT Landscape (GPL, run as
+a separate tool), and public-domain elevation data.
+
+Build in this order (module folder `packages/compose/src/three/world/`, each with tests and a look
+test in `examples/world-lab/`):
+
+| # | Feature | Technique (papers) | Why | Effort |
+| --- | --- | --- | --- | --- |
+| K1 | **Terrain graph**: noise, warp, erosion and named mask layers | fbm and ridged multifractal (Musgrave); domain warping (Quilez, iquilezles.org/articles/warp); each stage writes a named mask (as in Houdini heightfields) | detail at large, medium and small scales in one graph | M |
+| K2 | **Hydraulic and thermal erosion** | pipe-model grid erosion (Mei, Decaudin, Hu, PG 2007, DOI 10.1109/PG.2007.15; Stava et al. SCA 2008); thermal relaxation to the angle of repose | valleys, gullies and debris fans make terrain read as real | M |
+| K3 | **Moon crater generator** | crater diameters from a power law near the equilibrium slope of -2 (Minton et al. 2019, arXiv 1902.07746); bowl and raised rim (rim height by volume conservation); ejecta thickness falling as (distance/radius)^-3; older craters softened by erosion | craters are the Moon's main detail; v7's Moon had none | M |
+| K4 | **Real elevation import**: lunar LOLA/LROC DEMs (public domain, cite), Earth USGS SRTM (public domain) | resample, then add procedural detail above the data's resolution | real ground gives real scale | S-M |
+| K5 | **Material layering by slope, height, curvature and flow** | masks from heightfield derivatives and erosion flow; height-based blending (Unreal Landscape Layer Blend, World Creator distributions) | rock on cliffs, dust in hollows, flow lines | M |
+| K6 | **Stochastic texture tiling** | Heitz and Neyret 2018 (DOI 10.1145/3233304), histogram-preserving blend with 3 fetches; Deliot and Heitz, GPU Zen 2 | removes visible texture repetition over large ground | S-M |
+| K7 | **Micro detail**: displacement and detail normals that fade with distance | high-frequency noise or CC0 scan normal maps (Poly Haven) | close-up ground needs small relief | S |
+| K8 | **Rock and debris scatter** with power-law sizes (exponent near -3), placed by slope and curvature masks, instanced | planetary boulder size-distribution papers; Houdini heightfield scatter idea | scale references and real clutter | S-M |
+| K9 | **Physically based sky and aerial perspective** | Bruneton and Neyret 2008 (reference GLSL at ebruneton.github.io, check its licence before copying); Hillaire EGSR 2020 lookup tables | the depth cue in every shot; the horizon | M |
+| K10 | **Planet atmosphere limb** from the same scattering | Terragen-style spherical atmosphere | a visible limb sells "planet" | S |
+| K11 | **Volumetric clouds** | Schneider, Nubis (SIGGRAPH Advances 2015 and 2017): a coverage map, shape and detail 3D noise, raymarch with light samples | depth and scale on Earth and in skies | L |
+| K12 | **Planet surface stack**: city-lights mask under clouds, ocean specular mask, polar cloud gradient (merge with Workstream E3) | Gaia Sky procedural planets; Pixar planet-and-clouds paper | Earth looks real at night and in glints | S-M |
+| K13 | **Stars and nebulae**: real NASA/ESA imagery as a sphere, plus procedural stars with a magnitude distribution | — | a credible sky | S |
+| K14 | **2.5D backdrop layer**: painted or rendered images projected onto cards with a low-detail proxy for parallax | the Nuke projection workflow | far backgrounds beyond the terrain | M |
+| K15 | **Check WORLD-DETAIL**: on each frame, energy in coarse, mid and fine spatial bands, and contrast falling with depth (foreground, midground, background from the depth pass) | Kinema's own; no published numbers exist, so calibrate on reference frames the owner approves | turns "lacks detail" into numbers | S |
+
+**Composition rules** for a skill named `world-composition`:
+- Distant things are paler, bluer, softer-edged, lower in contrast and less detailed.
+- Keep at least three depth planes with gradual transitions.
+- Include a scale reference (a rock, a vehicle, a person) and one hero landmark per wide shot.
+- No published numbers exist for these; K15 measures them instead.
+
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
 Research summary (2026-11-25):

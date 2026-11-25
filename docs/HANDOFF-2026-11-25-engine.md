@@ -82,7 +82,7 @@ renderer changed.
 The owner is handing engine upgrades to a different agent while the main agent's usage resets.
 **Start from `docs/UPGRADE-PLAN.md`**: hard rules, current state, and Workstreams A-J (finish and
 verify, finishing compositor, assets, motion systems, VFX, cloth, path tracer, curves and
-showcases, sound, figures). The v8 film is NOT to be made by that agent. Supporting plans:
+showcases, sound, figures, world building K). The v8 film is NOT to be made by that agent. Supporting plans:
 PLAN-MOTION-SYSTEMS.md, PLAN-ASSET-QUALITY.md, PLAN-PRO-TOOLS.md, PLAN-V8.md.
 Last state: 539f173 (render tiers, PathCanvas, path-traced city, remote Blender bridge, asset
 lineup). Unverified: the Blender far-clip fix (task A2), preview warm-up (A3).
