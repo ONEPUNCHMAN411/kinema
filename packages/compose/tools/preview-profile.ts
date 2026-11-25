@@ -21,7 +21,17 @@ try {
   await page.setViewport({ width: 1600, height: 1000 });
   // Load the page but keep the player's own clock from seeking: it stays paused at frame 0.
   await page.goto(`${server.url}?q=${q}&t=0&warm=${flags.get('warm') ?? '0'}`, { waitUntil: 'load' });
-  if (flags.get('warm') === '1') await page.waitForFunction(() => /warmed up|skipped/.test(document.getElementById('hud')?.textContent ?? ''), { timeout: 600000 });
+  if (flags.get('warm') === '1') {
+    const t0 = Date.now();
+    try {
+      await page.waitForFunction(() => (window as unknown as { __kcWarm?: { done: boolean } }).__kcWarm?.done === true, { timeout: 900000, polling: 500 });
+    } catch (e) {
+      const where = await page.evaluate(() => (window as unknown as { __kcWarm?: unknown }).__kcWarm ?? null);
+      throw new Error(`warm-up did not finish in 900 s; last progress ${JSON.stringify(where)}: ${String(e)}`);
+    }
+    process.stderr.write(`warm-up finished in ${((Date.now() - t0) / 1000).toFixed(1)} s (page says ${JSON.stringify(await page.evaluate(() => (window as unknown as { __kcWarm?: unknown }).__kcWarm))})
+`);
+  }
   await page.waitForFunction(() => /ms|RENDERED|warm/.test(document.getElementById('hud')?.textContent ?? ''), { timeout: 180000 });
   const result = await page.evaluate(
     async (opts: { from: number; to: number; step: number }) => {

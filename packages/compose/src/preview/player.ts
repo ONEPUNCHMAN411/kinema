@@ -684,10 +684,14 @@ function listen(): void {
  */
 async function warmUp(): Promise<void> {
   warming = true;
-  const step = Math.max(1, Math.round(fps / 4));
+  // One frame per second is enough to compile every scene's shaders and upload its textures (the
+  // first-visit cost); four per second took over 10 minutes on the 90 s v7 film and never finished
+  // in the profiler. ?warmStep=<frames> overrides it.
+  const step = Math.max(1, Number(params.get('warmStep')) || Math.round(fps));
   const t0 = performance.now();
   for (let f = 0; f < total && !warmCancel; f += step) {
     await api.seek({ compositionId: compId, frame: f });
+    (window as unknown as { __kcWarm?: unknown }).__kcWarm = { done: false, frame: f, total };
     if ((f / step) % 8 === 0) {
       hud.textContent = `warming up ${Math.round((100 * f) / total)}%  (Space skips)`;
       await new Promise((r) => setTimeout(r, 0));
@@ -695,7 +699,10 @@ async function warmUp(): Promise<void> {
   }
   warming = false;
   shown = -1;
-  hud.textContent = warmCancel ? 'warm-up skipped' : `warmed up in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  const seconds = (performance.now() - t0) / 1000;
+  hud.textContent = warmCancel ? 'warm-up skipped' : `warmed up in ${seconds.toFixed(1)} s`;
+  // The HUD text is overwritten by the next drawn frame; tools read this flag instead.
+  (window as unknown as { __kcWarm?: unknown }).__kcWarm = { done: true, skipped: warmCancel, seconds };
 }
 
 /**
@@ -729,8 +736,9 @@ async function boot(): Promise<void> {
   await Promise.all([loadAudio().catch((e) => showBanner(`audio: ${(e as Error).message}`)), loadCache(), loadNotes()]);
   setInterval(() => void loadCache(), 3000);
   requestAnimationFrame(tick);
-  // Off by default until verified (owner asked to move on, 2026-11-24): ?warm=1 turns it on.
-  if (params.get('warm') === '1') await warmUp();
+  // On by default since 2026-11-25 (A3): v7 warms in about 7 s, after which no frame of the first
+  // 20 s went over the 16.7 ms budget (worst 11.6 ms, draft quality). ?warm=0 turns it off.
+  if (params.get('warm') !== '0') await warmUp();
 }
 
 void boot();

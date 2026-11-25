@@ -81,7 +81,7 @@ function wobbleDef() {
   return {
     id: 'test.wobble',
     version: '0.1.0',
-    api: EXT_API_VERSION,
+    api: EXT_API_VERSION as typeof EXT_API_VERSION,
     kind: 'animator' as const,
     name: 'Wobble',
     params: {},
