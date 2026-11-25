@@ -26,6 +26,16 @@ while the owner's main agent is unavailable.
 4. **Assets:** only CC0, CC-BY (record attribution), public domain (NASA: no logos). Every
    third-party file is recorded with `kin asset add` or a `*.source.json` next to it. Large or
    third-party files never go into git (`assets/library/` and `examples/*/assets/` are git-ignored).
+   **Personal scope (owner decision, 2026-11-25):** non-commercial and research-only material
+   (CC BY-NC, CC BY-NC-ND, CC BY-NC-SA, the Bandai Namco and Motion-X motion data, SMPL-based
+   tools) may be used **only in personal scenes the owner watches privately**. It must never reach
+   the demo, v8, or anything published, uploaded or shared. Build this as a guard:
+   - every asset record gets `scope: "public" | "personal"`
+   - every project declares `purpose: "demo" | "personal"`
+   - a new check, LICENCE-SCOPE, is an **error** when a demo project uses a personal-scope asset,
+     and `kin render` refuses to encode it
+   - personal renders get `-personal` in the file name
+   - for ND (no-derivatives) material, retargeted or edited results also stay private
 5. **Ask the owner before:** downloading anything new from the internet, installing anything,
    adding an npm or cargo dependency, spending money (never), touching the server's Inkling
    service (it is stopped on purpose; never restart it), or deleting anything you did not create.
@@ -213,6 +223,34 @@ Checks: CLONE-BUDGET, DETERMINISM (render frame N twice, same hash), LOOP-SEAM.
    depth pass from Blender too).
 6. **Checks:** VFX-LAYERS (an explosion needs at least 5 layers: core, smoke, embers, debris,
    shockwave or flash) and VFX-NOLIGHT (a fire with no light source near it).
+7. **Explosions are simulations, and they must be fast (owner, 2026-11-25).** Shader-only
+   fireballs are not enough. Simulated explosions also usually *look* too slow and floaty, and take
+   a long time to bake. Both are fixed like this:
+   - **Look:**
+     - The flash and the first expansion happen within a few frames, then the motion slows into
+       billowing smoke [S: realtimevfx thread, see PLAN-HERO-QUALITY].
+     - Speed the sim up with more energy, not just by retiming: a hotter source, slower cooling,
+       a higher fuel speed, a bigger source and more buoyancy [S: SideFX pyro look-dev docs].
+     - Keyframe the solver's time scale fast at the start and slow at the end (Blender's fluid
+       domain has a Time Scale setting).
+     - Retiming a finished cache can flicker and change the look [S], so prefer simulating at
+       the final speed. For slow motion, simulate at a higher frame rate.
+     - New check VFX-EXPANSION: the fireball's projected radius must reach at least 70% of its
+       peak within the first 6-8 frames at 24-30 fps [P: calibrate on real reference].
+   - **Speed of the sim itself:**
+     1. **Pre-simulated CC0 volumes first.** The JangaFX VDB pack (6.6 GB, CC0) is already on
+        the server. Kinema gets a library browser for it (`kin vfx library`), retimes and layers
+        those volumes, and only simulates when no volume fits.
+     2. **Low resolution plus noise upres.** Simulate the motion at 64-128 and add detail in a
+        second pass. Measured: res 128 = 0.36 s per frame, res 256 = 4.0 s per frame (11x
+        slower). The resolution scales with the domain's size [S].
+     3. **A tight, adaptive domain** that only covers the active smoke.
+     4. **Both P100s and caching:** shots bake in parallel on the server, and every bake is
+        cached by its settings hash, so a re-render never re-simulates.
+     5. **Real-time preview:** the WebGL pyro solver (item 4) for blocking timing in `kin
+        preview`, then the Blender bake for the final.
+     6. **To research:** GPU solvers on Pascal (NVIDIA Warp, Taichi; both Apache-2.0).
+        Blender's own fluid solver runs on the CPU.
 
 ### Workstream F: cloth (`drape`) and inflate (CLO3D and Cinema 4D ideas)
 
@@ -322,13 +360,16 @@ builds the scene itself** when the owner says start. Do not make the scene here.
 | --- | --- | --- |
 | IIT Kharagpur Bharatanatyam Kinect data (Adavu) | not stated [S] | no, until its terms are known |
 | 2026 arXiv Adavu dataset (10 dancers, 15 adavus, 58 variants) | not stated [S] | no, until its terms are known |
-| Bandai Namco Research motion data (BVH, includes dance) | CC BY-NC-ND [S] | **no** (non-commercial) |
-| Motion-X | CC BY-NC-SA [S] | **no** |
-| AIOZ-GDANCE | non-commercial research only [S] | **no** |
-| AIST++ annotations | CC BY 4.0 [S] | street dance, not Indian classical; SMPL format, and SMPL is research-only. Treat as **no**. |
+| Bandai Namco Research motion data (BVH, includes dance) | CC BY-NC-ND [S] | **personal scope only** (rule 4) |
+| Motion-X | CC BY-NC-SA [S] | **personal scope only** |
+| AIOZ-GDANCE | non-commercial research only [S] | **personal scope only** (research-only terms: read them first) |
+| AIST++ annotations | CC BY 4.0 [S] | street dance, not Indian classical; SMPL format (research-only), so **personal scope only** |
 | FineDance | not found [S] | no, until its terms are known |
 
-So there is **no free Indian classical dance motion data** that Kinema can use.
+So there is **no Indian classical dance motion data** in any of them, and none of them is usable
+in the demo. In personal scenes, any of them may be used for supporting moves (the owner's
+decision, rule 4), and the IIT Kharagpur and Adavu sets can be requested from their authors.
+The Tandava scene is personal scope.
 
 **The subject:** CC0 scans of Nataraja bronzes exist, and the ring of fire (prabhamandala) is part
 of the sculpture [S]:
