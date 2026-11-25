@@ -478,26 +478,55 @@ pub(crate) fn polyhaven_other_maps(files: &Value, res: &str) -> Vec<String> {
 
 // ---------------------------------------------------------------- Sketchfab
 
-pub(crate) fn sketchfab_search_url(query: &str, count: usize) -> String {
+/// One search per accepted licence: the search API filters on `license=<slug>` (US spelling) and
+/// takes one slug per request. Results are merged, and every item is still checked by its label.
+pub(crate) fn sketchfab_search_url(query: &str, count: usize, licence: &str) -> String {
     format!(
-        "https://api.sketchfab.com/v3/search?type=models&q={}&downloadable=true&licence=cc0&licence=by&count={}",
+        "https://api.sketchfab.com/v3/search?type=models&q={}&downloadable=true&license={}&count={}",
         pct(query),
+        licence,
         count.min(24)
     )
 }
 
 /// CC0 and CC BY only. Anything else, or no licence at all, is refused with the reason.
+///
+/// Search results carry `{"uid", "label"}` (e.g. "CC Attribution",
+/// "CC Attribution-NonCommercial-ShareAlike"); single-model responses may also carry a `slug`. The
+/// label is read first and fails closed: any mention of a restriction refuses the item.
 pub(crate) fn sketchfab_licence(license: Option<&Value>) -> Result<String, String> {
-    let slug = license
-        .and_then(|l| l.get("slug"))
-        .and_then(Value::as_str)
-        .map(|s| s.trim().to_ascii_lowercase());
-    match slug.as_deref() {
+    let field = |k: &str| {
+        license
+            .and_then(|l| l.get(k))
+            .and_then(Value::as_str)
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+    };
+    let refuse = |what: &str| {
+        Err(format!(
+            "licence `{what}` is not CC0 or CC BY; this build refuses NC, ND, SA, standard and editorial models"
+        ))
+    };
+    if let Some(label) = field("label") {
+        let squashed: String = label.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        for bad in ["noncommercial", "noderiv", "sharealike", "standard", "editorial", "nc", "nd", "sa"] {
+            let word_hit = label
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|w| w == bad);
+            if squashed.contains(bad) && (bad.len() > 2 || word_hit) {
+                return refuse(&label);
+            }
+        }
+        return match squashed.as_str() {
+            "ccattribution" | "attribution" | "ccby" | "ccby40" => Ok("CC-BY-4.0".to_string()),
+            "cc0" | "cc0publicdomain" | "publicdomain" | "cc0publicdomaindedication" => Ok("CC0-1.0".to_string()),
+            _ => refuse(&label),
+        };
+    }
+    match field("slug").as_deref() {
         Some("cc0") => Ok("CC0-1.0".to_string()),
         Some("by") | Some("cc-by") => Ok("CC-BY-4.0".to_string()),
-        Some(other) => Err(format!(
-            "licence `{other}` is not CC0 or CC BY; this build refuses NC, ND, SA, standard and editorial models"
-        )),
+        Some(other) => refuse(other),
         None => Err("the item carries no licence, so it cannot be cleared".to_string()),
     }
 }
@@ -908,10 +937,20 @@ pub(crate) fn cmd_search(argv: &[String]) -> R {
             (url, found)
         }
         "sketchfab" => {
-            let url = sketchfab_search_url(&query, limit);
-            let body = fetch_json(argv, &url, &[])?;
-            let found = sketchfab_candidates(&body, limit, min_tris, max_tris);
-            (url, found)
+            let mut found: Vec<Found> = Vec::new();
+            let mut urls: Vec<String> = Vec::new();
+            for licence in ["by", "cc0"] {
+                let url = sketchfab_search_url(&query, limit, licence);
+                let body = fetch_json(argv, &url, &[])?;
+                for f in sketchfab_candidates(&body, limit, min_tris, max_tris) {
+                    if !found.iter().any(|g| g.id == f.id) {
+                        found.push(f);
+                    }
+                }
+                urls.push(url);
+            }
+            found.truncate(limit);
+            (urls.join(" + "), found)
         }
         _ => {
             let url = nasa_search_url(&query, limit);
@@ -1338,6 +1377,21 @@ mod tests {
 
     #[test]
     fn sketchfab_licence_accepts_only_cc0_and_by() {
+        // Search results carry labels, not slugs (measured 2026-11-25).
+        let label = |l: &str| sketchfab_licence(Some(&json!({ "uid": "x", "label": l })));
+        assert_eq!(label("CC Attribution").unwrap(), "CC-BY-4.0");
+        assert_eq!(label("CC0 Public Domain").unwrap(), "CC0-1.0");
+        for refused in [
+            "CC Attribution-NonCommercial-ShareAlike",
+            "CC Attribution-NonCommercial",
+            "CC Attribution-NoDerivs",
+            "CC Attribution-ShareAlike",
+            "Standard",
+            "Editorial",
+            "Free Standard",
+        ] {
+            assert!(label(refused).is_err(), "{refused} must be refused");
+        }
         let ok = |slug: &str| sketchfab_licence(Some(&json!({ "slug": slug })));
         assert_eq!(ok("cc0").unwrap(), "CC0-1.0");
         assert_eq!(ok("by").unwrap(), "CC-BY-4.0");
@@ -1513,7 +1567,7 @@ mod tests {
     #[test]
     fn urls_escape_the_query() {
         assert_eq!(pct("sci-fi spaceship"), "sci-fi%20spaceship");
-        assert!(sketchfab_search_url("a&b", 99).contains("q=a%26b"));
-        assert!(sketchfab_search_url("a", 99).ends_with("count=24"));
+        assert!(sketchfab_search_url("a&b", 99, "by").contains("q=a%26b"));
+        assert!(sketchfab_search_url("a", 99, "by").ends_with("&license=by&count=24"));
     }
 }
