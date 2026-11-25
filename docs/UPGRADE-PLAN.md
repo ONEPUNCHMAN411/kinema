@@ -284,6 +284,30 @@ test in `examples/world-lab/`):
 - Include a scale reference (a rock, a vehicle, a person) and one hero landmark per wide shot.
 - No published numbers exist for these; K15 measures them instead.
 
+### Workstream L: hero quality (ships in close-up, sculpture, figures, simulations), added 2026-11-25
+
+The owner wants nothing in the film to look weaker than the rest. The full plan, with sources, is in
+`docs/PLAN-HERO-QUALITY.md`. In short:
+
+- **L1 Hero ships:** `tools/blender/hero_ship.py` on the server: panelling, greebles at three
+  scales in mirrored pairs, baked curvature/AO wear, Kinema's own decal atlas, running lights
+  (red left, green right, white tail; strobes at 40-100 per minute), human-scale porthole lights,
+  and the `hero-ship-shots` skill (deep focus, slow camera on 1-2 axes, hard key, haze).
+- **L2 Sculpture:** start from CC0 museum scans (Minneapolis Institute of Art's Shiva is
+  confirmed CC0; ask the owner before each download). `kin asset scan-prep` makes LOD tiers and
+  bakes the maps, then sandstone/bronze/gold materials and raking light for relief. Respect rule:
+  deities are never fractured or parodied.
+- **L3 Figures:** statues and "living statue" figures first; realistic bodies (MPFB2 or Blender
+  Studio base meshes, Random Walk skin, CMU or FreeMoCap motion) only after licence checks. No
+  realistic face in close-up until a turntable passes the owner's review.
+- **L4 Simulations:** cloth with substeps over iterations and calibrated presets; fracture in a
+  plate → cluster → piece hierarchy with art-directed breaks, debris and dust; layered pyro; beams
+  with tinted cores; new checks SIM-SCALE, SIM-STRAIN and SIM-POP.
+- **L5 Review loop:** a reference board per hero shot, turntables for every hero asset,
+  before/after stills, and no full-quality render of a hero shot until its stills pass.
+
+Do L5 first (it is small), then L1, L2, L4, L3.5, and realistic figures last.
+
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
 Research summary (2026-11-25):
