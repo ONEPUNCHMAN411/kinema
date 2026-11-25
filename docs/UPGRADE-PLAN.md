@@ -106,6 +106,19 @@ the server), server 2x Tesla P100 16 GB (Pascal: no OptiX denoise, CUDA works), 
 Each task lists: goal, files, steps, and **acceptance** (what must be true before you commit).
 Do them in this order unless the owner says otherwise. One commit (or a few) per task.
 
+**Owner priorities (2026-11-25, these override the order below):**
+1. **Ship flight (N2) first.** After Workstream A (small checks), build N2 before anything else.
+   It doesn't need Workstream O to exist yet: write `src/three/flight.ts` on the drone rig's
+   approach (arc-length path, banking from lateral acceleration, damping), with limits scaled by
+   ship size, overshoot that settles, cruise bob, formation offsets with per-ship delay, the
+   FLIGHT-TOY check and the `ship-flight` skill. When Workstream O's tracks land, the flight
+   module reads its path keys from them. *Acceptance:* `examples/flight-lab/`: a fighter and a
+   capital ship flying the same S-curve, plus a 5-ship formation turn. Stills and a short clip go
+   to `Downloads/kinema-review/`, with speed and bank graphs from `kin curve graph`, and the
+   FLIGHT-TOY check clean.
+2. **Nataraja / Tandava is on hold.** Do not build any part of M1 (no dance tools, no scan
+   downloads) until the owner says so.
+
 ### Workstream A: finish and verify what exists (do first, small)
 
 **A1. Oversized textures.** WebGL rejects textures over 16384 px (the 21600 px Earth rendered
