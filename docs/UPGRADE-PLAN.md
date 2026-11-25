@@ -308,6 +308,143 @@ The owner wants nothing in the film to look weaker than the rest. The full plan,
 
 Do L5 first (it is small), then L1, L2, L4, L3.5, and realistic figures last.
 
+### Workstream M: the remaining gaps (dance, render queue, delivery, nature, crowds, previs), added 2026-11-25
+
+Tags: **[S]** a source was found (2026-11-25 web search), **[P]** practice or judgement, so tune it.
+The owner wants a Shiva Tandava (Nataraja) scene in a ring of fire. M1 builds the tools; **Claude
+builds the scene itself** when the owner says start. Do not make the scene here.
+
+#### M1. Dance and performance motion
+
+**What the research found:**
+
+| Source | Licence | Usable? |
+| --- | --- | --- |
+| IIT Kharagpur Bharatanatyam Kinect data (Adavu) | not stated [S] | no, until its terms are known |
+| 2026 arXiv Adavu dataset (10 dancers, 15 adavus, 58 variants) | not stated [S] | no, until its terms are known |
+| Bandai Namco Research motion data (BVH, includes dance) | CC BY-NC-ND [S] | **no** (non-commercial) |
+| Motion-X | CC BY-NC-SA [S] | **no** |
+| AIOZ-GDANCE | non-commercial research only [S] | **no** |
+| AIST++ annotations | CC BY 4.0 [S] | street dance, not Indian classical; SMPL format, and SMPL is research-only. Treat as **no**. |
+| FineDance | not found [S] | no, until its terms are known |
+
+So there is **no free Indian classical dance motion data** that Kinema can use.
+
+**The subject:** CC0 scans of Nataraja bronzes exist, and the ring of fire (prabhamandala) is part
+of the sculpture [S]:
+- Minneapolis Institute of Art, Shiva Nataraja, c. 1100 CE: CC0 on Sketchfab, before and after its
+  2020 conservation, mirrored on Zenodo.
+- Cleveland Museum of Art 1930.331: listed CC0, but the uploader is an individual, so confirm it
+  is the museum's own dedication.
+- Avoid the Smithsonian F2003.2 ("Usage Conditions Apply") and the paid Cinquantenaire scan.
+- **Ask the owner before each download.** He approved the standing Mia Shiva; the Nataraja scans
+  are new requests.
+
+**Three routes, cheapest first:**
+1. **Living bronze (no body motion), S-M.** The scan stays still. Everything around it dances:
+   - the ring's flame tongues as real fire (Workstream E pyro, blackbody)
+   - the flying locks of hair (jata) and the sash as cloth or strands (Workstream F)
+   - embers, smoke, and light pulsing on the tala beats from the audio analysis
+   - camera moves cut to the rhythm, and slow motion on the big beats
+
+   This is the first version.
+2. **Motion from the owner's own video, M.**
+   - The owner, or a dancer who consents, films the movement. Never use performance videos the
+     owner does not own.
+   - MediaPipe Pose Landmarker gives 3D world landmarks per frame [S]. It is reported Apache-2.0,
+     so **confirm the licence first**.
+   - Kinema's own IK solver maps the landmarks onto its skeleton.
+   - Smooth with a one-euro filter, then fix by hand (route 3's tools).
+   - Mocapy (MediaPipe to BVH) is a reference only; its licence is unverified.
+   - FreeMoCap (AGPL) can be used as a separate program for multi-camera capture.
+3. **Hand animation, M-L (`kin pose` and `packages/compose/src/three/anim/`).**
+   - **Rig:** a four-armed rig on the CC0 base body (L3.1), built with Blender Rigify (GPL, run
+     separately). Kinema writes the keyframes. Render as bronze or a living statue (L3.5), so there
+     is no skin or face realism.
+   - **Pose library from the iconography** (the owner confirms each pose):
+     - Ananda Tandava: the right foot on the dwarf Apasmara; the left leg raised across the body.
+     - Upper right hand holds the damaru drum; upper left holds fire.
+     - Lower right in abhaya (fear not); lower left in gaja-hasta, pointing to the raised foot.
+     - The locks of hair fly out sideways.
+   - **Pose-to-pose tools:** key poses held on tala beats, eased in-betweens on arcs,
+     anticipation, overshoot and overlapping action (the classic animation principles) [P]. IK for
+     the planted foot, FK for the arms.
+   - **Checks:**
+     - ANIM-POP: a spike in joint angular speed between frames.
+     - FOOT-SLIDE: a planted foot drifting more than about 1 cm [P].
+     - JOINT-LIMIT: a joint past human range, except the extra arms.
+     - POSE-HOLD: key poses held for at least 4 frames on the beat [P].
+   - **Look test:** `examples/tandava-lab/` (still poses first, then a 4-beat loop).
+
+**Respect rule (skill `devotional-imagery`):** follow the iconography, play nothing for comedy,
+never fracture a deity, and the owner reviews every pose.
+
+#### M2. Render queue
+`kin render queue <project>`:
+- a tier for each shot (raster, path-traced or Blender), declared in the film
+- frames split across GPU 0 and GPU 1 on the server (and the laptop for short raster jobs only)
+- resume after a crash, using the existing frame caches
+- retries and a progress JSON for the live preview's render bar
+- hero shots first, so they can be reviewed early
+- a time estimate per tier from measured numbers (path tier about 0.37 s per sample at 1080p;
+  Blender 128 spp with denoising about 13 s per frame)
+
+Always runs in the background, with no foreground waits over about 3 minutes.
+
+#### M3. Delivery quality
+1. Render and grade in float, at 16 bits per channel.
+2. Before any 8-bit output, add blue-noise or triangular dither [P], because dark gradients
+   (space, smoke, night sky) band.
+3. Make a 10-bit master: HEVC Main10 or ProRes. Upload a 4K version to YouTube; 4K uploads get a
+   better codec there [P].
+4. Upscale 1080p to 4K with an option whose licence fits (to research: AMD FSR 1 and Real-ESRGAN
+   licences, Pascal support).
+5. New check BANDING: visible steps in smooth dark gradients of the final encode.
+
+#### M4. Nature and water
+- **Vegetation:**
+  - CC0 plant models (Poly Haven).
+  - Procedural trees in Kinema's own code from the Weber and Penn 1995 paper. Blender's bundled
+    Sapling add-on is GPL, so use it only as a separate program.
+  - Wind sway by branch hierarchy in the vertex shader.
+  - Instanced grass with levels of detail.
+- **Water:**
+  - Gerstner waves for near water; Tessendorf's FFT ocean (2001) for open sea.
+  - Foam where waves fold over (the Jacobian of the surface).
+  - Flow maps for rivers, shoreline foam, and caustics.
+- **Look test:** `examples/world-lab/` next to Workstream K.
+
+#### M5. Crowds and city life
+- **People:** CC0 low-poly figures with walk cycles (for example Quaternius characters; check the
+  licence of each pack), as distant instances or impostors.
+- **Movement:** they walk along a pavement graph, with collision avoidance using reciprocal
+  velocity obstacles (van den Berg et al. 2008; the RVO2 library is reported Apache-2.0, confirm
+  first).
+- **Life in the windows:** silhouettes and flickering screens.
+- **Rule:** no close-up crowd faces (same gate as L3.6).
+
+#### M6. Previs and colour script
+- **`kin previs`:** the whole film rendered fast at low quality with final timing from the music,
+  watchable in `kin preview` before any expensive render.
+- **Colour script:** one key frame per shot in a strip, with the dominant colours and brightness
+  of each. Check COLOR-SCRIPT flags neighbouring sequences with no contrast between them, or a
+  shot that breaks its sequence's palette without a declared reason.
+- **Reference boards:** each shot links its reference board (L5.1) and has an approval state
+  (draft, approved, final).
+
+**Order inside M:** M2 and M3 first (they protect every render), then M6, M1 route 1, M4, M5,
+M1 routes 2 and 3.
+
+**Sources for M1** (snippets from the 2026-11-25 search):
+- cse.iitkgp.ac.in/resgrp/hci (Adavu data); arxiv.org/pdf/2603.29570
+- github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset
+- google.github.io/aistplusplus_dataset; github.com/THUSIGSICLAB/FineDance
+- motion-x-dataset.github.io (licence PDF); huggingface.co/datasets/aiozai/AIOZ-GDANCE (licence)
+- sketchfab.com/3d-models/1930331-nataraja-shiva-as-the-lord-of-dance-6862a3c673d4434a8dc39ced2a5b5720
+- skfb.ly/6RMRZ and skfb.ly/6VIpT (Mia Nataraja); zenodo.org/records/10271563 and 10307106
+- asia.si.edu/object/F2003.2
+- developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker; github.com/justinjohn0306/Mocapy
+
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
 Research summary (2026-11-25):
