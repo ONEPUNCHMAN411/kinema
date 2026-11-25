@@ -102,3 +102,23 @@ describe('speed ramps (B7)', () => {
     expect(() => speedAt(1, [{ at: 0, speed: 0 }])).toThrow(/> 0/);
   });
 });
+
+import { ev100, focalFromFov, fovFromFocal, lensFromPhysical, usedSensorHeight } from '../src/three/physicalCamera.ts';
+
+describe('physical camera (S1)', () => {
+  test('a 50 mm lens on full frame has the textbook field of view', () => {
+    expect(fovFromFocal(50, 24)).toBeCloseTo(26.99, 1); // vertical, 24 mm tall gate
+    expect(fovFromFocal(50, 36)).toBeCloseTo(39.6, 1); // horizontal
+    expect(focalFromFov(fovFromFocal(35))).toBeCloseTo(35, 9);
+    expect(usedSensorHeight({ focalMm: 35 }, 16 / 9)).toBeCloseTo(20.25, 9);
+  });
+  test('the lens aperture follows the f-number', () => {
+    expect(lensFromPhysical({ focalMm: 50, fStop: 2 }).aperture).toBeCloseTo(0.0125, 9);
+    expect(lensFromPhysical({ focalMm: 50, fStop: 2, unitsPerMetre: 100, focusM: 3 })).toEqual({ aperture: 1.25, focus: 300 });
+  });
+  test('EV100: f/1, 1 s, ISO 100 is 0; doubling ISO lowers it one stop', () => {
+    expect(ev100(1, 1, 100)).toBeCloseTo(0, 9);
+    expect(ev100(16, 1 / 100, 100)).toBeCloseTo(Math.log2(25600), 9);
+    expect(ev100(8, 1 / 50, 200)).toBeCloseTo(ev100(8, 1 / 50, 100) - 1, 9);
+  });
+});

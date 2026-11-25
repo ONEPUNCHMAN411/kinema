@@ -100,3 +100,15 @@ export {
   type FinishLight,
   type FinishSettings,
 } from './finish.ts';
+export {
+  fovFromFocal,
+  focalFromFov,
+  usedSensorHeight,
+  applyPhysicalCamera,
+  lensFromPhysical,
+  ev100,
+  exposureFromPhysical,
+  blenderCamera,
+  applyToPathCamera,
+  type PhysicalCameraSpec,
+} from './physicalCamera.ts';
