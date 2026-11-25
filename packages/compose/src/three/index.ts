@@ -69,3 +69,4 @@ export {
   type TypefaceData,
   type TypefaceGlyph,
 } from './text3d.ts';
+export { buildCity, NEON_NIGHT, type City, type CityOptions, type CityPalette, type Tower } from './city.ts';
