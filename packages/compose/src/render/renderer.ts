@@ -25,7 +25,7 @@ import { serveDirectory, type AssetServer } from './assetServer.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
 import type { TextSample } from '../runtime/text.ts';
-import type { CameraSample, MotionSample } from '../runtime/motion.ts';
+import type { CameraSample, Ink3DSample, MotionSample } from '../runtime/motion.ts';
 import {
   isTextSampleFrame,
   mergeTextSamples,
@@ -448,6 +448,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const text: Array<{ frame: number; samples: TextSample[] }> = [];
     const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
     const cameras: Array<{ frame: number; camera: CameraSample | null }> = [];
+    const inks: Array<{ frame: number; words: Ink3DSample['words'] }> = [];
     const duration = session.config.durationInFrames;
     for (const index of options.frames) {
       const frame = compositionFrameFor(index, handles, duration);
@@ -462,6 +463,8 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       if (real && isMotionSampleFrame(frame, duration)) {
         motion.push({ frame, samples: await readMotionSamples(session) });
         cameras.push({ frame, camera: await readCameraSample(session) });
+        const ink = (await session.page.evaluate(() => window.__kinema!.readInk3D?.() ?? null)) as Ink3DSample | null;
+        if (ink !== null && ink.words.length > 0) inks.push({ frame, words: ink.words });
       }
       const bytes = await capture(session);
       const file = frameFileName(index);
@@ -493,6 +496,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     };
     const cameraTrack = mergeCameraSamples(cameras);
     if (cameraTrack !== undefined) motionManifest.camera = cameraTrack;
+    if (inks.length > 0) motionManifest.ink3d = inks;
     await writeFile(path.join(options.outDir, MOTION_MANIFEST_FILE), motionManifestJSON(motionManifest));
     const manifest: Manifest = {
       schema: MANIFEST_SCHEMA,

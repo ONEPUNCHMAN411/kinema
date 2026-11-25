@@ -409,7 +409,7 @@
   {
     "id": "typography",
     "title": "Typography",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": [
@@ -426,7 +426,8 @@
       "Set leading by role: 1.1 for display, 1.5 for body, 1.25 for captions.",
       "Keep the ladder to four sizes or fewer in one piece. Emphasis is weight, colour or space, not a fifth size.",
       "Reject a family, weight or slant the bundle does not ship. There is no synthetic italic and no invented 500.",
-      "Measure the longest line at delivery size. Body 45-75 characters; captions 32-42 characters and two lines at most."
+      "Measure the longest line at delivery size. Body 45-75 characters; captions 32-42 characters and two lines at most.",
+      "3D type that rests on a surface (a plinth, the ground, a ledge) is laid out with anchor 'ink-bottom' so the lowest ink, descenders included, sits on the surface; a 'baseline' anchor buries the g, j, p, q and y. Bakes measure every letter's visible ink, and TYPE-INK-HIDDEN fails a letter the set hides while the rest of its word shows."
     ],
     "tables": [
       {
@@ -563,6 +564,11 @@
         "tell": "Mixing three families",
         "why": "It reads as an unfinished system",
         "instead": "One family with weights, or two with distinct structure"
+      },
+      {
+        "tell": "A 3D word stood on a surface by its baseline",
+        "why": "The descenders sink into the surface: v7's \"light\" on its plinth read \"liaht\"",
+        "instead": "Use layout anchor 'ink-bottom', or lift the word by its layout inkBottom"
       }
     ],
     "example": {
@@ -603,6 +609,10 @@
       {
         "check": "TYPE-ITALIC-EMPHASIS",
         "why": "an italic word inside a roman line reads as a second voice, not emphasis"
+      },
+      {
+        "check": "TYPE-INK-HIDDEN",
+        "why": "a 3D letter the set hides while its word shows reads as a different letter"
       }
     ],
     "sources": [

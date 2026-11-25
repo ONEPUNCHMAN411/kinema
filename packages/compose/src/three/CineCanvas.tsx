@@ -17,7 +17,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useVideoConfig } from '../context.ts';
-import { reportCamera } from '../runtime/motion.ts';
+import { reportCamera, reportInk3D } from '../runtime/motion.ts';
+import { isMotionSampleFrame } from '../render/motionManifest.ts';
+import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
 export interface CineContext {
@@ -338,7 +340,7 @@ function pass(p: Pipeline, mat: THREE.ShaderMaterial, target: THREE.WebGLRenderT
 
 export function CineCanvas(props: CineCanvasProps) {
   const frame = useFrame();
-  const { width, height, fps } = useVideoConfig();
+  const { width, height, fps, durationInFrames } = useVideoConfig();
   const host = useRef<HTMLDivElement>(null);
   const live = useRef<Pipeline | null>(null);
   const latest = useRef(props);
@@ -373,6 +375,8 @@ export function CineCanvas(props: CineCanvasProps) {
     // motion manifest records, so CAMERA-JERK and the other camera checks can see a 3D camera.
     camera.clearViewOffset();
     props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+    // Bakes only: how much of each 3D letter this frame shows, for TYPE-INK-HIDDEN.
+    reportInk3D(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { words: probeInk(renderer, scene, camera) } : null);
     {
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });

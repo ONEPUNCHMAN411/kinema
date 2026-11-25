@@ -86,6 +86,7 @@ pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
             if let Ok(manifest) = serde_json::from_slice::<Value>(&bytes) {
                 motion_defects(&manifest, fps, &mut found);
                 camera3d_defects(&manifest, fps, &mut found);
+                crate::type3d::ink3d_defects(&manifest, fps, &mut found);
             }
         }
         for d in found.iter_mut() {

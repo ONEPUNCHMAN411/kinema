@@ -11,7 +11,7 @@
  * which is short enough for an impulse and long enough not to slow a bake.
  */
 
-import type { CameraSample, MotionSample } from '../runtime/motion.ts';
+import type { CameraSample, Ink3DSample, MotionSample } from '../runtime/motion.ts';
 
 export const MOTION_MANIFEST_SCHEMA = 'kinema.compose.motion/1';
 export const MOTION_MANIFEST_FILE = 'motion-manifest.json';
@@ -52,6 +52,11 @@ export interface MotionManifest {
   tracks: MotionTrack[];
   /** Present only when a canvas reported a camera; older manifests have no such key. */
   camera?: CameraTrack;
+  /**
+   * Present only when a canvas probed 3D type: per sampled frame, each word's glyphs with the pixels
+   * they would cover alone (expected) and still show in the full scene (visible). Read by TYPE-INK-HIDDEN.
+   */
+  ink3d?: Array<{ frame: number; words: Ink3DSample['words'] }>;
 }
 
 /** True on a frame the motion is read on: the first, the last, and every stride. */
