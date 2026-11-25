@@ -61,3 +61,18 @@ renderer changed.
 - Long test runs go to the background with a note; foreground runs are capped at about 3 minutes.
 - Procedural windows must be filtered (fwidth) or they sparkle; city blocks sit between street axes.
 - Effects levelled to fixed targets are too loud over quiet music: level them against the score.
+
+## Approved and done on 2026-11-25 (morning)
+
+- Sketchfab pull proven: `sketchfab-f4bfa996...` "Spaceship EAV 2 Crab" (CC BY 4.0, 75k tris) in
+  `target/asset-pull-test`; no token in any output.
+- npm: three-gpu-pathtracer 0.0.23, three-mesh-bvh 0.9.1, xatlas-web 0.1.0, postprocessing 6.39.6;
+  `examples/pt-lab` path traces at about 0.37 s per sample at 1080p on the 4060.
+- Blender 5.2.3 on the server (already installed): both P100s visible to CUDA and OptiX;
+  Mantaflow res 128 = 0.36 s per frame, res 256 = 4.0 s per frame; 1080p Cycles 128 spp + OIDN
+  about 13 s per frame on 2x P100. Script `tools/blender/vfx_bench.py`.
+- Assets: NASA Blue Marble August 2004, 21600x10800, in `assets/library/earth/` (git-ignored, with
+  `.source.json`); JangaFX "Aerial Explosion" (CC0, 120 VDB frames, 13 GB) on the server at
+  `~/blender_work/assets/vdb/AerialExplosion/AerialExplosionVDB/`, with `AerialExplosion.source.json`.
+  The owner downloaded the zip by hand because MediaFire puts a bot check in front of it.
+
