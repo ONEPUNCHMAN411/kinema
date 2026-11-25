@@ -113,6 +113,9 @@ def build_fill(fill):
 def build_camera(camera):
     cam = bpy.data.cameras.new("camera")
     cam.lens = float(camera.get("focal_mm", 35.0))
+    # Blender's default far clip is 100 m; Kinema scenes (cities, explosions in space) are larger.
+    cam.clip_start = float(camera.get("clip_start", 0.1))
+    cam.clip_end = float(camera.get("clip_end", 20000.0))
     obj = bpy.data.objects.new("camera", cam)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.scene.camera = obj
@@ -120,6 +123,107 @@ def build_camera(camera):
     look = Vector(camera.get("look_at", [0.0, 0.0, 2.0]))
     obj.location = loc
     obj.rotation_euler = (loc - look).to_track_quat("Z", "Y").to_euler()
+
+
+def three_to_blender(v):
+    """Kinema's three.js space is Y-up; Blender is Z-up (the glTF importer converts the same way)."""
+    return Vector((float(v[0]), -float(v[2]), float(v[1])))
+
+
+def build_camera_track(track, frame_base):
+    """An animated camera from a Kinema bake's motion manifest: [{frame, eye, look, fov}], three.js
+    coordinates, vertical field of view in degrees. Keys land on Blender frame = frame + frame_base."""
+    cam = bpy.data.cameras.new("camera")
+    cam.sensor_fit = "VERTICAL"
+    cam.clip_start = 0.1
+    cam.clip_end = 20000.0
+    obj = bpy.data.objects.new("camera", cam)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.scene.camera = obj
+    for key in track:
+        f = int(key["frame"]) + frame_base
+        loc = three_to_blender(key["eye"])
+        look = three_to_blender(key["look"])
+        obj.location = loc
+        obj.rotation_euler = (loc - look).to_track_quat("Z", "Y").to_euler()
+        obj.keyframe_insert(data_path="location", frame=f)
+        obj.keyframe_insert(data_path="rotation_euler", frame=f)
+        if key.get("fov"):
+            cam.angle_y = math.radians(float(key["fov"]))
+            cam.keyframe_insert(data_path="lens", frame=f)
+    # Linear between the manifest's samples (every 3rd frame): the bake already shaped the move.
+    if obj.animation_data and obj.animation_data.action:
+        for fc in getattr(obj.animation_data.action, "fcurves", []):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+
+
+def build_volumes(volumes):
+    """VDB sequences (EmberGen, Mantaflow, JangaFX packs) with a fire-and-smoke material: density
+    from the density grid, blackbody emission driven by the flame grid, colour temperature from the
+    temperature grid. Positions in three.js coordinates."""
+    made = []
+    for v in volumes or []:
+        folder = v["dir"]
+        files = sorted(f for f in os.listdir(folder) if f.lower().endswith(".vdb"))
+        if not files:
+            print("kinema: no .vdb files in %s" % folder)
+            continue
+        bpy.ops.object.volume_import(filepath=os.path.join(folder, files[0]), directory=folder,
+                                     files=[{"name": f} for f in files], relative_path=False)
+        obj = bpy.context.active_object
+        obj.data.is_sequence = True
+        obj.data.frame_duration = len(files)
+        obj.data.frame_start = int(v.get("start_frame", 1))
+        obj.data.frame_offset = int(v.get("frame_offset", 0))
+        obj.data.sequence_mode = v.get("sequence_mode", "CLIP")
+        obj.location = three_to_blender(v.get("position", [0, 0, 0]))
+        obj.scale = [float(v.get("scale", 1.0))] * 3
+        obj.rotation_euler = [math.radians(a) for a in v.get("rotation_deg", [0, 0, 0])]
+        mat = bpy.data.materials.new("kinema-pyro")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+        vol.inputs["Color"].default_value = tuple(v.get("smoke_color", [0.06, 0.05, 0.045])) + (1.0,)
+        dens = nt.nodes.new("ShaderNodeAttribute")
+        dens.attribute_name = v.get("density_grid", "density")
+        dmul = nt.nodes.new("ShaderNodeMath")
+        dmul.operation = "MULTIPLY"
+        dmul.inputs[1].default_value = float(v.get("density", 1.0))
+        nt.links.new(dens.outputs["Fac"], dmul.inputs[0])
+        nt.links.new(dmul.outputs["Value"], vol.inputs["Density"])
+        flame = nt.nodes.new("ShaderNodeAttribute")
+        flame.attribute_name = v.get("flame_grid", "flames")
+        fmul = nt.nodes.new("ShaderNodeMath")
+        fmul.operation = "MULTIPLY"
+        fmul.inputs[1].default_value = float(v.get("blackbody", 8.0))
+        nt.links.new(flame.outputs["Fac"], fmul.inputs[0])
+        nt.links.new(fmul.outputs["Value"], vol.inputs["Blackbody Intensity"])
+        temp = nt.nodes.new("ShaderNodeAttribute")
+        temp.attribute_name = v.get("temperature_grid", "temperature")
+        rng = nt.nodes.new("ShaderNodeMapRange")
+        lo_t, hi_t = v.get("temperature_range", [0.0, 1.0])
+        rng.inputs["From Min"].default_value = float(lo_t)
+        rng.inputs["From Max"].default_value = float(hi_t)
+        rng.inputs["To Min"].default_value = float(v.get("kelvin_min", 900.0))
+        rng.inputs["To Max"].default_value = float(v.get("kelvin_max", 2800.0))
+        nt.links.new(temp.outputs["Fac"], rng.inputs["Value"])
+        nt.links.new(rng.outputs["Result"], vol.inputs["Temperature"])
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+        obj.data.materials.append(mat)
+        made.append(obj.name)
+    return made
+
+
+def build_world_color(rgb, strength):
+    world = bpy.data.worlds.new("kinema-world")
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = tuple(rgb) + (1.0,)
+    bg.inputs["Strength"].default_value = float(strength)
+    bpy.context.scene.world = world
 
 
 def configure_render(spec, out_dir, frames, samples):
@@ -142,7 +246,10 @@ def configure_render(spec, out_dir, frames, samples):
     # OptiX when the machine has it; the fallback is Cycles' own GPU backend.
     try:
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        for backend in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        order = ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI")
+        if spec.get("backend"):
+            order = (spec["backend"],) + tuple(b for b in order if b != spec["backend"])
+        for backend in order:
             try:
                 prefs.compute_device_type = backend
                 prefs.get_devices()
@@ -171,12 +278,19 @@ def main():
 
     clear()
     imported = import_gltf(spec.get("gltf"))
-    if not imported:
+    volumes = build_volumes(spec.get("volumes"))
+    if not imported and not volumes:
         demo_scene()
-    build_sky(spec.get("sky") or {})
-    build_sun(spec.get("sun") or {})
+    if spec.get("world_color") is not None:
+        build_world_color(spec["world_color"], spec.get("world_strength", 1.0))
+    else:
+        build_sky(spec.get("sky") or {})
+    if spec.get("sun") is not False:
+        build_sun(spec.get("sun") or {})
     build_fill(spec.get("fill"))
-    if spec.get("camera"):
+    if spec.get("camera_track"):
+        build_camera_track(spec["camera_track"], int(spec.get("frame_base", 1)))
+    elif spec.get("camera"):
         build_camera(spec["camera"])
     frames = spec.get("frames", [1, 1])
     samples = spec.get("samples", 64)

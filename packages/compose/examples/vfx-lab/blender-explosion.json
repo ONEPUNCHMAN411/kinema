@@ -1,0 +1,53 @@
+{
+  "comment": "Remote Cycles test of the JangaFX Aerial Explosion (CC0) through kin blender render --remote. Camera in Blender coordinates (Z up).",
+  "width": 1920,
+  "height": 1080,
+  "seed": 7,
+  "backend": "CUDA",
+  "world_color": [
+    0.004,
+    0.005,
+    0.012
+  ],
+  "world_strength": 1.0,
+  "sun": {
+    "intensity": 0.6,
+    "colour": "#9fb4ff",
+    "elevation_deg": 25
+  },
+  "tone_mapping": "AgX",
+  "exposure": 0.0,
+  "camera": {
+    "location": [
+      0,
+      -1150,
+      -90
+    ],
+    "look_at": [
+      0,
+      0,
+      -110
+    ],
+    "focal_mm": 32
+  },
+  "volumes": [
+    {
+      "dir": "/home/user/blender_work/assets/vdb/AerialExplosion/AerialExplosionVDB",
+      "start_frame": 1,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1.0,
+      "density": 3.0,
+      "blackbody": 2.5,
+      "temperature_range": [
+        0,
+        9000
+      ],
+      "kelvin_min": 800,
+      "kelvin_max": 3200
+    }
+  ]
+}

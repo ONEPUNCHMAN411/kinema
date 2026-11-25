@@ -138,7 +138,7 @@ fn check(_argv: &[String]) -> R {
 }
 
 fn render(argv: &[String]) -> R {
-    let usage_line = "kin blender render --scene <spec.json> --out <dir> [--frames a:b] [--samples n] [--timeout <s>]";
+    let usage_line = "kin blender render --scene <spec.json> --out <dir> [--frames a:b] [--samples n] [--camera-from <motion-manifest.json>] [--remote user@host [--key <file>] [--remote-blender <path>]]";
     let Some(scene) = get(argv, "--scene") else {
         return Err(usage(usage_line));
     };
@@ -184,6 +184,43 @@ fn render(argv: &[String]) -> R {
         .or_else(|| spec.get("samples").and_then(Value::as_f64))
         .unwrap_or(64.0)
         .max(1.0) as u32;
+
+    // A Kinema bake's camera drives Cycles: the motion manifest's shutter-centre poses, one per
+    // motion-sample frame, in three.js coordinates (the script converts to Blender's Z-up).
+    if let Some(manifest) = get(argv, "--camera-from") {
+        let path = PathBuf::from(manifest);
+        let text = fs::read_to_string(&path).map_err(|e| io_err(&path, &e))?;
+        let m: Value = serde_json::from_str(&text)
+            .map_err(|e| usage(&format!("{} is not JSON: {e}", path.display())))?;
+        let cam = m
+            .get("camera")
+            .ok_or_else(|| usage("the manifest has no camera track; bake a 3D canvas first"))?;
+        let frames = cam["frames"].as_array().cloned().unwrap_or_default();
+        let track: Vec<Value> = frames
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                let f = f.as_f64()?;
+                if (f as i64) < lo - 3 || (f as i64) > hi + 3 {
+                    return None;
+                }
+                Some(json!({ "frame": f, "eye": cam["eye"][i], "look": cam["look"][i], "fov": cam["fov"].get(i).cloned().unwrap_or(Value::Null) }))
+            })
+            .collect();
+        if track.is_empty() {
+            return Err(usage("the manifest's camera has no samples inside --frames"));
+        }
+        if let Some(obj) = spec.as_object_mut() {
+            obj.insert("camera_track".into(), json!(track));
+            obj.insert("frame_base".into(), json!(0));
+        }
+    }
+    let remote = get(argv, "--remote")
+        .map(str::to_string)
+        .or_else(|| std::env::var("KINEMA_BLENDER_REMOTE").ok());
+    if let Some(host) = remote {
+        return render_remote(argv, &host, &scene_path, spec, lo, hi, samples);
+    }
 
     let Some((exe, version)) = find() else {
         return Err(json!({
@@ -295,5 +332,166 @@ fn render(argv: &[String]) -> R {
         "render_ms": ms,
         "scene": scene_path.display().to_string(),
         "next": "the PNG sequence is an ordinary source: `kin assets video add <dir>` (or point a video layer at it), then bake the beat with `kin compose bake`",
+    }))
+}
+
+/// Run the render on another machine (the P100 server): copy the script, the spec and its glTF over
+/// ssh, run Blender there, copy the PNG sequence back, and remove the remote work folder. Volume
+/// directories in the spec are paths on that machine. Key: --key or KINEMA_BLENDER_KEY; Blender:
+/// --remote-blender or KINEMA_BLENDER_REMOTE_EXE (default `blender`).
+fn render_remote(
+    argv: &[String],
+    host: &str,
+    scene_path: &Path,
+    mut spec: Value,
+    lo: i64,
+    hi: i64,
+    samples: u32,
+) -> R {
+    let key = get(argv, "--key")
+        .map(str::to_string)
+        .or_else(|| std::env::var("KINEMA_BLENDER_KEY").ok());
+    let exe = get(argv, "--remote-blender")
+        .map(str::to_string)
+        .or_else(|| std::env::var("KINEMA_BLENDER_REMOTE_EXE").ok())
+        .unwrap_or_else(|| "blender".to_string());
+    let out = get(argv, "--out").unwrap_or("blender-out");
+    let out_dir = PathBuf::from(out);
+    fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, &e))?;
+    if let Some(obj) = spec.as_object_mut() {
+        obj.insert("frames".into(), json!([lo, hi]));
+        obj.insert("samples".into(), json!(samples));
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let remote_dir = format!("kinema-blender/{}-{stamp}", std::process::id());
+    let ssh = |cmd: &str| -> Result<std::process::Output, Value> {
+        let mut c = Command::new("ssh");
+        if let Some(k) = &key {
+            c.arg("-i").arg(k);
+        }
+        c.arg("-o").arg("BatchMode=yes").arg(host).arg(cmd);
+        c.output()
+            .map_err(|e| usage(&format!("could not run ssh: {e}")))
+    };
+    let scp = |from: &str, to: &str| -> Result<std::process::Output, Value> {
+        let mut c = Command::new("scp");
+        c.arg("-q");
+        if let Some(k) = &key {
+            c.arg("-i").arg(k);
+        }
+        c.arg("-o").arg("BatchMode=yes").arg(from).arg(to);
+        c.output()
+            .map_err(|e| usage(&format!("could not run scp: {e}")))
+    };
+    let fail = |code: &str, message: String, tail: String| -> Value {
+        json!({
+            "ok": false,
+            "error": {
+                "code": code,
+                "message": message,
+                "hint": "check the host, the key and the Blender path on it (kin blender render --remote user@host --key <file> --remote-blender <path>)",
+                "fix_op": null,
+                "doc": "docs/PLAN-V8.md",
+            },
+            "tail": tail,
+        })
+    };
+    let made = ssh(&format!("mkdir -p {remote_dir}/out"))?;
+    if !made.status.success() {
+        return Err(fail(
+            "blender-remote-unreachable",
+            format!("ssh {host} failed"),
+            String::from_utf8_lossy(&made.stderr).to_string(),
+        ));
+    }
+    // The glTF travels with the spec; volumes are already on the remote machine.
+    if let Some(gltf) = spec.get("gltf").and_then(Value::as_str).map(str::to_string) {
+        let local = scene_path
+            .parent()
+            .map(|p| p.join(&gltf))
+            .filter(|p| p.is_file())
+            .unwrap_or_else(|| PathBuf::from(&gltf));
+        if local.is_file() {
+            let name = local
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| "scene.glb".into());
+            let sent = scp(&local.display().to_string(), &format!("{host}:{remote_dir}/{name}"))?;
+            if !sent.status.success() {
+                return Err(fail(
+                    "blender-remote-copy",
+                    format!("could not copy {}", local.display()),
+                    String::from_utf8_lossy(&sent.stderr).to_string(),
+                ));
+            }
+            if let Some(obj) = spec.as_object_mut() {
+                obj.insert("gltf".into(), json!(name));
+            }
+        }
+    }
+    let work = std::env::temp_dir().join(format!("kinema-blender-remote-{}", std::process::id()));
+    fs::create_dir_all(&work).map_err(|e| io_err(&work, &e))?;
+    let script = work.join("kinema_blender_render.py");
+    let spec_file = work.join("scene.json");
+    fs::write(&script, SCRIPT).map_err(|e| io_err(&script, &e))?;
+    fs::write(
+        &spec_file,
+        serde_json::to_string_pretty(&spec).unwrap_or_default(),
+    )
+    .map_err(|e| io_err(&spec_file, &e))?;
+    for f in [&script, &spec_file] {
+        let sent = scp(&f.display().to_string(), &format!("{host}:{remote_dir}/"))?;
+        if !sent.status.success() {
+            return Err(fail(
+                "blender-remote-copy",
+                format!("could not copy {}", f.display()),
+                String::from_utf8_lossy(&sent.stderr).to_string(),
+            ));
+        }
+    }
+    let started = std::time::Instant::now();
+    let run = ssh(&format!(
+        "cd {remote_dir} && {exe} -b --factory-startup -P kinema_blender_render.py -- scene.json $PWD/out 2>&1 | tail -40"
+    ))?;
+    let ms = started.elapsed().as_millis() as u64;
+    let log = String::from_utf8_lossy(&run.stdout).to_string();
+    let got = scp(
+        &format!("{host}:{remote_dir}/out/frame-*.png"),
+        &out_dir.display().to_string(),
+    )?;
+    let _ = ssh(&format!("rm -rf {remote_dir}"));
+    let _ = fs::remove_dir_all(&work);
+    let mut frames: Vec<String> = Vec::new();
+    for i in lo..=hi {
+        for name in [format!("frame-{:04}.png", i + 1), format!("frame-{:04}.png", i)] {
+            let p = out_dir.join(&name);
+            if p.is_file() {
+                frames.push(tidy(&p));
+                break;
+            }
+        }
+    }
+    if !log.contains("kinema: rendered frames") || frames.is_empty() || !got.status.success() {
+        let lines: Vec<&str> = log.lines().collect();
+        let tail = lines[lines.len().saturating_sub(15)..].join("\n");
+        return Err(fail(
+            "blender-failed",
+            format!("the remote render on {host} did not complete"),
+            tail,
+        ));
+    }
+    Ok(json!({
+        "ok": true,
+        "renderer": "Cycles",
+        "host": host,
+        "samples": samples,
+        "frames": frames,
+        "frames_written": frames.len(),
+        "out": tidy(&out_dir),
+        "render_ms": ms,
+        "scene": scene_path.display().to_string(),
     }))
 }

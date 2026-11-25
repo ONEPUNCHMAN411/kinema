@@ -357,8 +357,14 @@ void main() {
   return dome;
 }
 
-export function buildCity(options: CityOptions = {}): City {
-  const o = {
+export type ResolvedCity = Required<Omit<CityOptions, 'palette'>> & { palette: CityPalette };
+
+/**
+ * The city's plan, shared by the raster city (buildCity) and the path-traced one
+ * (buildCityPathTraced): the same seed gives the same towers in both.
+ */
+export function cityLayout(options: CityOptions = {}): { o: ResolvedCity; towers: Tower[]; rnd: () => number } {
+  const o: ResolvedCity = {
     seed: options.seed ?? 7,
     radius: options.radius ?? 700,
     block: options.block ?? 56,
@@ -374,10 +380,6 @@ export function buildCity(options: CityOptions = {}): City {
     palette: options.palette ?? NEON_NIGHT,
   };
   const rnd = createRandom(`city-${o.seed}`);
-  const time = { value: 0 };
-  const group = new THREE.Group();
-  group.name = 'city';
-
   // ---- layout: lots inside each block, skipping streets, rings and the plaza
   const towers: Tower[] = [];
   const half = Math.ceil(o.radius / o.block);
@@ -410,6 +412,15 @@ export function buildCity(options: CityOptions = {}): City {
       }
     }
   }
+
+  return { o, towers, rnd };
+}
+
+export function buildCity(options: CityOptions = {}): City {
+  const { o, towers, rnd } = cityLayout(options);
+  const time = { value: 0 };
+  const group = new THREE.Group();
+  group.name = 'city';
 
   const facade = towerMaterial(o.palette, o.lit, time);
   const boxes = towers.filter((t) => !t.round);

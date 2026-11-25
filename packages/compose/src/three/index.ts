@@ -71,3 +71,6 @@ export {
 } from './text3d.ts';
 export { buildCity, NEON_NIGHT, type City, type CityOptions, type CityPalette, type Tower } from './city.ts';
 export { fireball, embers, shockwave, blastLight, type Fireball, type FireballOptions, type Embers, type EmberOptions, type Shockwave, type ShockwaveOptions } from './vfx.ts';
+export { PathCanvas, type PathCanvasProps, type PathContext, type PathPost } from './PathCanvas.tsx';
+export { buildCityPathTraced, type PathCity, type PathCityOptions } from './cityPath.ts';
+export { cityLayout } from './city.ts';
