@@ -689,6 +689,81 @@ skills assert, reference analysis (`kin ref probe`, `kin ref motion`) and owner 
 | Q5 | **Learn from its own results** | After each project, the check findings, the owner's verdict and the parameters used are logged. An EvoSkill-style loop analyses failures and proposes skill edits, then validates them by re-running the checks on earlier projects. An edit is kept only if it improves results without breaking older ones. | M |
 | Q6 | **Guardrails** | <ul><li>Nothing learned changes the global skills without the owner's approval.</li><li>A regression set (golden stills, determinism hashes) must still pass.</li><li>Every learned rule cites its evidence.</li><li>Conflicting rules are flagged, not silently merged.</li><li>Learning from someone else's video extracts **measurements and techniques only**: no frames, music or assets from a reference are copied into an output.</li><li>A user's learned items stay in that user's scope unless exported.</li></ul> | S-M |
 
+#### Q7. Learn the whole style, not just the look (owner, 2026-11-25)
+
+**The problem the owner named:** style learning usually captures only global numbers (contrast,
+grade, camera speed, motion energy). It misses the **specific things in the video**: the motion
+graphics, 3D graphics, 2.5D shots, kinetic type and signature effects. Or it learns them but never
+puts them into the new video. Q7 makes a style a **kit**, made of three parts:
+1. **The look:** Q2's global profile.
+2. **The vocabulary:** every recurring element, rebuilt as a reusable Kinema recipe.
+3. **The grammar:** when, how often and where each element appears.
+
+A coverage check then makes sure the new video actually uses the vocabulary.
+
+**Steps of `kin learn style` (extends Q2):**
+
+1. **Shots.** Find the cuts (kin ref already does), then make a contact sheet per shot at its key
+   frames.
+2. **Element inventory.** For every shot, catalogue each element:
+
+   | Kind | What is recorded |
+   | --- | --- |
+   | kinetic type | font class, 2D or extruded 3D, how it reveals (per letter, per word, mask, scale), how long it holds, how it exits |
+   | motion graphics | shapes, lines, callouts, counters, charts, UI panels, maps, icons, and how they build |
+   | 3D | what is shown, the material class (chrome, glass, clay, realistic), the lighting setup, the camera move |
+   | 2.5D | photos cut into parallax layers, and the camera move across them |
+   | particles and VFX | type, density, colour, the trigger |
+   | transitions | kind, duration, whether motion carries across the cut |
+   | overlays | light leaks, frames, grain, glitches |
+
+   For each instance: timestamp, screen region and size, duration, and the beat it lands on.
+
+   **How it is measured:**
+   - The agent's own vision describes the elements from the contact sheets.
+   - Tracked bounding boxes give each element's position, scale, rotation and opacity over time.
+   - Those curves are fitted to Workstream O's keys and ease presets, so the **exact motion is
+     measured, not guessed**. The method follows published sprite decomposition, which recovers
+     each element's texture and per-frame transform from a raster video by optimisation [S: Suzuki
+     et al. 2024], and motion vectorisation, which turns a motion-graphics video into an editable
+     motion program [S: 2023].
+   - 2.5D shots are detected from layer parallax and a depth estimate. The depth model needs a
+     fitting licence: Depth Anything V2 Small is [K] reported Apache-2.0, while its larger models are
+     non-commercial, so they are personal scope only.
+3. **Signature elements.** Cluster the instances into recurring techniques ("extruded chrome word
+   that slams in on the downbeat", "parallax photo with a slow push", "white line callout that draws
+   on"). Record for each one:
+   - how often it appears (per minute)
+   - its typical duration and screen placement
+   - what it pairs with in the audio
+   - where it sits in the structure (opening, section breaks, emphasis, ending)
+4. **Rebuild each signature element as a recipe** (Q3), taking *new* content: a new word, new
+   objects, a new photo. If Kinema lacks a building block, the agent writes it as an extension
+   (Workstream R). Verify each recipe side by side: its measured motion curves within tolerance of
+   the reference instances.
+5. **The style kit** = the profile + the recipe set + the grammar (usage rules: rates, spacing,
+   combinations, and what never happens), saved as a skill pack in the learned library (Q1).
+6. **Use it in the new video.** When a project names a style kit, the story and brief step
+   (`kin story`, `kin brief`) writes an **element plan**: which beats get which signature elements,
+   at the kit's rates, adapted to the new content. The build follows the plan.
+
+**Checks:**
+- **STYLE-COVERAGE:** every signature element appears at a rate inside the kit's range, and the
+  check names any that are missing or overused. This is the exact failure the owner described.
+- **STYLE-ELEMENT-MATCH:** each instance's measured motion and look match its recipe.
+- **STYLE-COPY:** frames, text, logos, characters and assets from the reference must not appear
+  in the output, checked with a perceptual hash and OCR against the reference. Kinema learns
+  *techniques*, never content, and never a creator's own branding or signature intro.
+
+**Look test:** learn a kit from one of the owner's reference videos (`docs/REFERENCE-V8.md`), make a
+30-second piece on a different subject with it, and show the reference and the result side by
+side, with the STYLE-COVERAGE table.
+
+**Sources:**
+- arxiv.org/html/2408.03923v1 (Suzuki et al., sprite decomposition from animated graphics video)
+- arxiv.org/pdf/2309.14642 (motion vectorisation: video to SVG motion program)
+- arxiv.org/html/2504.02361v2 (MG-Gen: layer decomposition then animation code per layer)
+
 ### Workstream R: agents extend Kinema themselves, owner request 2026-11-25
 
 **The owner's point:** Kinema shouldn't be limited to what's built in. An agent that needs a
@@ -716,7 +791,7 @@ test before it is trusted.
 **Order for Q and R:** do R1-R3 early, right after Workstream A. New features (B onward) can then
 be built as extensions on a stable API, which keeps the core small and proves the API on real work.
 Then do Q1 and Q4 (the library and learning from feedback, which help immediately), then R4-R5,
-Q2, Q3, Q5, Q6 and R6.
+Q2 with Q7 (a style is learned as a whole kit, never as the look alone), Q3, Q5, Q6 and R6.
 
 **Sources:**
 - arxiv.org/abs/2305.16291 (Voyager)
