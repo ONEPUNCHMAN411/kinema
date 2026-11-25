@@ -18,7 +18,7 @@ import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { useSpeed } from '../components/TimeRemap.tsx';
-import { aovTarget, isAovName, renderAov, targetToPng } from './aov.ts';
+import { aovTarget, isAovName, renderAov, renderSubjectMask, targetToPng } from './aov.ts';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera, reportInk3D } from '../runtime/motion.ts';
 import { isMotionSampleFrame } from '../render/motionManifest.ts';
@@ -115,6 +115,8 @@ interface Pipeline {
   sampleRT: THREE.WebGLRenderTarget;
   acc: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   finisher: Finisher;
+  /** Subject mask for light wrap, made on first use. */
+  mask?: THREE.WebGLRenderTarget;
   quadScene: THREE.Scene;
   quadCamera: THREE.OrthographicCamera;
   quad: THREE.Mesh;
@@ -270,7 +272,17 @@ export function CineCanvas(props: CineCanvasProps) {
     }
 
     const post = resolveFinish(props.post?.(frame));
-    p.finisher.render(p.acc[read].texture, n, post, frame, null);
+    let mask: THREE.Texture | null = null;
+    if (post.lightWrap > 0) {
+      // The subject mask is drawn at the shutter centre, like the passes.
+      camera.clearViewOffset();
+      props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      p.mask ??= new THREE.WebGLRenderTarget(p.sampleRT.width, p.sampleRT.height, { type: THREE.UnsignedByteType, depthBuffer: true });
+      if (renderSubjectMask(renderer, scene, camera, p.mask)) mask = p.mask.texture;
+    }
+    p.finisher.render(p.acc[read].texture, n, post, frame, null, mask);
 
     // Render passes for compositing (bakes with --aovs only): drawn at the shutter centre, no jitter.
     if (store.preview === null && store.aovs.length > 0) {

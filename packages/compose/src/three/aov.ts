@@ -159,3 +159,52 @@ export function targetToPng(renderer: THREE.WebGLRenderer, target: THREE.WebGLRe
   ctx.putImageData(img, 0, 0);
   return canvas.toDataURL('image/png');
 }
+
+/**
+ * A subject mask for light wrap: white where an object marked `userData.kinemaSubject = true` (or
+ * any of its ancestors) is visible, black elsewhere (including where other objects hide it).
+ * Returns false (and draws nothing) when the scene has no subject.
+ */
+export function renderSubjectMask(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget): boolean {
+  const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const swapped: Array<[THREE.Mesh, THREE.Material | THREE.Material[]]> = [];
+  const hidden: THREE.Object3D[] = [];
+  let any = false;
+  const isSubject = (o: THREE.Object3D | null): boolean => {
+    for (let x = o; x !== null; x = x.parent) if (x.userData?.kinemaSubject === true) return true;
+    return false;
+  };
+  scene.traverse((o) => {
+    if (!o.visible) return;
+    if ((o as THREE.Mesh).isMesh) {
+      const mesh = o as THREE.Mesh;
+      swapped.push([mesh, mesh.material]);
+      const subj = isSubject(mesh);
+      any ||= subj;
+      mesh.material = subj ? white : black;
+    } else if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) hidden.push(o);
+  });
+  if (any) {
+    for (const o of hidden) o.visible = false;
+    const savedBg = scene.background;
+    const savedFog = scene.fog;
+    scene.background = null;
+    scene.fog = null;
+    const savedClear = renderer.getClearColor(new THREE.Color());
+    const savedAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 1);
+    renderer.setRenderTarget(target);
+    renderer.clear(true, true, true);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(savedClear, savedAlpha);
+    scene.background = savedBg;
+    scene.fog = savedFog;
+    for (const o of hidden) o.visible = true;
+  }
+  for (const [mesh, mat] of swapped) mesh.material = mat;
+  white.dispose();
+  black.dispose();
+  return any;
+}

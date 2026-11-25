@@ -87,6 +87,8 @@ export interface FinishSettings {
   flares: number;
   /** Horizontal streak through each light (widescreen-lens look). 0 = off. */
   flareStreak: number;
+  /** Light wrap: the background's light bleeds over the subject's edges (needs a subject mask). 0 = off; 0.3-0.8. */
+  lightWrap: number;
   /** Seed for weave and breath. */
   seed: number;
 }
@@ -127,6 +129,7 @@ export const FINISH_DEFAULTS: FinishSettings = {
   godRayDecay: 0.965,
   flares: 0,
   flareStreak: 0,
+  lightWrap: 0,
   seed: 1,
 };
 
@@ -434,6 +437,33 @@ void main() {
 }
 `;
 
+const WRAP_PREP_FS = /* glsl */ `
+uniform sampler2D src;
+uniform sampler2D mask;
+uniform float count;
+varying vec2 vUv;
+void main() {
+  float bg = 1.0 - texture2D(mask, vUv).r;
+  gl_FragColor = vec4(texture2D(src, vUv).rgb / count * bg, bg);
+}
+`;
+
+const BLUR4_FS = /* glsl */ `
+uniform sampler2D src;
+uniform vec2 dir;
+varying vec2 vUv;
+void main() {
+  float w[5];
+  w[0] = 0.227027; w[1] = 0.1945946; w[2] = 0.1216216; w[3] = 0.054054; w[4] = 0.016216;
+  vec4 c = texture2D(src, vUv) * w[0];
+  for (int i = 1; i < 5; i++) {
+    c += texture2D(src, vUv + dir * float(i)) * w[i];
+    c += texture2D(src, vUv - dir * float(i)) * w[i];
+  }
+  gl_FragColor = c;
+}
+`;
+
 const RAYS_FS = /* glsl */ `
 uniform sampler2D bright;
 uniform int nLights;
@@ -473,6 +503,9 @@ uniform sampler2D halo;
 uniform sampler2D rays;
 uniform sampler2D lumBase;
 uniform sampler2D lut;
+uniform sampler2D wrap;
+uniform sampler2D subject;
+uniform float lightWrap;
 uniform float count;
 uniform float exposure;
 uniform float bloomStrength;
@@ -606,6 +639,13 @@ void main() {
   c.g = hdr(uv).g;
   c.b = hdr(uv + d * aberration).b;
   if (raysOn > 0.5) c += texture2D(rays, uv).rgb;
+  if (lightWrap > 0.0) {
+    // Light wrap: blurred background light, added where the subject meets it.
+    vec4 w = texture2D(wrap, uv);
+    vec3 bgLight = w.rgb / max(w.a, 1e-3);
+    float m = texture2D(subject, uv).r;
+    c += bgLight * w.a * m * lightWrap;
+  }
   if (flares > 0.0) c += flareAt(uv);
   if (localExposure > 0.0) {
     float L = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-6);
@@ -670,6 +710,8 @@ export class Finisher {
   private readonly lumA: THREE.WebGLRenderTarget;
   private readonly lumB: THREE.WebGLRenderTarget;
   private readonly rays: THREE.WebGLRenderTarget;
+  private readonly wrapA: THREE.WebGLRenderTarget;
+  private readonly wrapB: THREE.WebGLRenderTarget;
   private readonly black: THREE.DataTexture;
   private readonly prefilter: THREE.ShaderMaterial;
   private readonly downMat: THREE.ShaderMaterial;
@@ -677,6 +719,8 @@ export class Finisher {
   private readonly lumaMat: THREE.ShaderMaterial;
   private readonly blurMat: THREE.ShaderMaterial;
   private readonly raysMat: THREE.ShaderMaterial;
+  private readonly wrapPrep: THREE.ShaderMaterial;
+  private readonly blur4: THREE.ShaderMaterial;
   private readonly finalMat: THREE.ShaderMaterial;
   private lutCache: { lut: CubeLut; tex: THREE.DataTexture } | null = null;
 
@@ -695,6 +739,8 @@ export class Finisher {
     this.lumA = target(Math.ceil(width / 16), Math.ceil(height / 16));
     this.lumB = target(Math.ceil(width / 16), Math.ceil(height / 16));
     this.rays = target(Math.ceil(width / 2), Math.ceil(height / 2));
+    this.wrapA = target(Math.ceil(width / 4), Math.ceil(height / 4));
+    this.wrapB = target(Math.ceil(width / 4), Math.ceil(height / 4));
     this.black = new THREE.DataTexture(new Float32Array([0, 0, 0, 1]), 1, 1, THREE.RGBAFormat, THREE.FloatType);
     this.black.needsUpdate = true;
     const lightUniforms = () => ({
@@ -707,6 +753,8 @@ export class Finisher {
     this.upMat = mat(UP_FS, { low: { value: null }, cur: { value: null }, texel: { value: new THREE.Vector2() }, lowWeight: { value: 1 } });
     this.lumaMat = mat(LUMA_FS, { src: { value: null }, count: { value: 1 } });
     this.blurMat = mat(BLUR_FS, { src: { value: null }, dir: { value: new THREE.Vector2() } });
+    this.wrapPrep = mat(WRAP_PREP_FS, { src: { value: null }, mask: { value: null }, count: { value: 1 } });
+    this.blur4 = mat(BLUR4_FS, { src: { value: null }, dir: { value: new THREE.Vector2() } });
     this.raysMat = mat(RAYS_FS, { bright: { value: null }, length_: { value: 0.6 }, decay: { value: 0.965 }, ...lightUniforms() });
     this.finalMat = mat(FINAL_FS, {
       accum: { value: null },
@@ -715,6 +763,9 @@ export class Finisher {
       rays: { value: this.black },
       lumBase: { value: this.black },
       lut: { value: this.black },
+      wrap: { value: this.black },
+      subject: { value: this.black },
+      lightWrap: { value: 0 },
       count: { value: 1 },
       exposure: { value: 1 },
       bloomStrength: { value: 0 },
@@ -773,7 +824,7 @@ export class Finisher {
   /**
    * Finish `input` (the sum of `count` linear-HDR samples) into `out` (null = the canvas).
    */
-  render(input: THREE.Texture, count: number, s: FinishSettings, frame: number, out: THREE.WebGLRenderTarget | null = null): void {
+  render(input: THREE.Texture, count: number, s: FinishSettings, frame: number, out: THREE.WebGLRenderTarget | null = null, subjectMask: THREE.Texture | null = null): void {
     const wb = whiteBalanceGains(s.whiteBalance, s.tint);
     // 1. Glow pyramid (white balance applied, so glow takes the same colour as the image).
     const pu = this.prefilter.uniforms;
@@ -826,6 +877,24 @@ export class Finisher {
       u.raysOn!.value = 1;
     } else u.raysOn!.value = 0;
     this.setLights(u, lights);
+    // Light wrap: background-only light (rgb) and coverage (a) at quarter size, blurred twice.
+    if (s.lightWrap > 0 && subjectMask !== null) {
+      this.wrapPrep.uniforms.src!.value = input;
+      this.wrapPrep.uniforms.mask!.value = subjectMask;
+      this.wrapPrep.uniforms.count!.value = count;
+      this.pass(this.wrapPrep, this.wrapA);
+      for (let k = 0; k < 2; k++) {
+        this.blur4.uniforms.src!.value = this.wrapA.texture;
+        (this.blur4.uniforms.dir!.value as THREE.Vector2).set(1.5 / this.wrapA.width, 0);
+        this.pass(this.blur4, this.wrapB);
+        this.blur4.uniforms.src!.value = this.wrapB.texture;
+        (this.blur4.uniforms.dir!.value as THREE.Vector2).set(0, 1.5 / this.wrapA.height);
+        this.pass(this.blur4, this.wrapA);
+      }
+      u.wrap!.value = this.wrapA.texture;
+      u.subject!.value = subjectMask;
+      u.lightWrap!.value = s.lightWrap;
+    } else u.lightWrap!.value = 0;
     // 4. LUT texture, cached per LUT object.
     if (s.lut !== null && s.lutStrength > 0) {
       if (this.lutCache?.lut !== s.lut) {
@@ -877,8 +946,8 @@ export class Finisher {
   }
 
   dispose(): void {
-    for (const t of [...this.down, ...this.up, this.lumA, this.lumB, this.rays]) t.dispose();
-    for (const m of [this.prefilter, this.downMat, this.upMat, this.lumaMat, this.blurMat, this.raysMat, this.finalMat]) m.dispose();
+    for (const t of [...this.down, ...this.up, this.lumA, this.lumB, this.rays, this.wrapA, this.wrapB]) t.dispose();
+    for (const m of [this.prefilter, this.downMat, this.upMat, this.lumaMat, this.blurMat, this.raysMat, this.wrapPrep, this.blur4, this.finalMat]) m.dispose();
     this.lutCache?.tex.dispose();
     this.black.dispose();
   }
