@@ -70,3 +70,4 @@ export {
   type TypefaceGlyph,
 } from './text3d.ts';
 export { buildCity, NEON_NIGHT, type City, type CityOptions, type CityPalette, type Tower } from './city.ts';
+export { fireball, embers, shockwave, blastLight, type Fireball, type FireballOptions, type Embers, type EmberOptions, type Shockwave, type ShockwaveOptions } from './vfx.ts';
