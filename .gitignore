@@ -26,3 +26,6 @@ packages/compose/examples/flagship-v7/assets/
 
 # owner reference stills and videos (third-party, analysis only)
 docs/ref-v8/
+
+# shared third-party asset library (large; provenance in each *.source.json)
+assets/library/
