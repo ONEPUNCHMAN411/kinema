@@ -233,6 +233,14 @@ def configure_render(spec, out_dir, frames, samples):
     scene.cycles.samples = int(samples)
     scene.cycles.use_denoising = True
     scene.cycles.seed = int(spec.get("seed", 7))
+    # Speed controls (E7: explosions must render fast). Volume step rate > 1 takes bigger steps
+    # through volumes (Cycles' own setting); a hero explosion at 1080p/128 spp took 35 min on the
+    # P100s with the defaults. resolution_percent renders a smaller test frame for look-dev.
+    scene.cycles.volume_step_rate = float(spec.get("volume_step_rate", 1.0))
+    scene.cycles.volume_max_steps = int(spec.get("volume_max_steps", 1024))
+    scene.cycles.volume_bounces = int(spec.get("volume_bounces", 0))
+    scene.cycles.use_denoising = bool(spec.get("denoise", True))
+    scene.render.resolution_percentage = int(spec.get("resolution_percent", 100))
     scene.render.resolution_x = int(spec.get("width", 1920))
     scene.render.resolution_y = int(spec.get("height", 1080))
     scene.render.film_transparent = bool(spec.get("transparent", False))

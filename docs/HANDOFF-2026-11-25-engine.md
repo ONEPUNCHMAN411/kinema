@@ -86,3 +86,25 @@ showcases, sound, figures, world building K). The v8 film is NOT to be made by t
 PLAN-MOTION-SYSTEMS.md, PLAN-ASSET-QUALITY.md, PLAN-PRO-TOOLS.md, PLAN-V8.md.
 Last state: 539f173 (render tiers, PathCanvas, path-traced city, remote Blender bridge, asset
 lineup). Unverified: the Blender far-clip fix (task A2), preview warm-up (A3).
+
+## Upgrades, Claude, 2026-11-25 evening (owner: "get to the upgrades, only stop when you need me, no video production")
+
+Built in master-order (docs/UPGRADE-PLAN.md), all on track/flagship-v8, nothing pushed:
+
+| Item | Commit | Evidence |
+| --- | --- | --- |
+| A1 oversized textures (`useTexture`, 16384 cap, colour vs data maps) | 52a084a | `Downloads/kinema-review/a1-earth21600-closeup.png` from the 21600 px map |
+| A4 PREVIEW-DRIFT (`tools/preview-drift.ts`) | f599165 | lineup frames 0/7/12: difference 0 |
+| R1-R3 extensions (`src/ext`, `kin ext ...`), Q1/Q4 learning (`kin learn ...`) | 1ef59c7 | kinema.twist sample verified (tests, licence scan, skill vet, determinism) |
+| A3 preview warm-up on by default | 0078dea | v7 warms in 7 s; frames 0-600 worst 11.6 ms (budget 16.7) |
+| B core: shared `finish.ts` (both tiers), TimeRemap, beat helpers, `--aovs` passes, finishing skill | 90007e4 | `b-finish-before`, `b-finish-after2`, `b-aovs/aov-sheet.png` |
+| B3 light wrap | 17bd16d | `b-lightwrap-before-after.png` |
+| S1 physical camera | d716616 | unit tests |
+
+A2 (Blender far clip): **verified visible** (`a2-blender-explosion/frame-0045.png`) but the look is wrong (white speckle) and one
+1080p/128 spp frame took 2133 s on 2x P100. Added spec speed controls (`volume_step_rate`, `volume_max_steps`,
+`volume_bounces`, `denoise`, `resolution_percent`); low-res tests at blackbody 0.02/0.2/1.0 were running.
+
+Held for the owner (needs approval): rustybuzz or harfbuzzjs for A5 Devanagari shaping (new dependency); Camera Shakify
+CC0 shake data download (P3).
+Not done yet in step 4: S9 froxel fog, S11 shadows; P10 print-stock curves beyond the filmic curve.
