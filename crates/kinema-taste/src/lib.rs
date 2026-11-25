@@ -190,6 +190,40 @@ pub fn corpus_section(name: &str) -> Option<&'static Value> {
     corpus().get(name)
 }
 
+/// How a brief's words choose skills. Data, not code: `assets/selection.json` maps word
+/// families to skill ids and corpus sections, and names the always-set and the film rule.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub schema: String,
+    pub always: Vec<String>,
+    pub film_always: Vec<String>,
+    pub film_words: Vec<String>,
+    pub film_min_seconds: u32,
+    pub duration_units: Vec<String>,
+    pub groups: Vec<SelectionGroup>,
+}
+
+/// One word family. Every word in `words` (matched after plural folding) points at `skills`
+/// and, when set, at the corpus `section`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionGroup {
+    pub words: Vec<String>,
+    pub skills: Vec<String>,
+    #[serde(default)]
+    pub section: Option<String>,
+}
+
+/// The bundled word-to-skill table.
+pub fn selection() -> &'static Selection {
+    static TABLE: OnceLock<Selection> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../assets/selection.json"))
+            .expect("the bundled selection table is valid JSON")
+    })
+}
+
 /// Parse a skill pack: one skill object or an array of them.
 pub fn parse_pack(bytes: &[u8]) -> Result<Vec<Skill>, String> {
     let value: Value = serde_json::from_slice(bytes).map_err(|e| format!("not JSON: {e}"))?;

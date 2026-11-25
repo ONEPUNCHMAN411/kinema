@@ -25,8 +25,10 @@ The brief is graded, not trusted. `kin check` reports:
 - `SKILL-GAP` — the film contains something that needs a skill the brief does not carry, and
   the finding names the content: audio layers, two shots cut together, type, a scene spec,
   licences on assets, motion.
-- `SKILL-DRIFT` — a skill was reworded after the brief was written, so the text you read is
-  stale. Re-read it with `kin skills show <id>`.
+- `brief-stale` — a skill's version or bytes changed after the brief was written, so the text you
+  read is stale. The error names each skill with its stored and current version. Re-run
+  `kin brief --for "<task>" --save` and read the changed skills with `kin skills show <id>`.
+- `SKILL-DRIFT` — a skill the brief recorded is no longer in this build.
 - `SKILL-SIGNOFF` — a skill asserts something no detector measures and nobody has signed off.
 - `SKILL-LATE` — the brief was written after a compose asset was baked, so its skills could not
   have shaped those frames. Brief first, read, then bake; a brief saved only to clear
@@ -36,8 +38,8 @@ Two more gates exist because a silent check was once read as a pass: `LAYOUT-BLI
 recorded no text, so the layout detectors measured nothing) and `CAMERA-JERK` (a 3D camera
 that hits its keys; a `<CineCanvas>` reports its pose so the check can see it).
 
-Re-run `kin brief --check --project .` to compare the stored brief with what this build
-would produce now.
+Re-run `kin brief check --project .` to compare the stored brief's skills with this build, and
+`kin skills report --project . --check <check.json>` for each assert with its evidence.
 
 ## Then: the loop
 

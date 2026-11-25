@@ -1,0 +1,323 @@
+{
+  "schema": "kinema.selection/1",
+  "always": [
+    "craft-contract",
+    "agent-tells"
+  ],
+  "film_always": [
+    "story-first",
+    "taste-calibration",
+    "critique",
+    "polish-pass"
+  ],
+  "film_words": [
+    "film",
+    "films",
+    "video",
+    "videos",
+    "trailer",
+    "launch",
+    "explainer",
+    "reel",
+    "showreel",
+    "promo"
+  ],
+  "film_min_seconds": 20,
+  "duration_units": [
+    "second",
+    "seconds",
+    "sec",
+    "secs",
+    "s",
+    "minute",
+    "minutes",
+    "min",
+    "mins"
+  ],
+  "groups": [
+    {
+      "words": [
+        "transition",
+        "cut",
+        "whip",
+        "wipe",
+        "push",
+        "join",
+        "joined",
+        "continuity",
+        "match"
+      ],
+      "skills": [
+        "transitions",
+        "motion-direction"
+      ]
+    },
+    {
+      "words": [
+        "type",
+        "typography",
+        "headline",
+        "title",
+        "font",
+        "caption",
+        "lettering",
+        "extruded",
+        "extrude"
+      ],
+      "skills": [
+        "typography",
+        "kinetic-type"
+      ],
+      "section": "type"
+    },
+    {
+      "words": [
+        "camera",
+        "lens",
+        "dolly",
+        "focal",
+        "orbit",
+        "pan",
+        "tilt",
+        "zoom"
+      ],
+      "skills": [
+        "camera-language",
+        "shot-composition"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "3d",
+        "three",
+        "stage",
+        "scene",
+        "mothership",
+        "fighter",
+        "spaceship",
+        "planet",
+        "moon",
+        "earth"
+      ],
+      "skills": [
+        "3d-stage",
+        "camera-language"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "drone",
+        "flight",
+        "flythrough",
+        "fly",
+        "flyover"
+      ],
+      "skills": [
+        "drone-flight",
+        "camera-language"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "model",
+        "gltf",
+        "glb",
+        "mesh",
+        "asset",
+        "prop",
+        "hdri",
+        "scan"
+      ],
+      "skills": [
+        "3d-asset-craft",
+        "asset-direction",
+        "asset-collection"
+      ]
+    },
+    {
+      "words": [
+        "licensed",
+        "licence",
+        "license",
+        "free",
+        "cc0",
+        "library",
+        "stock",
+        "footage",
+        "photo",
+        "recorded",
+        "recording"
+      ],
+      "skills": [
+        "asset-legal",
+        "asset-direction"
+      ]
+    },
+    {
+      "words": [
+        "explosion",
+        "explode",
+        "exploding",
+        "debris",
+        "vfx",
+        "fire",
+        "smoke",
+        "spark",
+        "particle",
+        "shatter",
+        "burst"
+      ],
+      "skills": [
+        "3d-stage",
+        "colour-pipeline"
+      ]
+    },
+    {
+      "words": [
+        "colour",
+        "color",
+        "palette",
+        "grade",
+        "grading",
+        "lighting",
+        "light",
+        "render",
+        "city",
+        "skyline",
+        "contrast",
+        "tone",
+        "hdr",
+        "shade"
+      ],
+      "skills": [
+        "colour-pipeline",
+        "colour-system"
+      ],
+      "section": "colour"
+    },
+    {
+      "words": [
+        "layout",
+        "frame",
+        "composition",
+        "shot",
+        "screen",
+        "2d",
+        "flat",
+        "graphic",
+        "graphics",
+        "framing"
+      ],
+      "skills": [
+        "shot-composition",
+        "motion-moves"
+      ]
+    },
+    {
+      "words": [
+        "motion",
+        "move",
+        "animate",
+        "animation",
+        "ease",
+        "easing",
+        "timing",
+        "duration",
+        "keyframe"
+      ],
+      "skills": [
+        "motion-moves",
+        "motion-curves",
+        "motion-direction"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "music",
+        "score",
+        "soundtrack",
+        "song",
+        "orchestral",
+        "orchestra",
+        "cue",
+        "sound",
+        "sfx",
+        "audio",
+        "effect",
+        "voiceover",
+        "voice",
+        "mix",
+        "loud"
+      ],
+      "skills": [
+        "sound-design",
+        "beat-sync"
+      ],
+      "section": "sound"
+    },
+    {
+      "words": [
+        "hit",
+        "beat",
+        "sync",
+        "downbeat",
+        "rhythm",
+        "bpm"
+      ],
+      "skills": [
+        "beat-sync"
+      ]
+    },
+    {
+      "words": [
+        "story",
+        "storyboard",
+        "animatic",
+        "script",
+        "claim",
+        "proof",
+        "narrative",
+        "arc",
+        "explainer",
+        "launch",
+        "plot",
+        "beat"
+      ],
+      "skills": [
+        "story-first"
+      ]
+    },
+    {
+      "words": [
+        "taste",
+        "calibrate",
+        "calibration",
+        "feel",
+        "rate",
+        "rating"
+      ],
+      "skills": [
+        "taste-calibration"
+      ]
+    },
+    {
+      "words": [
+        "critique",
+        "review",
+        "rubric",
+        "judge",
+        "polish",
+        "finish",
+        "final"
+      ],
+      "skills": [
+        "critique",
+        "polish-pass"
+      ]
+    }
+  ]
+}
