@@ -5,8 +5,8 @@
  * with the 2048 px cloud layer; 13: the same Earth close up. Studio HDRI light, raster CineCanvas.
  */
 import * as THREE from 'three';
-import { Composition, continueRender, delayRender } from '../../src/index.ts';
-import { CineCanvas, assetUrl, normaliseModel, useGltf, useHdr, type CineContext } from '../../src/three/index.ts';
+import { Composition } from '../../src/index.ts';
+import { CineCanvas, normaliseModel, useGltf, useHdr, useTexture, type CineContext } from '../../src/three/index.ts';
 
 const SHIPS = ['Bob', 'Challenger', 'Dispatcher', 'Executioner', 'Imperial', 'Insurgent', 'Omen', 'Pancake', 'Spitfire', 'Striker', 'Zenith', 'Crab-sketchfab'];
 const W: { items: THREE.Object3D[]; earth?: THREE.Group } = { items: [] };
@@ -14,7 +14,9 @@ const W: { items: THREE.Object3D[]; earth?: THREE.Group } = { items: [] };
 function Lineup() {
   const gltfs = SHIPS.map((n) => useGltf(`assets/${n}.glb`));
   const hdr = useHdr('assets/studio_small_09_2k.hdr');
-  if (gltfs.some((g) => g === undefined) || hdr === undefined) return null;
+  const day = useTexture('assets/earth21600.jpg');
+  const clouds = useTexture('assets/clouds_2048.jpg', { kind: 'data' });
+  if (gltfs.some((g) => g === undefined) || hdr === undefined || day === undefined || clouds === undefined) return null;
   return (
     <CineCanvas
       samples={16}
@@ -37,19 +39,8 @@ function Lineup() {
           scene.add(m);
           W.items.push(m);
         }
-        // Earth: 21600 px day map, a cloud shell, a thin atmosphere rim.
-        // Hold the frame until both maps are on the GPU (TextureLoader is asynchronous).
-        const tl = new THREE.TextureLoader();
-        const wait = delayRender('earth maps', { timeoutInMilliseconds: 120000 });
-        let pending = 2;
-        const done = () => {
-          pending -= 1;
-          if (pending === 0) continueRender(wait);
-        };
-        const day = tl.load(assetUrl('assets/earth16k.jpg'), done, undefined, done);
-        day.colorSpace = THREE.SRGBColorSpace;
-        day.anisotropy = 16;
-        const clouds = tl.load(assetUrl('assets/clouds_2048.jpg'), done, undefined, done);
+        // Earth: the 21600 px Blue Marble loaded directly (useTexture downsizes it to what the GPU
+        // accepts), a cloud shell, a thin atmosphere rim.
         const earth = new THREE.Group();
         earth.add(new THREE.Mesh(new THREE.SphereGeometry(2, 256, 128), new THREE.MeshStandardMaterial({ map: day, roughness: 0.85, metalness: 0 })));
         earth.add(new THREE.Mesh(new THREE.SphereGeometry(2.015, 256, 128), new THREE.MeshStandardMaterial({ color: 0xffffff, alphaMap: clouds, transparent: true, depthWrite: false, roughness: 1 })));

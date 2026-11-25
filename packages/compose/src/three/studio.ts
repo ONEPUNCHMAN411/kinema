@@ -60,7 +60,9 @@ export function createAssetCache<T>(load: (url: string) => Promise<T>): AssetCac
   };
 }
 
-function assetError(url: string, cause: unknown): KinemaComposeError {
+function assetError(key: string, cause: unknown): KinemaComposeError {
+  // Texture cache keys carry their options after a NUL; report only the URL.
+  const url = key.split('\u0000')[0]!;
   if (cause instanceof KinemaComposeError) {
     return new KinemaComposeError(cause.code, `could not load "${url}": ${cause.message}`, { details: { url }, cause });
   }
@@ -84,6 +86,112 @@ const typefaceCache = createAssetCache<TypefaceData>(async (url) => {
   }
   return (await res.json()) as TypefaceData;
 });
+
+// ---------------------------------------------------------------------------------------------
+// Image textures, downsized to what the GPU accepts
+
+/**
+ * The largest texture side Kinema uploads. WebGL refuses (and draws black) anything over the GPU's
+ * MAX_TEXTURE_SIZE; 16384 is what Chrome reports on the RTX 4060 laptop and is a common desktop limit.
+ * Capping at a fixed number (rather than whatever each GPU reports) keeps frames identical across
+ * machines: a 21600 px map becomes the same 16384 px texture everywhere.
+ */
+export const TEXTURE_SIDE_CAP = 16384;
+
+/**
+ * The size to upload a `width` x `height` image at so neither side exceeds `max`, keeping the aspect
+ * ratio. Images already inside the limit come back unchanged; a downsized side never drops below 1.
+ */
+export function fitTextureSize(width: number, height: number, max: number = TEXTURE_SIDE_CAP): { width: number; height: number; scaled: boolean } {
+  if (!(width > 0) || !(height > 0)) {
+    throw new KinemaComposeError('ASSET_NOT_FOUND', `image has no size (${width} x ${height})`, { details: { width, height } });
+  }
+  const limit = Math.max(1, Math.floor(max));
+  if (width <= limit && height <= limit) return { width, height, scaled: false };
+  const k = limit / Math.max(width, height);
+  return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), scaled: true };
+}
+
+let probedSide: number | undefined;
+
+/** The GPU's MAX_TEXTURE_SIZE, probed once with a throwaway WebGL2 context; TEXTURE_SIDE_CAP if that fails. */
+function gpuTextureSide(): number {
+  if (probedSide !== undefined) return probedSide;
+  probedSide = TEXTURE_SIDE_CAP;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (gl) {
+      probedSide = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || TEXTURE_SIDE_CAP;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {
+    // no WebGL here: keep the cap
+  }
+  return probedSide;
+}
+
+/** What a texture holds: colour (sRGB) or data (linear: normal, roughness, metalness, masks). */
+export type TextureKind = 'color' | 'data';
+
+export interface TextureOptions {
+  /** 'color' (default) is tagged sRGB; 'data' stays linear. Tagging a normal map sRGB is a classic silent bug. */
+  kind?: TextureKind;
+  /** Largest side to upload. Default TEXTURE_SIDE_CAP, and never above what the GPU allows. */
+  maxSide?: number;
+  /** Anisotropic filtering samples. Default 16 (three clamps it to the GPU's maximum). */
+  anisotropy?: number;
+}
+
+const textureCache = createAssetCache<THREE.Texture>(async (key) => {
+  const [url, kind, side, aniso] = key.split('\u0000') as [string, TextureKind, string, string];
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new KinemaComposeError('ASSET_NOT_FOUND', `texture ${url} answered ${res.status}`, { details: { url } });
+  }
+  const blob = await res.blob();
+  // Decode once at full size to learn the dimensions, then resize in the decoder if needed.
+  const full = await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const sourceSize: [number, number] = [full.width, full.height];
+  const fit = fitTextureSize(full.width, full.height, Math.min(Number(side), gpuTextureSide()));
+  let bitmap = full;
+  if (fit.scaled) {
+    full.close();
+    bitmap = await createImageBitmap(blob, {
+      imageOrientation: 'flipY',
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+      resizeWidth: fit.width,
+      resizeHeight: fit.height,
+      resizeQuality: 'high',
+    });
+  }
+  const texture = new THREE.Texture(bitmap);
+  // The bitmap is already flipped above; three must not flip an ImageBitmap again.
+  texture.flipY = false;
+  texture.colorSpace = kind === 'data' ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  texture.anisotropy = Number(aniso);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.userData.kinema = { source: url, sourceSize, uploaded: [bitmap.width, bitmap.height], downsized: fit.scaled };
+  texture.needsUpdate = true;
+  return texture;
+});
+
+function textureKey(url: string, options: TextureOptions): string {
+  const kind = options.kind ?? 'color';
+  const side = Math.min(options.maxSide ?? TEXTURE_SIDE_CAP, TEXTURE_SIDE_CAP);
+  return [url, kind, String(side), String(options.anisotropy ?? 16)].join('\u0000');
+}
+
+/**
+ * Load an image (jpg, png, webp) as a texture by URL. Images larger than the GPU accepts are downsized
+ * in the decoder (aspect kept), colour maps are tagged sRGB and data maps linear, mipmaps are on.
+ * Cached per URL and options.
+ */
+export function loadTexture(url: string, options: TextureOptions = {}): Promise<THREE.Texture> {
+  return textureCache.request(textureKey(url, options));
+}
 
 /** Load a three.js typeface JSON (tools/typeface.py) by URL. Cached per URL. */
 export function loadTypeface(url: string): Promise<TypefaceData> {
@@ -124,9 +232,9 @@ export function assetUrl(src: string): string {
 // React gates
 
 /** Shared gate: returns the value once loaded, holding the frame with delayRender until then. */
-function useLoaded<T>(cache: AssetCache<T>, src: string, label: string): T | undefined {
+function useLoaded<T>(cache: AssetCache<T>, src: string, label: string, keyOf: (url: string) => string = (u) => u): T | undefined {
   // Server renders (no asset server) draw nothing here; the browser effect below resolves and checks the path.
-  const url = store.assetServer === undefined ? '' : assetUrl(src);
+  const url = store.assetServer === undefined ? '' : keyOf(assetUrl(src));
   const cached = cache.peek(url);
   const [arrived, setArrived] = useState<{ url: string; value: T } | undefined>(undefined);
   const value = cached ?? (arrived?.url === url ? arrived.value : undefined);
@@ -142,7 +250,7 @@ function useLoaded<T>(cache: AssetCache<T>, src: string, label: string): T | und
       }
       return;
     }
-    const resolved = url === '' ? assetUrl(src) : url;
+    const resolved = url === '' ? keyOf(assetUrl(src)) : url;
     const held = delayRender(`${label} ${src}`);
     handle.current = held;
     cache.request(resolved).then(
@@ -164,6 +272,14 @@ export function useGltf(src: string): GLTF | undefined {
 /** An HDR environment texture, or undefined while it loads. The frame holds until it arrives. */
 export function useHdr(src: string): THREE.DataTexture | undefined {
   return useLoaded(hdrCache, src, 'hdr');
+}
+
+/**
+ * An image texture, or undefined while it loads. The frame holds until it arrives. Oversized images
+ * (the 21600 px Blue Marble) are downsized to what the GPU accepts instead of rendering black.
+ */
+export function useTexture(src: string, options: TextureOptions = {}): THREE.Texture | undefined {
+  return useLoaded(textureCache, src, 'texture', (url) => textureKey(url, options));
 }
 
 /** A typeface for `extrudedText` (tools/typeface.py output), or undefined while it loads. The frame holds until it arrives. */
