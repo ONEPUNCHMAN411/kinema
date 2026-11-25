@@ -625,11 +625,22 @@ Three kinds of item:
 | P21 | **Real sun position** (Blender's Sun Position add-on) | The sun's direction and colour from a place, date and time (public solar formulas), so day lighting and shadows are physically right. | S |
 | P22 | **Glitch and transition effects** (Twitch-type and Sapphire) | RGB split, block displacement, datamosh-style smears, used sparingly for tech moments. Add a taste rule: at most one glitch moment per minute [P]. | S |
 
+#### P-B2. 2D animation tools (owner, 2026-11-25)
+
+The owner's "no 2D" rule is for **his** films only. Kinema serves other users who will want 2D, so
+these are in scope.
+
+| # | Idea (where it comes from) | What Kinema builds | Effort |
+| --- | --- | --- | --- |
+| P23 | **2D rigging** (Duik-type, After Effects' puppet tool) | Bones and two-bone IK for 2D layers; mesh deformation with puppet pins; controllers; automatic walk and run cycles with parameters (stride, bounce, arm swing); FK/IK switching. Built on Workstream O's tracks. | M-L |
+| P24 | **Rubber-hose limbs** (RubberHose-type) | Bendy limbs as curves between two points, with a length rule that keeps them from stretching, adjustable bend and taper. | S-M |
+| P25 | **2D physics** (Newton-type) | Rigid bodies, joints, springs and collisions for 2D layers, using Rapier 2D (Apache-2.0 [S]) in its deterministic build; baked to tracks. | M |
+| P26 | **Lip sync for 2D characters** | Mouth shapes from audio. Rhubarb Lip Sync is a candidate ([K]: reported MIT, verify) or write our own phoneme timing. | S-M |
+
 #### P-C. Not worth building now
 - After Effects 3D-in-comp tools (Element 3D): Kinema is already full 3D.
 - Optical-flow retiming plugins: Kinema can re-render at any time step, and it has true motion
   vectors.
-- 2D rigging and 2D physics (Duik, RubberHose, Newton): the owner wants no 2D pieces.
 - Paid plugins of any kind: the owner's free-only rule.
 
 **Order inside P:** P3, P5, P10, P11 (small, very visible), then P14, P15, P19 (motion design
@@ -648,6 +659,72 @@ after the three.js upgrade is checked), then the rest.
 - npmjs.com/package/three.quarks
 - help.maxon.net MoGraph effectors reference (7443.html)
 - dehancer.com/features; blog.dehancer.com "Halation and its simulation in Dehancer"
+
+### Workstream Q: Kinema learns (styles, effects, feedback), owner request 2026-11-25
+
+**The owner's point:** the agents that drive Kinema can't learn past their training. Kinema itself
+must learn a user's style or a specific effect and keep it as something it can replicate.
+
+**Principle:** Kinema doesn't change any model's weights. It learns by writing **verified,
+versioned artefacts** (skills, presets, style profiles and effect recipes) that later agents load.
+This is the pattern in the research:
+- **Voyager (2023):** an agent stores code it has verified in a skill library, indexed for
+  retrieval, and builds complex skills out of simpler ones. A skill is committed only after a
+  verification step confirms it works [S].
+- **EvoSkill (2026):** analyses failures, proposes new or edited skill files, and keeps only edits
+  that improve results on held-out tasks; the evolved skills transferred to other tasks [S].
+- **SkillOpt (2026):** accepted edits become the skill; rejected edits are kept as negative
+  feedback [S].
+
+Kinema already has skill packs (`crates/kinema-taste`, loadable from any path), checks that
+skills assert, reference analysis (`kin ref probe`, `kin ref motion`) and owner notes
+(`kin requests`). Q connects these into a learning loop.
+
+| # | Feature | What it does | Effort |
+| --- | --- | --- | --- |
+| Q1 | **Learned library** | A project scope (`.kinema/learned/`) and a user scope (`~/.kinema/learned/`). Holds skills, presets, style profiles, effect recipes and taste records. Every item records: provenance (which references, notes or renders it came from), version, the evaluation scores, status (candidate → verified → approved), and scope. Plain JSON, diffable, exportable (`kin learn export/import`) so users can share what Kinema learned. | M |
+| Q2 | **Learn a style** (`kin learn style --from <videos/images> --name <name>`) | <ol><li>**Measure the references** with the existing probes plus new ones: palette and colour distribution, contrast and black level, saturation, grain, bloom energy, haze and depth cues, cut rate and shot-length distribution, camera speed and acceleration profiles, motion energy, transition types, type use, loudness and tempo.</li><li>**Write a style profile:** numbers with tolerated ranges.</li><li>**Write a skill:** rules in words, generated from the profile.</li><li>**Write a check, STYLE-DRIFT:** compares a render with the profile.</li><li>**Fit Kinema's own settings to the profile** (grade, finish, lens, camera presets, pacing) by *analysis by synthesis*: render a small test, measure, adjust, repeat, using a black-box optimiser (CMA-ES or Bayesian). This is the same idea as the published material-matching work (MATch, SIGGRAPH 2020), which optimises procedural parameters until a render matches a reference [S].</li><li>**Done when** the measurements are within tolerance and the owner approves a side-by-side.</li></ol> | L |
+| Q3 | **Learn an effect** (`kin learn effect --from <clip> --frames a-b --name <name>`) | <ol><li>The agent (with its vision) describes the effect's layers.</li><li>It maps them to Kinema's building blocks: particles, glow, pyro, beams, deformers, copies.</li><li>It builds a parameterised recipe.</li><li>It optimises the recipe's parameters against measurements of the clip over time: colour, brightness envelope, expansion speed, density, motion.</li><li>It renders a side-by-side look test.</li><li>It saves the recipe with a skill (when to use it, its parameters, its limits) and its own checks.</li></ol>Recipes can be built from other recipes, as in Voyager. | L |
+| Q4 | **Learn from feedback** | Every preview note, rating, approval or rejection is logged with what it was about. **Recurring corrections become candidate rule changes**: for example, three "too loud" notes on effects propose a lower default level. Each is proposed to the owner as a skill diff; rejected proposals are stored as negative examples, so they are not proposed again. **A/B picks** in `kin preview` ("which is better?") fit a per-user preference model over parameters (Bradley-Terry pairwise model), which shifts the defaults. | M |
+| Q5 | **Learn from its own results** | After each project, the check findings, the owner's verdict and the parameters used are logged. An EvoSkill-style loop analyses failures and proposes skill edits, then validates them by re-running the checks on earlier projects. An edit is kept only if it improves results without breaking older ones. | M |
+| Q6 | **Guardrails** | <ul><li>Nothing learned changes the global skills without the owner's approval.</li><li>A regression set (golden stills, determinism hashes) must still pass.</li><li>Every learned rule cites its evidence.</li><li>Conflicting rules are flagged, not silently merged.</li><li>Learning from someone else's video extracts **measurements and techniques only**: no frames, music or assets from a reference are copied into an output.</li><li>A user's learned items stay in that user's scope unless exported.</li></ul> | S-M |
+
+### Workstream R: agents extend Kinema themselves, owner request 2026-11-25
+
+**The owner's point:** Kinema shouldn't be limited to what's built in. An agent that needs a
+feature Kinema lacks (for example a Blender add-on's tool) should be able to recreate it *as part
+of Kinema*. The professional model:
+- Blender add-ons
+- Houdini digital assets (a node network packaged with exposed parameters)
+- Nuke gizmos
+- After Effects scripts and expressions
+- Cinema 4D Python generators
+
+All give users stable extension points plus a way to package and share new tools. Kinema adds
+what the others lack: **every extension must prove itself** with tests, determinism and a look
+test before it is trusted.
+
+| # | Feature | What it does | Effort |
+| --- | --- | --- | --- |
+| R1 | **Extension points** (a versioned API, `@kinema/ext` v1) | **Compose side (TypeScript):** materials and shaders, geometry generators, deformers, copy effects and fields, particle behaviours, finish passes, camera rigs, animators and curve modifiers, transitions, audio generators and processors. **Rust side:** checks and detectors and new CLI verbs, through a plugin protocol (JSON over stdin/stdout, or WASM). **Blender side:** operators run on the server through the bridge. **Data:** skill, preset and recipe packs. Each point has a typed contract, and each must be a pure function of time and seed. | L |
+| R2 | **Package format** | A `kinema-ext.json` manifest holding: id, version, the API range it needs, licence, provenance (either "clean-room from <docs and papers>" or "ported from <repo> under <permissive licence>"), entry points, a parameter schema, a determinism statement and dependencies. The package ships with tests, a look test and a skill that teaches agents to use it. | M |
+| R3 | **Tooling** | <ul><li>`kin ext new <kind> <name>`: scaffold.</li><li>`kin ext test`: unit tests, the same frame rendered twice must hash the same, a performance budget, a look-test render, and a licence scan (GPL headers, suspicious copied code).</li><li>`kin ext add/list/enable/disable/remove`.</li><li>Hot reload in `kin preview`.</li></ul> | M |
+| R4 | **Recreate-a-feature workflow** (skill `recreate-feature`) | <ol><li>Write a spec of *what the tool does* from public docs, papers and demo videos. Never decompile, never copy closed or GPL code; permissive code may be ported with attribution.</li><li>Collect reference renders of the target behaviour.</li><li>Scaffold the extension.</li><li>Implement it.</li><li>Compare against the references with Q's measurements.</li><li>Write tests and a skill.</li><li>Register it as a candidate; it becomes verified when `kin ext test` passes, and trusted when the owner approves.</li></ol>The feature gets Kinema's own name. | M |
+| R5 | **Safety** | <ul><li>Extensions declare their capabilities: by default no network, file access limited to the project and cache, no external programs.</li><li>Anything more needs the owner's approval.</li><li>Trust levels: candidate, verified, trusted.</li><li>Content hashes pin a trusted version.</li><li>Extensions can't patch the core; they only use the API.</li><li>The API is versioned, with deprecation notices.</li></ul> | M |
+| R6 | **Sharing and promotion** | A local registry first, then shared registries (git repositories) for extensions and learned packs, permissive licences only. When several extensions need the same thing, it is promoted into the core. | M |
+
+**Order for Q and R:** do R1-R3 early, right after Workstream A. New features (B onward) can then
+be built as extensions on a stable API, which keeps the core small and proves the API on real work.
+Then do Q1 and Q4 (the library and learning from feedback, which help immediately), then R4-R5,
+Q2, Q3, Q5, Q6 and R6.
+
+**Sources:**
+- arxiv.org/abs/2305.16291 (Voyager)
+- arxiv.org/html/2603.02766 (EvoSkill) and its dev.to write-up
+- kenhuangus.substack.com "self-evolving agent skills: SkillOpt"
+- zenn.dev/layerx (survey of 2026 skill-optimisation preprints, all unreviewed)
+- cdfg.mit.edu/assets/files/match.pdf (MATch)
+- arxiv.org/pdf/2207.07684 (node graph optimisation with differentiable proxies)
 
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
