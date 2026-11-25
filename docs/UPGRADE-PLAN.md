@@ -1,0 +1,428 @@
+# Kinema upgrade plan (for the next agent), 2026-11-25
+
+**Read this whole file before touching anything.** It is the single plan for upgrading Kinema's
+engine. It was written by the agent that did the work so far, for an agent that will continue it
+while the owner's main agent is unavailable.
+
+## 0. Hard rules (do not break these)
+
+1. **Do not make the v8 film.** Not a single shot of it. You upgrade the engine only. The owner
+   will make v8 later with another agent. Look tests (short lab scenes in `packages/compose/examples/`)
+   are allowed and expected.
+2. **Never push.** Commit on branch `track/flagship-v8` (or a `track/<name>` branch you merge back).
+   Every commit message ends with exactly these two lines:
+   ```
+   🤖 Generated with Codebuff
+   Co-Authored-By: Codebuff <noreply@codebuff.com>
+   ```
+   No backticks in commit messages.
+3. **Licences.** Kinema's code is MIT OR Apache-2.0. You may copy code only from projects under
+   MIT, BSD, Apache-2.0, Zlib or CC0, and you must read the LICENSE file first and name it in the
+   commit. **GPL/AGPL code must never be copied in.** GPL tools (Blender) may only be run as
+   separate programs. From closed-source software (Cinema 4D, EmberGen, CLO3D, Daz, Octane, After
+   Effects, Houdini, Unreal, Substance, Nuke, Resolve, iZotope, Krotos and the rest) you take
+   **ideas only**, re-implemented from public docs and papers. Never use their names as Kinema
+   feature, file or CLI names.
+4. **Assets:** only CC0, CC-BY (record attribution), public domain (NASA: no logos). Every
+   third-party file is recorded with `kin asset add` or a `*.source.json` next to it. Large or
+   third-party files never go into git (`assets/library/` and `examples/*/assets/` are git-ignored).
+5. **Ask the owner before:** downloading anything new from the internet, installing anything,
+   adding an npm or cargo dependency, spending money (never), touching the server's Inkling
+   service (it is stopped on purpose; never restart it), or deleting anything you did not create.
+6. **Secrets:** the Sketchfab token lives in `C:\Users\user\.kinema\sketchfab-token.txt`. Never
+   open, print, log or commit it; Kinema's code reads it itself.
+7. **Verify before you claim.** After each change: run the tests below, look at rendered stills
+   yourself (use your image reading), and write what you could not verify. Never report "done"
+   without evidence.
+8. **Commands:** keep foreground commands under about 3 minutes; run long renders and bakes with
+   background execution and say what is running. Do not `rm -rf` workspace folders; render into new
+   folders instead.
+9. **Do not use subagents to write code.** Agents may read and research only.
+
+### Test commands (run after every change)
+
+```
+cd C:\Users\user\Downloads\projects\kinema
+cargo test --release --workspace --no-fail-fast
+cargo clippy --release --workspace -- -D warnings
+cargo build --release -p kinema-cli
+cd packages\compose
+bunx tsc --noEmit -p .
+bun test
+```
+
+If `cargo build` fails with "failed to remove kin.exe", a running `kin preview` holds it: stop the
+preview (Terminal tab "kinema preview") and restart it with bun:
+`bun packages\compose\bin\kc.ts preview packages\compose\examples\flagship-v7\film.tsx --comp v7 --project target\film-v7\film --asset v7-film --port 7340 --kin target\release\kin.exe --audio target\film-v7\master.wav`
+
+### How to render a look test
+
+- Still: `bun packages/compose/bin/kc.ts still <entry.tsx> --comp <id> --frame <n> --out <file.png>`
+- Range: `bun packages/compose/bin/kc.ts render <entry.tsx> --comp <id> --frames a-b --out <new dir>`
+- Path-traced frames take minutes (about 0.4 s per sample at 1080p on the laptop): run them in the
+  background.
+- Blender on the server: `target/release/kin.exe blender render --scene <spec.json> --out <dir>
+  --frames a:b --samples 128 --remote user@server --key %USERPROFILE%\.ssh\id_ed25519
+  --remote-blender ~/blender_work/blender-5.2.3-linux-x64/blender`
+
+## 1. Where things stand (read these files)
+
+| Thing | Where | State |
+| --- | --- | --- |
+| The v8 plan (engine section) | `docs/PLAN-V8.md` | E0, E1, E2, E4, E7 done; E3, E5, E6, ER partly |
+| Overnight handoff | `docs/HANDOFF-2026-11-25-engine.md` | what landed and was measured |
+| Motion systems plan (Cinema 4D ideas) | `docs/PLAN-MOTION-SYSTEMS.md` | approved direction, nothing built |
+| Asset quality plan | `docs/PLAN-ASSET-QUALITY.md` | nothing built |
+| Pro tools plan (EmberGen, CLO3D, Daz, Octane, After Effects) | `docs/PLAN-PRO-TOOLS.md` | nothing built |
+| Live preview | `packages/compose/src/preview/` (server.ts, player.ts), `crates/kinema-cli/src/preview.rs` | works; warm-up unverified (`?warm=1`) |
+| Raster renderer | `packages/compose/src/three/CineCanvas.tsx` | works |
+| Path-traced renderer | `packages/compose/src/three/PathCanvas.tsx` | works (sub-frame motion blur, denoise, bloom) |
+| Neon city | `src/three/city.ts` (raster), `src/three/cityPath.ts` (path-traced), `examples/city-lab/` | works; looks "like a game" up close (see §3) |
+| Native VFX | `src/three/vfx.ts`, `examples/vfx-lab/blast.tsx` | first pass; fireball not film-grade |
+| Blender bridge | `crates/kinema-cli/src/blender.rs`, `crates/kinema-cli/assets/blender_render.py` | `--remote`, `--camera-from`, VDB volumes; **the far-clip fix is unverified** |
+| Audio | `crates/kinema-audio/src/{master.rs,shape.rs,hear.rs}` | music cues, effect levelling, ducking, de-harsh, checks |
+| Checks | `crates/kinema-checks/src/` (camera.rs, type3d.rs, cuts3d.rs, ...) | TYPE-INK-HIDDEN, HARD-CUT, audio checks |
+| Skills | `crates/kinema-taste/assets/skills/*.json`, detector list `crates/kinema-taste/src/lib.rs` (`DETECTORS`) | new check codes must be added to DETECTORS |
+| Asset providers | `crates/kinema-cli/src/asset_providers.rs` | Poly Haven, Sketchfab, NASA |
+| Server assets | `~/blender_work/assets/vdb/AerialExplosion/` (CC0, 120 VDB frames), Blender 5.2.3 at `~/blender_work/blender-5.2.3-linux-x64/` | ready |
+| Local library | `assets/library/earth/` (NASA 21600 px Earth) | ready; >16384 px textures need downsizing (task A1) |
+
+Hardware: RTX 4060 laptop 8 GB (crashes under long sustained Blender renders: keep heavy work on
+the server), server 2x Tesla P100 16 GB (Pascal: no OptiX denoise, CUDA works), Xeon 12c/24t,
+125 GB RAM, 112 GB free disk.
+
+## 2. Workstreams, in order
+
+Each task lists: goal, files, steps, and **acceptance** (what must be true before you commit).
+Do them in this order unless the owner says otherwise. One commit (or a few) per task.
+
+### Workstream A: finish and verify what exists (do first, small)
+
+**A1. Oversized textures.** WebGL rejects textures over 16384 px (the 21600 px Earth rendered
+black). In `packages/compose/src/three/studio.ts` (texture loaders) and any `TextureLoader` use,
+downscale images over `renderer.capabilities.maxTextureSize` before upload (draw into an
+OffscreenCanvas at the max size). Also add `assetUrl()` everywhere textures load (relative paths
+otherwise resolve against the renderer's temp page). *Acceptance:* `examples/asset-lineup/lineup.tsx`
+renders the Earth from `earth21600.jpg` directly (not the 16k copy), and a test covers the downscale
+decision.
+
+**A2. Verify the Blender far-clip fix.** Render frame 45 of `examples/vfx-lab/blender-explosion.json`
+remotely (command in §0). *Acceptance:* the JangaFX explosion is visible with fire emission; if it
+is not, debug (camera framing, temperature range 0-9000 to 800-3200 K, flame multiplier) and fix.
+Save a still to `Downloads/kinema-review/`.
+
+**A3. Preview warm-up.** Verify `?warm=1` in the preview on v7 with a 10-second scope (frames
+0-600). *Acceptance:* the profiler (`packages/compose/tools/preview-profile.ts --warm 1 --to 600`)
+shows no hitch over 50 ms after warm-up; then make warm-up default on. If it hangs, find out why
+first.
+
+**A4. PREVIEW-DRIFT check.** Render 3 frames in preview quality "full" and through the bake
+path; fail if they differ beyond sample noise (mean absolute difference > 2/255).
+
+### Workstream B: the finishing compositor (`finish`), biggest visible win
+
+Ideas from After Effects, Nuke, Resolve and Unreal's movie render (all clean-room). Build
+`packages/compose/src/three/finish.ts` as a post stack usable by CineCanvas and PathCanvas (both
+already end in a post step; factor it so both share it).
+
+1. **Render passes (AOVs):** beauty, emission, albedo, normal, depth, motion vectors, object ID,
+   written per frame when asked (`--aovs`). Output as 16-bit PNG per pass first; EXR later
+   (OpenEXR is BSD-3, ask before adding).
+2. **Glow stack:** multi-radius bloom in linear light (sum of 4-6 Gaussian mips with falloff close to
+   inverse-square, the "deep glow" idea) plus optional lens-dirt texture. Replace the single bloom.
+3. **Light wrap:** blur the background luminance and add it over foreground edges (mask from object
+   ID or alpha).
+4. **Grade:** lift, gamma and gain in linear plus saturation, and LUT support (a `.cube` 3D LUT
+   loader written by you, so no dependency). Presets: neutral, blue-orange devotional, night neon.
+5. **Local exposure:** split log luminance into base (bilateral blur) and detail; compress the base
+   only (Unreal's local exposure idea).
+6. **Film finish:** grain with luminance response, halation (red-tinted glow around highlights),
+   gentle chromatic aberration at the edges, vignette.
+7. **Speed ramps:** a time-remap curve per composition (eased), so a shot can run at 0.25x for 0.5-1 s on a
+   beat. Implement in the runtime: `useFrame()` returns remapped time when a remap is declared.
+8. **Beat-synced shake and flash:** read onsets from `kin audio hear` output; shake 1-3 px and flash
+   (exposure +0.3 EV for 2-3 frames) on chosen beats.
+9. **God rays:** screen-space radial blur from the projected positions of bright lights.
+
+*Acceptance per item:* unit test where testable; a look test `examples/finish-lab/` with before and
+after stills of the city and the blast; the owner sees the stills in `Downloads/kinema-review/`.
+Add skill `finishing` (JSON in `crates/kinema-taste/assets/skills/`) with the rules and numbers you
+used.
+
+### Workstream C: assets that do not look "like a game"
+
+Read `docs/PLAN-ASSET-QUALITY.md` and §3 of this file first.
+
+1. **Asset tiers and budgets** (hero, mid, background) as data in the asset record, with a check
+   ASSET-TIER that warns when a background-tier asset fills more than 15% of the frame.
+2. **Procedural material layer (Substance ideas):** for any mesh, compute curvature (angle deficit
+   or mean curvature), ambient occlusion (hemisphere ray casts with three-mesh-bvh, MIT, already
+   installed as a dependency of the path tracer) and thickness; bake them to vertex colours or
+   textures; then build **edge wear** (curvature × noise, masked by AO), **cavity grime** (AO ×
+   noise), **roughness variation**, and **triplanar** noise (weights |n|^k). Module:
+   `packages/compose/src/three/surface.ts`. *Acceptance:* the lineup ships re-rendered with wear and
+   grime look clearly less "plastic" (before and after stills).
+3. **Decals:** projected decals (panel lines, numbers, warning stripes, grime streaks) from a CC0
+   decal sheet (ambientCG has some) or drawn procedurally to a canvas.
+4. **Greeble generator:** recursive surface detail on a mesh (panels, vents, pipes, antennas, small
+   lights) with a scale gradient from big plates to tiny parts; seeded; merged geometry.
+   `packages/compose/src/three/greeble.ts`.
+5. **City set dressing** in `city.ts` and `cityPath.ts`:
+   - street lamps every 25-35 m on both sides
+   - traffic lights at intersections
+   - signs and hologram billboards on facades
+   - cables between nearby roofs
+   - rooftop units and water tanks
+   - red aircraft warning lights on towers over 90 m, flashing 30 times a minute
+   - varied tower silhouettes: setbacks, crowns, spires
+   - parked and moving vehicle lights
+   - steam vents
+
+   Each element has a rule and a seed. *Acceptance:* path-traced canyon and top-down stills compared
+   with `docs/ref-v8/` show the extra layers; DETAIL-DENSITY (C7) improves.
+6. **Library ingest:** a `kin assets library` index over `assets/library/` (tags, licence, tier,
+   preview thumbnail rendered by the lineup scene).
+7. **Check DETAIL-DENSITY:** per 64x64 tile, Laplacian variance (fine detail) and bright-point count
+   (light points), compared with reference frames the owner approves. Report, don't fail, until
+   calibrated.
+
+### Workstream D: motion systems (Cinema 4D ideas, `docs/PLAN-MOTION-SYSTEMS.md`)
+
+Build in this order, each as a module in `packages/compose/src/three/` with tests and a look test:
+`clone` (grid, radial, linear, spiral, honeycomb, surface, spline, text glyphs; InstancedMesh),
+`effect` (plain, random, step, delay, target, push-apart, spline, audio), `field` (linear,
+spherical, box, noise, SDF, formula; blend modes), `stagger` (time offsets, loop helpers),
+`deform` (bend, twist, taper, bulge, wave, noise), `studio` (procedural studio HDRI, material
+presets), `sdf` (smooth unions, marching cubes from three.js examples, MIT), `audioDrive`.
+Checks: CLONE-BUDGET, DETERMINISM (render frame N twice, same hash), LOOP-SEAM.
+
+### Workstream E: VFX that reads as film
+
+1. **Blackbody everywhere:** fire colour from temperature at shading time (embers, fireball, beams).
+2. **Beam stack:** hot white core, coloured glow, flares at the emitter and impact, sparks, a point
+   light moving with the beam to light nearby surfaces, and heat distortion (screen-space
+   refraction from a noise normal map).
+3. **Planet stack:** an 8k+ cloud shell plus a second higher cloud shell with parallax, an
+   atmosphere rim (Rayleigh-like scattering along the view ray), night lights masked by cloud,
+   ocean specular glint, and a soft terminator.
+4. **Pyro solver** (`pyro`): Stable Fluids (Stam 1999) on 3D textures in WebGL2 fragment shaders
+   (GPU Gems 3, chapter 30 method), with density, temperature, fuel and velocity, vorticity
+   confinement, colliders, and the blackbody shading above.
+5. **Hero volumes through Blender:** `examples/vfx-lab/blender-explosion.json` route; then a
+   compositing step that places Blender PNG sequences into a Kinema shot (depth-aware: render a
+   depth pass from Blender too).
+6. **Checks:** VFX-LAYERS (an explosion needs at least 5 layers: core, smoke, embers, debris,
+   shockwave or flash) and VFX-NOLIGHT (a fire with no light source near it).
+
+### Workstream F: cloth (`drape`) and inflate (CLO3D and Cinema 4D ideas)
+
+XPBD (Macklin et al. 2016) on triangle meshes: stretch and bend constraints, pins, gravity, wind
+with gusts, capsule and sphere colliders, fixed timestep and iteration count, baked to a cache.
+Fabric presets as numbers you tune: silk, chiffon, cotton, brocade, leather. Then inflate (a
+pressure term). *Acceptance:* a sash tied to a pole flowing in wind, and inflating 3D text, both
+deterministic (same hash twice).
+
+### Workstream G: path tracer quality (Octane, Blender and Unreal ideas)
+
+1. Light linking (per-light include and exclude masks).
+2. Many-light importance sampling (Unreal's MegaLights idea) for the city's thousands of emitters.
+3. Spectral dispersion for glass and gems (pbrt-v4 approach; Apache-2.0 but re-implement).
+4. Open Image Denoise (Apache-2.0) on the server for Blender renders (Pascal: CPU device).
+5. Tone curve options: ACES and an AgX-like curve (write your own; licence of the AgX config is
+   unverified).
+
+### Workstream H: curves and feature showcases (from `docs/PLAN-V8.md` E3 and E5)
+
+`kin curve graph` (speed and angular-speed graphs from the motion manifest, as PNG), checks
+MOVE-RUSHED and MOVE-DRAGGING (calibrate from reference footage), and the 3D showcase primitives
+(`timeline3d`, `curveGraph3d`, `passStack`, `frustum`, `waveTerrain`, `checkScan`).
+
+### Workstream I: sound (see §4; research to be added below)
+
+### Workstream J: figures (last, after licence checks)
+
+MakeHuman/MPFB2 base bodies (run the GPL tool separately in Blender; confirm the CC0 status of
+generated bodies), a skeleton, BVH motion retargeting, hair cards, and skin subsurface (separable
+diffusion blur, Unreal's subsurface-profile idea). Until this is proven, figures stay silhouettes,
+statues or half-hidden in smoke.
+
+## 3. 3D assets: what an agent can make, and where to get the rest
+
+Research summary (2026-11-25):
+
+**How professionals make an asset:**
+1. reference board
+2. blockout
+3. high-poly modelling (hard surface) or sculpting (organic)
+4. retopology
+5. UVs
+6. bakes (normal, AO, curvature, thickness)
+7. PBR texturing with smart materials, wear, grime and decals
+8. LODs
+9. look-dev turntable
+
+A hero prop takes days; a film hero character takes weeks to months. Most of what reads as
+"made by a person" is silhouette, proportion, storytelling wear and lighting.
+
+**What an agent can do well in code:** terrain and environments, procedural city massing, set
+dressing and scatter, materials, wear and grime from curvature and AO, VFX from free VDBs,
+lighting, camera, and assembling and re-texturing free base models. LLM-written Blender scripts
+alone produce generic, "game-like" shapes; quality comes from starting with a good base model,
+then adding procedural detail, materials and lighting.
+
+**What an agent should NOT make itself:**
+- faces, hands and expressive characters
+- ornate deity and temple sculpture at hero scale
+- hero spaceship silhouettes
+
+Start these from high-quality free bases.
+
+**AI 3D generators:** draft-quality blockouts only.
+- TripoSR: MIT, about 6 GB VRAM.
+- TRELLIS: licence unclear for commercial use, needs 16-24 GB.
+- Hunyuan3D: excludes the EU, UK and South Korea.
+- Stable Fast 3D: free under $1M revenue.
+
+Not a priority.
+
+**Free sources (no money; the owner will download manually when a login or click is needed):**
+
+| Source | Licence | Best for |
+| --- | --- | --- |
+| Poly Haven (polyhaven.com) | CC0 | HDRIs, 8k materials, some models: all tiers |
+| ambientCG (ambientcg.com) | CC0 | PBR materials, sci-fi panels, decals |
+| Fab / Megascans (fab.com, Epic login) | reported free from Nov 2026; check the Fab EULA first | photoscanned rock, ground, ruins: close-up quality |
+| Sketchfab (owner's account; `kin assets search/pull --provider sketchfab`) | CC0 / CC-BY | hero bases when a good one exists (filter Downloadable, staff picks) |
+| NASA 3D Resources | public domain (no logos) | real spacecraft (ISS, Hubble, Cassini) |
+| Smithsonian 3D (3d.si.edu/cc0) | CC0 | scanned sculpture and artefacts (search South Asian pieces) |
+| Blender Studio open films (studio.blender.org) | CC-BY | film-quality characters and sets (e.g. the Sprite rig) |
+| JangaFX free VDBs | CC0 | fire and smoke (Aerial Explosion already on the server) |
+| Kitbash3D free kits (from kitbash3d.com, not Cargo) | commercial OK per their help centre; check each | high-quality sci-fi and city kit parts |
+| Quaternius, Kenney | CC0 | stylised background filler only |
+| Mixamo | free to use in renders, no redistribution | character animation |
+
+Gaps found: no free high-quality Hindu temple, gold deity or cyberpunk city pack. Search Sketchfab
+and Smithsonian CC0 for "temple", "gopuram", "bronze deity", "Nataraja".
+
+**First downloads to ask the owner for:**
+1. Poly Haven: 3-5 HDRIs (studio, night city, dusk) and 15-20 materials (concrete, sheet metal,
+   rust, asphalt, rock, gold).
+2. ambientCG: 10 sci-fi panel and metal materials, plus decal sheets.
+3. Megascans via Fab: 5-10 ground, rock and ruin scans, after the owner confirms the EULA.
+4. NASA 3D: ISS and Hubble.
+5. Blender Studio: the Sprite character rig (CC-BY).
+6. Kitbash3D free kits, if their licence is confirmed for this use.
+
+## 4. Sound (Workstream I)
+
+What Kinema already has is in §1 (Audio): music cues with crossfades, effects levelled against the
+music, ducking, de-harsh, fades and pan, plus checks. The owner still hears effects as out of
+place, too loud and harsh, and music joins as harsh.
+
+**What professionals use (ideas only):**
+- Pro Tools, Nuendo, Reaper and Fairlight: bus-based mixing.
+- iZotope RX: spectral repair, ambience match.
+- iZotope Neutron: masking meter and Unmask, which cuts only the clashing band of the music, not
+  the whole music.
+- Ozone and FabFilter Pro-Q: match EQ, dynamic EQ.
+- Krotos Weaponiser: each hit as attack, body, thump and tail layers.
+- Sound Particles: distance, air absorption, Doppler.
+- Wwise and FMOD: randomised containers, distance curves for volume and filters.
+- Dolby Atmos: beds plus objects.
+- Soundly: UCS metadata search.
+
+**Craft rules with numbers:**
+- **Distance:** level falls 6 dB per doubling of distance. A far sound gets more reverb send and
+  less dry signal (the direct-to-reverberant ratio is the main distance cue), plus high-frequency
+  loss: air absorbs highs first. Take exact values from the ISO 9613-1 table, which is not yet
+  retrieved.
+- **Doppler:** f' = f0 * 343 / (343 - vs). A 30 m/s pass gives about +1.6 semitones approaching
+  and -1.5 receding; the pitch swing peaks on the pass-by frame.
+- **Sync:** hits land on the contact frame; keep audio ahead of picture by under about 20 ms. Layers
+  offset by more than about 40 ms split into two events.
+- **Music:** prefer dynamic EQ that cuts only the masked band over full ducking. Keep the current
+  6 dB / 3 dB duck as the fallback, with a fast attack and slower release so it doesn't pump.
+- **Variation:** never the identical sample twice in a short window. Use pitch +/-, a random start
+  and round-robin.
+- **Contrast:** a drop or silence before big moments.
+- **Delivery:** -14 LUFS integrated, -1 dBTP (YouTube community guidance).
+
+**Tasks, in order** (all in `crates/kinema-audio`, with checks registered in `DETECTORS`):
+
+| # | Task | Why | Effort |
+| --- | --- | --- | --- |
+| I1 | **Real-recording sample library with a licence manifest**: index `assets/library/sfx/` with licence, source, attribution and UCS-style category; `kin audio library` search by tags and measured features | the owner rated synthesised sound as AI-made; real recordings are the base of everything else | S-M |
+| I2 | **Frame-accurate sync from the motion manifest**: hits on contact frames (camera cuts, `declareCuts`, object events), whooshes sized by on-screen speed | effects drift off the picture | S |
+| I3 | **Masking analyser + dynamic unmask**: per band (e.g. 24 bands), compare effect and music loudness; where the effect is masked or clashing, cut only that band of the music, with attack and release. New check SFX-MASKED | the "harsh" and "out of place" complaint | M |
+| I4 | **Per-object distance model** from 3D positions: inverse-distance gain, one-pole low-pass with cutoff falling with distance, reverb send growing with distance, pre-delay | sounds sit at the wrong distance and feel pasted on | M |
+| I5 | **Doppler** for moving sources (resample by the formula, peak on the pass-by frame) | passing ships feel static | S-M |
+| I6 | **Attack / body / tail layering**: split a hit into layers by time and frequency, each with its own envelope and filters; build hits from 3-5 layers | single samples sound thin | M |
+| I7 | **Randomised containers**: round-robin, no-repeat window, pitch +/-, random start | repeats sound mechanical | S |
+| I8 | **One shared room per scene**: convolution (free impulse responses, licence per file) or a feedback-delay network, sends set by distance | every sound has its own fake room | M |
+| I9 | **Stem buses** (dialogue, music, effects, ambience) each with its own chain; render stems too | professional mixes are built on buses | S-M |
+| I10 | **Match EQ** of each effect category to a reference sound (smoothed spectrum difference) | samples don't share a tonal character | S-M |
+| I11 | **Contrast rule**: the cue sheet can mark a big moment; the mixer dips everything before it (check SFX-NO-CONTRAST) | big moments land flat | S |
+| I12 | **Sub layer for impacts** (low-pass below about 100 Hz) | hits lack weight | S |
+| I13 | **Ambience beds and room tone** per scene | silence between effects sounds dead | M |
+| I14 | **Key-aware tonal effects** (pitch to the music key), only when the key is measured reliably | tonal effects clash with the score | M |
+
+**Free sound sources** (the owner downloads manually; check each licence; never commit sound files):
+
+| Source | Licence | Use |
+| --- | --- | --- |
+| Sonniss GDC bundles | commercial use OK, no attribution; **no redistribution, no AI training** | the owner's films only; never in the repo |
+| Freesound (CC0 filter; CC-BY with attribution) | per file | everything; quality varies, judge the full file |
+| Pixabay sounds, Mixkit | free commercial use, no attribution (check each item) | general effects |
+| ZapSplat | free tier needs attribution | general effects |
+| BOOM Library free Cinematic Series, Fifty Sounds risers, Flame Sound risers | royalty-free per vendor (check) | trailer hits, risers, whooshes |
+| OpenAIR and Voxengo impulse responses | per file (CC) / free use, no redistribution | reverb rooms |
+| **BBC Sound Effects** | personal and educational only: **do not use** | — |
+
+For devotional sounds (temple bells, singing bowls, conch), no clearly licensed source was found.
+The best option is for the owner to record their own, with the temple's permission where needed.
+
+## 5. Ranked ideas from professional software (research 2026-11-25)
+
+Top 20 overall, all clean-room:
+
+| # | Idea | From | Workstream | Effort |
+| --- | --- | --- | --- | --- |
+| 1 | Temporal and spatial jittered accumulation with warm-up frames | Unreal movie render | B | S |
+| 2 | Linear HDR accumulation, one tone map at the end | ACES / Resolve | B | S |
+| 3 | Render passes and relighting (raw × filter) | Nuke / Redshift | B | S |
+| 4 | Mesh bakes: AO, curvature, thickness | Substance | C | S-M |
+| 5 | Edge wear and grime from curvature × AO × noise | Substance | C | S |
+| 6 | Triplanar projection | Substance | C | S |
+| 7 | Skin subsurface profile | MetaHuman | J | S-M |
+| 8 | Bloom by convolution with a lens kernel | Unreal | B | M |
+| 9 | Local exposure | Unreal | B | S-M |
+| 10 | Light and shadow linking | Blender / Octane | G | S |
+| 11 | AgX-style highlight roll-off | Blender | G | M |
+| 12 | Grain, halation, lens distortion | Nuke | B | S |
+| 13 | Node grading in linear with secondaries | Resolve | B | S-M |
+| 14 | Importance-sampled many-light shadows | Unreal MegaLights | G | M-L |
+| 15 | Hydraulic and thermal erosion terrain | Gaea | C | M |
+| 16 | Flow-based vegetation placement and wind | SpeedTree / Gaea | C | S-M |
+| 17 | Pyro with collision coupling | Houdini / EmberGen | E | M-L |
+| 18 | Position-based cloth and rope | Houdini Vellum / CLO3D | F | M |
+| 19 | Parameter wedging (content-addressed variants) | Houdini | tooling | S |
+| 20 | Curl-noise particles and connected-dot networks | Trapcode / Plexus | D | S |
+
+Open-source code that may be used, after reading the LICENSE:
+- OpenEXR (BSD-3)
+- OpenColorIO (BSD-3)
+- MaterialX (Apache-2.0)
+- OpenVDB 12+ (Apache-2.0; older versions MPL-2.0)
+- pmndrs/postprocessing (Zlib, installed)
+- three-gpu-pathtracer, three-mesh-bvh (MIT, installed)
+
+OpenUSD's licence modifies Apache-2.0, so ask first.
+
+## 6. When you finish a workstream
+
+1. Run all tests (§0), clippy and the release build.
+2. Render look-test stills to `Downloads/kinema-review/` with clear names.
+3. Update `docs/HANDOFF-2026-11-25-engine.md` (append a dated section) with what landed, what was
+   measured and what is unverified.
+4. Commit with the footer in §0.
+5. Tell the owner in plain words what changed and show the stills.
