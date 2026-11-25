@@ -1,0 +1,11 @@
+{
+  "collection": {
+    "items": [
+      {"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~orig.tif"},
+      {"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~large.jpg"},
+      {"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~medium.jpg"},
+      {"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~small.jpg"},
+      {"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~thumb.jpg"}
+    ]
+  }
+}

@@ -14,6 +14,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod asset_providers;
 mod assets;
 mod audio_source;
 mod agents;
@@ -310,6 +311,9 @@ fn capabilities() -> Value {
             {"name": "audio mix", "summary": "dialogue to the target loudness, beds 6 LU under with ducking, 100 Hz high-pass, -1 dBTP limit; every change is reported", "args": ["--dialogue <wav>", "--bed <wav>", "--sfx <wav>[@seconds]", "--target youtube|podcast|broadcast", "-o <out.wav>"]},
             {"name": "assets audio search", "summary": "search real recorded sound anonymously (Openverse: CC0, CC BY, CC BY-SA; ND and NC refused with the reason on the item); reports the licence, the credit line and the anonymous quota", "args": ["\"<query>\"", "--limit <n>", "--from-file <response.json>"]},
             {"name": "assets audio pull", "summary": "fetch one item, decode it (symphonia, already in the tree), resample to 48 kHz with the engine's own sinc, pin the WAV with its sha256 and a record beside it, and optionally record it as a project asset with its licence", "args": ["--search <response.json>", "(--index <n> | --key <source:id>)", "--out <dir>", "--from-file <audio>", "--project <dir>", "--rate <hz>"]},
+            {"name": "assets search", "summary": "search pictures and models by provider: polyhaven (CC0 hdri, texture, model), sketchfab (model; CC0 and CC BY only, NoAI refused, search needs no token), nasa (public-domain image); each item carries its licence verdict and any refusal reason", "args": ["--provider polyhaven|sketchfab|nasa", "--kind hdri|texture|model|image", "--query <q>", "--limit <n>", "--min-tris <n>", "--max-tris <n>"]},
+            {"name": "assets pull", "summary": "fetch one item as <provider>:<id> into <project>/assets/<provider>/<id>/, through the net governor, and record it with kin asset add (spdx, author, source url, provider and id) plus a source.json beside it; a Sketchfab pull needs SKETCHFAB_TOKEN or ~/.kinema/sketchfab-token.txt and refuses non-CC0/CC BY and NoAI models", "args": ["<provider>:<id>", "--project <dir>", "--res 1k|2k|4k|8k", "--format glb|gltf|hdr|exr|jpg|png"]},
+            {"name": "assets doctor", "summary": "which picture and model providers this build can use, their licence policy, and whether a Sketchfab token is present (true or false only; the value is never shown)", "args": []},
             {"name": "assets audio doctor", "summary": "whether this build can fetch sound, which optional keys are set (names only), the licence policy and the quota; --probe spends one anonymous search to check the endpoint", "args": ["--probe"]},
             {"name": "audio pick", "summary": "choose the sound for a role by measurement: octave shares (sub, body, click), attack, tail, centroid and its movement, internal range; the winner passes every check, otherwise the set is refused with the failing numbers", "args": ["--role impact|tick|whoosh|bed|riser", "<file>...", "--candidates <dir>"]},
             {"name": "audio cue", "summary": "place cues from the picture: --events reads `kin events` and puts a hit on each cut’s incoming frame (impacts on the louder half, whooshes elsewhere), one tick on each text block’s first frame, and one riser into the last cut with a two second lead, each at its role’s loudness from the master table, emitting the cue sheet and the insert-layer ops so CUE-ALIGN can pass by construction; --motion keeps the older luminance path (peaks, round-robin per role, trim and up to 5% speed)", "args": ["--events <events.json>", "--motion <motion.json>", "--pool <dir>", "--project <dir>", "--duration <s>", "--bed <wav>", "--bed-from <s>", "--min-gap <s>", "--headroom <db>", "-o <sheet.json>", "--ops <ops.json>"]},
@@ -4152,6 +4156,15 @@ fn cmd_asset(argv: &[String]) -> R {
         let project = Project::open(argv)?;
         let doc = project.load()?;
         return assets::verify(&project, &doc, argv, pos.get(2..).unwrap_or(&[]));
+    }
+    if sub == "search" {
+        return asset_providers::cmd_search(argv);
+    }
+    if sub == "pull" {
+        return asset_providers::cmd_pull(argv, &pos);
+    }
+    if sub == "doctor" {
+        return asset_providers::cmd_doctor(argv);
     }
     if sub != "add" {
         return Err(not_implemented("assets"));

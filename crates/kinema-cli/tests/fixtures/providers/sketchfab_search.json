@@ -1,0 +1,11 @@
+{
+  "results": [
+    {"uid": "aaaa1111", "name": "Fixture Ship A", "user": {"displayName": "Fixture Maker", "username": "fixture-maker"}, "license": {"slug": "cc-by", "label": "Attribution"}, "faceCount": 1200, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-a-aaaa1111", "isDownloadable": true, "tags": [{"name": "scifi", "slug": "scifi"}]},
+    {"uid": "bbbb2222", "name": "Fixture Ship B", "user": {"username": "fixture2"}, "license": {"slug": "cc0", "label": "CC0"}, "faceCount": 50000, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-b-bbbb2222", "isDownloadable": true, "tags": []},
+    {"uid": "cccc3333", "name": "Fixture Ship C", "user": {"displayName": "Fixture Maker"}, "license": {"slug": "by-nc", "label": "Attribution-NonCommercial"}, "faceCount": 800, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-c-cccc3333", "isDownloadable": true, "tags": []},
+    {"uid": "dddd4444", "name": "Fixture Ship D", "user": {"displayName": "Fixture Maker"}, "license": {"slug": "by-sa", "label": "Attribution-ShareAlike"}, "faceCount": 900, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-d-dddd4444", "isDownloadable": true, "tags": []},
+    {"uid": "eeee5555", "name": "Fixture Ship E", "user": {"displayName": "Fixture Maker"}, "license": {"slug": "cc0", "label": "CC0"}, "faceCount": 700, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-e-eeee5555", "isDownloadable": true, "tags": [{"name": "NoAI", "slug": "noai"}]},
+    {"uid": "ffff6666", "name": "Fixture Ship F", "user": {"displayName": "Fixture Maker"}, "license": null, "faceCount": 600, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-f-ffff6666", "isDownloadable": true, "tags": []},
+    {"uid": "gggg7777", "name": "Fixture Ship G", "user": {"displayName": "Fixture Maker"}, "license": {"slug": "by", "label": "Attribution"}, "faceCount": 500, "viewerUrl": "https://sketchfab.com/3d-models/fixture-ship-g-gggg7777", "isDownloadable": true, "tags": [{"name": "no-ai", "slug": "no-ai"}]}
+  ]
+}
