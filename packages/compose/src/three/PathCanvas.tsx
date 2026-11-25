@@ -9,7 +9,8 @@
  *    averaged into a half-float accumulator. (The tracer restarts whenever the camera moves, so
  *    the averaging across the shutter is done here.)
  * 2. Denoise: the tracer's edge-aware DenoiseMaterial over the average (optional).
- * 3. Post: pmndrs postprocessing bloom, ACES tone mapping, vignette and grain.
+ * 3. Finish: the same finishing stage as CineCanvas (src/three/finish.ts), so path-traced and raster
+ *    shots share one look (N1 tier matching): glow, halation, grade, tone curve, flares, grain.
  * The frame is held with delayRender until every sample is taken, so a bake is complete and
  * deterministic. Samples are taken one per browser tick: the tracer compiles and links its
  * program over several ticks and silently skips samples until it is ready (measured, pt-lab).
@@ -21,23 +22,31 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
 import { DenoiseMaterial, PhysicalCamera, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { continueRender, delayRender } from '../async/delay.ts';
 import { reportCamera } from '../runtime/motion.ts';
+import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
-export interface PathPost {
-  exposure: number;
-  bloomIntensity: number;
-  bloomThreshold: number;
-  bloomRadius: number;
-  vignette: number;
-  grain: number;
-}
+/**
+ * Path-tier post: the shared finishing settings, plus the names this canvas used before the finisher
+ * (`bloomIntensity` maps to `bloomStrength` x 0.12, `bloomRadius` to `glowFalloff`).
+ */
+export type PathPost = FinishSettings & { bloomIntensity: number; bloomRadius: number };
 
-const POST_DEFAULT: PathPost = { exposure: 1, bloomIntensity: 1.2, bloomThreshold: 0.75, bloomRadius: 0.7, vignette: 0.35, grain: 0.035 };
+/** Defaults for the path tier: a little more glow than raster, since emitters are real light here. */
+const PATH_DEFAULT: Partial<FinishSettings> = { bloomStrength: 0.12, bloomThreshold: 0.75, glowFalloff: 0.85, vignette: 0.32, grain: 0.03 };
+
+function pathFinish(post: Partial<PathPost> | undefined): FinishSettings {
+  const p = { ...(post ?? {}) };
+  const mapped: Partial<FinishSettings> = {};
+  if (p.bloomIntensity !== undefined && p.bloomStrength === undefined) mapped.bloomStrength = p.bloomIntensity * 0.12;
+  if (p.bloomRadius !== undefined && p.glowFalloff === undefined) mapped.glowFalloff = Math.min(1, Math.max(0.5, 0.5 + p.bloomRadius * 0.5));
+  delete p.bloomIntensity;
+  delete p.bloomRadius;
+  return resolveFinish(PATH_DEFAULT, p, mapped);
+}
 
 export interface PathContext {
   scene: THREE.Scene;
@@ -79,13 +88,7 @@ interface Live {
   addMat: THREE.MeshBasicMaterial;
   denoiseMat: DenoiseMaterial;
   quad: THREE.Mesh;
-  viewScene: THREE.Scene;
-  viewMat: THREE.MeshBasicMaterial;
-  composer: EffectComposer;
-  bloom: BloomEffect;
-  vignette: VignetteEffect;
-  noise: NoiseEffect;
-  toneMapping: ToneMappingEffect;
+  finisher: Finisher;
 }
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -138,24 +141,12 @@ export function PathCanvas(props: PathCanvasProps) {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), addMat);
     quadScene.add(quad);
 
-    // The post chain reads the averaged (and denoised) frame from a textured quad.
-    const viewScene = new THREE.Scene();
-    const viewMat = new THREE.MeshBasicMaterial({ map: clean.texture, toneMapped: false, depthTest: false });
-    viewScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), viewMat));
-    const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
-    composer.setSize(w, h, false);
-    composer.addPass(new RenderPass(viewScene, quadCam));
-    const bloom = new BloomEffect({ intensity: POST_DEFAULT.bloomIntensity, luminanceThreshold: POST_DEFAULT.bloomThreshold, radius: POST_DEFAULT.bloomRadius, mipmapBlur: true });
-    const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-    const vignette = new VignetteEffect({ darkness: POST_DEFAULT.vignette, offset: 0.3 });
-    const noise = new NoiseEffect({ premultiply: true });
-    noise.blendMode.opacity.value = POST_DEFAULT.grain;
-    composer.addPass(new EffectPass(quadCam, bloom, toneMapping, vignette, noise));
+    const finisher = new Finisher(renderer, w, h);
 
-    live.current = { renderer, scene, camera, pt, acc, clean, quadScene, quadCam, addMat, denoiseMat, quad, viewScene, viewMat, composer, bloom, vignette, noise, toneMapping };
+    live.current = { renderer, scene, camera, pt, acc, clean, quadScene, quadCam, addMat, denoiseMat, quad, finisher };
     return () => {
       pt.dispose();
-      composer.dispose();
+      finisher.dispose();
       acc.dispose();
       clean.dispose();
       renderer.dispose();
@@ -207,7 +198,7 @@ export function PathCanvas(props: PathCanvasProps) {
         renderer.autoClear = true;
       }
       // Denoise (or copy) into `clean`.
-      const post = { ...POST_DEFAULT, ...(p.post?.(frame) ?? {}) };
+      const post = pathFinish(p.post?.(frame));
       if (p.denoise ?? true) {
         l.denoiseMat.map = l.acc.texture;
         l.quad.material = l.denoiseMat;
@@ -217,13 +208,8 @@ export function PathCanvas(props: PathCanvasProps) {
       renderer.setRenderTarget(l.clean);
       renderer.render(l.quadScene, l.quadCam);
       renderer.setRenderTarget(null);
-      // Post: exposure, bloom, ACES, vignette, grain, to the canvas.
-      l.viewMat.color.setScalar(post.exposure);
-      l.bloom.intensity = post.bloomIntensity;
-      l.bloom.luminanceMaterial.threshold = post.bloomThreshold;
-      l.vignette.darkness = post.vignette;
-      l.noise.blendMode.opacity.value = post.grain;
-      l.composer.render();
+      // Finish to the canvas (one sample-average in `clean`).
+      l.finisher.render(l.clean.texture, 1, post, frame, null);
       continueRender(handle);
     };
     void run();

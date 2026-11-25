@@ -7,6 +7,7 @@
 
 export { Composition, type CompositionProps } from './components/Composition.tsx';
 export { Sequence, Series, type SequenceProps, type SeriesSequenceProps } from './components/Sequence.tsx';
+export { TimeRemap, SpeedContext, useSpeed, speedAt, remapTime, type SpeedKey, type TimeRemapProps } from './components/TimeRemap.tsx';
 export { Fill, Stack, type FillProps, type StackProps } from './components/layout.tsx';
 export { Audio, type AudioProps } from './components/Audio.tsx';
 export { Img, Video, setVideoFrameExtractor, type ImgProps, type VideoProps, type VideoFrameExtractor } from './components/media.tsx';

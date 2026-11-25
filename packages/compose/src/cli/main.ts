@@ -15,7 +15,7 @@ export const USAGE = `kc: Kinema composition runtime
 
   kc list   <entry.tsx>
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--aovs depth,normal,id,albedo]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
   kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}']
@@ -185,6 +185,7 @@ export async function main(argv: string[]): Promise<number> {
           props: parseProps(flags.get('props')),
           transparent: flags.has('transparent'),
           textManifest: flags.has('text-manifest'),
+          ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
           ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
         });
         process.stdout.write(

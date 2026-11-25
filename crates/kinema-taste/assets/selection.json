@@ -318,6 +318,30 @@
         "critique",
         "polish-pass"
       ]
+    },
+    {
+      "words": [
+        "finish",
+        "finishing",
+        "glow",
+        "bloom",
+        "grade",
+        "grading",
+        "lut",
+        "halation",
+        "flare",
+        "flares",
+        "grain",
+        "film",
+        "filmic",
+        "slow-mo",
+        "slowmo",
+        "ramp",
+        "rays"
+      ],
+      "skills": [
+        "finishing"
+      ]
     }
   ]
 }

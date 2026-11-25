@@ -142,7 +142,7 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 10] = [
+const BUNDLED: [&str; 11] = [
     include_str!("../assets/skills/craft.json"),
     include_str!("../assets/skills/motion-curves.json"),
     include_str!("../assets/skills/design.json"),
@@ -153,6 +153,7 @@ const BUNDLED: [&str; 10] = [
     include_str!("../assets/skills/assets.json"),
     include_str!("../assets/skills/depth.json"),
     include_str!("../assets/skills/story-first.json"),
+    include_str!("../assets/skills/finishing.json"),
 ];
 
 fn bundled() -> &'static Vec<Skill> {

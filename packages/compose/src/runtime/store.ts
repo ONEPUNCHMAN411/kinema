@@ -37,6 +37,10 @@ export interface RuntimeStore {
    * look (grade, bloom, lens, tone map) is unchanged; only smoothness and sharpness drop.
    */
   preview: PreviewQuality | null;
+  /** Render passes a bake asked for (`kc render --aovs`); empty otherwise. */
+  aovs: string[];
+  /** The current frame's passes as PNG data URLs, filled by the canvas after it draws. */
+  aovFrame: Record<string, string>;
 }
 
 export interface PreviewQuality {
@@ -55,6 +59,8 @@ export const store: RuntimeStore = {
   assetServer: undefined,
   audio: null,
   preview: null,
+  aovs: [],
+  aovFrame: {},
 };
 
 /**

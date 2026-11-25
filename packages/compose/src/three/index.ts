@@ -80,3 +80,23 @@ export { fireball, embers, shockwave, blastLight, type Fireball, type FireballOp
 export { PathCanvas, type PathCanvasProps, type PathContext, type PathPost } from './PathCanvas.tsx';
 export { buildCityPathTraced, type PathCity, type PathCityOptions } from './cityPath.ts';
 export { cityLayout } from './city.ts';
+export {
+  Finisher,
+  FINISH_DEFAULTS,
+  FINISH_PRESETS,
+  resolveFinish,
+  kelvinToRgb,
+  whiteBalanceGains,
+  gateWeaveOffset,
+  breathFactor,
+  beatsFromHear,
+  beatEnvelope,
+  beatShake,
+  lightOnScreen,
+  parseCubeLut,
+  identityLut,
+  sampleLut,
+  type CubeLut,
+  type FinishLight,
+  type FinishSettings,
+} from './finish.ts';

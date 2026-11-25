@@ -94,6 +94,8 @@ export interface RenderOptions {
    * a beat holds its first frame as the incoming shot and its last frame as the outgoing shot. Default 0.
    */
   handles?: number;
+  /** Render passes to write next to the frames (`aov-<name>/frame-N.png`): depth, normal, id, albedo. */
+  aovs?: string[];
 }
 
 /**
@@ -430,6 +432,11 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
         });
       }
     }
+    if (options.aovs !== undefined && options.aovs.length > 0) {
+      const bad = options.aovs.filter((a) => !['depth', 'normal', 'id', 'albedo'].includes(a));
+      if (bad.length > 0) throw new KinemaComposeError('BAD_ARGS', `unknown render pass ${bad.join(', ')}`, { hint: 'use --aovs depth,normal,id,albedo' });
+      await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
+    }
     const audio = await collectAudio(session);
     const entryDir = path.dirname(session.entryAbsolute);
     for (const placement of audio) {
@@ -469,6 +476,14 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       const bytes = await capture(session);
       const file = frameFileName(index);
       await writeFile(path.join(options.outDir, file), bytes);
+      if (options.aovs !== undefined && options.aovs.length > 0) {
+        const passes = (await session.page.evaluate(() => window.__kinema!.readAovs?.() ?? {})) as Record<string, string>;
+        for (const [name, url] of Object.entries(passes)) {
+          const dir = path.join(options.outDir, `aov-${name}`);
+          await mkdir(dir, { recursive: true });
+          await writeFile(path.join(dir, file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+        }
+      }
       frames.push({ frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
     }
     if (options.textManifest) {
