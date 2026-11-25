@@ -1,0 +1,63 @@
+# Handoff: v8 engine work, 2026-11-24/25 (overnight)
+
+Branch `track/flagship-v8` (not pushed). The v8 film itself is not built here: the owner builds it in
+a separate session from this engine. The plan is `docs/PLAN-V8.md`; the references are measured in
+`docs/REFERENCE-V8.md`.
+
+## What landed (in commit order)
+
+| commit | what | verified |
+| --- | --- | --- |
+| 98308a8 | v7 as watched, on `track/flagship-v7` | — |
+| 2e918a9, 81e2eed | **`kin preview`**: live playback with the score, draft/preview/full quality, a render bar (green = frames rendered for the current source), render in-out, hot reload, **boxed notes** (N) written through `kin requests`; a frame-cost profiler; an opt-in warm-up (`?warm=1`, unverified) | v7 plays at 54-61 fps draft; a note round-trips with box and crop |
+| f154ac7 | reference analysis of the owner's two videos | contact sheets read |
+| a8124c4 (E0) | brief selection from a word table: v7's brief now selects 24 skills, not 10; the skill list is never truncated; `brief-stale` when a skill moved; `kin skills report` | golden test on the v7 text |
+| 7f00553 (E1) | 3D type knows its descenders: `inkBottom/inkTop`, anchor `'ink-bottom'`; bakes probe each letter's visible ink; **TYPE-INK-HIDDEN** | catches v7's buried g (71-80% vs 99-100%) |
+| 8f90d92, a00945b (E8) | `kin assets search/pull/doctor` for Poly Haven, Sketchfab (token read from `~/.kinema/sketchfab-token.txt`, never printed), NASA; `public-domain` accepted | live searches: Poly Haven 3/3, NASA 3/3, Sketchfab 6/6 accepted after fixing label parsing |
+| d83a202 (E4) | **HARD-CUT** and `declareCuts([{ t, reason }])` | fires exactly once on v7: 80.45 s, 6083 m |
+| 35e4df9 (E2) | **audio**: music cues that crossfade, effects levelled against the score by their loudest 400 ms, role fades, pan, de-harsh, transient softening, ducking; AUDIO-JOIN, SFX-LOUD, SFX-HARSH, SFX-CHOP, SFX-PILEUP; `hear` pulse (unreliable on orchestral, says so); sound-design 2.0.0 | v7's ending sounds: 6 SFX-LOUD (11.5-19.5 LU) before, none after |
+| 8547835 (E7) | **procedural neon city** (`buildCity`) + `examples/city-lab` | stills reviewed, three kept for the owner |
+| c885bcd (E6) | native VFX: volume fireball, embers, shockwave, blast light + `examples/vfx-lab` | first pass: layers and interactive light work; fireball not film-grade yet |
+
+Tests after the last full run: 903 Rust + 197 compose, all passing; clippy clean on the touched crates.
+
+## For the owner to look at
+
+`Downloads/kinema-review/`:
+- `city-0s-topdown.png`, `city-4.5s-canyon.png`, `city-7.8s-skyline.png`: the city look test
+- `blast-1.2s.png`, `blast-2.5s.png`: the native explosion, first pass
+- `v7-ending-new-mix.wav`: v7's own ending sounds (cue A into cue B, the mothership, the beam, the
+  debris, the Earth break, the title impact) through the new mix
+
+The preview runs in the Terminal tab "kinema preview" (bun, so kin.exe stays rebuildable):
+http://127.0.0.1:7340/ . It plays v7; v7's old bake no longer counts as rendered because the
+renderer changed.
+
+## Held for the owner's approval (not done)
+
+- One supervised Sketchfab download, to prove `kin assets pull` end to end.
+- Blender on the server: installing or downloading it, the Mantaflow and Cycles-on-P100 benchmark,
+  and the VDB cache disk budget (125 GB free).
+- New npm dependencies: three-gpu-pathtracer (Tier 2 path tracing), pmndrs/postprocessing.
+- Large asset downloads: JangaFX CC0 VDBs, NASA 21600 px Earth.
+
+## Not done yet (next engine work, in this order)
+
+1. E6 look-development: domain-warped billows for `fireball`, a peak exposure that does not clip,
+   VFX-LAYERS and VFX-NOLIGHT checks; then the Blender bridge (needs approval).
+2. E3 curve craft: `kin curve graph` (speed graphs from the motion manifest), MOVE-RUSHED and
+   MOVE-DRAGGING measured against the references, the EASE-FLAT fix that shapes per move.
+3. E5 feature showcases (timeline3d, curveGraph3d, passStack, frustum, waveTerrain, checkScan) and
+   the stricter STORY-PROOF.
+4. ER render tiers (path tracing), after the dependency approval.
+5. Preview leftovers: proxies, guides, overlays, PREVIEW-DRIFT, bake reuse of preview frames, note
+   accept/reopen, `kin preview still/sheet`, verifying the warm-up.
+6. Reference analyser: fragmented MP4 and DASH m4a decode, letterbox crop, reference audio.
+
+## Things learned
+
+- The bake digest covers compose's own source, so any renderer change invalidates every cached frame.
+- Agents only read and research now (owner, 2026-11-25); all building happens in the main session.
+- Long test runs go to the background with a note; foreground runs are capped at about 3 minutes.
+- Procedural windows must be filtered (fwidth) or they sparkle; city blocks sit between street axes.
+- Effects levelled to fixed targets are too loud over quiet music: level them against the score.
