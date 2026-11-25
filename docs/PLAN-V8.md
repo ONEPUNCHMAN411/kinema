@@ -355,6 +355,10 @@ New checks:
 - Blender 5.2.3 (already on the server): Cycles sees both P100s through CUDA and OptiX. A Mantaflow
   fire and smoke burst at resolution 128 baked 60 frames in 21.6 s on the CPU (0.36 s a frame,
   28 MB OpenVDB cache). A 1080p frame at 128 samples with OIDN rendered in 12.5 s on 2x P100.
+  At resolution 256 the bake took 483 s for 120 frames (4.0 s a frame, 11x the per-frame cost of
+  128) with a 704 MB cache, and the 1080p render still took 12.9 s. So a 10 s hero explosion at
+  60 fps and resolution 256 is about 40 min of CPU bake and 2 h of render on the two cards, with
+  about 3.5 GB of cache: affordable for the hero shots, not for the whole film.
   Script: `tools/blender/vfx_bench.py`. Its first render was dim and framed too wide (fixed since).
 
 Order: P100 Cycles test and a three-gpu-pathtracer test on one city frame and one Moon frame,
