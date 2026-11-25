@@ -1,0 +1,25 @@
+{
+  "id": "kinema.twist",
+  "version": "0.1.0",
+  "api": 1,
+  "kind": "deformer",
+  "name": "Twist",
+  "summary": "Twist geometry around the Y axis by an angle proportional to height, optionally animated.",
+  "licence": "MIT",
+  "provenance": {
+    "type": "clean-room",
+    "sources": ["https://en.wikipedia.org/wiki/Twist_(mathematics)"],
+    "notes": "A twist deformer is a textbook operation: rotate each vertex about the axis by k times its height."
+  },
+  "entry": "index.ts",
+  "params": {
+    "degreesPerUnit": { "type": "number", "default": 45, "min": -720, "max": 720 },
+    "spinPerSecond": { "type": "number", "default": 0, "min": -360, "max": 360 },
+    "pivotY": { "type": "number", "default": 0 }
+  },
+  "deterministic": true,
+  "capabilities": [],
+  "look_test": { "entry": "look.tsx", "comp": "look", "frame": 45 },
+  "skill": "skill.json",
+  "depends": []
+}

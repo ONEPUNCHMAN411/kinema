@@ -35,7 +35,7 @@ pub(crate) fn cmd_compose(argv: &[String]) -> R {
 }
 
 /// Where Bun is: the explicit override first, then PATH. Pure over its inputs, so it can be tested.
-fn locate_bun(explicit: Option<OsString>, path: Option<OsString>) -> Result<PathBuf, Value> {
+pub(crate) fn locate_bun(explicit: Option<OsString>, path: Option<OsString>) -> Result<PathBuf, Value> {
     if let Some(raw) = explicit {
         let p = PathBuf::from(raw);
         return if p.is_file() {

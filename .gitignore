@@ -30,3 +30,7 @@ docs/ref-v8/
 # shared third-party asset library (large; provenance in each *.source.json)
 assets/library/
 packages/compose/examples/asset-lineup/assets/
+
+# Extension test outputs (kin ext test)
+packages/compose/examples/ext-*/out/
+.kinema-ext-report.json

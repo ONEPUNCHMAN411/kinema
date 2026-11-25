@@ -29,6 +29,8 @@ mod ref_cmd;
 mod retime;
 mod story_cmd;
 mod blender;
+mod ext;
+mod learn;
 mod cue_events;
 mod review;
 mod strip;
@@ -213,6 +215,8 @@ fn dispatch(argv: &[String]) -> R {
         "strip" => strip::cmd(argv),
         "review" => review::cmd(argv),
         "blender" => blender::cmd(argv),
+        "ext" | "extension" | "extensions" => ext::cmd(argv),
+        "learn" | "learned" => learn::cmd(argv),
         "credits" => cmd_credits(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
@@ -1726,13 +1730,22 @@ fn cmd_check(argv: &[String]) -> R {
         defects.push(d.to_json());
     }
     found.extend(skill_defects);
+    // Check extensions (Workstream R): enabled, verified or trusted ones in this project run too.
+    let ext_findings = ext::project_check_findings(&project.dir);
     let mut counts = serde_json::Map::new();
     for d in &found {
         let n = counts.get(d.code).and_then(Value::as_u64).unwrap_or(0);
         counts.insert(d.code.to_string(), json!(n + 1));
     }
-    let errors = found.iter().filter(|d| d.severity == "error").count();
-    let warnings = found.len() - errors;
+    for f in &ext_findings {
+        let code = f["code"].as_str().unwrap_or("EXT").to_string();
+        let n = counts.get(&code).and_then(Value::as_u64).unwrap_or(0);
+        counts.insert(code, json!(n + 1));
+        defects.push(f.clone());
+    }
+    let ext_errors = ext_findings.iter().filter(|f| f["severity"] == json!("error")).count();
+    let errors = found.iter().filter(|d| d.severity == "error").count() + ext_errors;
+    let warnings = found.len() + ext_findings.len() - errors;
     // A fired detector points at the skill whose asserts claim it, so the reading that
     // explains a finding is one lookup away.
     let mut fired = serde_json::Map::new();
@@ -4439,6 +4452,21 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--query",
         "--in",
         "--fps",
+        "--dir",
+        "--type",
+        "--status",
+        "--body-file",
+        "--evidence",
+        "--source",
+        "--summary",
+        "--why",
+        "--score",
+        "--winner",
+        "--a",
+        "--b",
+        "--namespace",
+        "--min",
+        "--ids",
     ];
     let mut out = Vec::new();
     let mut i = 0;

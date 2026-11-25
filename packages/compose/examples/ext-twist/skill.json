@@ -1,0 +1,22 @@
+{
+  "id": "ext-twist",
+  "title": "Twist deformer (extension kinema.twist)",
+  "version": "0.1.0",
+  "licence": "MIT",
+  "phase": "R",
+  "tags": ["extension", "deformer", "motion", "3d"],
+  "summary": "Twist a mesh around its vertical axis by an angle per unit of height, for rubbery type, columns and logo reveals.",
+  "trigger": "Read when a shot needs a twisting or wringing shape: twisted columns, a logo that untwists into place, kinetic 3D type. Not for bending (use a bend deformer) or for rotating a whole object.",
+  "procedure": [
+    "Import the extension entry (examples/ext-twist/index.ts) and get it with getExtension('kinema.twist', 'deformer').",
+    "Give the mesh enough height segments (at least 48 for a column three units tall), or the twist shows facets.",
+    "Keep a copy of the rest positions; each frame copy them back, run the deformer, then recompute normals.",
+    "Animate with spinPerSecond, or key degreesPerUnit with an ease, and settle at zero for an untwist reveal."
+  ],
+  "anti_patterns": [
+    { "tell": "Faceted, kinked silhouette while twisting", "why": "Too few height segments for the angle", "instead": "Add segments until each step turns less than about 5 degrees" },
+    { "tell": "Lighting freezes while the shape twists", "why": "Normals were not recomputed after deforming", "instead": "Call computeVertexNormals after every run" }
+  ],
+  "asserts": [{ "check": "manual:twist-look", "why": "The look test frame is reviewed by eye until a measured check exists" }],
+  "sources": [{ "title": "Twist (mathematics)", "url": "https://en.wikipedia.org/wiki/Twist_(mathematics)" }]
+}

@@ -32,7 +32,9 @@ export type KinemaComposeErrorCode =
   /** An audio/image source could not be read. */
   | 'ASSET_NOT_FOUND'
   /** A three.js scene spec fails the same rules the LIGHT-* gate applies. */
-  | 'SCENE_SPEC_INVALID';
+  | 'SCENE_SPEC_INVALID'
+  /** An extension definition or use breaks the extension contract (Workstream R). */
+  | 'EXTENSION_INVALID';
 
 export interface KinemaErrorJSON {
   code: KinemaComposeErrorCode;
@@ -103,6 +105,8 @@ function defaultHint(code: KinemaComposeErrorCode): string {
       return 'pass an absolute path or a path relative to the entry file, and check the file exists';
     case 'SCENE_SPEC_INVALID':
       return 'fix the scene spec under assets/scenes/; `kin check` reports the same rules as LIGHT-SUN, LIGHT-KEY, LIGHT-ENV and LIGHT-EXPOSURE';
+    case 'EXTENSION_INVALID':
+      return 'check the extension against its kinema-ext.json and run `kin ext test <dir>`';
   }
 }
 
