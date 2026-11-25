@@ -409,8 +409,8 @@ async function readMotionSamples(session: Session): Promise<MotionSample[]> {
 
 async function collectAudio(session: Session): Promise<AudioSamples[]> {
   const result = (await session.page.evaluate(
-    (compositionId: string) => window.__kinema!.collectAudio(compositionId),
-    session.config.id,
+    (args: { compositionId: string; props: Record<string, unknown> }) => window.__kinema!.collectAudio(args.compositionId, args.props),
+    { compositionId: session.config.id, props: session.props },
   )) as CollectResult;
   if (!result.ok) throw toError(result.error);
   return result.audio;

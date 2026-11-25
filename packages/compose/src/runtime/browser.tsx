@@ -41,7 +41,8 @@ export interface KinemaPageApi {
   /** The current frame's render passes (`kc render --aovs`) as PNG data URLs; call after seek. */
   readAovs?(): Record<string, string>;
   seek(request: SeekRequest): Promise<SeekResult>;
-  collectAudio(compositionId: string): Promise<CollectResult>;
+  /** Walk every frame to collect <Audio>; `props` must be the render's props so canvases mount the same way. */
+  collectAudio(compositionId: string, props?: Record<string, unknown>): Promise<CollectResult>;
   /** The text visible on the current frame; call after seek. */
   readText(): TextSample[];
   /** The elements moving on the current frame; call after seek. */
@@ -119,9 +120,9 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
         return { ok: false, error: toErrorJSON(error) };
       }
     },
-    async collectAudio(compositionId) {
+    async collectAudio(compositionId, props) {
       try {
-        return { ok: true, audio: await collectInternal(compositionId, render) };
+        return { ok: true, audio: await collectInternal(compositionId, render, props) };
       } catch (error) {
         return { ok: false, error: toErrorJSON(error) };
       }
@@ -157,7 +158,7 @@ async function seekInternal(request: SeekRequest, render: () => void): Promise<v
   await waitForDelays(request.timeoutMs ?? DEFAULT_DELAY_TIMEOUT_MS);
 }
 
-async function collectInternal(compositionId: string, render: () => void): Promise<AudioSamples[]> {
+async function collectInternal(compositionId: string, render: () => void, props?: Record<string, unknown>): Promise<AudioSamples[]> {
   const config = store.compositions.get(compositionId);
   if (config === undefined) {
     throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${compositionId}"`);
@@ -166,7 +167,9 @@ async function collectInternal(compositionId: string, render: () => void): Promi
   store.audio = placements;
   try {
     for (let frame = 0; frame < config.durationInFrames; frame++) {
-      await seekInternal({ compositionId, frame }, render);
+      // The same props as the render: a canvas mounted here keeps its setup for the real frames, so a
+      // props-dependent setup (a variant, a look) must see the render's props, not the defaults.
+      await seekInternal({ compositionId, frame, ...(props !== undefined ? { props } : {}) }, render);
     }
   } finally {
     store.audio = null;

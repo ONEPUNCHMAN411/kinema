@@ -112,3 +112,4 @@ export {
   applyToPathCamera,
   type PhysicalCameraSpec,
 } from './physicalCamera.ts';
+export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereDirections, type WearOptions } from './surface.ts';
