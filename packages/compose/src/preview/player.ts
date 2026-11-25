@@ -63,6 +63,9 @@ const noteBtn = $<HTMLButtonElement>('note');
 const renderBtn = $<HTMLButtonElement>('render');
 const qualitySel = $<HTMLSelectElement>('quality');
 const timeline = $<HTMLCanvasElement>('timeline');
+const compareCanvas = $<HTMLCanvasElement>('compare');
+const scopes = $<HTMLCanvasElement>('scopes');
+const scopeLabel = $<HTMLDivElement>('scopelabel');
 const notebox = $<HTMLDivElement>('notebox');
 
 frameEl.style.width = `${W}px`;
@@ -337,9 +340,190 @@ function draw(): void {
   if (!warming) hud.textContent = `${mode}  ${playing ? `${liveFps.toFixed(0)} fps  dropped ${drop}%` : ms}`;
 }
 
+// ---------------------------------------------------------------- scopes and compare (L5, S46, S47)
+const SCOPE_MODES = ['off', 'waveform', 'vectorscope', 'histogram', 'false colour'] as const;
+let scopeMode = 0;
+let scopeTick = 0;
+let refs: Array<{ name: string; url: string }> = [];
+let refIndex = -1;
+let refImage: HTMLImageElement | null = null;
+let wipe = 0.5;
+const probe = document.createElement('canvas');
+probe.width = 320;
+probe.height = Math.max(1, Math.round((320 * H) / W));
+
+function currentSource(): HTMLCanvasElement | null {
+  return showingCached ? cachedCanvas : root.querySelector('canvas');
+}
+
+/** Luma 0-255 (Rec. 709) of an sRGB pixel. */
+function luma(r: number, g: number, b: number): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function drawScopes(): void {
+  const mode = SCOPE_MODES[scopeMode]!;
+  scopes.style.display = mode === 'off' || mode === 'false colour' ? 'none' : 'block';
+  scopeLabel.style.display = mode === 'off' ? 'none' : 'block';
+  scopeLabel.textContent = mode === 'false colour' ? 'false colour: purple <2% · blue <10% · green 38-48% (mid grey) · yellow >90% · red >98% (clipped)' : mode;
+  if (mode === 'off') return;
+  // While playing, the measured scopes refresh every 6th frame (they cost a few ms); false colour every frame.
+  if (playing && mode !== 'false colour' && ++scopeTick % 6 !== 0) return;
+  const src = currentSource();
+  if (!src) return;
+  const pg = probe.getContext('2d', { willReadFrequently: true })!;
+  pg.drawImage(src, 0, 0, probe.width, probe.height);
+  const px = pg.getImageData(0, 0, probe.width, probe.height).data;
+  if (mode === 'false colour') {
+    const og = overlay.getContext('2d')!;
+    const img = pg.createImageData(probe.width, probe.height);
+    for (let i = 0; i < px.length; i += 4) {
+      const l = luma(px[i]!, px[i + 1]!, px[i + 2]!) / 255;
+      const c = l < 0.02 ? [120, 40, 160] : l < 0.1 ? [40, 70, 200] : l >= 0.38 && l <= 0.48 ? [60, 190, 90] : l > 0.98 ? [230, 40, 40] : l > 0.9 ? [235, 205, 50] : [l * 255, l * 255, l * 255];
+      img.data[i] = c[0]!;
+      img.data[i + 1] = c[1]!;
+      img.data[i + 2] = c[2]!;
+      img.data[i + 3] = 255;
+    }
+    pg.putImageData(img, 0, 0);
+    og.imageSmoothingEnabled = false;
+    og.drawImage(probe, 0, 0, W, H);
+    return;
+  }
+  const g = scopes.getContext('2d')!;
+  const sw = scopes.width;
+  const sh = scopes.height;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, sw, sh);
+  g.strokeStyle = '#333';
+  g.lineWidth = 1;
+  if (mode === 'waveform') {
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      g.beginPath();
+      g.moveTo(0, sh - v * sh);
+      g.lineTo(sw, sh - v * sh);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(120,255,140,0.18)';
+    for (let y = 0; y < probe.height; y++)
+      for (let x = 0; x < probe.width; x++) {
+        const i = (y * probe.width + x) * 4;
+        const l = luma(px[i]!, px[i + 1]!, px[i + 2]!) / 255;
+        g.fillRect((x / probe.width) * sw, sh - l * (sh - 1) - 1, 1.2, 1.2);
+      }
+  } else if (mode === 'vectorscope') {
+    const cx = sw / 2;
+    const cy = sh / 2;
+    const r = sh / 2 - 6;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+    // Skin-tone line (I axis, about 123 degrees).
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos((-123 * Math.PI) / 180) * r, cy + Math.sin((-123 * Math.PI) / 180) * r);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.15)';
+    for (let i = 0; i < px.length; i += 8) {
+      const R = px[i]! / 255;
+      const G = px[i + 1]! / 255;
+      const B = px[i + 2]! / 255;
+      const Y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      const cb = (B - Y) / 1.8556;
+      const cr = (R - Y) / 1.5748;
+      g.fillRect(cx + cb * 2 * r, cy - cr * 2 * r, 1.4, 1.4);
+    }
+  } else {
+    const bins = [new Uint32Array(64), new Uint32Array(64), new Uint32Array(64), new Uint32Array(64)];
+    for (let i = 0; i < px.length; i += 4) {
+      bins[0]![px[i]! >> 2]!++;
+      bins[1]![px[i + 1]! >> 2]!++;
+      bins[2]![px[i + 2]! >> 2]!++;
+      bins[3]![Math.min(63, Math.round(luma(px[i]!, px[i + 1]!, px[i + 2]!)) >> 2)]!++;
+    }
+    const max = Math.max(...bins.map((b) => Math.max(...b)), 1);
+    const colours = ['rgba(255,80,80,0.6)', 'rgba(80,255,80,0.6)', 'rgba(90,140,255,0.6)', 'rgba(255,255,255,0.8)'];
+    bins.forEach((b, k) => {
+      g.strokeStyle = colours[k]!;
+      g.beginPath();
+      for (let i = 0; i < 64; i++) {
+        const x = (i / 63) * sw;
+        const y = sh - (Math.sqrt(b[i]! / max) * (sh - 4));
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.stroke();
+    });
+  }
+}
+
+function drawCompare(): void {
+  if (refImage === null) {
+    compareCanvas.style.display = 'none';
+    return;
+  }
+  compareCanvas.style.display = 'block';
+  if (compareCanvas.width !== W) {
+    compareCanvas.width = W;
+    compareCanvas.height = H;
+  }
+  const g = compareCanvas.getContext('2d')!;
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, W * wipe, H);
+  g.clip();
+  // Cover the frame, keeping the reference's aspect.
+  const k = Math.max(W / refImage.naturalWidth, H / refImage.naturalHeight);
+  const dw = refImage.naturalWidth * k;
+  const dh = refImage.naturalHeight * k;
+  g.drawImage(refImage, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  g.restore();
+  g.fillStyle = '#e8a33d';
+  g.fillRect(W * wipe - 2, 0, 4, H);
+  g.font = '600 26px system-ui,sans-serif';
+  g.fillText(`REF ${refs[refIndex]?.name ?? ''}`, 16, 38);
+}
+
+async function cycleCompare(): Promise<void> {
+  const res = (await (await fetch('/refs')).json()) as { refs: Array<{ name: string; url: string }> };
+  refs = res.refs;
+  refIndex = refIndex + 1 >= refs.length ? -1 : refIndex + 1;
+  if (refIndex < 0) {
+    refImage = null;
+    hud.textContent = refs.length === 0 ? 'no references yet: press G to grab this frame, or put images in the refs folder' : 'compare off';
+  } else {
+    const img = new Image();
+    img.src = refs[refIndex]!.url;
+    await img.decode();
+    refImage = img;
+  }
+  drawCompare();
+}
+
+async function grabReference(): Promise<void> {
+  const src = currentSource();
+  if (!src) return;
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  out.getContext('2d')!.drawImage(src, 0, 0, W, H);
+  const name = `frame-${shown}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const res = (await (await fetch('/refs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, png: out.toDataURL('image/png') }) })).json()) as { ok: boolean; name?: string };
+  hud.textContent = res.ok ? `saved reference ${res.name}` : 'could not save the reference';
+}
+
+overlay.addEventListener('mousemove', (e) => {
+  if (refImage === null) return;
+  const r = overlay.getBoundingClientRect();
+  wipe = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  drawCompare();
+});
+
 function drawOverlay(): void {
   const g = overlay.getContext('2d')!;
   g.clearRect(0, 0, W, H);
+  drawScopes();
   g.lineWidth = 4;
   g.font = '600 26px system-ui,sans-serif';
   for (const n of notes) {
@@ -619,6 +803,19 @@ window.addEventListener('keydown', (e) => {
     case 'F':
       if (document.fullscreenElement) void document.exitFullscreen();
       else void stage.requestFullscreen();
+      break;
+    case 's':
+    case 'S':
+      scopeMode = (scopeMode + 1) % SCOPE_MODES.length;
+      drawOverlay();
+      break;
+    case 'c':
+    case 'C':
+      void cycleCompare();
+      break;
+    case 'g':
+    case 'G':
+      void grabReference();
       break;
     case '1':
       setQuality('draft');

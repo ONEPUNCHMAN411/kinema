@@ -133,10 +133,14 @@ function shell(config: unknown): string {
 #notebox .r{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
 #notebox button{background:#22252a;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:3px 10px;cursor:pointer}
 #notebox .scope{color:var(--dim);font-size:12px;margin-bottom:4px}
+#compare{position:absolute;left:0;top:0;display:none;pointer-events:none}
+#scopes{position:absolute;left:10px;bottom:10px;display:none;background:#000c;border:1px solid var(--line);border-radius:4px}
+#scopelabel{position:absolute;left:16px;bottom:216px;display:none;font:11px ui-monospace,monospace;color:var(--dim)}
 </style></head><body>
 <div id="app">
   <div id="stage">
-    <div id="frame"><div id="kc-root"></div><canvas id="cached"></canvas><canvas id="overlay"></canvas></div>
+    <div id="frame"><div id="kc-root"></div><canvas id="cached"></canvas><canvas id="compare"></canvas><canvas id="overlay"></canvas></div>
+    <canvas id="scopes" width="360" height="200"></canvas><div id="scopelabel"></div>
     <div id="hud"></div><div id="banner"></div>
     <div id="notebox"><div class="scope"></div><textarea placeholder="What should change here?"></textarea>
       <div class="r"><button data-act="cancel">Cancel</button><button data-act="save">Save note</button></div></div>
@@ -153,7 +157,7 @@ function shell(config: unknown): string {
       <button id="loop" title="P">Loop</button>
       <button id="note" title="N">Note</button>
       <button id="render" title="Enter">Render in-out</button>
-      <span id="help">Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen</span>
+      <span id="help">Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference</span>
     </div>
     <canvas id="timeline"></canvas>
   </div>
@@ -176,6 +180,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   }
   const props = options.props ?? {};
   const project = options.project ? path.resolve(options.project) : null;
+  const refsDir = () => (project !== null ? path.join(project, '.kinema', 'refs') : path.join(entryDir, 'refs'));
   const asset = safeId(options.asset ?? options.comp);
   const audio = options.audio ? path.resolve(options.audio) : null;
   if (audio !== null && !existsSync(audio)) {
@@ -365,6 +370,26 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
         };
         void run();
         return json({ ok: true, from, to, gaps: args });
+      }
+      // Reference board (L5, S47): images to compare the live frame against. Project films keep them
+      // in <project>/.kinema/refs, labs in <entry folder>/refs. G in the player grabs the current frame.
+      if (p === '/refs' && req.method === 'GET') {
+        const dir = refsDir();
+        const names = existsSync(dir) ? readdirSync(dir).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)).sort() : [];
+        return json({ ok: true, dir, refs: names.map((n) => ({ name: n, url: `/refs/${encodeURIComponent(n)}` })) });
+      }
+      if (p.startsWith('/refs/') && req.method === 'GET') {
+        const target = inside(refsDir(), decodeURIComponent(p.slice('/refs/'.length)));
+        return target === null ? new Response('forbidden', { status: 403 }) : file(target);
+      }
+      if (p === '/refs' && req.method === 'POST') {
+        const body = (await req.json()) as { name?: string; png?: string };
+        if (typeof body.png !== 'string' || !body.png.startsWith('data:image/png;base64,')) return json({ ok: false, error: 'png data URL expected' }, 400);
+        const safe = String(body.name ?? `grab-${Date.now()}`).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+        const dir = refsDir();
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, `${safe}.png`), Buffer.from(body.png.slice('data:image/png;base64,'.length), 'base64'));
+        return json({ ok: true, name: `${safe}.png` });
       }
       if (p === '/notes' && req.method === 'GET') {
         if (project === null) return json({ ok: true, requests: [] });
