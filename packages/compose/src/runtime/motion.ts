@@ -137,3 +137,19 @@ export function reportCamera(sample: CameraSample | null): void {
 export function readCamera(): CameraSample | null {
   return cameraNow;
 }
+
+/** Ink visibility of the 3D type on the current frame (TYPE-INK-HIDDEN); null when nothing was probed. */
+export interface Ink3DSample {
+  words: Array<{ id: string; text: string; glyphs: Array<{ char: string; index: number; expected: number; visible: number }> }>;
+}
+
+let inkNow: Ink3DSample | null = null;
+
+/** Called by a canvas on bake sample frames with what its ink probe measured. */
+export function reportInk3D(sample: Ink3DSample | null): void {
+  inkNow = sample;
+}
+
+export function readInk3D(): Ink3DSample | null {
+  return inkNow;
+}

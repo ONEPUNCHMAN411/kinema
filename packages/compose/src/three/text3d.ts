@@ -30,6 +30,9 @@ export interface TypefaceGlyph {
   o?: string;
   x_min?: number;
   x_max?: number;
+  /** Vertical ink extents in font units (y up, baseline 0); descenders go below 0. */
+  y_min?: number;
+  y_max?: number;
 }
 
 export interface TypefaceData {
@@ -57,8 +60,13 @@ export interface TextLayoutOptions {
   align?: 'left' | 'center' | 'right';
   /** Line pitch as a multiple of the em. Default 1.15. */
   lineHeight?: number;
-  /** Vertical anchor: the first line's baseline, or the centre of the block's cap height. Default 'center'. */
-  anchor?: 'baseline' | 'center';
+  /**
+   * Vertical anchor. 'baseline': the first line's baseline sits at y = 0. 'center': the centre of the
+   * block's cap height. 'ink-bottom': the lowest ink of the block (descenders included) sits at y = 0,
+   * the anchor to use when type rests on a surface (a 'baseline' word on a plinth buries its g, p and y).
+   * Default 'center'.
+   */
+  anchor?: 'baseline' | 'center' | 'ink-bottom';
 }
 
 export interface LaidGlyph {
@@ -74,6 +82,9 @@ export interface LaidGlyph {
   /** Ink extents relative to x. */
   inkMin: number;
   inkMax: number;
+  /** Vertical ink extents relative to y (the glyph's baseline): a descender gives a negative inkBottom. */
+  inkBottom: number;
+  inkTop: number;
 }
 
 export interface TextLayout {
@@ -84,6 +95,9 @@ export interface TextLayout {
   scale: number;
   capHeight: number;
   lines: number;
+  /** Lowest and highest ink of the whole block, in the layout's own coordinates (after the anchor). */
+  inkBottom: number;
+  inkTop: number;
 }
 
 function capUnits(font: TypefaceData): number {
@@ -100,6 +114,42 @@ function capUnits(font: TypefaceData): number {
     if (max > 0) return max;
   }
   return font.resolution * 0.7;
+}
+
+const OUTLINE_ARGS: Record<string, number> = { m: 2, l: 2, q: 4, b: 6 };
+const inkYCache = new WeakMap<TypefaceGlyph, { min: number; max: number }>();
+
+/**
+ * A glyph's vertical ink extents in font units: its y_min/y_max when the typeface records them,
+ * otherwise read from the outline (older typeface files carry only x_min/x_max).
+ */
+export function glyphInkY(g: TypefaceGlyph): { min: number; max: number } {
+  if (g.y_min !== undefined && g.y_max !== undefined) return { min: g.y_min, max: g.y_max };
+  const hit = inkYCache.get(g);
+  if (hit) return hit;
+  let min = Infinity;
+  let max = -Infinity;
+  if (g.o !== undefined) {
+    const t = g.o.trim().split(/\s+/);
+    for (let i = 0; i < t.length; ) {
+      const n = OUTLINE_ARGS[t[i]!] ?? 0;
+      if (n === 0) {
+        i += 1;
+        continue;
+      }
+      for (let k = 1; k < n; k += 2) {
+        const y = Number(t[i + 1 + k]);
+        if (Number.isFinite(y)) {
+          min = Math.min(min, y);
+          max = Math.max(max, y);
+        }
+      }
+      i += 1 + n;
+    }
+  }
+  const out = Number.isFinite(min) ? { min, max } : { min: 0, max: 0 };
+  inkYCache.set(g, out);
+  return out;
 }
 
 /** Lay a string out: kerned, tracked, aligned and anchored. Newlines break lines. */
@@ -149,6 +199,8 @@ export function layoutText(font: TypefaceData, text: string, options: TextLayout
       advance: g.ha * scale,
       inkMin: (g.x_min ?? 0) * scale,
       inkMax: (g.x_max ?? g.ha) * scale,
+      inkBottom: glyphInkY(g).min * scale,
+      inkTop: glyphInkY(g).max * scale,
     });
     x += g.ha * scale;
     prev = char;
@@ -157,14 +209,26 @@ export function layoutText(font: TypefaceData, text: string, options: TextLayout
 
   const width = Math.max(0, ...lineWidths);
   const lines = line + 1;
-  const dy = (options.anchor ?? 'center') === 'center' ? -((cap * scale) / 2 - ((lines - 1) * pitch) / 2) : 0;
+  const anchor = options.anchor ?? 'center';
+  // Lowest ink before anchoring (spaces carry none and are skipped).
+  let lowest = Infinity;
+  for (const g of out) if (g.inkTop > g.inkBottom) lowest = Math.min(lowest, g.y + g.inkBottom);
+  if (!Number.isFinite(lowest)) lowest = 0;
+  const dy = anchor === 'center' ? -((cap * scale) / 2 - ((lines - 1) * pitch) / 2) : anchor === 'ink-bottom' ? -lowest : 0;
+  let inkBottom = Infinity;
+  let inkTop = -Infinity;
   for (const g of out) {
     const w = lineWidths[g.line];
     const dx = align === 'left' ? 0 : align === 'right' ? -w : -w / 2;
     g.x += dx;
     g.y += dy;
+    if (g.inkTop > g.inkBottom) {
+      inkBottom = Math.min(inkBottom, g.y + g.inkBottom);
+      inkTop = Math.max(inkTop, g.y + g.inkTop);
+    }
   }
-  return { glyphs: out, width, scale, capHeight: cap * scale, lines };
+  if (!Number.isFinite(inkBottom)) inkBottom = inkTop = 0;
+  return { glyphs: out, width, scale, capHeight: cap * scale, lines, inkBottom, inkTop };
 }
 
 /** One glyph's outline as three.js Shapes, in world units, with its origin at the glyph's left edge on the baseline. */
@@ -216,6 +280,8 @@ export interface ExtrudedTextOptions extends TextLayoutOptions {
 
 export interface ExtrudedText extends THREE.Group {
   userData: {
+    /** The string, so checks can name the word (TYPE-INK-HIDDEN). */
+    text: string;
     layout: TextLayout;
     /** One mesh per visible glyph, in reading order. */
     glyphs: THREE.Mesh[];
@@ -285,6 +351,6 @@ export function extrudedText(
     meshes.push(mesh);
     group.add(mesh);
   }
-  group.userData = { layout, glyphs: meshes, depth: depth + 2 * (bevel ? bevelT : 0) };
+  group.userData = { text, layout, glyphs: meshes, depth: depth + 2 * (bevel ? bevelT : 0) };
   return group;
 }

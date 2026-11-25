@@ -20,6 +20,7 @@ pub mod loud;
 mod motion;
 pub mod story;
 pub mod text;
+pub mod type3d;
 
 #[derive(Debug, Clone)]
 pub struct Defect {

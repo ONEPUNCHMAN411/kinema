@@ -177,6 +177,8 @@ def convert(path, wght=400, opsz=32, chars=DEFAULT_CHARS):
         if pts:
             g["x_min"] = round(min(p[0] for p in pts), 2)
             g["x_max"] = round(max(p[0] for p in pts), 2)
+            g["y_min"] = round(min(p[1] for p in pts), 2)
+            g["y_max"] = round(max(p[1] for p in pts), 2)
         else:
             g["x_min"] = 0
             g["x_max"] = adv

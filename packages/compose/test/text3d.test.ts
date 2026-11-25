@@ -24,11 +24,39 @@ const FONT: TypefaceData = {
     A: { ha: 600, o: 'm 0 0 l 300 700 l 600 0', x_min: 0, x_max: 600 },
     V: { ha: 600, o: 'm 0 700 l 600 700 l 300 0', x_min: 0, x_max: 600 },
     q: { ha: 500, o: 'm 0 0 q 500 0 250 500 l 0 0', x_min: 0, x_max: 500 },
+    // A descender: ink from -200 to 500, read from the outline (no y_min/y_max recorded).
+    g: { ha: 500, o: box(50, -200, 450, 500), x_min: 50, x_max: 450 },
     ' ': { ha: 250 },
     '?': { ha: 500, o: box(0, 0, 500, 700) },
   },
   kern: { AV: -100 },
 };
+
+describe('vertical ink', () => {
+  test('glyphs carry ink bottom and top, read from the outline when not recorded', () => {
+    const l = layoutText(FONT, 'Hg', { height: 0.7, anchor: 'baseline' });
+    const [h, g] = l.glyphs;
+    expect(h!.inkBottom).toBeCloseTo(0, 6);
+    expect(h!.inkTop).toBeCloseTo(0.7, 6);
+    expect(g!.inkBottom).toBeCloseTo(-0.2, 6);
+    expect(l.inkBottom).toBeCloseTo(-0.2, 6);
+    expect(l.inkTop).toBeCloseTo(0.7, 6);
+  });
+
+  test("anchor 'ink-bottom' rests the lowest ink (the descender) on y = 0", () => {
+    const l = layoutText(FONT, 'Hg', { height: 0.7, anchor: 'ink-bottom' });
+    expect(l.inkBottom).toBeCloseTo(0, 6);
+    expect(l.glyphs[0]!.y).toBeCloseTo(0.2, 6);
+    // A word with no descender rests its baseline on the surface.
+    const flat = layoutText(FONT, 'HO', { height: 0.7, anchor: 'ink-bottom' });
+    expect(flat.glyphs[0]!.y).toBeCloseTo(0, 6);
+  });
+
+  test('extruded text names its string for the ink probe', () => {
+    const t = extrudedText(FONT, 'Hg', new THREE.MeshBasicMaterial(), { height: 0.7 });
+    expect(t.userData.text).toBe('Hg');
+  });
+});
 
 describe('layoutText', () => {
   test('height is the cap height in world units', () => {
@@ -177,6 +205,9 @@ describe.skipIf(!existsSync(INTER) || python.status !== 0)('tools/typeface.py', 
     expect(Object.keys(font.glyphs).sort().join('')).toBe(' AVTaeikmno'.split('').sort().join(''));
     expect(font.kern?.AV).toBeLessThan(0);
     expect(font.kern?.To).toBeLessThan(0);
+    // Vertical ink bounds are recorded: the cap of T reaches its cap height, k starts at the baseline.
+    expect(font.glyphs.T!.y_max).toBeGreaterThan(1400);
+    expect(font.glyphs.k!.y_min).toBeCloseTo(0, 0);
     const t = extrudedText(font, 'kinema', new THREE.MeshStandardMaterial(), { height: 1 });
     expect(t.userData.glyphs.length).toBe(6);
     // Overlaps removed: every glyph triangulates to a closed, non-empty mesh.
