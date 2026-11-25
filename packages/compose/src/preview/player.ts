@@ -37,6 +37,7 @@ declare global {
 }
 
 const QUALITY: Record<string, { samples: number; scale: number }> = {
+  fast: { samples: 1, scale: 0.33 },
   draft: { samples: 1, scale: 0.5 },
   preview: { samples: 4, scale: 0.75 },
   full: { samples: 16, scale: 1 },
@@ -99,6 +100,9 @@ let lastFpsT = performance.now();
 let framesSince = 0;
 let liveFps = 0;
 let showingCached = false;
+/** True while the load-time warm-up pass runs; Space (or any play) ends it early. */
+let warming = false;
+let warmCancel = false;
 
 // ---------------------------------------------------------------- audio
 let ctx: AudioContext | null = null;
@@ -132,6 +136,7 @@ function now(): number {
 }
 
 function play(r = 1): void {
+  if (warming) warmCancel = true;
   anchorT = now();
   if (anchorT >= (total - 1) / fps && r > 0) anchorT = (inF ?? 0) / fps;
   stopSource();
@@ -329,7 +334,7 @@ function draw(): void {
   const mode = showingCached ? 'RENDERED' : `LIVE ${quality}`;
   const drop = played > 0 ? Math.round((100 * dropped) / (played + dropped)) : 0;
   const ms = cost[f] ? `${cost[f]!.toFixed(0)} ms` : '';
-  hud.textContent = `${mode}  ${playing ? `${liveFps.toFixed(0)} fps  dropped ${drop}%` : ms}`;
+  if (!warming) hud.textContent = `${mode}  ${playing ? `${liveFps.toFixed(0)} fps  dropped ${drop}%` : ms}`;
 }
 
 function drawOverlay(): void {
@@ -650,7 +655,7 @@ function tick(): void {
     }
   }
   const target = Math.min(total - 1, Math.max(0, Math.floor(now() * fps + 1e-6)));
-  if (target !== shown && !busy) void show(target).then(draw);
+  if (target !== shown && !busy && !warming) void show(target).then(draw);
   const nowMs = performance.now();
   if (nowMs - lastFpsT >= 500) {
     liveFps = (framesSince * 1000) / (nowMs - lastFpsT);
@@ -672,6 +677,27 @@ function listen(): void {
   };
 }
 
+/**
+ * First use of a shader or texture stalls the GPU for 0.1-0.7 s (measured on v7), which plays as a
+ * hitch. Touching the whole film once at load, four frames a second, compiles and uploads
+ * everything a frame will need before play starts. Pressing play ends it early.
+ */
+async function warmUp(): Promise<void> {
+  warming = true;
+  const step = Math.max(1, Math.round(fps / 4));
+  const t0 = performance.now();
+  for (let f = 0; f < total && !warmCancel; f += step) {
+    await api.seek({ compositionId: compId, frame: f });
+    if ((f / step) % 8 === 0) {
+      hud.textContent = `warming up ${Math.round((100 * f) / total)}%  (Space skips)`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  warming = false;
+  shown = -1;
+  hud.textContent = warmCancel ? 'warm-up skipped' : `warmed up in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+}
+
 async function boot(): Promise<void> {
   const k = window.__kinema;
   if (!k) {
@@ -687,6 +713,8 @@ async function boot(): Promise<void> {
   await Promise.all([loadAudio().catch((e) => showBanner(`audio: ${(e as Error).message}`)), loadCache(), loadNotes()]);
   setInterval(() => void loadCache(), 3000);
   requestAnimationFrame(tick);
+  // Off by default until verified (owner asked to move on, 2026-11-24): ?warm=1 turns it on.
+  if (params.get('warm') === '1') await warmUp();
 }
 
 void boot();
