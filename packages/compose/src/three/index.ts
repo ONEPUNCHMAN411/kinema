@@ -113,3 +113,4 @@ export {
   type PhysicalCameraSpec,
 } from './physicalCamera.ts';
 export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereDirections, type WearOptions } from './surface.ts';
+export { greeble, type GreebleOptions } from './greeble.ts';

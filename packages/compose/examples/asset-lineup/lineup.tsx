@@ -6,12 +6,12 @@
  */
 import * as THREE from 'three';
 import { Composition } from '../../src/index.ts';
-import { CineCanvas, applyWear, normaliseModel, useGltf, useHdr, useTexture, type CineContext } from '../../src/three/index.ts';
+import { CineCanvas, applyWear, greeble, normaliseModel, useGltf, useHdr, useTexture, type CineContext } from '../../src/three/index.ts';
 
 const SHIPS = ['Bob', 'Challenger', 'Dispatcher', 'Executioner', 'Imperial', 'Insurgent', 'Omen', 'Pancake', 'Spitfire', 'Striker', 'Zenith', 'Crab-sketchfab'];
 const W: { items: THREE.Object3D[]; earth?: THREE.Group } = { items: [] };
 
-function Lineup({ wear }: { wear?: boolean }) {
+function Lineup({ wear, greebles }: { wear?: boolean; greebles?: boolean }) {
   const gltfs = SHIPS.map((n) => useGltf(`assets/${n}.glb`));
   const hdr = useHdr('assets/studio_small_09_2k.hdr');
   const day = useTexture('assets/earth21600.jpg');
@@ -36,6 +36,8 @@ function Lineup({ wear }: { wear?: boolean }) {
         for (const g of gltfs) {
           const m = normaliseModel(g!, 4);
           // C2 wear look test: --props '{"wear":true}'.
+          // C4 greebles look test: --props '{"greebles":true}' (greebles first, so wear covers them too).
+          if (greebles) greeble(m, { seed: 3 });
           if (wear) applyWear(m, { edgeWear: 0.7, grime: 0.7, panelSize: 0.35, noiseScale: 0.06 });
           m.visible = false;
           scene.add(m);
@@ -77,5 +79,5 @@ function Lineup({ wear }: { wear?: boolean }) {
 }
 
 export default function Root() {
-  return <Composition id="lineup" width={1280} height={720} fps={30} durationInFrames={SHIPS.length + 2} component={Lineup} defaultProps={{ wear: false }} />;
+  return <Composition id="lineup" width={1280} height={720} fps={30} durationInFrames={SHIPS.length + 2} component={Lineup} defaultProps={{ wear: false, greebles: false }} />;
 }

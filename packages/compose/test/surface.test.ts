@@ -36,3 +36,44 @@ describe('surface masks (C2)', () => {
     }
   });
 });
+
+import { greeble } from '../src/three/greeble.ts';
+
+describe('greebles (C4)', () => {
+  const model = () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(4, 1, 2), new THREE.MeshStandardMaterial({ color: 0xcccccc })));
+    return g;
+  };
+  test('parts are deterministic per seed and sit on the hull', () => {
+    const a = greeble(model(), { seed: 5 });
+    const b = greeble(model(), { seed: 5 });
+    const count = (g: THREE.Group) => g.children.reduce((n, c) => n + (c as THREE.InstancedMesh).count, 0);
+    expect(count(a)).toBeGreaterThan(100);
+    expect(count(a)).toBe(count(b));
+    const box = new THREE.Box3(new THREE.Vector3(-2.3, -0.8, -1.3), new THREE.Vector3(2.3, 0.8, 1.3));
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    for (const c of a.children as THREE.InstancedMesh[]) {
+      for (let i = 0; i < c.count; i++) {
+        c.getMatrixAt(i, m);
+        expect(box.containsPoint(p.setFromMatrixPosition(m))).toBe(true);
+      }
+    }
+  });
+  test('an asymmetric model gets no mirrored parts off its surface', () => {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+    m.position.x = 3; // entirely on +X: mirror points at -X are in empty space
+    g.add(m);
+    const parts = greeble(g, { seed: 2 });
+    const mm = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    for (const c of parts.children as THREE.InstancedMesh[]) {
+      for (let i = 0; i < c.count; i++) {
+        c.getMatrixAt(i, mm);
+        expect(p.setFromMatrixPosition(mm).x).toBeGreaterThan(2);
+      }
+    }
+  });
+});
