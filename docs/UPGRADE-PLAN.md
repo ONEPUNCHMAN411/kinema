@@ -107,15 +107,17 @@ Each task lists: goal, files, steps, and **acceptance** (what must be true befor
 Do them in this order unless the owner says otherwise. One commit (or a few) per task.
 
 **Owner priorities (2026-11-25, these override the order below):**
-1. **Ship flight (N2) first.** After Workstream A (small checks), build N2 before anything else.
-   It doesn't need Workstream O to exist yet: write `src/three/flight.ts` on the drone rig's
-   approach (arc-length path, banking from lateral acceleration, damping), with limits scaled by
-   ship size, overshoot that settles, cruise bob, formation offsets with per-ship delay, the
-   FLIGHT-TOY check and the `ship-flight` skill. When Workstream O's tracks land, the flight
-   module reads its path keys from them. *Acceptance:* `examples/flight-lab/`: a fighter and a
-   capital ship flying the same S-curve, plus a 5-ship formation turn. Stills and a short clip go
-   to `Downloads/kinema-review/`, with speed and bank graphs from `kin curve graph`, and the
-   FLIGHT-TOY check clean.
+1. **Ship flight (N2) comes after the other upgrades.** The owner changed this on 2026-11-25:
+   finish the other workstreams first, then build ship flight. When you get there:
+   - write `src/three/flight.ts` on Workstream O's keyframe tracks and the drone rig's approach:
+     arc-length path, banking from lateral acceleration, damping
+   - limits scaled by ship size, overshoot that settles, a slight bob while cruising, formation
+     offsets with a delay per ship
+   - the FLIGHT-TOY check and the `ship-flight` skill
+
+   *Acceptance:* `examples/flight-lab/`: a fighter and a capital ship flying the same S-curve,
+   plus a 5-ship formation turn. Stills and a short clip go to `Downloads/kinema-review/` with
+   speed and bank graphs, and FLIGHT-TOY is clean.
 2. **Nataraja / Tandava is on hold.** Do not build any part of M1 (no dance tools, no scan
    downloads) until the owner says so.
 
@@ -574,6 +576,78 @@ build on it.
   blending); developer.blender.org T35382 and T50433 (NLA); Shoemake, "Animating rotation with
   quaternion curves", SIGGRAPH 1985; Kochanek and Bartels, SIGGRAPH 1984; Schneider, Graphics
   Gems 1990
+
+### Workstream P: what the plugin and community ecosystem adds (owner request, 2026-11-25)
+
+The owner asked what else professional software and its plugin community have that would help
+"a LOT". These are the most-used plugins for After Effects, Cinema 4D and Blender, plus the open
+three.js community, checked against Workstreams A-O. Only items **not already planned** are
+listed. Tags:
+- **[S]** found in the 2026-11-25 search
+- **[K]** background knowledge: verify it, and read the licence file before using any code
+
+Three kinds of item:
+1. **Code Kinema may actually use** (permissive licences; ask the owner before adding each
+   dependency, rule 5).
+2. **Free data** (CC0).
+3. **Ideas from closed plugins**, rebuilt clean-room under Kinema's own names (rule 3; never use
+   the plugin names in Kinema).
+
+#### P-A. Usable open code and data (highest value per effort)
+
+| # | What | Licence | Why it helps | Effort |
+| --- | --- | --- | --- | --- |
+| P1 | **Gaussian splats** (Spark, by World Labs, npm `@sparkjsdev/spark`, three.js r180+, reads PLY/SPZ/SPLAT/KSPLAT/SOG) | MIT [S] | Photoreal *captured* places and objects (a temple, a street, a statue) rendered inside Kinema scenes. The owner captures them with a phone; training runs on the server with an open trainer such as gsplat ([K]: Apache-2.0; Pascal support to check). The splat *data* needs its own rights: the original research code is non-commercial [S], so train with an open trainer and capture places you have the right to film. Kinema is on three 0.178, so this needs a three.js upgrade first: check what breaks (the path tracer is pinned to 0.178). | M-L |
+| P2 | **Krakatoa source** (AWS Thinkbox, github.com/aws/thinkbox-krakatoa), with Frost (particle meshing) and Stoke | Apache-2.0 [S] | The film-standard way to render **millions of particles as a volume** with self-shadowing and density: dust, nebulae, galaxy arms, sand, magic dust. Read it and port the ideas to a WebGL/WebGPU point renderer; Apache code can be adapted with attribution. Frost turns particles into a surface (blobby liquids, molten metal). | M |
+| P3 | **Camera Shakify shake data** | data CC0, code GPL [S] | **Real recorded camera shake** (handheld, vehicle, walking) by Ian Hubert. Use only the CC0 data, never the GPL code: convert the curves into Kinema shake clips. This delivers N3's "real recorded shake" with no capture work. Ask before downloading. | S |
+| P4 | **Particle system** (three.quarks: emitters, behaviours, sub-emitters, trails, and its own editor) | MIT [S]; a code comment hints at a pro tier, so check the LICENCE | A full particle system instead of one-off effects. Or write Kinema's own deterministic one and borrow ideas only. Either way the result must be a pure function of time and seed. | M |
+| P5 | **Booleans** (three-bvh-csg by the author of three-mesh-bvh, already installed) | MIT [K] | Cut panel lines, hatches and windows into hulls: the hard-surface workflow behind L1. | S |
+| P6 | **pmndrs/drei techniques**, ported to Kinema's own scenes (Kinema doesn't use react-three-fiber, so copy the shader code with attribution, don't add the dependency): <ul><li>transmission glass: thickness, chromatic aberration, roughness</li><li>blurred reflective floors</li><li>accumulated soft shadows</li><li>caustics</li><li>trails, sparkles, stars, volumetric-ish clouds</li></ul> | MIT [K] | Studio and product looks (glass, chrome on a floor) and cheap trails in the raster tier. | M |
+| P7 | **Vertex animation textures (VAT)** | technique [K]; write Kinema's own Blender exporter | Bake Blender cloth, fracture, liquid and soft-body simulations into textures that three.js plays back on the GPU. The heavy simulations of F, L4 and E then play in the raster tier and the live preview. | M |
+| P8 | **Ambient occlusion and screen-space effects** (N8AO, realism-effects: SSGI, TRAA) | [K]: verify the licences and whether they are maintained | Contact shadows and bounce light in the raster tier, so fast shots look closer to path-traced ones (helps N1 tier matching). | S-M |
+
+#### P-B. Ideas from the most-used closed plugins (clean-room)
+
+| # | Idea (where it comes from) | What Kinema builds | Effort |
+| --- | --- | --- | --- |
+| P9 | **Particles of the Particular and X-Particles kind** (both on every "essential plugins" list [S]) | <ul><li>Emitters from points, meshes, text, images and lights.</li><li>Physics: air resistance, turbulence fields, flocking, attractors, follow-a-spline, stick-to-surface.</li><li>Particle trails and sub-systems (sparks that leave smoke).</li><li>Sprites or instanced meshes.</li><li>Lit, self-shadowed particles (P2).</li><li>"Form"-style grids of particles moved by audio and noise fields.</li></ul> | L |
+| P10 | **Film emulation** (Dehancer-type tools [S]) | In `finish` (B6), as Kinema's own presets with **no stock brand names**: <ul><li>negative and print response curves (contrast, colour crossover, toe and shoulder)</li><li>halation and bloom treated as one optical-plus-emulsion effect [S]</li><li>procedural grain per film gauge (8, 16, 35, 65 mm) and sensitivity [S]</li><li>**gate weave** (mechanical frame movement) and **film breath** (frame-to-frame emulsion change, stronger on small gauges) [S]</li><li>optional dust, hair and scratches [S]</li><li>overscan</li></ul> | M |
+| P11 | **Lens flares from real lights** (optical-flare plugins) | Flares from the scene's actual light positions: ghosts along the optical axis, streaks, glints, iris shape from the aperture blades, and visibility tests so they fade behind objects. Restrained by default. | M |
+| P12 | **Energy along paths and text** (Saber-type, Sapphire's lightning) | <ul><li>Glowing energy tracing any path, outline or text, with noise distortion and flicker (energy titles, shields, portals).</li><li>A **lightning and arc generator**: fractal midpoint subdivision, branches, flicker, and a light source that lights the scene.</li></ul> | M |
+| P13 | **Network-of-points look** (Plexus-type) | Lines and triangles between nearby points, with distance falloff and audio reactivity. Useful for tech and data shots. | S |
+| P14 | **Missing MoGraph pieces** (Maxon effector list [S]) | <ul><li>**Inheritance:** copies blend from one formation or animation to another.</li><li>**Delay:** smoothed lag per copy (with O7).</li><li>**Tracer:** trails and splines drawn by moving objects or copies.</li><li>**PolyFX:** a mesh splits into its own polygons as copies, for disintegrate and assemble effects.</li><li>**MoExtrude** and **MoSpline:** procedural growing splines.</li><li>**Spline wrap:** bend objects or text along a path.</li><li>**Motion stretch:** smear geometry along its motion [S]; cartoon-like smears on fast moves.</li><li>Group, volume and push-apart effectors.</li></ul>Extends Workstream D. | M |
+| P15 | **Keyframe-free procedural animators** (Signal-type [S]) | Attach behaviours to any property: loop, ping-pong, noise, step, follow a spline, oscillate. Each has an offset per copy and a seed, and is bakeable to O1 tracks. | S-M |
+| P16 | **Liquids** (RealFlow, X-Particles fluids) | Blender's FLIP liquid solver on the server (GPL, separate program), meshed and played back via VAT (P7). Whitewater layers: foam, spray, bubbles. Splashes, pours, a wave hitting a pillar. | M-L |
+| P17 | **Scatter, growth and cables** (Forester and the Geometry Nodes community [S]) | <ul><li>Growth effects: vines and roots growing along surfaces, curves drawing on over time.</li><li>Hanging cables with a real catenary shape (adds to C5).</li><li>Animated tree growth (adds to M4).</li></ul> | M |
+| P18 | **Compositing-stage tools** (Nuke, Resolve) | <ul><li>**Relight in comp** from normal and position passes: add a rim or key light without re-rendering.</li><li>**Depth defocus in comp** from the depth pass, a cheap alternative to rendered depth of field.</li><li>**Deflicker** for path-traced sequences.</li><li>**Matte by object ID** (B1) for grading single objects.</li></ul> | M |
+| P19 | **Motion preset library** (Animation Composer-type presets, a freemium AE tool [S]) | Named, tested entrances, exits and emphasis moves for 3D type and objects: build-on, drop-in with settle, unfold, scatter-in. Built on O1 tracks and the feel presets (O9) so the agent picks presets rather than inventing motion each time. | S-M |
+| P20 | **Stylised render modes** (toon and NPR in Octane, Redshift and Blender) | Outline, toon-shading, halftone and ink modes. These give variety between sequences and are a safe way to show figures (L3). | M |
+| P21 | **Real sun position** (Blender's Sun Position add-on) | The sun's direction and colour from a place, date and time (public solar formulas), so day lighting and shadows are physically right. | S |
+| P22 | **Glitch and transition effects** (Twitch-type and Sapphire) | RGB split, block displacement, datamosh-style smears, used sparingly for tech moments. Add a taste rule: at most one glitch moment per minute [P]. | S |
+
+#### P-C. Not worth building now
+- After Effects 3D-in-comp tools (Element 3D): Kinema is already full 3D.
+- Optical-flow retiming plugins: Kinema can re-render at any time step, and it has true motion
+  vectors.
+- 2D rigging and 2D physics (Duik, RubberHose, Newton): the owner wants no 2D pieces.
+- Paid plugins of any kind: the owner's free-only rule.
+
+**Order inside P:** P3, P5, P10, P11 (small, very visible), then P14, P15, P19 (motion design
+power), then P9 with P2 (particles), P7 (VAT, unlocks the simulations), P12, P18, P6, P1 (splats,
+after the three.js upgrade is checked), then the rest.
+
+**Sources:**
+- creativebloq.com "10 essential After Effects plugins"; maxon.net "best after effects plugins
+  2026"; schoolofmotion.com "best after effects plugins and effect packs you need in 2026"
+- kitbash3d.com "8 best plugins for C4D in 2025"; creativebloq.com "13 essential Cinema 4D plugins";
+  greyscalegorilla.com/plugins
+- github.com/sparkjsdev/spark (MIT); github.com/mkkellogg/GaussianSplats3D
+- cgchannel.com 2023/01 "Amazon open-sources Krakatoa, XMesh, Frost, Stoke" (Apache-2.0);
+  github.com/aws/thinkbox-krakatoa
+- github.com/EatTheFuture/camera_shakify (code GPL-3, data CC0)
+- npmjs.com/package/three.quarks
+- help.maxon.net MoGraph effectors reference (7443.html)
+- dehancer.com/features; blog.dehancer.com "Halation and its simulation in Dehancer"
 
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
