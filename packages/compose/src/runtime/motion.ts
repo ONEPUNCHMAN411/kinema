@@ -145,6 +145,29 @@ export interface Ink3DSample {
 
 let inkNow: Ink3DSample | null = null;
 
+/** A cut the film means: a camera jump inside one 3D render that HARD-CUT would otherwise fail. */
+export interface DeclaredCut {
+  /** Composition time of the cut, seconds. */
+  t: number;
+  /** Why it is a cut and not a move (the music, the story); an empty reason does not count. */
+  reason: string;
+}
+
+let declared: DeclaredCut[] = [];
+
+/**
+ * Declare the camera cuts a film makes on purpose. Call it once, at module or setup time, with every
+ * cut; the bake records them in the motion manifest and HARD-CUT accepts a jump within a frame of
+ * one. Anything else that jumps is a defect: join places with a motivated move instead.
+ */
+export function declareCuts(cuts: DeclaredCut[]): void {
+  declared = cuts.map((c) => ({ t: c.t, reason: String(c.reason ?? '') }));
+}
+
+export function readDeclaredCuts(): DeclaredCut[] {
+  return declared;
+}
+
 /** Called by a canvas on bake sample frames with what its ink probe measured. */
 export function reportInk3D(sample: Ink3DSample | null): void {
   inkNow = sample;

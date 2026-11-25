@@ -362,6 +362,7 @@ fn capabilities() -> Value {
         "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "public-domain", "unknown"],
         "ops": kinema_doc::ops::op_schema(),
         "checks": [
+            {"code": "HARD-CUT", "severity": "error", "detects": "a 3D camera that jumps to another shot (over 50 m, or a turn over 60 degrees, in one motion sample) inside one continuous render without a declareCuts entry and reason", "fix": false},
             {"code": "TYPE-INK-HIDDEN", "severity": "error", "detects": "a 3D letter the set hides (sunk into or clipped by geometry) while the rest of its word shows, from the bake ink probe; a word mostly covered for over 1 s is a warning", "fix": false},
             {"code": "TYPE-FAKE", "severity": "error", "detects": "synthesised italic/bold/small caps, unbundled family", "fix": true},
             {"code": "READ", "severity": "error", "detects": "text under its contrast target; outside the title-safe area; over picture with no scrim (advisory)", "fix": true},

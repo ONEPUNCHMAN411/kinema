@@ -2,10 +2,18 @@
   {
     "id": "transitions",
     "title": "Transitions and continuity between shots",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "licence": "MIT",
     "phase": "P4",
-    "tags": ["transition", "continuity", "cut", "motion", "film", "whip", "timing"],
+    "tags": [
+      "transition",
+      "continuity",
+      "cut",
+      "motion",
+      "film",
+      "whip",
+      "timing"
+    ],
     "summary": "A transition is a pair: the outgoing move on shot A and the incoming move on shot B share one speed profile at the boundary, both shots are live during it, and it is motivated by something both shots share.",
     "trigger": "Read before any join between two shots or scenes: a cut with motion, a push, a whip, a match cut, a scale-through or a wipe. Read it with motion-direction (the film beat table and easing) and motion-moves (the whip and push recipes). Skip it for a hard cut with no motion on either side, which needs only a motivation check, and for moves inside one shot.",
     "procedure": [
@@ -17,32 +25,109 @@
       "Set the shutter for the speed. A whip or any move faster than about a third of the frame in 0.25 s takes 180 to 360 degrees of motion blur. Shutter 0 on a fast move strobes at 60 fps and fails TRANS-STROBE.",
       "Start or cut on a motion onset. If the incoming shot is still, its first move starts on the boundary frame, not a few frames after it; a whip has no hold in the middle.",
       "Check the join in a 24-frame strip around the cut: no dead, blank or full-frame flash frame, velocity continuous across the boundary, and the anchor visible in both shots. Run kin check and read the TRANS and MOTION detectors; run kin strip on the join to see the frames and any flash.",
-      "A join between a 3D flight and a flat 2D piece is a plane lock: the camera flies at a panel in the world until it exactly fills the frame (distance = panel height / 2 / tan(fov / 2), square to it, at rest, pinhole lens), the panel shows the 2D comp's first frame, and the main comp cuts to the comp on that frame; at the end the comp's last frame is on the panel and the main comp cuts back. Both sides must be the same pixels: switch the grade's optional parts (vignette, grain, aberration, split, bloom) off on the lock and draw the panel through the inverse of the tone curve, so the grade maps it back to the still exactly. Measure it: render the lock frame and diff it against the still. Calibration, the v7 launch film (2026-11-20): two locks measured 0.02 and 0.08 mean absolute difference (of 255) against the 2D comps' frames; the camera rests on both sides and the 2D side starts moving on its first frame."
+      "A join between a 3D flight and a flat 2D piece is a plane lock: the camera flies at a panel in the world until it exactly fills the frame (distance = panel height / 2 / tan(fov / 2), square to it, at rest, pinhole lens), the panel shows the 2D comp's first frame, and the main comp cuts to the comp on that frame; at the end the comp's last frame is on the panel and the main comp cuts back. Both sides must be the same pixels: switch the grade's optional parts (vignette, grain, aberration, split, bloom) off on the lock and draw the panel through the inverse of the tone curve, so the grade maps it back to the still exactly. Measure it: render the lock frame and diff it against the still. Calibration, the v7 launch film (2026-11-20): two locks measured 0.02 and 0.08 mean absolute difference (of 255) against the 2D comps' frames; the camera rests on both sides and the 2D side starts moving on its first frame.",
+      "Inside one baked 3D film the camera is continuous: change place with a move both places share (fly through an object, a shape match such as cracks becoming streets, a whip with motion blur, a push through haze). A cut that is meant (on a downbeat, for a title) is declared with declareCuts([{ t, reason }]); HARD-CUT fails every other jump."
     ],
     "tables": [
       {
         "title": "Transition types and what motivates them",
-        "columns": ["Type", "Motivation it needs", "Duration (s)", "Shutter", "Notes"],
+        "columns": [
+          "Type",
+          "Motivation it needs",
+          "Duration (s)",
+          "Shutter",
+          "Notes"
+        ],
         "rows": [
-          ["Push", "shared motion direction", "0.3-0.5", "0-180 degrees", "both shots travel together; the leading edge carries the motion"],
-          ["Whip", "shared direction and a strong onset", "0.2-0.4", "180-360 degrees", "blur peaks at the midpoint; needs both shots live"],
-          ["Match cut", "shared shape, outline or position of an element", "0.25-0.35", "0 or matched to the move", "the anchor is in the same place in A and B"],
-          ["Shared element", "one object persists across the join", "0.35-0.5", "matched to the move", "the object moves continuously from A to B"],
-          ["Scale-through", "depth or zoom continuity", "0.3-0.5", "0-180 degrees", "scale of A rises through the cut, B scales from the same point"],
-          ["Mask or colour-block wipe", "shared colour or a shape that wipes across", "0.25-0.4", "0 or matched", "the wipe edge is the anchor; colour matches on both sides"],
-          ["Hard cut", "a motion onset on the boundary frame", "0", "none", "needs only a motivation check, no pair"]
+          [
+            "Push",
+            "shared motion direction",
+            "0.3-0.5",
+            "0-180 degrees",
+            "both shots travel together; the leading edge carries the motion"
+          ],
+          [
+            "Whip",
+            "shared direction and a strong onset",
+            "0.2-0.4",
+            "180-360 degrees",
+            "blur peaks at the midpoint; needs both shots live"
+          ],
+          [
+            "Match cut",
+            "shared shape, outline or position of an element",
+            "0.25-0.35",
+            "0 or matched to the move",
+            "the anchor is in the same place in A and B"
+          ],
+          [
+            "Shared element",
+            "one object persists across the join",
+            "0.35-0.5",
+            "matched to the move",
+            "the object moves continuously from A to B"
+          ],
+          [
+            "Scale-through",
+            "depth or zoom continuity",
+            "0.3-0.5",
+            "0-180 degrees",
+            "scale of A rises through the cut, B scales from the same point"
+          ],
+          [
+            "Mask or colour-block wipe",
+            "shared colour or a shape that wipes across",
+            "0.25-0.4",
+            "0 or matched",
+            "the wipe edge is the anchor; colour matches on both sides"
+          ],
+          [
+            "Hard cut",
+            "a motion onset on the boundary frame",
+            "0",
+            "none",
+            "needs only a motivation check, no pair"
+          ]
         ]
       },
       {
         "title": "Velocity and timing at the join",
-        "columns": ["Rule", "Value", "Why"],
+        "columns": [
+          "Rule",
+          "Value",
+          "Why"
+        ],
         "rows": [
-          ["Speed profile", "bell-shaped in-out, for example bezier(0.65,0,0.35,1)", "smooth start and end, no constant speed"],
-          ["Boundary", "at the midpoint of the shared curve", "speed is at its peak and equal on both sides"],
-          ["Overlap per side", "12-18 frames of real content", "both shots are live through the join"],
-          ["Duration", "15-30 frames (0.25-0.5 s)", "long enough to track, short enough not to drag"],
-          ["Entrance to exit", "entrance 30-50 percent longer", "the viewer must register the new shot"],
-          ["Blur", "180-360 degrees for whips", "hides the strobe at the peak speed"]
+          [
+            "Speed profile",
+            "bell-shaped in-out, for example bezier(0.65,0,0.35,1)",
+            "smooth start and end, no constant speed"
+          ],
+          [
+            "Boundary",
+            "at the midpoint of the shared curve",
+            "speed is at its peak and equal on both sides"
+          ],
+          [
+            "Overlap per side",
+            "12-18 frames of real content",
+            "both shots are live through the join"
+          ],
+          [
+            "Duration",
+            "15-30 frames (0.25-0.5 s)",
+            "long enough to track, short enough not to drag"
+          ],
+          [
+            "Entrance to exit",
+            "entrance 30-50 percent longer",
+            "the viewer must register the new shot"
+          ],
+          [
+            "Blur",
+            "180-360 degrees for whips",
+            "hides the strobe at the peak speed"
+          ]
         ]
       }
     ],
@@ -120,6 +205,10 @@
       {
         "check": "rubric:bell-profile",
         "why": "the speed is bell-shaped, not constant; MOTION-KINK finds the jumps, but the bell's shape is read by a reviewer on the 24-frame strip"
+      },
+      {
+        "check": "HARD-CUT",
+        "why": "inside one continuous 3D render, a camera that jumps to another shot is a cut nobody chose; join places with a motivated move or declare the cut and its reason"
       }
     ],
     "sources": [

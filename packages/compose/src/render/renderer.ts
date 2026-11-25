@@ -497,6 +497,11 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const cameraTrack = mergeCameraSamples(cameras);
     if (cameraTrack !== undefined) motionManifest.camera = cameraTrack;
     if (inks.length > 0) motionManifest.ink3d = inks;
+    const cuts = (await session.page.evaluate(() => window.__kinema!.readDeclaredCuts?.() ?? [])) as Array<{ t: number; reason: string }>;
+    if (cuts.length > 0) {
+      const fps = session.config.fps;
+      motionManifest.declared_cuts = cuts.map((c) => ({ frame: Math.round(c.t * fps), reason: c.reason }));
+    }
     await writeFile(path.join(options.outDir, MOTION_MANIFEST_FILE), motionManifestJSON(motionManifest));
     const manifest: Manifest = {
       schema: MANIFEST_SCHEMA,

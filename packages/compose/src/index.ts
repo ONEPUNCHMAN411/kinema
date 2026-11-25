@@ -24,4 +24,5 @@ export {
   type KinemaComposeErrorCode,
   type KinemaErrorJSON,
 } from './errors.ts';
+export { declareCuts, type DeclaredCut } from './runtime/motion.ts';
 export { VERSION, TOOL_NAME } from './version.ts';

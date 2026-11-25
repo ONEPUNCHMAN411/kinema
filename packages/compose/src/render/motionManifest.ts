@@ -57,6 +57,8 @@ export interface MotionManifest {
    * they would cover alone (expected) and still show in the full scene (visible). Read by TYPE-INK-HIDDEN.
    */
   ink3d?: Array<{ frame: number; words: Ink3DSample['words'] }>;
+  /** Cuts the film declared on purpose (declareCuts), as composition frames; read by HARD-CUT. */
+  declared_cuts?: Array<{ frame: number; reason: string }>;
 }
 
 /** True on a frame the motion is read on: the first, the last, and every stride. */

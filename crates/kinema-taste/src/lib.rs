@@ -49,6 +49,7 @@ pub const DETECTORS: &[&str] = &[
     "STORY-TIME",
     "CAMERA-JERK",
     "TYPE-INK-HIDDEN",
+    "HARD-CUT",
 ];
 
 /// Prefixes for asserts that are a named check rather than a detector: a rubric line or a

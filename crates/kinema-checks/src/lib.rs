@@ -21,6 +21,7 @@ mod motion;
 pub mod story;
 pub mod text;
 pub mod type3d;
+pub mod cuts3d;
 
 #[derive(Debug, Clone)]
 pub struct Defect {
