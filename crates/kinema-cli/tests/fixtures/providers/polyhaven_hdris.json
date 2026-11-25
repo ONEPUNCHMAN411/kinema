@@ -1,0 +1,5 @@
+{
+  "kloppenheim_02_puresky": {"name": "Kloppenheim 02 (Puresky)", "tags": ["outdoor", "sky", "day"], "categories": ["outdoor"], "authors": {"Fixture Author": "All"}, "download_count": 9000},
+  "moonless_golf": {"name": "Moonless Golf", "tags": ["night", "outdoor"], "categories": ["outdoor"], "authors": {"Fixture Author": "All"}, "download_count": 4000},
+  "rainy_night_city": {"name": "Rainy Night City", "tags": ["night", "city", "urban"], "categories": ["urban"], "authors": {"Fixture Author": "All"}, "download_count": 200}
+}

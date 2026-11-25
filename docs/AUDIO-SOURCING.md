@@ -326,3 +326,23 @@ The synth was not used for any of it.
   decision the film has not made, not a sourcing failure.
 - **Dialogue.** These meters are not gated-dialogue meters, and nothing above sets levels against a
   voice, because the test film has none.
+
+## Pictures and models: `kin assets search|pull|doctor`
+
+Three providers, same rules as sound: a search reports each item's licence verdict, a pull refuses
+what the policy refuses, every request goes through the net governor, and the file is recorded with
+`kin asset add` plus a `source.json` beside it.
+
+```
+kin assets search --provider polyhaven --kind hdri --query "night city"   # CC0 only
+kin assets search --provider sketchfab --kind model --query "sci-fi spaceship" --max-tris 200000
+kin assets search --provider nasa --kind image --query "blue marble"      # public domain
+kin assets pull polyhaven:shanghai_bund --project . --res 2k --format hdr
+kin assets doctor                                                          # token present: true/false
+```
+
+- Poly Haven: CC0, no key. Textures pull the diffuse map; other maps are named, not fetched.
+- Sketchfab: CC0 and CC BY only. Items tagged NoAI are refused. Search is anonymous; a pull needs
+  `SKETCHFAB_TOKEN` or `~/.kinema/sketchfab-token.txt`. The token is sent as an Authorization header
+  and never printed, logged or stored.
+- NASA: public domain. Logos, insignia and emblems are not covered by that licence.

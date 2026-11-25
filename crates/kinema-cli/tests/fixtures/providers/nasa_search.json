@@ -1,0 +1,8 @@
+{
+  "collection": {
+    "items": [
+      {"href": "https://images-api.nasa.gov/search?nasa_id=PIA00001", "data": [{"nasa_id": "PIA00001", "title": "Fixture Image One", "center": "JPL", "photographer": "Fixture Photographer", "media_type": "image"}], "links": [{"href": "https://images-assets.nasa.gov/image/PIA00001/PIA00001~thumb.jpg", "rel": "preview"}]},
+      {"href": "https://images-api.nasa.gov/search?nasa_id=PIA00002", "data": [{"nasa_id": "PIA00002", "title": "Fixture Image Two", "media_type": "image"}], "links": [{"href": "https://images-assets.nasa.gov/image/PIA00002/PIA00002~thumb.jpg", "rel": "preview"}]}
+    ]
+  }
+}

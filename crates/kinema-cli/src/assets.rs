@@ -24,8 +24,9 @@ pub(crate) const NOT_MEASURED: [&str; 5] = [
 
 /// The SPDX ids `kin license` and `kin asset add` accept. They must agree with
 /// `licence_flags` in main.rs; a test checks that every id here is described there.
-pub(crate) const ACCEPTED_SPDX: [&str; 14] = [
+pub(crate) const ACCEPTED_SPDX: [&str; 15] = [
     "CC0-1.0",
+    "public-domain",
     "CC-BY-4.0",
     "CC-BY-3.0",
     "CC-BY-SA-4.0",
@@ -1035,6 +1036,17 @@ mod tests {
         });
         assert_eq!((p.transparent, p.opaque), (8, 8));
         assert_eq!(p.measured, 8, "only the opaque half is measured");
+    }
+
+    #[test]
+    fn public_domain_is_accepted_wherever_the_flags_table_accepts_it() {
+        // licence_flags takes "public-domain" and its aliases; the accepted list must say so too,
+        // or `kin license --spdx public-domain` is refused while `kin asset add` records it.
+        assert!(ACCEPTED_SPDX.contains(&"public-domain"));
+        for alias in ["public-domain", "pd", "pdm-1.0"] {
+            assert!(licence_flags(alias).is_some(), "`{alias}` must be described");
+        }
+        assert_eq!(licence_flags("public-domain"), Some((false, true, true, false)));
     }
 
     #[test]

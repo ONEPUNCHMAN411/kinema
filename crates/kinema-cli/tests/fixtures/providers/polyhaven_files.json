@@ -1,0 +1,26 @@
+{
+  "hdri": {
+    "2k": {
+      "hdr": {"url": "https://dl.example.test/sky_2k.hdr", "size": 1000, "md5": "00"},
+      "exr": {"url": "https://dl.example.test/sky_2k.exr", "size": 2000, "md5": "00"}
+    }
+  },
+  "gltf": {
+    "1k": {
+      "gltf": {
+        "url": "https://dl.example.test/chair_1k.gltf",
+        "size": 300,
+        "include": {
+          "chair_1k.bin": {"url": "https://dl.example.test/chair_1k.bin", "size": 100},
+          "textures/chair_diff_1k.jpg": {"url": "https://dl.example.test/chair_diff_1k.jpg", "size": 50}
+        }
+      }
+    }
+  },
+  "Diffuse": {
+    "2k": {"jpg": {"url": "https://dl.example.test/wood_diff_2k.jpg", "size": 400}}
+  },
+  "nor_gl": {
+    "2k": {"jpg": {"url": "https://dl.example.test/wood_nor_2k.jpg", "size": 400}}
+  }
+}
