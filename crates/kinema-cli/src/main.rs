@@ -117,6 +117,21 @@ impl Tier {
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let pretty = has(&argv, "--pretty");
+    if argv.get(1).map(String::as_str) == Some("report")
+        && argv.first().map(String::as_str) == Some("skills")
+        && has(&argv, "--markdown")
+    {
+        match brief::report_markdown(&argv) {
+            Ok(text) => {
+                print!("{text}");
+                return;
+            }
+            Err(e) => {
+                print_json(&e, pretty);
+                std::process::exit(1);
+            }
+        }
+    }
     if argv.first().map(String::as_str) == Some("brief") && has(&argv, "--markdown") {
         match brief::markdown(&argv) {
             Ok(text) => {
@@ -330,7 +345,9 @@ fn capabilities() -> Value {
             {"name": "studio", "summary": "launch the local editing app: a client of the engine that shells out to kin for every read and write", "args": ["--project <dir>", "--port <n>", "--window", "--dir <packages/studio>", "--print"]},
             {"name": "requests", "summary": "the pin as a file: a note on a frame or range, answered with ops that are accepted against the version they were written for", "args": ["new|list|show <id>|claim <id>|propose <id> --ops <file>|resolve <id> --accept|--reject --reason <text>", "--comp <c>", "--frame <n>", "--from <s> --to <s>", "--layer <id>", "--box x,y,w,h", "--crop <png>", "--check <CODE>", "--note <text>", "--status <s>", "--project <dir>"]},
             {"name": "skills", "summary": "the craft layer as data: every bundled skill with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
-            {"name": "brief", "summary": "the context pack an agent reads before a film task: matched craft skills, corpus slices, banned habits; JSON by default, deterministic, under 14 KB unless --full", "args": ["--for <task>", "--tag <tag>", "--tokens <file>", "--full", "--markdown", "--project <dir>"]},
+            {"name": "brief", "summary": "the context pack an agent reads before a film task: every craft skill the task's words point at (none dropped), corpus slices, banned habits; JSON by default, deterministic, bodies trimmed to the 20 KB budget unless --full", "args": ["--for <task>", "--tag <tag>", "--tokens <file>", "--full", "--markdown", "--save", "--project <dir>"]},
+            {"name": "brief check", "summary": "compares the skills a saved brief recorded with this build: fails brief-stale, naming each changed skill with its stored and current version", "args": ["--project <dir>"]},
+            {"name": "skills report", "summary": "for each skill in the saved brief: stored and current version, digest match, and every assert with its evidence (detector pass/fail from a kin check result, rubric and manual asserts as needing review)", "args": ["--project <dir>", "--check <check.json>", "--markdown"]},
             {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
@@ -371,7 +388,7 @@ fn capabilities() -> Value {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
             "packs": ["craft", "design", "motion", "motion-direction", "transitions", "stage", "assets", "depth"],
             "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
-            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin corpus [section]", "kin brief --for \"<task>\" [--tag t] [--tokens path] [--full] [--markdown]"],
+            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin skills report --project <dir> [--check <check.json>] [--markdown]", "kin corpus [section]", "kin brief --for \"<task>\" [--tag t] [--tokens path] [--full] [--markdown]", "kin brief check --project <dir>"],
             "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",
             "licences": kinema_taste::LICENCES,
         },
@@ -3785,6 +3802,7 @@ fn cmd_skills(argv: &[String]) -> R {
                 "tip": "`kin check` prints the same map as skills_for_fired",
             }))
         }
+        "report" => brief::report(argv),
         "list" => {
             let all = skills_for(argv)?;
             let tag = get(argv, "--tag");
@@ -4505,7 +4523,7 @@ mod tests {
             .collect();
         assert_eq!(&ids[..2], &["craft-contract", "agent-tells"]);
         assert!(ids.contains(&"transitions"), "{ids:?}");
-        assert!(serde_json::to_string(&out).unwrap().len() <= 22 * 1024);
+        assert!(serde_json::to_string(&out).unwrap().len() <= 58 * 1024);
         let again = call(&[
             "brief",
             "--for",

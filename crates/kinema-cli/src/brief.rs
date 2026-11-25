@@ -1,28 +1,27 @@
 //! `kin brief`: the context pack an agent reads before it starts a film task.
 //!
 //! The craft skills are only useful if the agent that makes the film reads them. This verb
-//! picks the skills that match the task, adds the numeric corpus slices for the same tags,
-//! and prints one deterministic pack. It always carries the two skills every film needs
-//! (`craft-contract`, `agent-tells`) and a fixed list of things banned unless justified.
+//! picks the skills the task's words point at, adds the numeric corpus slices for the same
+//! families, and prints one deterministic pack. Every selected skill is listed; the bodies are
+//! trimmed to fit the budget, never the list.
 //!
-//! Matching is plain keyword scoring over the task text and `--tag`s. A skill scores when a
-//! term matches its id, tags, title, summary or trigger, and a few keywords point straight
-//! at the skills they mean (a "whip" is a transition, a "headline" is typography). Ties are
-//! broken by id, so the same input always gives the same bytes.
+//! Selection reads `kinema_taste::selection()` (`assets/selection.json`): word families map to
+//! skill ids and corpus sections. A skill is selected when a word points at it, or when one of
+//! its id words is a term (so "colour" finds colour-system). A brief that describes a film (a
+//! film-type word, or 20 s or more) always carries the film set as well: story-first,
+//! taste-calibration, critique and polish-pass, on top of craft-contract and agent-tells.
 
 use super::{get, get_all, has, io_err, skills_for, usage, Project, R};
-use kinema_taste::Skill;
+use kinema_taste::{Skill, SelectionGroup};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-/// Skills every brief carries, whatever the task says.
-const ALWAYS: [&str; 2] = ["craft-contract", "agent-tells"];
-/// Matched skills per brief, on top of the always set, unless `--full`.
-const MATCH_CAP: usize = 6;
-/// The default output budget. `--full` removes it.
-const DEFAULT_LIMIT: usize = 20 * 1024;
+/// The default output budget for the brief. The list of skills is never cut to fit it; the
+/// procedures, tables and corpus slices are added in priority order while the brief stays under
+/// it. Sized for the anti-patterns and asserts of a film set (about 43 KB for 24 skills). `--full` removes it.
+const DEFAULT_LIMIT: usize = 56 * 1024;
 /// The most `--tokens` text a brief will carry.
 const TOKENS_CAP: usize = 6 * 1024;
 
@@ -44,41 +43,6 @@ const STOP: [&str; 24] = [
     "or", "as", "is", "are", "be", "it", "this", "that", "use", "so",
 ];
 
-/// Task words that point straight at the skills they mean.
-fn group_targets(word: &str) -> &'static [&'static str] {
-    match word {
-        "transition" | "cut" | "whip" | "push" | "wipe" | "join" => {
-            &["transitions", "motion-direction"]
-        }
-        "type" | "typography" | "headline" | "title" | "font" => &["typography", "kinetic-type"],
-        "camera" | "3d" => &["camera-language", "3d-stage"],
-        // A flight through a scene is a camera brief even when it never says "camera"
-        // (the v6 film's brief said "drone flight" and was given no camera skill).
-        "drone" | "flight" | "flythrough" | "fly" => &["drone-flight", "camera-language"],
-        "sound" | "music" => &["sound-design"],
-        "colour" | "color" | "palette" => &["colour-system"],
-        "layout" | "frame" | "composition" => &["shot-composition"],
-        "story" | "claim" | "proof" | "storyboard" | "animatic" | "script" | "beat" => {
-            &["story-first"]
-        }
-        _ => &[],
-    }
-}
-
-/// Corpus section a task word or tag asks for.
-fn section_for(word: &str) -> Option<&'static str> {
-    match word {
-        "motion" | "timing" | "transition" | "whip" | "push" | "cut" | "ease" | "easing"
-        | "move" | "duration" => Some("motion"),
-        "colour" | "color" | "palette" => Some("colour"),
-        "type" | "typography" | "font" | "caption" | "headline" | "title" => Some("type"),
-        "camera" | "lens" | "focal" | "dolly" | "drone" | "flight" | "flythrough" => Some("camera"),
-        "stage" | "3d" | "scene" => Some("stage"),
-        "sound" | "music" | "audio" | "sfx" | "mix" => Some("sound"),
-        _ => None,
-    }
-}
-
 /// Lowercase, with a plural `s` folded away so "transitions" and "transition" meet.
 fn norm(word: &str) -> String {
     let w = word.to_ascii_lowercase();
@@ -98,8 +62,77 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// How well one skill matches the terms. Zero means it does not match at all.
-fn score(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<&str>) -> u32 {
+/// The terms a brief is matched on: the task's words, then the words of each `--tag`.
+fn terms_of(task: &str, tags: &[String]) -> BTreeSet<String> {
+    let mut terms: BTreeSet<String> = words(task).into_iter().collect();
+    for t in tags {
+        terms.extend(words(t));
+    }
+    terms
+}
+
+/// The skills and corpus sections the terms point at, from the bundled word table.
+fn group_hits(terms: &BTreeSet<String>) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut skills = BTreeSet::new();
+    let mut sections = BTreeSet::new();
+    for g in &kinema_taste::selection().groups {
+        if hits(g, terms) {
+            skills.extend(g.skills.iter().cloned());
+            if let Some(sec) = &g.section {
+                sections.insert(sec.clone());
+            }
+        }
+    }
+    (skills, sections)
+}
+
+fn hits(g: &SelectionGroup, terms: &BTreeSet<String>) -> bool {
+    g.words.iter().any(|w| terms.contains(&norm(w)))
+}
+
+/// Whether the task describes a film: it names a film-type word, or a length of at least the
+/// film minimum ("90 second", "90s", "2 min").
+fn is_film(task: &str) -> bool {
+    let sel = kinema_taste::selection();
+    if words(task)
+        .iter()
+        .any(|w| sel.film_words.iter().any(|f| norm(f) == *w))
+    {
+        return true;
+    }
+    let raw: Vec<String> = task
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_ascii_lowercase())
+        .collect();
+    for (i, tok) in raw.iter().enumerate() {
+        let digits: String = tok.chars().take_while(|c| c.is_ascii_digit()).collect();
+        let Ok(n) = digits.parse::<u32>() else {
+            continue;
+        };
+        let inline = &tok[digits.len()..];
+        let unit = if inline.is_empty() {
+            raw.get(i + 1).map(String::as_str).unwrap_or("")
+        } else {
+            inline
+        };
+        if !sel.duration_units.iter().any(|u| u == unit) {
+            continue;
+        }
+        let seconds = if unit.starts_with("min") {
+            n.saturating_mul(60)
+        } else {
+            n
+        };
+        if seconds >= sel.film_min_seconds {
+            return true;
+        }
+    }
+    false
+}
+
+/// How well one skill matches the terms, for ordering only. Zero means it does not match.
+fn score(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<String>) -> u32 {
     let mut total = 0;
     if targets.contains(s.id.as_str()) {
         total += 4;
@@ -119,28 +152,34 @@ fn score(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<&str>) -> u32 {
     total
 }
 
-/// The matched skills, best first, ties broken by id. The always set is left out.
+/// A skill is selected when a word points at it, or when one of its id words is a term.
+fn selected_by(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<String>) -> bool {
+    targets.contains(s.id.as_str())
+        || s.id.split('-').map(norm).any(|w| terms.contains(&w))
+}
+
+/// The matched skills, best first, ties broken by id. Nothing is capped: every skill a word
+/// points at is returned. The lead set (always, film) is left out.
 fn select<'a>(
     all: &'a [Skill],
     terms: &BTreeSet<String>,
-    targets: &BTreeSet<&str>,
-    full: bool,
+    targets: &BTreeSet<String>,
+    lead: &[&str],
 ) -> Vec<(&'a Skill, u32)> {
     let mut scored: Vec<(&Skill, u32)> = all
         .iter()
-        .filter(|s| !ALWAYS.contains(&s.id.as_str()))
+        .filter(|s| !lead.contains(&s.id.as_str()))
+        .filter(|s| selected_by(s, terms, targets))
         .map(|s| (s, score(s, terms, targets)))
-        .filter(|(_, n)| *n > 0)
         .collect();
     scored.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.id.cmp(&b.0.id)));
-    if !full {
-        scored.truncate(MATCH_CAP);
-    }
     scored
 }
 
-fn skill_json(s: &Skill, selected: &str, score: u32) -> Value {
-    json!({
+/// The skill as a brief lists it. Level 0 is the trigger, anti-patterns and asserts (the list
+/// always carries these); level 1 adds the procedure; level 2 adds the tables.
+fn skill_json(s: &Skill, selected: &str, score: u32, level: u8) -> Value {
+    let mut v = json!({
         "id": s.id,
         "title": s.title,
         "version": s.version,
@@ -148,11 +187,15 @@ fn skill_json(s: &Skill, selected: &str, score: u32) -> Value {
         "selected": selected,
         "score": score,
         "trigger": s.trigger,
-        "procedure": s.procedure,
-        "tables": s.tables,
+        "procedure": if level >= 1 { json!(s.procedure) } else { json!([]) },
+        "tables": if level >= 2 { json!(s.tables) } else { json!([]) },
         "anti_patterns": s.anti_patterns,
         "asserts": s.asserts,
-    })
+    });
+    if level < 2 && !s.tables.is_empty() {
+        v["tables_dropped"] = json!(true);
+    }
+    v
 }
 
 /// Read the `--tokens` file, capped at a character boundary.
@@ -190,153 +233,137 @@ fn assemble(argv: &[String]) -> R {
     tags.dedup();
     let full = has(argv, "--full");
     let all = skills_for(argv)?;
+    let sel = kinema_taste::selection();
 
-    let mut terms: BTreeSet<String> = words(task).into_iter().collect();
-    for t in &tags {
-        terms.extend(words(t));
-    }
-    let mut targets: BTreeSet<&str> = BTreeSet::new();
-    for t in &terms {
-        targets.extend(group_targets(t).iter().copied());
-    }
+    let terms = terms_of(task, &tags);
+    let (targets, mut sections) = group_hits(&terms);
+    let film = is_film(task);
 
-    let always_skills: Vec<&Skill> = ALWAYS
+    // The lead set: always, then (for a film) the film set. Each is listed whatever the task.
+    let mut lead_ids: Vec<&str> = sel.always.iter().map(String::as_str).collect();
+    if film {
+        lead_ids.extend(sel.film_always.iter().map(String::as_str));
+    }
+    let mut picks: Vec<(&Skill, &str, u32)> = lead_ids
         .iter()
         .filter_map(|id| all.iter().find(|s| s.id == *id))
+        .map(|s| {
+            let label = if sel.always.iter().any(|a| a == &s.id) { "always" } else { "film" };
+            (s, label, 0)
+        })
         .collect();
-    let matched = select(&all, &terms, &targets, full);
-
-    // Corpus slices for the task words first; the tags of the skills that are chosen add more
-    // below, one section at a time, while the budget allows.
-    let slice_of =
-        |name: &str| kinema_taste::corpus_section(name).map(|v| corpus_slice(name, v, full));
-    let wanted: BTreeSet<&str> = terms.iter().filter_map(|t| section_for(t)).collect();
-    let corpus: BTreeMap<&str, Value> = wanted
-        .iter()
-        .filter_map(|name| slice_of(name).map(|v| (*name, v)))
-        .collect();
+    picks.extend(
+        select(&all, &terms, &targets, &lead_ids)
+            .into_iter()
+            .map(|(s, n)| (s, "match", n)),
+    );
 
     let mut out = json!({
         "ok": true,
         "for": task,
         "tags": tags,
         "terms": terms,
-        "cap": if full { "none".to_string() } else { format!("{MATCH_CAP} matched + always, {DEFAULT_LIMIT} bytes") },
+        "film": film,
+        "cap": if full { "none".to_string() } else { format!("no skill is dropped; bodies trimmed to {DEFAULT_LIMIT} bytes") },
         "truncated": false,
         "skills": [],
-        "corpus": corpus,
+        "corpus": {},
         "banned_unless_justified": BANNED,
         "tip": "read every skill's trigger and anti_patterns before writing a beat; kin brief --markdown prints this as text",
     });
     if let Some(path) = get(argv, "--tokens") {
         out["tokens"] = tokens_json(path)?;
     }
+
     if full {
-        for s in &always_skills {
-            out["skills"]
-                .as_array_mut()
-                .expect("skills is an array")
-                .push(skill_json(s, "always", 0));
-        }
-        for (s, n) in &matched {
-            out["skills"]
-                .as_array_mut()
-                .expect("skills is an array")
-                .push(skill_json(s, "match", *n));
+        out["skills"] = json!(picks
+            .iter()
+            .map(|(s, label, n)| skill_json(s, label, *n, 2))
+            .collect::<Vec<_>>());
+        for name in &sections {
+            if let Some(v) = kinema_taste::corpus_section(name) {
+                out["corpus"][name.as_str()] = corpus_slice(name, v, true);
+            }
         }
         return Ok(out);
     }
-    // Default: take matched skills in rank order while the brief stays under the budget. A
-    // skill that does not fit with its tables is kept without them; one that does not fit at
-    // all is named in `dropped`, so an agent knows to ask for it.
-    let mut dropped: Vec<Value> = Vec::new();
-    // Always skills go in bare first, so the contract and the anti-tells are never crowded
-    // out. Matched skills then take the budget in rank order, and the always tables come back
-    // in last if there is room.
-    for s in &always_skills {
-        // The always skills go in compact: trigger, anti-patterns and asserts only. The matched
-        // skills carry the procedures and tables the task needs, so they must not be crowded out.
-        let mut bare = skill_json(s, "always", 0);
-        bare["tables"] = json!([]);
-        bare["procedure"] = json!([]);
-        bare["tables_dropped"] = json!(true);
-        out["skills"]
-            .as_array_mut()
-            .expect("skills is an array")
-            .push(bare);
+
+    // Budget, in priority order. Every picked skill goes in first at level 0, so none is ever
+    // dropped. Then the corpus for the task's own words, then each skill's procedure, then its
+    // tables, then the corpus the matched skills' tags add. What does not fit is trimmed and
+    // named in `trimmed`.
+    let mut trimmed: Vec<Value> = Vec::new();
+    out["skills"] = json!(picks
+        .iter()
+        .map(|(s, label, n)| skill_json(s, label, *n, 0))
+        .collect::<Vec<_>>());
+    let mut levels = vec![0u8; picks.len()];
+
+    let wanted: Vec<String> = sections.iter().cloned().collect();
+    for name in &wanted {
+        add_corpus(&mut out, name, &mut trimmed);
     }
-    for (s, n) in &matched {
-        if push_if_fits(&mut out, skill_json(s, "match", *n)) {
-            continue;
-        }
-        let mut bare = skill_json(s, "match", *n);
-        bare["tables"] = json!([]);
-        bare["tables_dropped"] = json!(true);
-        if !push_if_fits(&mut out, bare) {
-            dropped.push(json!(s.id));
-        }
-    }
-    for (i, s) in always_skills.iter().enumerate() {
-        let with_tables = skill_json(s, "always", 0);
-        let bare = out["skills"][i].clone();
-        out["skills"][i] = with_tables;
-        if size(&out) > DEFAULT_LIMIT {
-            out["skills"][i] = bare;
-        }
-    }
-    if !full {
-        let mut extra: BTreeSet<&str> = BTreeSet::new();
-        for (s, _) in &matched {
-            if out["skills"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|k| k["id"] == s.id.as_str())
-            {
-                extra.extend(s.tags.iter().filter_map(|t| section_for(&norm(t))));
-            }
-        }
-        for name in extra {
-            if out["corpus"].get(name).is_some() {
+    for level in 1..=2u8 {
+        for i in 0..picks.len() {
+            if levels[i] != level - 1 {
                 continue;
             }
-            if let Some(v) = slice_of(name) {
-                out["corpus"][name] = v;
-                if size(&out) > DEFAULT_LIMIT {
-                    out["corpus"]
-                        .as_object_mut()
-                        .expect("corpus is an object")
-                        .remove(name);
-                }
+            let (s, label, n) = picks[i];
+            let trial = skill_json(s, label, n, level);
+            if keep_if_fits(&mut out, |o| o["skills"][i] = trial) {
+                levels[i] = level;
             }
         }
     }
-    let tables_left_out = out["skills"]
-        .as_array()
-        .expect("skills is an array")
-        .iter()
-        .any(|s| s["tables_dropped"] == true);
-    out["truncated"] = json!(tables_left_out || !dropped.is_empty());
-    if !dropped.is_empty() {
-        out["dropped"] = json!(dropped);
+    for (i, (s, _, _)) in picks.iter().enumerate() {
+        if levels[i] < 2 && !s.tables.is_empty() {
+            trimmed.push(json!({
+                "id": s.id,
+                "kept": if levels[i] == 0 { "trigger, anti-patterns and asserts" } else { "procedure, without tables" },
+            }));
+        }
+    }
+    // Extra corpus: the sections the matched skills' own tags point at.
+    for (s, _, _) in &picks {
+        for t in &s.tags {
+            sections.extend(group_hits(&BTreeSet::from([norm(t)])).1);
+        }
+    }
+    for name in sections.iter().filter(|n| !wanted.iter().any(|w| w == *n)) {
+        add_corpus(&mut out, name, &mut trimmed);
+    }
+
+    out["truncated"] = json!(!trimmed.is_empty());
+    if !trimmed.is_empty() {
+        out["trimmed"] = json!(trimmed);
     }
     Ok(out)
 }
 
-/// Append a skill to the brief if the brief stays under the default budget.
-fn push_if_fits(out: &mut Value, skill: Value) -> bool {
-    out["skills"]
-        .as_array_mut()
-        .expect("skills is an array")
-        .push(skill);
+/// Keep a change to the brief only if the brief stays under the default budget.
+fn keep_if_fits(out: &mut Value, apply: impl FnOnce(&mut Value)) -> bool {
+    let before = out.clone();
+    apply(out);
     if size(out) <= DEFAULT_LIMIT {
-        return true;
+        true
+    } else {
+        *out = before;
+        false
     }
-    out["skills"]
-        .as_array_mut()
-        .expect("skills is an array")
-        .pop();
-    false
+}
+
+/// Add one corpus section if it exists and fits; otherwise record that it was trimmed.
+fn add_corpus(out: &mut Value, name: &str, trimmed: &mut Vec<Value>) {
+    if out["corpus"].get(name).is_some() {
+        return;
+    }
+    let Some(v) = kinema_taste::corpus_section(name) else {
+        return;
+    };
+    let slice = corpus_slice(name, v, false);
+    if !keep_if_fits(out, |o| o["corpus"][name] = slice) {
+        trimmed.push(json!({ "corpus": name, "kept": "not included" }));
+    }
 }
 
 fn size(v: &Value) -> usize {
@@ -583,6 +610,10 @@ fn check_stored(argv: &[String]) -> R {
         "no_longer_selected": dropped,
         "not_recorded": unread,
         "drift": drift,
+        "stale": kinema_checks::skills::stale(&brief, &all).iter().map(|s| json!({
+            "id": s.id, "stored_version": s.stored_version, "current_version": s.current_version,
+            "digest_match": s.digest_match,
+        })).collect::<Vec<_>>(),
         "tip": "`kin check` treats a missing or tampered brief as SKILL-BRIEF and an absent skill as SKILL-GAP",
     }))
 }
@@ -614,8 +645,12 @@ fn sign(argv: &[String]) -> R {
 }
 
 /// The JSON brief, as the verb prints it. `--save` writes the same pack into the project,
-/// `--check` compares the stored one against this build, `--sign` owns a manual assert.
+/// `--check` (or `brief check`) compares the stored one against this build, `--sign` owns a
+/// manual assert.
 pub fn cmd(argv: &[String]) -> R {
+    if argv.get(1).map(String::as_str) == Some("check") {
+        return brief_check(argv);
+    }
     if has(argv, "--check") {
         return check_stored(argv);
     }
@@ -627,6 +662,196 @@ pub fn cmd(argv: &[String]) -> R {
         return Ok(pack);
     }
     save(argv, &pack)
+}
+
+/// `kin brief check --project <dir>`: every skill the stored brief recorded, against the catalog
+/// now. A changed skill fails with the typed `brief-stale` error, naming each one with its stored
+/// and current version. Nothing else is read or written.
+fn brief_check(argv: &[String]) -> R {
+    let dir = brief_dir(argv);
+    let brief = kinema_checks::skills::read_brief(&dir).map_err(brief_err)?;
+    let catalog = skills_for(argv)?;
+    let stale = kinema_checks::skills::stale(&brief, &catalog);
+    let skills: Vec<Value> = kinema_checks::skills::recorded(&brief)
+        .into_iter()
+        .map(|(id, version, digest)| {
+            let current = catalog.iter().find(|s| s.id == id);
+            json!({
+                "id": id,
+                "stored_version": version,
+                "current_version": current.map(|s| s.version.clone()),
+                "digest_match": current.is_some_and(|s| kinema_checks::skills::digest_of(s) == digest),
+                "stale": stale.iter().any(|x| x.id == id),
+                "in_build": current.is_some(),
+            })
+        })
+        .collect();
+    let stale_rows: Vec<Value> = stale
+        .iter()
+        .map(|s| {
+            json!({
+                "id": s.id,
+                "stored_version": s.stored_version,
+                "current_version": s.current_version,
+                "digest_match": s.digest_match,
+            })
+        })
+        .collect();
+    let body = json!({
+        "ok": stale.is_empty(),
+        "brief": kinema_checks::skills::brief_path(&dir).display().to_string(),
+        "for": brief["for"],
+        "skills": skills,
+        "stale": stale_rows,
+        "tip": "kin check reports the same changes as brief-stale; re-read them, then kin brief --save",
+    });
+    if stale.is_empty() {
+        return Ok(body);
+    }
+    let named: Vec<String> = stale
+        .iter()
+        .map(|s| format!("`{}` stored v{}, now v{}", s.id, s.stored_version, s.current_version))
+        .collect();
+    Err(json!({
+        "ok": false,
+        "error": {
+            "code": "brief-stale",
+            "message": named.join("; "),
+            "hint": "re-run kin brief and read the changed skills",
+            "fix_op": null,
+            "doc": "docs/PLAN.md#skills"
+        },
+        "stale": body["stale"],
+        "skills": body["skills"],
+    }))
+}
+
+/// `kin skills report --project <dir> [--check <check.json>] [--markdown]`: each skill in the
+/// saved brief, its stored and current version, whether the bytes still match, and every assert
+/// with its evidence. Detector codes are cross-referenced with a `kin check` result when one is
+/// given; rubric and manual asserts are listed as needing a person or agent review.
+pub fn report(argv: &[String]) -> R {
+    let dir = brief_dir(argv);
+    let brief = kinema_checks::skills::read_brief(&dir).map_err(brief_err)?;
+    let catalog = skills_for(argv)?;
+    let check_path = get(argv, "--check");
+    let fired = match check_path {
+        Some(p) => fired_codes(p)?,
+        None => BTreeMap::new(),
+    };
+    let signoff = brief["signoff"].clone();
+    let stale = kinema_checks::skills::stale(&brief, &catalog);
+    let (mut pass, mut fail, mut not_run, mut review) = (0u32, 0u32, 0u32, 0u32);
+    let mut rows = Vec::new();
+    for (id, version, digest) in kinema_checks::skills::recorded(&brief) {
+        let current = catalog.iter().find(|s| s.id == id);
+        let mut evidence = Vec::new();
+        for a in current.map(|s| s.asserts.as_slice()).unwrap_or(&[]) {
+            let (kind, status, count) = if kinema_checks::skills::is_detector(&a.check) {
+                match check_path {
+                    None => ("detector", "not-run", 0),
+                    Some(_) => {
+                        let n = fired.get(&a.check).copied().unwrap_or(0);
+                        ("detector", if n > 0 { "fail" } else { "pass" }, n)
+                    }
+                }
+            } else if a.check.starts_with("rubric:") {
+                ("rubric", "needs-review", 0)
+            } else if a.check.starts_with("manual:") {
+                ("manual", "needs-review", 0)
+            } else {
+                ("other", "not-run", 0)
+            };
+            match status {
+                "pass" => pass += 1,
+                "fail" => fail += 1,
+                "needs-review" => review += 1,
+                _ => not_run += 1,
+            }
+            evidence.push(json!({
+                "check": a.check,
+                "kind": kind,
+                "status": status,
+                "fired": count,
+                "signed_by": signoff.get(&a.check).map(|v| v["by"].clone()).unwrap_or(Value::Null),
+                "why": a.why,
+            }));
+        }
+        rows.push(json!({
+            "id": id,
+            "stored_version": version,
+            "current_version": current.map(|s| s.version.clone()),
+            "in_build": current.is_some(),
+            "digest_match": current.is_some_and(|s| kinema_checks::skills::digest_of(s) == digest),
+            "stale": stale.iter().any(|x| x.id == id),
+            "evidence": evidence,
+        }));
+    }
+    let all_in_build = rows.iter().all(|r| r["in_build"] == true);
+    Ok(json!({
+        "ok": stale.is_empty() && fail == 0 && all_in_build,
+        "brief": kinema_checks::skills::brief_path(&dir).display().to_string(),
+        "for": brief["for"],
+        "check": check_path,
+        "skills": rows,
+        "summary": {
+            "pass": pass,
+            "fail": fail,
+            "not_run": not_run,
+            "needs_review": review,
+            "stale": stale.len(),
+        },
+        "tip": "pass means the given kin check result carried no defect with that code; kin check does not record which detectors ran, so pass is only as good as the check run. needs_review asserts need a person or an agent to read them; kin brief --sign <CHECK> records one.",
+    }))
+}
+
+/// The defect codes a `kin check` result carries, with how many of each.
+fn fired_codes(path: &str) -> Result<BTreeMap<String, usize>, Value> {
+    let text = fs::read_to_string(path).map_err(|e| io_err(Path::new(path), &e))?;
+    let v: Value = serde_json::from_str(&text)
+        .map_err(|e| usage(&format!("--check {path} is not JSON: {e}")))?;
+    let mut out = BTreeMap::new();
+    for d in v["defects"].as_array().into_iter().flatten() {
+        if let Some(code) = d["code"].as_str() {
+            *out.entry(code.to_string()).or_insert(0) += 1;
+        }
+    }
+    Ok(out)
+}
+
+/// `kin skills report --markdown`: the same report as a table a person can scan.
+pub fn report_markdown(argv: &[String]) -> Result<String, Value> {
+    let v = report(argv)?;
+    let mut out = String::from("# kin skills report\n\n");
+    out.push_str(&format!("**Task:** {}\n\n", v["for"].as_str().unwrap_or("")));
+    out.push_str("| Skill | Stored | Current | Bytes | Assert | Kind | Status |\n| --- | --- | --- | --- | --- | --- | --- |\n");
+    for s in v["skills"].as_array().into_iter().flatten() {
+        let bytes = if s["stale"] == true {
+            "changed"
+        } else if s["digest_match"] == true {
+            "match"
+        } else {
+            "not in build"
+        };
+        for e in s["evidence"].as_array().into_iter().flatten() {
+            out.push_str(&format!(
+                "| {} | v{} | {} | {} | `{}` | {} | {} |\n",
+                s["id"].as_str().unwrap_or(""),
+                s["stored_version"].as_str().unwrap_or(""),
+                s["current_version"].as_str().unwrap_or("-"),
+                bytes,
+                cell(e["check"].as_str().unwrap_or("")),
+                e["kind"].as_str().unwrap_or(""),
+                e["status"].as_str().unwrap_or(""),
+            ));
+        }
+    }
+    let t = &v["summary"];
+    out.push_str(&format!(
+        "\n{} pass, {} fail, {} not run, {} need a person or agent review, {} stale.\n",
+        t["pass"], t["fail"], t["not_run"], t["needs_review"], t["stale"]
+    ));
+    Ok(out)
 }
 
 /// The same brief as Markdown text, for `kin brief --markdown`.
@@ -861,20 +1086,34 @@ mod tests {
     }
 
     #[test]
-    fn default_match_is_capped_and_full_is_not() {
+    fn default_brief_lists_every_match_and_trims_bodies_not_the_list() {
         let task = "transition camera 3d sound music colour palette layout frame type headline title motion whip cut push";
         let capped = assemble(&argv(&["brief", "--for", task])).unwrap();
-        let matched = capped["skills"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|s| s["selected"] == "match")
-            .count();
-        assert!(matched <= MATCH_CAP, "{matched}");
-        assert!(size(&capped) <= DEFAULT_LIMIT, "{}", size(&capped));
         let full = assemble(&argv(&["brief", "--for", task, "--full"])).unwrap();
         assert_eq!(full["cap"], "none");
-        assert!(size(&full) >= size(&capped));
+        // The list is the same in both: trimming never drops a skill.
+        assert_eq!(ids(&capped), ids(&full));
+        assert!(capped["truncated"] == true || size(&capped) <= DEFAULT_LIMIT);
+        assert!(size(&capped) <= size(&full));
+        assert!(size(&capped) <= DEFAULT_LIMIT + 2 * 1024, "{}", size(&capped));
+    }
+
+    #[test]
+    fn a_trimmed_brief_still_lists_every_selected_skill_and_says_what_it_trimmed() {
+        let v = assemble(&argv(&["brief", "--for", V7_TEXT])).unwrap();
+        let got = ids(&v);
+        for s in V7_SELECTED {
+            assert!(got.contains(&s.to_string()), "{s} missing from {got:?}");
+        }
+        let trimmed: Vec<&str> = v["trimmed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t["id"].as_str())
+            .collect();
+        for id in &trimmed {
+            assert!(got.contains(&id.to_string()), "{id} trimmed but not listed");
+        }
     }
 
     #[test]
@@ -924,6 +1163,78 @@ mod tests {
         let md = markdown(&argv(&["brief", "--for", "smooth whip transition"])).unwrap();
         for heading in ["# kin brief", "## Banned unless justified", "## Corpus"] {
             assert!(md.contains(heading), "missing {heading}");
+        }
+    }
+
+    /// The v7 film's brief, as it was written. Its words must pull every skill the v7 brief
+    /// missed, and keep the ten it had.
+    const V7_TEXT: &str = "a 90 second cinematic launch film for Kinema: one continuous 3D drone flight through a space world (the Moon, a star map, Earth), extruded metal 3D type, flat 2D motion graphics joined by camera transitions through screens, licensed free 3D models of an alien mothership and fighters attacking Earth, Earth exploding into debris toward the camera and a cut to the title, two recorded orchestral music cues joined on a hit, recorded sound effects";
+
+    /// The ten the v7 brief selected, then the twelve it missed.
+    const V7_SELECTED: [&str; 22] = [
+        "craft-contract",
+        "agent-tells",
+        "drone-flight",
+        "kinetic-type",
+        "sound-design",
+        "beat-sync",
+        "asset-legal",
+        "typography",
+        "motion-curves",
+        "motion-direction",
+        "transitions",
+        "camera-language",
+        "3d-stage",
+        "3d-asset-craft",
+        "asset-direction",
+        "story-first",
+        "taste-calibration",
+        "colour-pipeline",
+        "motion-moves",
+        "shot-composition",
+        "critique",
+        "polish-pass",
+    ];
+
+    #[test]
+    fn the_v7_brief_selects_every_skill_it_missed() {
+        let v = assemble(&argv(&["brief", "--for", V7_TEXT])).unwrap();
+        let got = ids(&v);
+        for s in V7_SELECTED {
+            assert!(got.contains(&s.to_string()), "{s} missing from {got:?}");
+        }
+        assert_eq!(v["film"], true);
+        assert!(size(&v) <= DEFAULT_LIMIT + 2 * 1024, "{}", size(&v));
+    }
+
+    #[test]
+    fn a_film_of_twenty_seconds_or_more_always_carries_the_film_set() {
+        for task in ["a 20 second title card", "a 36s opener", "a 2 min explainer of the engine", "a launch"] {
+            let v = assemble(&argv(&["brief", "--for", task])).unwrap();
+            let got = ids(&v);
+            for s in ["craft-contract", "agent-tells", "story-first", "taste-calibration", "critique", "polish-pass"] {
+                assert!(got.contains(&s.to_string()), "{task}: {s} missing from {got:?}");
+            }
+        }
+        // A short piece that is not a film carries only the always set.
+        let short = assemble(&argv(&["brief", "--for", "a 5 second button hover"])).unwrap();
+        assert!(!ids(&short).contains(&"polish-pass".to_string()));
+        assert_eq!(short["film"], false);
+    }
+
+    #[test]
+    fn the_selection_table_points_only_at_skills_and_sections_that_exist() {
+        let sel = kinema_taste::selection();
+        for g in &sel.groups {
+            for id in &g.skills {
+                assert!(kinema_taste::skill(id).is_some(), "table names missing skill {id}");
+            }
+            if let Some(sec) = &g.section {
+                assert!(kinema_taste::corpus_section(sec).is_some(), "no corpus section {sec}");
+            }
+        }
+        for id in sel.always.iter().chain(&sel.film_always) {
+            assert!(kinema_taste::skill(id).is_some(), "lead names missing skill {id}");
         }
     }
 }

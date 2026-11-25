@@ -19,14 +19,23 @@ from that file. Nothing is committed.
 kin skills show craft-contract        # the bar, and the order work happens in
 kin skills show story-first           # the claim/proof structure every beat must carry
 kin brief --for "a 36 second flagship film about kinema" --project <dir> --save
-kin brief --check --project <dir>     # the stored brief still matches this build
+kin brief check --project <dir>       # every skill the stored brief recorded still matches this build
+kin skills report --project <dir> [--check check.json] [--markdown]   # each assert, with its evidence
 ```
+
+Selection: `kin brief` reads the task's words through the table in
+`crates/kinema-taste/assets/selection.json` (word families such as transition/cut, camera/3d,
+model/asset, colour/grade/light, story/launch map to skill ids). Every skill a word points at is
+listed; only the bodies are trimmed to the 56 KB budget, and `trimmed` names what was cut. A film
+(a film-type word, or 20 s or more) always carries story-first, taste-calibration, critique and
+polish-pass on top of craft-contract and agent-tells.
 
 `--save` writes `.kinema/brief.json` and the digest of every skill in it, and adds the skills the
 film's own content requires even when the task words do not mention them. That file is graded:
 `kin check` fails the film with `SKILL-BRIEF` if it is missing or was edited by hand, `SKILL-GAP` if
 the film contains something the brief does not cover (audio, two shots cut together, type, a scene
-spec, licences, motion), and warns `SKILL-DRIFT` if a skill changed after you read it. Asserts that no
+spec, licences, motion), and fails `brief-stale` if a skill's version or bytes changed after you read it (the error names each
+skill with its stored and current version; re-run `kin brief` and read the changed skills). Asserts that no
 detector reads are `SKILL-SIGNOFF` warnings until you sign them:
 `kin brief --project <dir> --sign rubric:agent-tell-audit --note "what you looked at"`.
 
@@ -158,7 +167,8 @@ It now includes the skills gate and, beyond the type and audio graders:
 | `CUE-SILENT` | a cut with no cue within 0.25 s |
 | `SKILL-BRIEF` | no brief, or one whose digest no longer matches its body |
 | `SKILL-GAP` | the film needs a skill the brief does not carry; the message names the content |
-| `SKILL-DRIFT` | a skill was reworded after the brief recorded it — re-read it |
+| `brief-stale` | error: a skill's version or bytes changed after the brief recorded them — re-run `kin brief` and read the changed skills |
+| `SKILL-DRIFT` | warn: a skill the brief recorded is no longer in this build |
 | `SKILL-SIGNOFF` | a `rubric:`/`manual:` assert nobody has signed (advisory) |
 
 When a finding fires and you want the reading behind it, `kin skills for <CODE>` (or the

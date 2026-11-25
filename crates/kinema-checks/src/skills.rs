@@ -141,6 +141,70 @@ pub fn required(doc: &Doc, project: &Path) -> Vec<Requirement> {
     out
 }
 
+/// One skill a brief recorded whose text has changed since: the version or the digest of the
+/// bytes differs from what the build now holds. A skill the build no longer has is not stale;
+/// it is reported as SKILL-DRIFT.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stale {
+    pub id: String,
+    pub stored_version: String,
+    pub current_version: String,
+    pub digest_match: bool,
+}
+
+/// The recorded skills whose version or bytes differ from the catalog (`skills`). The same rule
+/// `kin check`, the release gate and `kin brief check` all read.
+pub fn stale(brief: &Value, skills: &[kinema_taste::Skill]) -> Vec<Stale> {
+    recorded(brief)
+        .into_iter()
+        .filter_map(|(id, version, digest)| {
+            let s = skills.iter().find(|s| s.id == id)?;
+            let digest_match = digest_of(s) == digest;
+            (!digest_match || s.version != version).then(|| Stale {
+                id,
+                stored_version: version,
+                current_version: s.version.clone(),
+                digest_match,
+            })
+        })
+        .collect()
+}
+
+/// The typed `brief-stale` error: one defect naming every changed skill with its stored and
+/// current version.
+pub fn brief_stale_defect(list: &[Stale]) -> Defect {
+    let named: Vec<String> = list
+        .iter()
+        .map(|s| {
+            format!(
+                "`{}` stored v{}, now v{}{}",
+                s.id,
+                s.stored_version,
+                s.current_version,
+                if s.digest_match { "" } else { " (bytes changed)" }
+            )
+        })
+        .collect();
+    Defect {
+        code: "brief-stale",
+        severity: "error",
+        comp: "all".to_string(),
+        layer: None,
+        frame: None,
+        evidence: json!({
+            "error": { "code": "brief-stale", "message": named.join("; ") },
+            "stale": list.iter().map(|s| json!({
+                "id": s.id,
+                "stored_version": s.stored_version,
+                "current_version": s.current_version,
+                "digest_match": s.digest_match,
+            })).collect::<Vec<_>>(),
+        }),
+        hint: "re-run kin brief and read the changed skills: kin brief --for \"<task>\" --project <dir> --save, then kin skills show <id>".to_string(),
+        fix_op: None,
+    }
+}
+
 /// Read the brief, insisting only that it parses and carries this schema.
 pub fn read_brief(project: &Path) -> Result<Value, String> {
     let path = brief_path(project);
@@ -358,31 +422,18 @@ pub fn check(doc: &Doc, project: &Path) -> Vec<Defect> {
     out.extend(late(doc, project, &brief));
 
     let recorded = recorded(&brief);
-    for (id, version, digest) in &recorded {
-        match skill(id) {
-            None => out.push(defect(
+    let stale_list = stale(&brief, kinema_taste::skills());
+    if !stale_list.is_empty() {
+        out.push(brief_stale_defect(&stale_list));
+    }
+    for (id, _, _) in &recorded {
+        if skill(id).is_none() {
+            out.push(defect(
                 "SKILL-DRIFT",
                 "warn",
                 format!("`{id}` is in the brief but not in this build"),
                 "`kin skills list` shows what this build bundles".to_string(),
-            )),
-            Some(s) => {
-                if &digest_of(s) != digest {
-                    out.push(defect(
-                        "SKILL-DRIFT",
-                        "warn",
-                        format!("`{id}` changed since the brief was written; the agent read older text"),
-                        format!("re-read it: `kin skills show {id}`"),
-                    ));
-                } else if &s.version != version {
-                    out.push(defect(
-                        "SKILL-DRIFT",
-                        "warn",
-                        format!("`{id}` is v{} in this build, v{version} in the brief", s.version),
-                        format!("re-read it: `kin skills show {id}`"),
-                    ));
-                }
-            }
+            ));
         }
     }
 
@@ -630,7 +681,14 @@ mod tests {
         std::fs::create_dir_all(dir.join(".kinema")).expect("kinema dir");
         std::fs::write(brief_path(&dir), serde_json::to_string(&brief).expect("json"))
             .expect("write");
-        assert!(check(&doc, &dir).iter().any(|d| d.code == "SKILL-DRIFT"));
+        let out = check(&doc, &dir);
+        let stale = out
+            .iter()
+            .find(|d| d.code == "brief-stale")
+            .expect("a changed skill is a typed brief-stale error");
+        assert_eq!(stale.severity, "error");
+        assert!(stale.hint.contains("re-run kin brief and read the changed skills"));
+        assert_eq!(stale.evidence["stale"][0]["id"], "craft-contract");
     }
 
     #[test]
