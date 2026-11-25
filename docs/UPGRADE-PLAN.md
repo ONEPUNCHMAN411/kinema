@@ -151,6 +151,10 @@ S2, S28, S46, S47 and S14.
 
 ### Workstream A: finish and verify what exists (do first, small)
 
+**A5 (from the gap audit, S20): complex-script type.** `tools/typeface.py` maps one character to one glyph,
+so Devanagari, Tamil and Arabic titles break. Shape text with rustybuzz before extrusion (S20).
+*Acceptance:* "ॐ नमः शिवाय" renders with correct conjuncts and matras in a look test.
+
 **A1. Oversized textures.** WebGL rejects textures over 16384 px (the 21600 px Earth rendered
 black). In `packages/compose/src/three/studio.ts` (texture loaders) and any `TextureLoader` use,
 downscale images over `renderer.capabilities.maxTextureSize` before upload (draw into an
@@ -173,6 +177,9 @@ first.
 path; fail if they differ beyond sample noise (mean absolute difference > 2/255).
 
 ### Workstream B: the finishing compositor (`finish`), biggest visible win
+
+**Gap-audit items to build here (Workstream S):** S1 physical camera, S3 exposure adaptation, S4 white
+balance, S9 volumetric light, S11 shadows.
 
 Ideas from After Effects, Nuke, Resolve and Unreal's movie render (all clean-room). Build
 `packages/compose/src/three/finish.ts` as a post stack usable by CineCanvas and PathCanvas (both
@@ -203,6 +210,10 @@ Add skill `finishing` (JSON in `crates/kinema-taste/assets/skills/`) with the ru
 used.
 
 ### Workstream C: assets that do not look "like a game"
+
+**Gap-audit items to build here (Workstream S):** S6 texture colour spaces, S7 texture compression and
+memory budget, S13 asset intake checks, S14 PBR ranges, S15 levels of detail, S16 interior-mapped
+windows, S17 wet weather, S18 damage states, S19 neon signs.
 
 Read `docs/PLAN-ASSET-QUALITY.md` and §3 of this file first.
 
@@ -241,6 +252,9 @@ Read `docs/PLAN-ASSET-QUALITY.md` and §3 of this file first.
 
 ### Workstream D: motion systems (Cinema 4D ideas, `docs/PLAN-MOTION-SYSTEMS.md`)
 
+**Gap-audit items to build here (Workstream S):** none of its own; use S24 (Z-FIGHT) and S49 (profiler)
+on every copy-heavy scene.
+
 Build in this order, each as a module in `packages/compose/src/three/` with tests and a look test:
 `clone` (grid, radial, linear, spiral, honeycomb, surface, spline, text glyphs; InstancedMesh),
 `effect` (plain, random, step, delay, target, push-apart, spline, audio), `field` (linear,
@@ -250,6 +264,9 @@ presets), `sdf` (smooth unions, marching cubes from three.js examples, MIT), `au
 Checks: CLONE-BUDGET, DETERMINISM (render frame N twice, same hash), LOOP-SEAM.
 
 ### Workstream E: VFX that reads as film
+
+**Gap-audit items to build here (Workstream S):** S28 integration checklist, S29 space vs atmosphere
+physics, S30 sci-fi staples, S31 fire lighting its own smoke.
 
 1. **Blackbody everywhere:** fire colour from temperature at shading time (embers, fireball, beams).
 2. **Beam stack:** hot white core, coloured glow, flares at the emitter and impact, sparks, a point
@@ -305,6 +322,9 @@ deterministic (same hash twice).
 
 ### Workstream G: path tracer quality (Octane, Blender and Unreal ideas)
 
+**Gap-audit items to build here (Workstream S):** S2 physical light units, S5 specular anti-aliasing,
+S8 firefly clamp, S10 reflections, S12 cross-machine determinism.
+
 1. Light linking (per-light include and exclude masks).
 2. Many-light importance sampling (Unreal's MegaLights idea) for the city's thousands of emitters.
 3. Spectral dispersion for glass and gems (pbrt-v4 approach; Apache-2.0 but re-implement).
@@ -314,13 +334,21 @@ deterministic (same hash twice).
 
 ### Workstream H: curves and feature showcases (from `docs/PLAN-V8.md` E3 and E5)
 
+**Gap-audit items to build here (Workstream S):** S23 CAMERA-CLIP, S24 Z-FIGHT, S25 composition
+measurement, S26 camera rigs, S39 editing devices, S40 hook and pacing.
+
 `kin curve graph` (speed and angular-speed graphs from the motion manifest, as PNG), checks
 MOVE-RUSHED and MOVE-DRAGGING (calibrate from reference footage), and the 3D showcase primitives
 (`timeline3d`, `curveGraph3d`, `passStack`, `frustum`, `waveTerrain`, `checkScan`).
 
 ### Workstream I: sound (see §4; research to be added below)
 
+**Gap-audit items to build here (Workstream S):** S35 music editing to picture (the biggest audio gap,
+do it right after I1-I2), S36 Foley, S37 mix automation and stereo checks, S38 sound for graphics.
+
 ### Workstream J: figures (last, after licence checks)
+
+**Gap-audit items to build here (Workstream S):** S36 Foley for figure motion.
 
 MakeHuman/MPFB2 base bodies (run the GPL tool separately in Blender; confirm the CC0 status of
 generated bodies), a skeleton, BVH motion retargeting, hair cards, and skin subsurface (separable
@@ -328,6 +356,9 @@ diffusion blur, Unreal's subsurface-profile idea). Until this is proven, figures
 statues or half-hidden in smoke.
 
 ### Workstream K: world building (terrain, moons, planets, skies), added 2026-11-25
+
+**Gap-audit items to build here (Workstream S):** S32 space set pieces, S33 city light pollution,
+S34 weather variety with one shared wind field.
 
 The owner found v7's worlds (the Moon sets, space, Earth) lacking "a good bit" of detail. Today's
 Moon is plain fbm noise. Ideas come from Gaea, World Creator, World Machine, Houdini heightfields,
@@ -367,6 +398,9 @@ test in `examples/world-lab/`):
 
 ### Workstream L: hero quality (ships in close-up, sculpture, figures, simulations), added 2026-11-25
 
+**Gap-audit items to build here (Workstream S):** S46 scopes and S47 A/B compare (they are the tools of
+the L5 review loop).
+
 The owner wants nothing in the film to look weaker than the rest. The full plan, with sources, is in
 `docs/PLAN-HERO-QUALITY.md`. In short:
 
@@ -390,6 +424,9 @@ The owner wants nothing in the film to look weaker than the rest. The full plan,
 Do L5 first (it is small), then L1, L2, L4, L3.5, and realistic figures last.
 
 ### Workstream M: the remaining gaps (dance, render queue, delivery, nature, crowds, previs), added 2026-11-25
+
+**Gap-audit items to build here (Workstream S):** S45 `kin package` (with M3), S48 shot naming and
+versions (with M6), S49 render-cost profiler (with M2).
 
 Tags: **[S]** a source was found (2026-11-25 web search), **[P]** practice or judgement, so tune it.
 The owner wants a Shiva Tandava (Nataraja) scene in a ring of fire. M1 builds the tools; **Claude
@@ -531,6 +568,9 @@ M1 routes 2 and 3.
 
 ### Workstream N: professional finishing gaps (owner approved all ten, 2026-11-25)
 
+**Gap-audit items to build here (Workstream S):** S21 safe areas (with N7), S22 font licences, S42
+flash safety and S43 colour-blind check (both in `kin qc`, N5), S44 captions (with N7 and N9).
+
 These are what's left after comparing the plans with a professional film pipeline (pre-production,
 layout, lighting, FX, comp, editorial, sound, delivery). Most rules here are **[P]** (standard
 practice, no measured source), so calibrate each check on frames the owner approves before making
@@ -553,6 +593,8 @@ it blocking.
 then N7, N8, and N9 and N10 only if the owner asks.
 
 ### Workstream O: professional keyframes (owner request, 2026-11-25)
+
+**Gap-audit items to build here (Workstream S):** S27 beat-grid snapping for keys and cuts.
 
 **What Kinema has today** (`packages/compose/src/math/`, `src/three/`):
 - easing presets (quad to expo, back, elastic, bounce)
@@ -629,7 +671,7 @@ Three kinds of item:
 | P2 | **Krakatoa source** (AWS Thinkbox, github.com/aws/thinkbox-krakatoa), with Frost (particle meshing) and Stoke | Apache-2.0 [S] | The film-standard way to render **millions of particles as a volume** with self-shadowing and density: dust, nebulae, galaxy arms, sand, magic dust. Read it and port the ideas to a WebGL/WebGPU point renderer; Apache code can be adapted with attribution. Frost turns particles into a surface (blobby liquids, molten metal). | M |
 | P3 | **Camera Shakify shake data** | data CC0, code GPL [S] | **Real recorded camera shake** (handheld, vehicle, walking) by Ian Hubert. Use only the CC0 data, never the GPL code: convert the curves into Kinema shake clips. This delivers N3's "real recorded shake" with no capture work. Ask before downloading. | S |
 | P4 | **Particle system** (three.quarks: emitters, behaviours, sub-emitters, trails, and its own editor) | MIT [S]; a code comment hints at a pro tier, so check the LICENCE | A full particle system instead of one-off effects. Or write Kinema's own deterministic one and borrow ideas only. Either way the result must be a pure function of time and seed. | M |
-| P5 | **Booleans** (three-bvh-csg by the author of three-mesh-bvh, already installed) | MIT [K] | Cut panel lines, hatches and windows into hulls: the hard-surface workflow behind L1. | S |
+| P5 | **Booleans** (three-bvh-csg by the author of three-mesh-bvh, already installed) | MIT [S] (package.json; confirm the repo LICENSE) | Cut panel lines, hatches and windows into hulls: the hard-surface workflow behind L1. | S |
 | P6 | **pmndrs/drei techniques**, ported to Kinema's own scenes (Kinema doesn't use react-three-fiber, so copy the shader code with attribution, don't add the dependency): <ul><li>transmission glass: thickness, chromatic aberration, roughness</li><li>blurred reflective floors</li><li>accumulated soft shadows</li><li>caustics</li><li>trails, sparkles, stars, volumetric-ish clouds</li></ul> | MIT [K] | Studio and product looks (glass, chrome on a floor) and cheap trails in the raster tier. | M |
 | P7 | **Vertex animation textures (VAT)** | technique [K]; write Kinema's own Blender exporter | Bake Blender cloth, fracture, liquid and soft-body simulations into textures that three.js plays back on the GPU. The heavy simulations of F, L4 and E then play in the raster tier and the live preview. | M |
 | P8 | **Ambient occlusion and screen-space effects** (N8AO, realism-effects: SSGI, TRAA) | [K]: verify the licences and whether they are maintained | Contact shadows and bounce light in the raster tier, so fast shots look closer to path-traced ones (helps N1 tier matching). | S-M |
@@ -663,7 +705,7 @@ these are in scope.
 | P23 | **2D rigging** (Duik-type, After Effects' puppet tool) | Bones and two-bone IK for 2D layers; mesh deformation with puppet pins; controllers; automatic walk and run cycles with parameters (stride, bounce, arm swing); FK/IK switching. Built on Workstream O's tracks. | M-L |
 | P24 | **Rubber-hose limbs** (RubberHose-type) | Bendy limbs as curves between two points, with a length rule that keeps them from stretching, adjustable bend and taper. | S-M |
 | P25 | **2D physics** (Newton-type) | Rigid bodies, joints, springs and collisions for 2D layers, using Rapier 2D (Apache-2.0 [S]) in its deterministic build; baked to tracks. | M |
-| P26 | **Lip sync for 2D characters** | Mouth shapes from audio. Rhubarb Lip Sync is a candidate ([K]: reported MIT, verify) or write our own phoneme timing. | S-M |
+| P26 | **Lip sync for 2D characters** | Mouth shapes from audio. Rhubarb Lip Sync is a candidate (licence **not yet verified**; read its LICENSE first) or write our own phoneme timing. | S-M |
 
 #### P-C. Not worth building now
 - After Effects 3D-in-comp tools (Element 3D): Kinema is already full 3D.
@@ -756,8 +798,8 @@ A coverage check then makes sure the new video actually uses the vocabulary.
      et al. 2024], and motion vectorisation, which turns a motion-graphics video into an editable
      motion program [S: 2023].
    - 2.5D shots are detected from layer parallax and a depth estimate. The depth model needs a
-     fitting licence: Depth Anything V2 Small is [K] reported Apache-2.0, while its larger models are
-     non-commercial, so they are personal scope only.
+     fitting licence: Depth Anything V2's code and its Small checkpoint are Apache-2.0, while the
+     Base, Large and Giant checkpoints are CC-BY-NC-4.0 [S], so those are personal scope only.
 3. **Signature elements.** Cluster the instances into recurring techniques ("extruded chrome word
    that slams in on the downbeat", "parallax photo with a slow push", "white line callout that draws
    on"). Record for each one:
@@ -793,6 +835,9 @@ side, with the STYLE-COVERAGE table.
 - arxiv.org/html/2504.02361v2 (MG-Gen: layer decomposition then animation code per layer)
 
 ### Workstream R: agents extend Kinema themselves, owner request 2026-11-25
+
+**Gap-audit items to build here (Workstream S):** S50 every feature ships with a skill, enforced by
+`kin ext test`.
 
 **The owner's point:** Kinema shouldn't be limited to what's built in. An agent that needs a
 feature Kinema lacks (for example a Blender add-on's tool) should be able to recreate it *as part
@@ -832,7 +877,8 @@ Q2 with Q7 (a style is learned as a whole kit, never as the look alone), Q3, Q5,
 ### Workstream S: gap audit, the small details professionals rely on (owner request, 2026-11-25)
 
 Every workstream A-R was read and compared with how professional studios work, category by
-category. The items below were **missing or only implied**. Each says which workstream it joins,
+category. Each workstream now opens with a pointer to its S items, and the licences and numbers were
+checked on 2026-11-25 where marked [S]. The items below were **missing or only implied**. Each says which workstream it joins,
 and the master build order places it with that workstream.
 
 Tags:
@@ -855,7 +901,7 @@ Tags:
 | --- | --- | --- |
 | S5 | **Specular sparkle** on thin bright edges (ship panels, wet streets) that accumulation doesn't remove | Geometric specular anti-aliasing: roughness widened by normal variance (Kaplanyan et al. 2016, Tokuyoshi) [K]. |
 | S6 | **Texture colour-space mistakes.** A normal or roughness map tagged sRGB silently looks wrong. | Check TEXTURE-COLORSPACE at load time: colour maps sRGB, data maps linear [K]. |
-| S7 | **No texture compression or memory budget.** Large scenes run out of GPU memory, especially on the laptop's 8 GB. | KTX2 with Basis Universal ([K] Apache-2.0), mip chains, and a VRAM budget report per shot. |
+| S7 | **No texture compression or memory budget.** Large scenes run out of GPU memory, especially on the laptop's 8 GB. | KTX2 with Basis Universal (Apache-2.0 [S]; some bundled helpers are MIT, BSD-3 or zlib), mip chains, and a VRAM budget report per shot. |
 | S8 | **Fireflies in the path tier** | Clamp indirect sample brightness, and add a FIREFLY count to the render report [K]. |
 | S9 | **Real volumetric light in the raster tier.** B9's god rays are screen-space only and vanish when the light is off-screen. | Froxel volumetric fog lit by shadowed lights (Wronski 2014) [K], so shafts through smoke and city haze are real. |
 | S10 | **Reflections in the raster tier.** Wet neon streets need them. | Screen-space reflections with a fallback to box-projected reflection probes, and planar reflections for flat water and floors [K]. |
@@ -866,10 +912,10 @@ Tags:
 
 | # | Gap | Fix |
 | --- | --- | --- |
-| S13 | **No asset intake checks** | `kin asset check`: real-world scale in metres, pivot placement, flipped normals, non-manifold edges, missing UVs, texel density, and glTF validation (Khronos glTF-Validator, [K] Apache-2.0). |
-| S14 | **No PBR value checks.** Albedo that is too dark or too bright is a main cause of the "CG look". | Check PBR-RANGE: non-metal albedo roughly 30-240 in sRGB, metalness close to 0 or 1, no pure-black or pure-white albedo [K: Unreal and Frostbite guidance]. |
-| S15 | **No automatic levels of detail** | Mesh simplification with meshoptimizer ([K] MIT) for mid and far tiers. Texture mips per tier. |
-| S16 | **City windows are flat.** | **Interior mapping:** fake rooms behind each window with parallax, per-room lights, curtains, and occasional silhouettes (van Dongen 2008) [K]. The standard trick that makes city windows read as real. |
+| S13 | **No asset intake checks** | `kin asset check`: real-world scale in metres, pivot placement, flipped normals, non-manifold edges, missing UVs, texel density, and glTF validation (Khronos glTF-Validator, Apache-2.0 per its npm listing [S]). |
+| S14 | **No PBR value checks.** Albedo that is too dark or too bright is a main cause of the "CG look". | Check PBR-RANGE: non-metal albedo no darker than 30-50 sRGB and no brighter than 240 sRGB (Adobe's PBR guide, from measured data [S]); Unreal's measured examples: charcoal 0.02 linear (about 39 sRGB), fresh snow 0.81 linear (about 232 sRGB) [S]. Warn under 50, fail under 30 or over 240. Metalness close to 0 or 1. |
+| S15 | **No automatic levels of detail** | Mesh simplification with meshoptimizer (MIT [S]; its licence asks for attribution in the credits) for mid and far tiers. Texture mips per tier. |
+| S16 | **City windows are flat.** | **Interior mapping:** fake rooms behind each window with parallax, per-room lights, curtains, and occasional silhouettes (van Dongen, Computer Graphics International 2008 [S]). SimCity (2013) improved it with all room textures in one atlas and rooms of varying depth [S]; do the same. The standard trick that makes city windows read as real. |
 | S17 | **No wet-weather shading.** The city has rain, but surfaces don't get wet. | Wetness darkens albedo and lowers roughness. Puddles from height masks reflect the city, rain ripples ring on puddles, streaks run down glass, splashes appear on hard surfaces [K]. |
 | S18 | **No damage states** | Intact, damaged and destroyed variants of assets, plus **persistent** scorch marks and debris after explosions, so damage carries over to the next shot (continuity). |
 | S19 | **Neon signs are thin.** | Real tube geometry along letter outlines, a glow that lights the wall, flicker, a dead letter now and then, a buzz in the sound. Text from an invented-name list, so no real brand appears by accident. |
@@ -878,8 +924,8 @@ Tags:
 
 | # | Gap | Fix |
 | --- | --- | --- |
-| S20 | **No complex-script shaping [V].** `tools/typeface.py` maps one character to one glyph with pair kerning only, so **Devanagari (Hindi, Sanskrit), Arabic, Tamil and ligatures cannot render correctly**. A devotional title like "ॐ नमः शिवाय" breaks. | Shape text with HarfBuzz, or rustybuzz in Rust ([K] both MIT), before extrusion. Write glyph runs, not characters. Add a test with Devanagari conjuncts. |
-| S21 | **No title-safe and action-safe areas** (and they change with 9:16 reframes) | Check SAFE-AREA: text and key action stay inside title-safe (about 90% of the frame) and action-safe (about 93%) for each delivery format [K]. |
+| S20 | **No complex-script shaping [V].** `tools/typeface.py` maps one character to one glyph with pair kerning only, so **Devanagari (Hindi, Sanskrit), Arabic, Tamil and ligatures cannot render correctly**. A devotional title like "ॐ नमः शिवाय" breaks. | Shape text with rustybuzz (MIT [S], a Rust port that tracks HarfBuzz; HarfBuzz itself is "Old MIT" [S]) before extrusion. Write glyph runs, not characters. Add a test with Devanagari conjuncts. |
+| S21 | **No title-safe and action-safe areas** (and they change with 9:16 reframes) | Check SAFE-AREA: key action inside action-safe (93% of width and height) and text inside title-safe (90%), centred, per SMPTE ST 2046-1 [S]. Checked again for each delivery format (9:16 and 1:1 reframes). |
 | S22 | **Fonts have no licence records** | Record each font's licence (OFL from Google Fonts is fine) in the project credits. |
 
 #### S-5. Camera and shot craft (joins H, N, O)
@@ -930,7 +976,7 @@ Tags:
 
 | # | Gap | Fix |
 | --- | --- | --- |
-| S42 | **No flash-safety check.** Beat flashes, strobes, lightning and glitches can trigger photosensitive seizures. | Check FLASH-SAFETY: no more than 3 general or red flashes in any 1-second window over a large enough screen area (WCAG 2.3.1 and the Harding/Ofcom rule) [K]. Fails the final QC; fixed by lowering contrast or spreading the flashes. |
+| S42 | **No flash-safety check.** Beat flashes, strobes, lightning and glitches can trigger photosensitive seizures. | Check FLASH-SAFETY (WCAG 2.3.1 [S]): fail when anything flashes more than 3 times in any 1-second window above the thresholds. A general flash is a pair of opposing changes in relative luminance of 10% or more where the darker state is below 0.80 [S]. Flashes only count when their combined area exceeds the reference area: 341 × 256 px on a 1024 × 768 screen (about 10° of vision, about 11% of the frame) [S]. Take the red-flash threshold from the official W3C text before implementing. Fails the final QC; fixed by lowering contrast or spreading the flashes. |
 | S43 | **No colour-blind check** | Simulate protanopia and deuteranopia on frames where colour carries meaning (charts, UI, signals) and flag lost contrast [K]. |
 | S44 | **No captions** | Burned-in or sidecar captions, styled to the project's type rules (with N7 and N9). |
 | S45 | **No project packaging** | `kin package`: collect the project, its assets, licences and pinned tool versions into one folder that re-renders identically later. |
