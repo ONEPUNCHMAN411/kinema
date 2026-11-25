@@ -130,6 +130,10 @@ this order rather than the order of the letters):**
 | 17 | **N2 ship flight** (owner: after the other upgrades) | |
 | hold | **M1 Nataraja / Tandava**: do nothing until the owner says | |
 
+**Workstream S** (the gap audit) has no step of its own: each S item is built with the workstream
+it joins, as listed in S. Its top items go first within their step: S20, S35, S42, S16, S17, S1,
+S2, S28, S46, S47 and S14.
+
 **Owner priorities (2026-11-25, these override the order below):**
 1. **Ship flight (N2) comes after the other upgrades.** The owner changed this on 2026-11-25:
    finish the other workstreams first, then build ship flight. When you get there:
@@ -824,6 +828,126 @@ Q2 with Q7 (a style is learned as a whole kit, never as the look alone), Q3, Q5,
 - zenn.dev/layerx (survey of 2026 skill-optimisation preprints, all unreviewed)
 - cdfg.mit.edu/assets/files/match.pdf (MATch)
 - arxiv.org/pdf/2207.07684 (node graph optimisation with differentiable proxies)
+
+### Workstream S: gap audit, the small details professionals rely on (owner request, 2026-11-25)
+
+Every workstream A-R was read and compared with how professional studios work, category by
+category. The items below were **missing or only implied**. Each says which workstream it joins,
+and the master build order places it with that workstream.
+
+Tags:
+- **[V]** verified in Kinema's code during this audit
+- **[K]** standard practice or published technique from background knowledge (verify the numbers
+  and licences before relying on them)
+
+#### S-1. Camera and light units (joins B, G, N1)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S1 | **No single physical camera across the three tiers.** A 35 mm lens must mean the same framing in the raster, path-traced and Blender tiers. | `PhysicalCamera`: sensor size (default 36 × 24 mm), focal length, f-stop, focus distance, shutter angle, ISO and exposure value. Converted to three.js field of view and to Blender's camera from one source. Shutter angle 180° by default, the same in every tier [K]. |
+| S2 | **Lights have no physical units.** Mixed tiers then disagree on brightness. | Lights in lumens or lux, colour in **Kelvin** (blackbody), emissive surfaces in nits, and exposure in EV, following Frostbite's physically based light units (Lagarde and de Rousiers 2014) [K]. Bloom thresholds then mean the same thing in every shot. |
+| S3 | **No exposure adaptation.** A flash or explosion should briefly over-expose, then the "eye" adapts. | Exposure keys plus an optional eye-adaptation curve with separate up and down speeds [K]. |
+| S4 | **No white balance.** | A white-balance control in Kelvin in `finish`, applied before the grade [K]. |
+
+#### S-2. Image quality details (joins B, G)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S5 | **Specular sparkle** on thin bright edges (ship panels, wet streets) that accumulation doesn't remove | Geometric specular anti-aliasing: roughness widened by normal variance (Kaplanyan et al. 2016, Tokuyoshi) [K]. |
+| S6 | **Texture colour-space mistakes.** A normal or roughness map tagged sRGB silently looks wrong. | Check TEXTURE-COLORSPACE at load time: colour maps sRGB, data maps linear [K]. |
+| S7 | **No texture compression or memory budget.** Large scenes run out of GPU memory, especially on the laptop's 8 GB. | KTX2 with Basis Universal ([K] Apache-2.0), mip chains, and a VRAM budget report per shot. |
+| S8 | **Fireflies in the path tier** | Clamp indirect sample brightness, and add a FIREFLY count to the render report [K]. |
+| S9 | **Real volumetric light in the raster tier.** B9's god rays are screen-space only and vanish when the light is off-screen. | Froxel volumetric fog lit by shadowed lights (Wronski 2014) [K], so shafts through smoke and city haze are real. |
+| S10 | **Reflections in the raster tier.** Wet neon streets need them. | Screen-space reflections with a fallback to box-projected reflection probes, and planar reflections for flat water and floors [K]. |
+| S11 | **Shadow quality** | Cascaded shadow maps with stable cascades, contact shadows, and soft shadows that widen with distance from the occluder (PCSS) [K]. |
+| S12 | **Rendering may differ between machines.** The laptop and the server have different GPUs. | DETERMINISM extended across machines: hash the same frame on both, and document any allowed difference [K]. |
+
+#### S-3. Assets and materials (joins C, L)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S13 | **No asset intake checks** | `kin asset check`: real-world scale in metres, pivot placement, flipped normals, non-manifold edges, missing UVs, texel density, and glTF validation (Khronos glTF-Validator, [K] Apache-2.0). |
+| S14 | **No PBR value checks.** Albedo that is too dark or too bright is a main cause of the "CG look". | Check PBR-RANGE: non-metal albedo roughly 30-240 in sRGB, metalness close to 0 or 1, no pure-black or pure-white albedo [K: Unreal and Frostbite guidance]. |
+| S15 | **No automatic levels of detail** | Mesh simplification with meshoptimizer ([K] MIT) for mid and far tiers. Texture mips per tier. |
+| S16 | **City windows are flat.** | **Interior mapping:** fake rooms behind each window with parallax, per-room lights, curtains, and occasional silhouettes (van Dongen 2008) [K]. The standard trick that makes city windows read as real. |
+| S17 | **No wet-weather shading.** The city has rain, but surfaces don't get wet. | Wetness darkens albedo and lowers roughness. Puddles from height masks reflect the city, rain ripples ring on puddles, streaks run down glass, splashes appear on hard surfaces [K]. |
+| S18 | **No damage states** | Intact, damaged and destroyed variants of assets, plus **persistent** scorch marks and debris after explosions, so damage carries over to the next shot (continuity). |
+| S19 | **Neon signs are thin.** | Real tube geometry along letter outlines, a glow that lights the wall, flicker, a dead letter now and then, a buzz in the sound. Text from an invented-name list, so no real brand appears by accident. |
+
+#### S-4. Type (joins the type work, `text3d.ts`)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S20 | **No complex-script shaping [V].** `tools/typeface.py` maps one character to one glyph with pair kerning only, so **Devanagari (Hindi, Sanskrit), Arabic, Tamil and ligatures cannot render correctly**. A devotional title like "ॐ नमः शिवाय" breaks. | Shape text with HarfBuzz, or rustybuzz in Rust ([K] both MIT), before extrusion. Write glyph runs, not characters. Add a test with Devanagari conjuncts. |
+| S21 | **No title-safe and action-safe areas** (and they change with 9:16 reframes) | Check SAFE-AREA: text and key action stay inside title-safe (about 90% of the frame) and action-safe (about 93%) for each delivery format [K]. |
+| S22 | **Fonts have no licence records** | Record each font's licence (OFL from Google Fonts is fine) in the project credits. |
+
+#### S-5. Camera and shot craft (joins H, N, O)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S23 | **No check for the camera inside geometry or near-plane clipping** | Check CAMERA-CLIP: the camera's near plane cutting into an object, or the camera passing through a mesh. |
+| S24 | **No z-fighting check.** This already happened: the coplanar fog plane and streets in the city. | Check Z-FIGHT: coplanar overlapping surfaces found from geometry, plus frame-to-frame flicker in static regions. |
+| S25 | **Composition is not measured** | Measured composition: rule of thirds or centred symmetry, headroom and lead room in the direction of motion, horizon level, a clear subject (saliency) [K]. Reported per shot, using the existing shot-composition skill. |
+| S26 | **Camera rigs beyond the drone** | Dolly, crane or jib, a Steadicam-like float, and handheld built from real shake data (P3), each with its real-world limits on speed and acceleration. |
+| S27 | **Keys don't snap to the music** | Beat-grid snapping for keys and cuts (from `kin audio hear`), with intentional off-beat offsets allowed (O1). |
+
+#### S-6. VFX details (joins E, P)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S28 | **No integration checklist.** An effect looks pasted on unless it lights its surroundings, casts and receives shadows, shakes the camera, kicks up dust where it touches, appears in reflections, and has its sound. | Skill `vfx-integration` plus a check VFX-INTEGRATION that each declared effect has a light, a camera response and a sound. |
+| S29 | **No physics of space vs atmosphere** | Skill `space-physics`. In vacuum: no buoyancy (explosions stay spherical, smoke does not rise), debris keeps flying straight, no air drag. In atmosphere: the opposite [K]. The scene declares its medium. |
+| S30 | **Sci-fi staples are missing** | <ul><li>engine exhaust with heat haze and shock diamonds</li><li>holograms (scanlines, fresnel edge, flicker, slight misregistration)</li><li>shields with hit ripples</li><li>warp or hyperspace jump streaks</li><li>muzzle flashes</li><li>tracers</li><li>impact sparks with velocity-stretched streaks</li><li>a cloaking shimmer</li></ul> |
+| S31 | **Fire doesn't light its own smoke** | The pyro shader lights smoke from the fire's own emission (self-illumination) [K]. |
+
+#### S-7. Worlds and space (joins K, M4)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S32 | **Space set pieces** | Planetary rings with shadows on the planet, asteroid fields, the Sun with corona and limb darkening, eclipses, a galaxy band, and volumetric nebulae (with P2). |
+| S33 | **Night skies over cities** | Light pollution: the city's glow lit from below on the cloud base and in the haze colour, plus moonlight [K]. |
+| S34 | **Weather variety** | Fog banks, snow, dust storms, lightning storms (with P12), wind that drives rain, smoke and cloth together, from one shared wind field. |
+
+#### S-8. Sound (joins I)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S35 | **Music can't be edited to the picture.** This is the biggest audio gap. | A tempo map and bar grid for each score. Cut, loop or extend music at bar lines to fit the edit, with crossfades on the beat. Pick a clean ending (a tail or a stinger) instead of a fade. Line up music accents with big visual moments. |
+| S36 | **No Foley** | Cloth rustle, footsteps and handling sounds, driven by figure motion (J, P23), once figures exist. |
+| S37 | **No mix automation or stereo checks** | Level automation per bus over time, stereo width control, a mono-compatibility check (with N5), a headphone/binaural render option, and section-level loudness (short-term LUFS) so quiet passes don't vanish. |
+| S38 | **No sound for graphics** | Small clicks, ticks and swishes tied automatically to motion-graphics events (type reveals, counters, callouts), drawn from the real-recording library (I1), quiet and varied. |
+
+#### S-9. Editing and story (joins H, M6, N)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S39 | **Editing devices are not tools** | <ul><li>A match-cut finder: shots with matching shape, motion direction or colour around a cut.</li><li>Cut-on-action helpers.</li><li>J and L cuts (sound leads or trails the picture).</li><li>Smash cuts and hard silence.</li><li>Montage pacing.</li></ul> |
+| S40 | **No hook or pacing check** | Check HOOK: a strong first 3-5 seconds, with motion energy and a clear subject [K: online video practice]. A pacing curve (shot length and energy over time) compared with references, flagging long flat stretches. |
+| S41 | **No title and end-card design** | Opening title, section cards and an end card as designed templates (built on O and P19), plus a credits layout fed by `kin credits`. |
+
+#### S-10. Safety, accessibility and delivery (joins N5, M3)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S42 | **No flash-safety check.** Beat flashes, strobes, lightning and glitches can trigger photosensitive seizures. | Check FLASH-SAFETY: no more than 3 general or red flashes in any 1-second window over a large enough screen area (WCAG 2.3.1 and the Harding/Ofcom rule) [K]. Fails the final QC; fixed by lowering contrast or spreading the flashes. |
+| S43 | **No colour-blind check** | Simulate protanopia and deuteranopia on frames where colour carries meaning (charts, UI, signals) and flag lost contrast [K]. |
+| S44 | **No captions** | Burned-in or sidecar captions, styled to the project's type rules (with N7 and N9). |
+| S45 | **No project packaging** | `kin package`: collect the project, its assets, licences and pinned tool versions into one folder that re-renders identically later. |
+
+#### S-11. Review and workflow (joins EP preview, L5, Q, R)
+
+| # | Gap | Fix |
+| --- | --- | --- |
+| S46 | **No scopes in the preview.** Professionals grade by measurement, not just by eye. | Waveform, vectorscope, histogram and false-colour exposure overlays in `kin preview` (the boxed-note panel already exists [V], but there are no scopes). |
+| S47 | **No A/B compare** | A wipe or split-screen compare against the reference board, the previous render version, or another tier (with N1). Renders are kept as numbered versions. |
+| S48 | **No shot naming and versioning** | Sequence and shot IDs (SQ010_SH020), version numbers per shot, and a status per shot (with M6 approvals). |
+| S49 | **No profiler for render cost** | Per-frame GPU time split by pass, the draw-call count, and peak memory, so slow or crashing shots can be fixed before a long render. Important on the laptop, which crashes under sustained load. |
+| S50 | **Some features ship without a skill** | A rule for every workstream, enforced by `kin ext test` (R3): a feature is not done until it has a skill that says when and how to use it, with its look test. Agents can only use what a skill teaches them. |
+
+**Most valuable first:** S20 (Devanagari type), S35 (music editing), S42 (flash safety), S16 and
+S17 (city windows and wet streets), S1 and S2 (one camera and light units, needed for N1), S28
+(effect integration), S46 and S47 (scopes and A/B compare), S14 (PBR ranges).
 
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
