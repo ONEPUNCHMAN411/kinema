@@ -72,7 +72,6 @@ fs.use_initial_velocity = True
 fs.velocity_normal = 3.0
 # A burst: the emitter only flows for the first 12 frames.
 fs.flow_source = "MESH"
-emit.keyframe_insert(data_path="hide_render", frame=1)
 fs.subframes = 1
 fm.flow_settings.flow_type = "BOTH"
 for f, on in ((1, 1.0), (12, 1.0), (13, 0.0)):
@@ -97,18 +96,32 @@ mat.use_nodes = True
 nt = mat.node_tree
 nt.nodes.clear()
 vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-vol.inputs["Density"].default_value = 4.0
-vol.inputs["Blackbody Intensity"].default_value = 2.0
-vol.inputs["Temperature"].default_value = 1500.0
-attr = nt.nodes.new("ShaderNodeAttribute")
-attr.attribute_name = "flame"
-nt.links.new(attr.outputs["Fac"], vol.inputs["Blackbody Intensity"])
+vol.inputs["Density"].default_value = 6.0
+vol.inputs["Color"].default_value = (0.05, 0.045, 0.04, 1.0)
+# Fire: the sim's flame field drives blackbody emission; temperature from the sim's temperature
+# field, mapped into 1000-2600 K (dark red to yellow-white).
+flame = nt.nodes.new("ShaderNodeAttribute")
+flame.attribute_name = "flame"
+boost = nt.nodes.new("ShaderNodeMath")
+boost.operation = "MULTIPLY"
+boost.inputs[1].default_value = 12.0
+nt.links.new(flame.outputs["Fac"], boost.inputs[0])
+nt.links.new(boost.outputs["Value"], vol.inputs["Blackbody Intensity"])
+temp = nt.nodes.new("ShaderNodeAttribute")
+temp.attribute_name = "temperature"
+kelvin = nt.nodes.new("ShaderNodeMapRange")
+kelvin.inputs["From Min"].default_value = 0.0
+kelvin.inputs["From Max"].default_value = 2.0
+kelvin.inputs["To Min"].default_value = 1000.0
+kelvin.inputs["To Max"].default_value = 2600.0
+nt.links.new(temp.outputs["Fac"], kelvin.inputs["Value"])
+nt.links.new(kelvin.outputs["Result"], vol.inputs["Temperature"])
 outn = nt.nodes.new("ShaderNodeOutputMaterial")
 nt.links.new(vol.outputs["Volume"], outn.inputs["Volume"])
 domain.data.materials.append(mat)
 emit.hide_render = True
 
-bpy.ops.object.camera_add(location=(0, -18, 4), rotation=(1.45, 0, 0))
+bpy.ops.object.camera_add(location=(0, -11, 3.8), rotation=(1.5, 0, 0))
 scene.camera = bpy.context.active_object
 scene.render.engine = "CYCLES"
 scene.cycles.device = "GPU"

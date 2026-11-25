@@ -347,6 +347,16 @@ New checks:
 - LIGHT-COUNT: emitters in frame and how they are sampled
 - TIER: a shot marked hero but rendered below Tier 2
 
+**Measured 2026-11-25 (owner-approved installs):**
+- three-gpu-pathtracer 0.0.23 (the last release that accepts three 0.178) inside a composition,
+  `examples/pt-lab`: about 0.37 s per sample at 1080p on the RTX 4060 laptop (64 samples in 23 s)
+  for a small neon street. The signs light the walls and reflect in the wet street; 64 samples are
+  grainy, so the OIDN pass is required.
+- Blender 5.2.3 (already on the server): Cycles sees both P100s through CUDA and OptiX. A Mantaflow
+  fire and smoke burst at resolution 128 baked 60 frames in 21.6 s on the CPU (0.36 s a frame,
+  28 MB OpenVDB cache). A 1080p frame at 128 samples with OIDN rendered in 12.5 s on 2x P100.
+  Script: `tools/blender/vfx_bench.py`. Its first render was dim and framed too wide (fixed since).
+
 Order: P100 Cycles test and a three-gpu-pathtracer test on one city frame and one Moon frame,
 with timing and stills, before anything else is built on them. Those two tests join the P2 look
 tests.
