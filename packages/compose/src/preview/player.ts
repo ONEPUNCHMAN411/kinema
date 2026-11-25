@@ -698,6 +698,22 @@ async function warmUp(): Promise<void> {
   hud.textContent = warmCancel ? 'warm-up skipped' : `warmed up in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
 }
 
+/**
+ * Test hook for tools/preview-drift.ts (check PREVIEW-DRIFT): draw `frame` live, exactly as the
+ * player would, and return it as a PNG data URL at the composition's own size. Never used by the UI.
+ */
+(window as unknown as { __kcGrab?: (frame: number) => Promise<string> }).__kcGrab = async (frame: number) => {
+  const res = await api.seek({ compositionId: compId, frame });
+  if (!res.ok) throw new Error(`seek ${frame} failed: ${JSON.stringify(res.error)}`);
+  const src = root.querySelector('canvas');
+  if (!src) throw new Error(`no live canvas to grab after seeking frame ${frame}`);
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  out.getContext('2d')!.drawImage(src, 0, 0, W, H);
+  return out.toDataURL('image/png');
+};
+
 async function boot(): Promise<void> {
   const k = window.__kinema;
   if (!k) {
