@@ -509,6 +509,59 @@ it blocking.
 **Order inside N:** N1, N2, N5 first (they decide whether v8 looks professional), then N3, N4, N6,
 then N7, N8, and N9 and N10 only if the owner asks.
 
+### Workstream O: professional keyframes (owner request, 2026-11-25)
+
+**What Kinema has today** (`packages/compose/src/math/`, `src/three/`):
+- easing presets (quad to expo, back, elastic, bounce)
+- `cubicBezier` easing
+- `interpolate` (range mapping)
+- `spring`, `stagger`, `dampedTrack`
+- the drone camera rig (`three/drone.ts`): centripetal Catmull-Rom path, arc-length progress as a monotone cubic of time, separately keyed aim, bank from lateral acceleration
+
+That is good for cameras but has **no keyframe tracks**. Every animation is a hand-written function
+of time with one easing per move.
+
+Professional animation packages (Maya's graph editor, Blender's F-curves and NLA, After Effects'
+graph and speed editor, Houdini's motion effects, Cascadeur) all share the toolset below.
+Kinema re-implements it clean-room under its own names. Tags: **[S]** source in this section,
+**[P]** standard practice.
+
+| # | Feature | What it is | Effort |
+| --- | --- | --- | --- |
+| O1 | **Keyframe tracks** (`src/anim/track.ts`) | A track per property (scalar, vector, colour, rotation). Each key has a time, a value and its own interpolation. **Interpolation types:**<ul><li>constant/stepped (hold until the next key)</li><li>step-next (jump to the next value at once)</li><li>linear</li><li>bezier with in and out handles</li><li>auto</li><li>auto-clamped (no overshoot past neighbouring values)</li><li>plateau (flat between equal keys, first and last keys flat)</li><li>spline (Catmull-Rom)</li><li>TCB (tension, continuity, bias; Kochanek-Bartels 1984)</li><li>spring into the key</li></ul>All of these are in the professional tools [S: Maya tangents]. **Handles:** handles can be **weighted** (the handle length sets how much influence the key has [S]). Handles can be unified or broken (a sharp change at the key). Evaluating a bezier segment solves for the curve parameter at time t, as `cubicBezier` already does. | M |
+| O2 | **Extrapolation** | Before the first key and after the last: constant, linear, cycle, cycle with offset (each repeat starts where the last ended), mirror (ping-pong) [S: Blender Cycles modifier modes]. | S |
+| O3 | **Path and speed kept separate** | Professional tools separate *where* a thing goes (a spatial path with its own handles) from *how fast* it travels along it (the speed graph) [S: After Effects]. Generalise the drone rig to any object (`motionPath(object, keys)`): <ul><li>arc-length progress</li><li>**roving keys**: middle keys whose times are redistributed for even speed, which needs at least 3 keys [S]</li><li>auto-orient along the path</li><li>an option to key X, Y and Z separately</li></ul>**Fix the known problem:** an auto-bezier spatial path makes a "boomerang" back-and-forth between two keys with equal values [S]. Kinema keeps the path straight there. | M |
+| O4 | **Rotation done right** | Quaternion keys interpolated with slerp, and with squad (Shoemake 1985) for smooth motion through several keys. Euler keys go through a continuity filter that unwraps 180° and 360° flips across the whole rotation, not per axis [S: Blender's 2020 filter rewrite]. A shortest-path option, and a warning near gimbal lock. Blending rotations uses quaternion maths, not adding numbers: Blender's NLA once added quaternion values directly, which is wrong [S]. | M |
+| O5 | **Curve modifiers** (a non-destructive stack, evaluated in order, as in Blender [S]) | <ul><li>**cycles**</li><li>**noise:** seeded, with scale, strength, phase and depth, blended by add or multiply [S]</li><li>**stepped:** hold every N frames, to animate "on twos" for a stylised look [S]</li><li>**envelope**</li><li>**clamp**</li><li>**smooth:** Gaussian</li><li>**generator:** sine or polynomial</li><li>**time warp**</li></ul> | S-M |
+| O6 | **Animation layers and clips** | Reusable clips (a named set of tracks) placed on a timeline with an offset, time scale, repeat count, blend-in/out and crossfades. Layers on top of a base layer: **override** or **additive**, each with a weight that can be animated and a mask of which properties it affects. Blend rotations in quaternion space and in a consistent space (Blender's NLA blends in local space, which caused bone drift [S]). | M |
+| O7 | **Secondary motion** | Lag, overshoot, jiggle and spring layered on top of keyed motion for child parts: antennas, cables, hair, sashes, hanging lights, a camera on a rig. This is Houdini's Secondary Motion idea [S] and Cascadeur's secondary pass, which has a default of 10 simulation steps per frame [S]. Use a fixed timestep and bake it, so it stays deterministic. This is what makes keyed motion feel physical. | M |
+| O8 | **Drivers, expressions and constraints** | <ul><li>Drive any property from another property, from time, from noise (a seeded wiggle), or from audio (`audioDrive`, Workstream D).</li><li>Loop helpers: cycle, ping-pong, offset.</li><li>A bounce that settles on arriving at a key (inertial bounce) [P].</li><li>Constraints: parent (with an offset, switchable over time), aim/look-at, follow path, copy transform, limit distance or rotation.</li></ul> | M |
+| O9 | **Pose-to-pose tools** (for M1's hand animation, ships and cameras) | <ul><li>**Breakdown keys:** a new key between two poses at a ratio that favours one side, like the "tween machine" tools [S].</li><li>**Moving holds:** a hold that drifts 1-3% so it never looks dead [P].</li><li>**Retime:** stretch a range of keys and keep their spacing.</li><li>**Spacing charts:** see O11.</li><li>**Feel presets:** a named ease library (snappy, heavy, floaty, mechanical, organic, whip) stored as bezier handles with numbers, measured against reference motion (Workstream H).</li></ul> | M |
+| O10 | **Cleaning up and fitting curves** | For mocap and baked simulations:<ul><li>Fit bezier keys to dense samples (Schneider, "An Algorithm for Automatically Fitting Digitized Curves", Graphics Gems 1990) within a stated error.</li><li>Reduce keys.</li><li>Filter noise with a Butterworth or one-euro filter.</li><li>Bake any procedural motion to keys, so it can be layered and edited.</li></ul> | M |
+| O11 | **See the curves** | <ul><li>Extend `kin curve graph` (Workstream H) to every track: value, speed and acceleration plots with the keys marked.</li><li>`kin preview` gets a read-only graph panel, **motion trails** (the 3D path drawn in the viewport with frame ticks; the tick spacing shows ease) and **ghosting**: faded copies at nearby frames, the onion-skin view animators use [P].</li></ul> | M |
+| O12 | **Checks** (calibrate on approved shots first) | <ul><li>**KEY-POP:** a jump in speed at a key that isn't declared stepped.</li><li>**OVERSHOOT-UNINTENDED:** a value or path that goes past both neighbouring keys without a declared overshoot (the boomerang case).</li><li>**EULER-FLIP:** a rotation jump over 90° in one frame.</li><li>**DEAD-HOLD:** a hero object frozen exactly for more than about 12 frames [P].</li><li>**LINEAR-ROBOTIC:** linear spatial motion on a hero move with instant start and stop.</li><li>**CURVE-NOISE:** jitter in speed from unfiltered mocap.</li></ul> | S-M |
+
+**Interface for the agent:** keys are plain data (JSON or TypeScript objects) in the composition, so
+the agent edits numbers, not code. Every track can be printed as a table and as a graph. The motion
+manifest records each track's keys, so `kin requests` notes can point at "the key at 12.4 s on the
+ship's position".
+
+**Order:** O1, O2, O4 (the core), then O3, O11, O12 (see and check it), then O5, O7, O9, then O6,
+O8, O10. This workstream comes **before** M1's hand-animation route and N2's flight dynamics, which
+build on it.
+
+**Sources:**
+- help.autodesk.com Maya "Graph Editor Tangents menu" (2017, 2022, 2025) and "Graph Editor toolbar"
+- docs.blender.org manual "F-Curve Modifiers" (4.2 to 5.1)
+- helpx.adobe.com After Effects "Keyframe interpolation" and "speed"; community.adobe.com
+  "rove across time"
+- sidefx.com/docs/houdini/character/kinefx/secondarymotion.html
+- cascadeur.com/help/category/195 (secondary motion) and /help/polishing (tween machine)
+- projects.blender.org: Euler filter rewrite commit e4ca1fc4ea43 and issue #47035 (quaternion Add
+  blending); developer.blender.org T35382 and T50433 (NLA); Shoemake, "Animating rotation with
+  quaternion curves", SIGGRAPH 1985; Kochanek and Bartels, SIGGRAPH 1984; Schneider, Graphics
+  Gems 1990
+
 ## 3. 3D assets: what an agent can make, and where to get the rest
 
 Research summary (2026-11-25):
