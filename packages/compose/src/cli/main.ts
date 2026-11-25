@@ -10,10 +10,13 @@ import { lintFiles } from '../lint/purity.ts';
 import { sourceDigest, propsDigest } from '../render/digest.ts';
 import { VERSION } from '../version.ts';
 import { startPreview } from '../preview/server.ts';
+import { writeTurntableEntry } from './turntable.ts';
+import * as path from 'node:path';
 
 export const USAGE = `kc: Kinema composition runtime
 
   kc list   <entry.tsx>
+  kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
   kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--aovs depth,normal,id,albedo]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
@@ -130,6 +133,22 @@ export async function main(argv: string[]): Promise<number> {
         if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc list needs an entry file');
         const loaded = await loadEntry(entry);
         process.stdout.write(`${JSON.stringify({ entry: loaded.absolutePath, compositions: loaded.compositions }, null, 2)}\n`);
+        return 0;
+      }
+      case 'turntable': {
+        const model = positional[1];
+        if (model === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc turntable needs a .glb or .gltf model');
+        const outDir = required(flags, 'out');
+        const frames = Math.max(4, Math.min(48, Number(flags.get('frames') ?? 8)));
+        const setup = writeTurntableEntry(path.resolve(model), flags.get('hdr') ? path.resolve(flags.get('hdr')!) : undefined);
+        const pick = Array.from({ length: frames }, (_, i) => Math.round((i * 48) / frames));
+        const written: Record<string, number> = {};
+        for (const light of ['studio', 'night']) {
+          const m = await renderFrames({ entry: setup.entry, compositionId: light, frames: pick, outDir: path.join(outDir, light) });
+          written[light] = m.frames.length;
+        }
+        process.stdout.write(`${JSON.stringify({ ok: true, out: outDir, frames: written, angles: pick.map((f) => Math.round((f / 48) * 360)) }, null, 2)}
+`);
         return 0;
       }
       case 'still': {
