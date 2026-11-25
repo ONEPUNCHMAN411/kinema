@@ -616,7 +616,7 @@
       }
     ],
     "notes": [
-      "The bundle ships five families and ten faces. A document that names anything else is refused by TYPE-FAKE rather than silently substituted."
+      "The bundle ships seven families and fourteen faces (Inter 400/600 and JetBrains Mono 400/500 added for the v7 film, so 2D and 3D type share two families). A document that names anything else is refused by TYPE-FAKE rather than silently substituted."
     ]
   },
   {

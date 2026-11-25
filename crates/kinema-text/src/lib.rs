@@ -49,17 +49,27 @@ const SERIF_B: &[u8] = include_bytes!("../../../assets/fonts/PTSerif-Bold.ttf");
 const SERIF_I: &[u8] = include_bytes!("../../../assets/fonts/PTSerif-Italic.ttf");
 const ABRIL: &[u8] = include_bytes!("../../../assets/fonts/AbrilFatface-Regular.ttf");
 const BEBAS: &[u8] = include_bytes!("../../../assets/fonts/BebasNeue-Regular.ttf");
+// Inter and JetBrains Mono: static instances of the variable fonts (fontTools, overlaps removed),
+// so the 2D engine sets the same two families as the 3D type in the compose films.
+const INTER_R: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+const INTER_SB: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf");
+const JB_R: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
+const JB_M: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Medium.ttf");
 
 const LATO_AUTHOR: &str = "Łukasz Dziedzic (tyPoland)";
 const MONO_AUTHOR: &str = "The Space Mono Project Authors";
 const SERIF_AUTHOR: &str = "ParaType (Korolkova, Umpeleva, Yefimov)";
 const ABRIL_AUTHOR: &str = "TypeTogether (Burian, Scaglione)";
 const BEBAS_AUTHOR: &str = "Ryoichi Tsunekawa (Flat it type)";
+const INTER_AUTHOR: &str = "The Inter Project Authors (Rasmus Andersson)";
+const JB_AUTHOR: &str = "The JetBrains Mono Project Authors";
 const LATO_LICENCE: &str = "assets/fonts/OFL-Lato.txt";
 const MONO_LICENCE: &str = "assets/fonts/OFL-SpaceMono.txt";
 const SERIF_LICENCE: &str = "assets/fonts/OFL-PTSerif.txt";
 const ABRIL_LICENCE: &str = "assets/fonts/OFL-AbrilFatface.txt";
 const BEBAS_LICENCE: &str = "assets/fonts/OFL-BebasNeue.txt";
+const INTER_LICENCE: &str = "assets/fonts/OFL-Inter.txt";
+const JB_LICENCE: &str = "assets/fonts/OFL-JetBrainsMono.txt";
 
 pub const FACES: &[FaceInfo] = &[
     face!(
@@ -141,6 +151,38 @@ pub const FACES: &[FaceInfo] = &[
         "assets/fonts/BebasNeue-Regular.ttf",
         BEBAS_AUTHOR,
         BEBAS_LICENCE
+    ),
+    face!(
+        "Inter",
+        400,
+        false,
+        "assets/fonts/Inter-Regular.ttf",
+        INTER_AUTHOR,
+        INTER_LICENCE
+    ),
+    face!(
+        "Inter",
+        600,
+        false,
+        "assets/fonts/Inter-SemiBold.ttf",
+        INTER_AUTHOR,
+        INTER_LICENCE
+    ),
+    face!(
+        "JetBrains Mono",
+        400,
+        false,
+        "assets/fonts/JetBrainsMono-Regular.ttf",
+        JB_AUTHOR,
+        JB_LICENCE
+    ),
+    face!(
+        "JetBrains Mono",
+        500,
+        false,
+        "assets/fonts/JetBrainsMono-Medium.ttf",
+        JB_AUTHOR,
+        JB_LICENCE
     ),
 ];
 
@@ -238,8 +280,9 @@ impl Face {
 fn registry() -> &'static Vec<Face> {
     static REGISTRY: OnceLock<Vec<Face>> = OnceLock::new();
     REGISTRY.get_or_init(|| {
-        let bytes: [&'static [u8]; 10] = [
+        let bytes: [&'static [u8]; 14] = [
             LATO_R, LATO_B, LATO_I, MONO_R, MONO_B, SERIF_R, SERIF_B, SERIF_I, ABRIL, BEBAS,
+            INTER_R, INTER_SB, JB_R, JB_M,
         ];
         FACES
             .iter()
@@ -459,7 +502,9 @@ mod tests {
                 "Space Mono",
                 "PT Serif",
                 "Abril Fatface",
-                "Bebas Neue"
+                "Bebas Neue",
+                "Inter",
+                "JetBrains Mono"
             ]
         );
         assert_eq!(weights("Lato"), vec![400, 700]);
@@ -475,7 +520,7 @@ mod tests {
             !has_italic("Bebas Neue"),
             "the condensed display face has no italic"
         );
-        assert_eq!(FACES.len(), 10);
+        assert_eq!(FACES.len(), 14);
         for f in FACES {
             assert_eq!(f.spdx, "OFL-1.1");
             let on_disk = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

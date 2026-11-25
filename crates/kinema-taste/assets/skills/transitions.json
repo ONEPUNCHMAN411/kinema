@@ -2,7 +2,7 @@
   {
     "id": "transitions",
     "title": "Transitions and continuity between shots",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P4",
     "tags": ["transition", "continuity", "cut", "motion", "film", "whip", "timing"],
@@ -16,7 +16,8 @@
       "Set the duration from the join: 0.25 to 0.5 s (15 to 30 frames) for the whole transition. Make entrances 30 to 50 percent longer than exits, so an exit of 0.25 s pairs with an entrance of 0.35 to 0.375 s.",
       "Set the shutter for the speed. A whip or any move faster than about a third of the frame in 0.25 s takes 180 to 360 degrees of motion blur. Shutter 0 on a fast move strobes at 60 fps and fails TRANS-STROBE.",
       "Start or cut on a motion onset. If the incoming shot is still, its first move starts on the boundary frame, not a few frames after it; a whip has no hold in the middle.",
-      "Check the join in a 24-frame strip around the cut: no dead, blank or full-frame flash frame, velocity continuous across the boundary, and the anchor visible in both shots. Run kin check and read the TRANS and MOTION detectors; run kin strip on the join to see the frames and any flash."
+      "Check the join in a 24-frame strip around the cut: no dead, blank or full-frame flash frame, velocity continuous across the boundary, and the anchor visible in both shots. Run kin check and read the TRANS and MOTION detectors; run kin strip on the join to see the frames and any flash.",
+      "A join between a 3D flight and a flat 2D piece is a plane lock: the camera flies at a panel in the world until it exactly fills the frame (distance = panel height / 2 / tan(fov / 2), square to it, at rest, pinhole lens), the panel shows the 2D comp's first frame, and the main comp cuts to the comp on that frame; at the end the comp's last frame is on the panel and the main comp cuts back. Both sides must be the same pixels: switch the grade's optional parts (vignette, grain, aberration, split, bloom) off on the lock and draw the panel through the inverse of the tone curve, so the grade maps it back to the still exactly. Measure it: render the lock frame and diff it against the still. Calibration, the v7 launch film (2026-11-20): two locks measured 0.02 and 0.08 mean absolute difference (of 255) against the 2D comps' frames; the camera rests on both sides and the 2D side starts moving on its first frame."
     ],
     "tables": [
       {
@@ -80,6 +81,11 @@
         "tell": "Different easing on the outgoing and incoming halves, for example ease-out on A and ease-in on B.",
         "why": "The speeds at the boundary do not match, so the cut is a velocity jump the eye notices as a stutter.",
         "instead": "Use one curve for the pair, split at its midpoint."
+      },
+      {
+        "tell": "A screen in a 3D scene cross-dissolved into a flat graphic",
+        "why": "The grade, the lens and the panel's own lighting differ between the two, so the dissolve shows two images and a colour shift",
+        "instead": "A plane lock: the panel shows the 2D frame through the inverse of the grade, the camera locks square on it, and the cut lands on identical pixels"
       }
     ],
     "asserts": [

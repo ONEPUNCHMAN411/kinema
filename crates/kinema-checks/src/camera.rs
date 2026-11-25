@@ -361,6 +361,26 @@ fn vec3s(cam: &Value, key: &str) -> Vec<[f64; 3]> {
         .unwrap_or_default()
 }
 
+/// The steps of an eye track that are cuts: index k for a jump from sample k to k + 1.
+pub fn camera_cuts(eye: &[[f64; 3]]) -> Vec<usize> {
+    let steps: Vec<f64> = eye
+        .windows(2)
+        .map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt())
+        .collect();
+    if steps.is_empty() {
+        return Vec::new();
+    }
+    let mut sorted = steps.clone();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let median = sorted[sorted.len() / 2].max(1e-6);
+    steps
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| **d > 50.0 && **d > 25.0 * median)
+        .map(|(k, _)| k)
+        .collect()
+}
+
 /// CAMERA-JERK from the 3D camera track (`camera`: frames, eye, look), when a canvas reported one.
 pub fn camera3d_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
     let Some(cam) = manifest.get("camera") else {
@@ -388,11 +408,20 @@ pub fn camera3d_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
     let mag: Vec<f64> = j.iter().map(|x| x.iter().map(|c| c * c).sum::<f64>().sqrt()).collect();
     let stride = manifest.get("stride").and_then(Value::as_f64).unwrap_or(3.0).max(1.0);
     let per_second = (fps / stride).round().max(1.0) as usize;
+    // A cut is not a jerk. A step that moves the eye more than 50 m and more than 25 times the
+    // track's median step is a camera that jumped to another shot (the v7 film cuts from Earth's
+    // debris to the title, 6 km away): jerk is measured within each shot, never across the boundary.
+    let cuts = camera_cuts(&eye);
+    // j[i] reads p[i..=i+3], so it crosses the step k -> k+1 when i <= k <= i + 2.
+    let crosses = |i: usize| cuts.iter().any(|&k| i <= k && k <= i + 2);
     let mut flagged: Vec<(usize, f64, f64)> = Vec::new();
     for i in 0..mag.len() {
+        if crosses(i) {
+            continue;
+        }
         let lo = i.saturating_sub(per_second);
         let hi = (i + per_second).min(mag.len() - 1);
-        let mut around: Vec<f64> = (lo..=hi).filter(|k| k.abs_diff(i) > 2).map(|k| mag[k]).collect();
+        let mut around: Vec<f64> = (lo..=hi).filter(|k| k.abs_diff(i) > 2 && !crosses(*k)).map(|k| mag[k]).collect();
         if around.is_empty() {
             continue;
         }

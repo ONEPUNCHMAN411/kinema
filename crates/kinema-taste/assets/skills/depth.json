@@ -648,7 +648,7 @@
   {
     "id": "drone-flight",
     "title": "Drone flight",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "licence": "MIT",
     "phase": "P6",
     "tags": [
@@ -673,7 +673,8 @@
       "Damp everything: sigma about 0.45 s while cruising, narrowing to about 0.28 s for the half second where a move must land on a hit. Remove a bump by damping, never by adding a waypoint.",
       "Spend the speed once per act. One dive, peaking on or just before the music's hit (v5: 2.3 m/s at 1.5 m, about 1.5 times the distance per second), decelerating into the next subject; the rest of the flight cruises.",
       "Light the world, not the drone. One fixed sun and the bounce from the ground; the shadow box may follow the gimbal's target, the light's direction never does.",
-      "Audit the flight as numbers before baking: print eye speed every 0.25 s, the nearest set piece's distance and the peak bank (a dronecheck.ts beside the film), and look at a contact sheet of the hover frames and the fastest frames. Then run kin check: CAMERA-JERK reads the pose the <CineCanvas> reports."
+      "Audit the flight as numbers before baking: print eye speed every 0.25 s, the nearest set piece's distance and the peak bank (a dronecheck.ts beside the film), and look at a contact sheet of the hover frames and the fastest frames. Then run kin check: CAMERA-JERK reads the pose the <CineCanvas> reports.",
+      "Never put two keys a few milliseconds apart in a time-knotted spline (a lens, a path, a gimbal): the curve swings far outside both values between them, and the shutter's sub-frame samples average the swing into a zoom or a smear. A cut is not a fast move: give the next shot its own camera, start it on a whole frame, and keep the drone's keys ending at the cut. Calibration, the v7 launch film (2026-11-20): field-of-view keys of 40 and 34 degrees one millisecond apart turned every frame after the explosion into a radial zoom blur and lost the title."
     ],
     "tables": [
       {
@@ -884,6 +885,11 @@
         "tell": "A monumental word the camera can never get all of",
         "why": "Too close, it overflows the lens; far enough to fit, it is too small to matter. Width decides the reading distance before height does",
         "instead": "Size the word for the lens at the distance it is read from (width at most 2 d tan(fov / 2)), and read it on the approach"
+      },
+      {
+        "tell": "Two keys 1 ms apart to fake a cut in a spline",
+        "why": "A time-knotted spline swings wildly between near-coincident knots; under motion blur the swing is a smear",
+        "instead": "End the move at the cut and start a separate camera on the first whole frame after it"
       }
     ],
     "example": {
@@ -931,7 +937,8 @@
       "Calibration, the v5 launch film (2026-11-20): the owner asked for 'an actual camera like in Blender that flies through the scenes like a drone' and, after the droneRig cut, said 'I love it!'. The first table is that flight, measured.",
       "Calibration, the v6 launch film (2026-11-20): a 60 s flight over sets on the Moon, planned from this skill and measured by examples/flagship-v6/dronecheck.ts before the bake. The first route had a 60-68 deg/s gimbal turn, a 0.2 m pass beside a letter at 7 m/s and a 0.7 m skim over a canyon lip; each was found by the audit, not on a render, and fixed by moving a set or a key rather than by adding keys.",
       "The angular limits are the camera-language speed limits (about 20 deg/s casual, 60 deg/s quick at a 180-degree shutter) applied to the nearest object rather than to a pan.",
-      "Compose: `droneRig({ path, look, duration, bank, damp })` in @kinema/compose/three returns the pose as a pure function of t; `monotoneCubic` is exported for other monotone timing."
+      "Compose: `droneRig({ path, look, duration, bank, damp })` in @kinema/compose/three returns the pose as a pure function of t; `monotoneCubic` is exported for other monotone timing.",
+      "Calibration, the v7 launch film (2026-11-20): a 90 s flight from the corridor over the Moon to an exploding Earth. The launch off the Moon rises from rest to about 71 m/s and falls back to about 2 m/s by the cut, one smooth profile; dronecheck caught an arena approach at 9 m/s ending in a hard stop and a pull-back that reversed on itself, both fixed by moving the set and the keys before the bake."
     ]
   },
   {

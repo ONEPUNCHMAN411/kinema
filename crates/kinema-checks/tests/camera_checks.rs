@@ -156,3 +156,26 @@ fn camera_jerk_is_calibrated_on_the_v5_film() {
         "the v6 drone flight should pass: {v6:#?}"
     );
 }
+
+/// A cut (the camera jumps to another shot) is not a jerk; a jerk inside either shot still is.
+#[test]
+fn a_cut_between_two_smooth_shots_is_not_a_jerk() {
+    let fps = 60.0;
+    let mut frames = Vec::new();
+    let mut eye = Vec::new();
+    let mut look = Vec::new();
+    for k in 0..240 {
+        let f = (k * 3) as f64;
+        let t = f / fps;
+        // Shot one: a smooth glide; shot two (from 6 s): far away, a slow push.
+        let e = if t < 6.0 { [t * 2.0, 1.0, -t * t * 0.3] } else { [6000.0, 0.0, 11.0 - (t - 6.0) * 0.2] };
+        frames.push(json!(f));
+        eye.push(json!(e));
+        look.push(json!([e[0], e[1], e[2] - 3.0]));
+    }
+    let manifest = json!({ "stride": 3, "camera": { "frames": frames, "eye": eye, "look": look } });
+    let mut out = Vec::new();
+    kinema_checks::camera::camera3d_defects(&manifest, fps, &mut out);
+    assert!(!out.iter().any(|d| d.code == "CAMERA-JERK"), "a cut must not read as a jerk: {out:#?}");
+    assert_eq!(kinema_checks::camera::camera_cuts(&[[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.2, 0.0, 0.0], [6000.0, 0.0, 0.0], [6000.1, 0.0, 0.0]]), vec![2]);
+}

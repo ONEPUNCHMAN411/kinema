@@ -335,7 +335,7 @@ fn capabilities() -> Value {
             {"name": "net retry", "summary": "plan one retry: Retry-After as a floor, otherwise capped exponential backoff with full jitter", "args": ["--attempt <n>", "--retry-after <s>", "--base-ms <n>", "--cap-ms <n>", "--max-attempts <n>", "--seed <n>"]},
             {"name": "log", "summary": "the op journal", "args": []}
         ],
-        "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "unknown"],
+        "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "public-domain", "unknown"],
         "ops": kinema_doc::ops::op_schema(),
         "checks": [
             {"code": "TYPE-FAKE", "severity": "error", "detects": "synthesised italic/bold/small caps, unbundled family", "fix": true},
@@ -1886,6 +1886,9 @@ fn licence_flags(spdx: &str) -> Option<(bool, bool, bool, bool)> {
         "cc-by-nd-4.0" => (true, true, false, false),
         "mit" | "apache-2.0" | "bsd-3-clause" => (true, true, true, false),
         "ofl-1.1" | "ofl-1.0" => (true, true, true, false),
+        // Public-domain works with no licence to read (a US government work such as NASA's imagery,
+        // or a work out of copyright): no attribution owed, commercial use and derivatives allowed.
+        "public-domain" | "pd" | "pdm-1.0" => (false, true, true, false),
         "unknown" => (false, false, false, false),
         _ => return None,
     };
@@ -4147,7 +4150,7 @@ fn cmd_asset(argv: &[String]) -> R {
             "error": {
                 "code": "unknown-licence",
                 "message": format!("`{spdx}` is not a licence this build can describe"),
-                "hint": "licences are looked up, not guessed: use cc0-1.0, cc-by-4.0, cc-by-sa-4.0, cc-by-nc-4.0, cc-by-nd-4.0, mit, apache-2.0, bsd-3-clause, ofl-1.1, or `unknown`",
+                "hint": "licences are looked up, not guessed: use cc0-1.0, cc-by-4.0, cc-by-sa-4.0, cc-by-nc-4.0, cc-by-nd-4.0, mit, apache-2.0, bsd-3-clause, ofl-1.1, public-domain, or `unknown`",
                 "fix_op": null,
                 "doc": "docs/PLAN.md#assets",
                 "offered": spdx,
@@ -4894,6 +4897,7 @@ mod tests {
     #[test]
     fn licences_are_looked_up_not_guessed() {
         assert_eq!(licence_flags("cc0-1.0"), Some((false, true, true, false)));
+        assert_eq!(licence_flags("public-domain"), Some((false, true, true, false)));
         assert_eq!(licence_flags("CC-BY-4.0"), Some((true, true, true, false)));
         assert_eq!(
             licence_flags("cc-by-sa-4.0"),
