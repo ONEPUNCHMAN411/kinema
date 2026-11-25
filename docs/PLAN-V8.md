@@ -362,6 +362,11 @@ tests.
 - `public-domain` is added to `ACCEPTED_SPDX` (today `licence_flags` accepts it and the asset
   table refuses it).
 - `build.sh` loses its `|| true`, which hid asset failures.
+- Reference analysis fixes (from `docs/REFERENCE-V8.md`):
+  - `kin ref probe` decodes YouTube's fragmented MP4 and DASH m4a, or `ref acquire` fetches a
+    muxed file
+  - letterbox bars are cropped before shots are classified
+  - reference audio is measured
 - The 3d-asset-craft skill gains a minimum-detail rule for hero assets (triangle count, texel
   density) and a lineup still before use.
 
