@@ -72,14 +72,100 @@ pub struct Cue {
     pub gain_db: f64,
     /// Room send, 0 dry to 1 wet.
     pub send: f64,
+    /// Fades in seconds; None takes the role's default (see `role_fades`). 0 means none.
+    pub fade_in: Option<f64>,
+    pub fade_out: Option<f64>,
+    /// Constant-power pan, -1 left .. 1 right; follow the object on screen.
+    pub pan: f64,
+    /// Shape the sound for the mix (de-harsh, transient softening). On by default for effects.
+    pub shape: bool,
 }
 
-/// A cue sheet: the film's duration, the placed cues and an optional bed.
+/// Default fades per role, in seconds (in, out): every sound starts and ends without a click, and
+/// a hit's tail is let down rather than cut. Music cues default to (0.5, 1.0).
+pub fn role_fades(role: PickRole) -> (f64, f64) {
+    match role.name() {
+        "impact" => (0.002, 0.35),
+        "whoosh" => (0.03, 0.15),
+        "riser" => (0.2, 0.05),
+        "tick" => (0.002, 0.03),
+        _ => (1.0, 1.5),
+    }
+}
+
+/// How far each role ducks the music and bed under it, in dB. A hit pushes the score down so it
+/// reads without being louder; a riser does not (it builds with the music).
+pub fn role_duck_db(role: PickRole) -> f64 {
+    match role.name() {
+        "impact" => 6.0,
+        "whoosh" => 3.0,
+        _ => 0.0,
+    }
+}
+
+/// The loudest `window_s` of a mono sound, momentary LUFS, in 100 ms steps (whole sound when it is
+/// shorter than the window). None for silence.
+pub fn loudest_window_lufs(x: &[f64], rate: f64, window_s: f64) -> Option<f64> {
+    let w = ((window_s * rate) as usize).max(1);
+    let hop = ((0.1 * rate) as usize).max(1);
+    let as_wav = |s: &[f64]| Wav {
+        sample_rate: rate as u32,
+        channels: 1,
+        bits: 32,
+        format: SampleFormat::Float,
+        samples: s.iter().map(|v| *v as f32).collect(),
+    };
+    if x.len() <= w {
+        return momentary_lufs(&as_wav(x));
+    }
+    let mut best: Option<f64> = None;
+    let mut i = 0;
+    while i + w <= x.len() {
+        if let Some(l) = momentary_lufs(&as_wav(&x[i..i + w])) {
+            best = Some(best.map_or(l, |b: f64| b.max(l)));
+        }
+        i += hop;
+    }
+    best
+}
+
+/// How far above the score under it an effect is set (LU): trailer practice puts hits 3-6 dB over
+/// the bed's peaks; a whoosh sits just over, a tick level with it. The role's own target still caps it.
+pub fn role_over_music(role: PickRole) -> f64 {
+    match role.name() {
+        "impact" => 6.0,
+        "whoosh" => 2.0,
+        "riser" => 3.0,
+        _ => 0.0,
+    }
+}
+
+/// The most an effect may stand above the music under it (LU, momentary), before SFX-LOUD.
+pub fn role_excess_cap(role: PickRole) -> f64 {
+    match role.name() {
+        "impact" => 10.0,
+        "whoosh" => 6.0,
+        "riser" => 6.0,
+        _ => 4.0,
+    }
+}
+
+/// Music loudness in a scored film mastered to -14 LUFS: the score carries the film, effects sit
+/// on it. Override per sheet with `music_lufs`.
+pub const MUSIC_LUFS: f64 = -20.0;
+/// 2-5 kHz share above which an effect is cut (de_harsh) and, after shaping, flagged (SFX-HARSH).
+pub const HARSH_SHARE: f64 = 0.35;
+pub const HARSH_FLAG: f64 = 0.45;
+
+/// A cue sheet: the film's duration, the placed cues, an optional bed, and the music cues (in
+/// order; two that overlap crossfade with their own fades, equal-power).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {
     pub duration: f64,
     pub cues: Vec<Cue>,
     pub bed: Option<Cue>,
+    pub music: Vec<Cue>,
+    pub music_lufs: f64,
 }
 
 fn bad(message: impl Into<String>, hint: &'static str) -> AudioError {
@@ -141,6 +227,10 @@ fn cue_from_json(v: &Value, default_send: f64) -> Result<Cue, AudioError> {
         rate,
         gain_db: num(v, "gain_db").unwrap_or(0.0),
         send: num(v, "send").unwrap_or(default_send).clamp(0.0, 1.0),
+        fade_in: num(v, "fade_in").map(|f| f.max(0.0)),
+        fade_out: num(v, "fade_out").map(|f| f.max(0.0)),
+        pan: num(v, "pan").unwrap_or(0.0).clamp(-1.0, 1.0),
+        shape: v.get("shape").and_then(Value::as_bool).unwrap_or(true),
     })
 }
 
@@ -176,10 +266,19 @@ pub fn sheet_from_json(v: &Value) -> Result<Sheet, AudioError> {
         }
         _ => None,
     };
+    let mut music = Vec::new();
+    for item in v.get("music").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let mut cue = cue_from_json(&item, 0.0)?;
+        cue.role = PickRole::Bed;
+        music.push(cue);
+    }
+    music.sort_by(|a, b| a.at.partial_cmp(&b.at).unwrap_or(std::cmp::Ordering::Equal));
     Ok(Sheet {
         duration,
         cues,
         bed,
+        music,
+        music_lufs: num(v, "music_lufs").unwrap_or(MUSIC_LUFS),
     })
 }
 
@@ -341,18 +440,88 @@ pub fn render(
     room: Room,
     load: &mut Loader,
 ) -> Result<(Wav, Value), AudioError> {
+    use crate::shape;
     let n = (sheet.duration * rate).round().max(1.0) as usize;
-    let mut dry_l = vec![0.0f64; n];
-    let mut dry_r = vec![0.0f64; n];
+    let mut fx_l = vec![0.0f64; n];
+    let mut fx_r = vec![0.0f64; n];
     let mut wet_send_l = vec![0.0f64; n];
     let mut wet_send_r = vec![0.0f64; n];
+    // Music and bed: the bus that ducks under hits.
+    let mut under_l = vec![0.0f64; n];
+    let mut under_r = vec![0.0f64; n];
     let mut placed = Vec::new();
     let mut missing = Vec::new();
+    let mut findings: Vec<Value> = Vec::new();
+    // (start s, loud end s, role, file) of every effect, for ducking and the checks.
+    let mut spans: Vec<(f64, f64, PickRole, String)> = Vec::new();
+    let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
+    let r2 = |v: f64| (v * 100.0).round() / 100.0;
 
-    let mut all: Vec<&Cue> = sheet.cues.iter().collect();
-    if let Some(bed) = &sheet.bed {
-        all.insert(0, bed);
+    let slice_lufs = |l: &[f64], r: &[f64], a: f64, b: f64| -> Option<f64> {
+        let (i0, i1) = (((a * rate) as usize).min(n), ((b * rate) as usize).min(n));
+        if i1 <= i0 {
+            return None;
+        }
+        momentary_lufs(&Wav {
+            sample_rate: rate as u32,
+            channels: 2,
+            bits: 32,
+            format: SampleFormat::Float,
+            samples: (i0..i1).flat_map(|i| [l[i] as f32, r[i] as f32]).collect(),
+        })
+    };
+
+    // ---- music: stereo, levelled to the sheet's music loudness, crossfading with its own fades
+    let mut music_out = Vec::new();
+    let mut music_spans: Vec<(f64, f64, String)> = Vec::new();
+    for cue in &sheet.music {
+        let wav = match load(&cue.file) {
+            Ok(w) => w,
+            Err(_) => {
+                missing.push(cue.file.clone());
+                continue;
+            }
+        };
+        let ch = wav.channels.max(1) as usize;
+        let chan = |c: usize| -> Vec<f64> {
+            wav.samples.chunks_exact(ch).map(|f| f[c.min(ch - 1)] as f64).collect()
+        };
+        let mut l = cut_and_rate(&chan(0), wav.sample_rate as f64, cue.trim, cue.rate);
+        let mut r = cut_and_rate(&chan(1), wav.sample_rate as f64, cue.trim, cue.rate);
+        if l.is_empty() {
+            missing.push(cue.file.clone());
+            continue;
+        }
+        let (fi, fo) = (cue.fade_in.unwrap_or(0.5), cue.fade_out.unwrap_or(1.0));
+        shape::fade(&mut l, rate, fi, fo);
+        shape::fade(&mut r, rate, fi, fo);
+        let st = Wav {
+            sample_rate: rate as u32,
+            channels: 2,
+            bits: 32,
+            format: SampleFormat::Float,
+            samples: l.iter().zip(&r).flat_map(|(a, b)| [*a as f32, *b as f32]).collect(),
+        };
+        let Some(measured) = integrated_lufs(&st).or_else(|| momentary_lufs(&st)) else {
+            missing.push(cue.file.clone());
+            continue;
+        };
+        let gain_db = sheet.music_lufs - measured + cue.gain_db;
+        let g = 10f64.powf(gain_db / 20.0);
+        let start = (cue.at * rate).round() as usize;
+        let len = l.len().min(n.saturating_sub(start));
+        for i in 0..len {
+            under_l[start + i] += l[i] * g;
+            under_r[start + i] += r[i] * g;
+        }
+        let (a0, a1) = (start as f64 / rate, (start + len) as f64 / rate);
+        music_spans.push((a0, a1, cue.file.clone()));
+        music_out.push(json!({"file": cue.file, "at": r3(a0), "ends": r3(a1), "measured_lufs": r2(measured),
+            "target_lufs": sheet.music_lufs, "gain_db": r2(gain_db), "fades_s": [fi, fo]}));
     }
+
+    // ---- effects, and the bed (which goes to the ducked bus)
+    let all: Vec<&Cue> = sheet.bed.iter().chain(sheet.cues.iter()).collect();
     for cue in all {
         let wav = match load(&cue.file) {
             Ok(w) => w,
@@ -362,11 +531,25 @@ pub fn render(
             }
         };
         let x = mono_of(&wav);
-        let cut = cut_and_rate(&x, wav.sample_rate as f64, cue.trim, cue.rate);
+        let mut cut = cut_and_rate(&x, wav.sample_rate as f64, cue.trim, cue.rate);
         if cut.is_empty() {
             missing.push(cue.file.clone());
             continue;
         }
+        let is_bed = cue.role == PickRole::Bed;
+        // Shape before levelling, so the loudness target is met by the sound that is heard.
+        let (mut harsh_cut, mut softened) = (0.0, 0.0);
+        if cue.shape && !is_bed {
+            harsh_cut = shape::de_harsh(&mut cut, rate, HARSH_SHARE);
+            if cue.role.name() == "impact" {
+                softened = shape::soften_transients(&mut cut, rate, 18.0);
+            }
+        }
+        let (dfi, dfo) = role_fades(cue.role);
+        let (fi, fo) = (cue.fade_in.unwrap_or(dfi), cue.fade_out.unwrap_or(dfo));
+        let edge_in = cut.first().map_or(0.0, |v| v.abs());
+        let edge_out = cut.last().map_or(0.0, |v| v.abs());
+        shape::fade(&mut cut, rate, fi, fo);
         let cut_wav = Wav {
             sample_rate: rate as u32,
             channels: 1,
@@ -374,9 +557,18 @@ pub fn render(
             format: SampleFormat::Float,
             samples: cut.iter().map(|v| *v as f32).collect(),
         };
-        let measured = cue_loudness(&cut_wav);
+        // Effects are levelled by their loudest 400 ms (what the ear takes as "how loud a hit is"),
+        // not by an average that a long quiet tail drags down; the bed by its whole length.
+        let measured = if is_bed { cue_loudness(&cut_wav) } else { loudest_window_lufs(&cut, rate, 0.4) };
+        // An effect is levelled against the score under it (before ducking): never more than its
+        // role's offset above the music there, and never above the role's own target.
+        let music_here = if is_bed { None } else { slice_lufs(&under_l, &under_r, (cue.at - 0.2).max(0.0), cue.at + 0.6) };
+        let target = match music_here {
+            Some(m) => role_target(cue.role).min(m + role_over_music(cue.role)),
+            None => role_target(cue.role),
+        };
         let gain_db = match measured {
-            Some(l) => role_target(cue.role) - l + cue.gain_db,
+            Some(l) => target - l + cue.gain_db,
             // No loudness at all means silence; there is nothing to place.
             None => {
                 missing.push(cue.file.clone());
@@ -384,7 +576,6 @@ pub fn render(
             }
         };
         let gain = 10f64.powf(gain_db / 20.0);
-
         // Placement: clamp the cue so it lands inside the film rather than being silently cut.
         let start = (cue.at * rate).round() as usize;
         let len = cut.len().min(n.saturating_sub(start));
@@ -392,10 +583,14 @@ pub fn render(
             missing.push(cue.file.clone());
             continue;
         }
-        for i in 0..len {
-            let v = cut[i] * gain;
-            dry_l[start + i] += v;
-            dry_r[start + i] += v;
+        let (pl, pr) = shape::pan_gains(cue.pan);
+        {
+            let (dl, dr) = if is_bed { (&mut under_l, &mut under_r) } else { (&mut fx_l, &mut fx_r) };
+            for i in 0..len {
+                let v = cut[i] * gain;
+                dl[start + i] += v * pl;
+                dr[start + i] += v * pr;
+            }
         }
         if cue.send > 0.0 {
             let (rl, rr) = room_return(&cut[..len], rate, room);
@@ -404,15 +599,105 @@ pub fn render(
                 wet_send_r[start + i] += rr[i] * gain * cue.send;
             }
         }
+        let at = start as f64 / rate;
+        let share = if is_bed { 0.0 } else { shape::band_share(&cut[..len], rate, 2000.0, 5000.0) };
+        if !is_bed {
+            // The loud part of an effect, for ducking: its first 1.2 s at most.
+            let loud_end = at + (len as f64 / rate).min(1.2);
+            spans.push((at, loud_end, cue.role, cue.file.clone()));
+            // The effect's own loudest 400 ms against the score under it (not the effects bus, where
+            // another sound's tail would be blamed on this one).
+            if let (Some(m), Some(own)) = (music_here, measured.map(|l| l + gain_db)) {
+                let excess = own - m;
+                if excess > role_excess_cap(cue.role) {
+                    findings.push(json!({"code": "SFX-LOUD", "severity": "warning", "at": r3(at), "file": cue.file,
+                        "role": cue.role.name(), "excess_lu": r2(excess), "cap_lu": role_excess_cap(cue.role),
+                        "hint": "it stands this far above the score under it: lower gain_db, or let the duck do the work"}));
+                }
+            }
+            if share > HARSH_FLAG {
+                findings.push(json!({"code": "SFX-HARSH", "severity": "warning", "at": r3(at), "file": cue.file,
+                    "band_2_5k_share": r2(share), "limit": HARSH_FLAG,
+                    "hint": "still bright after shaping: pick a darker take (kin audio pick) or lower it under the music"}));
+            }
+            let chop_in = fi == 0.0 && edge_in > 0.01;
+            let chop_out = fo == 0.0 && edge_out > 0.01;
+            if chop_in || chop_out {
+                findings.push(json!({"code": "SFX-CHOP", "severity": "warning", "at": r3(at), "file": cue.file,
+                    "edge": if chop_in { "start" } else { "end" },
+                    "hint": "the sound starts or ends mid-wave with its fade set to 0: drop fade_in/fade_out to use the role default"}));
+            }
+        }
         placed.push(json!({
             "file": cue.file,
             "role": cue.role.name(),
-            "at": (start as f64 / rate * 1000.0).round() / 1000.0,
-            "measured_lufs": measured.map(|l| (l * 100.0).round() / 100.0),
-            "target_lufs": role_target(cue.role),
-            "gain_db": (gain_db * 100.0).round() / 100.0,
-            "trimmed_to_s": (len as f64 / rate * 1000.0).round() / 1000.0,
+            "at": r3(at),
+            "measured_lufs": measured.map(r2),
+            "target_lufs": r2(target),
+            "music_under_lufs": music_here.map(r2),
+            "gain_db": r2(gain_db),
+            "trimmed_to_s": r3(len as f64 / rate),
+            "fades_s": [fi, fo],
+            "pan": cue.pan,
+            "de_harsh_db": harsh_cut,
+            "transients_db": r2(softened),
+            "band_2_5k_share": r2(share),
         }));
+    }
+
+    // ---- checks, against the score before it ducks
+    let mut edges: Vec<(f64, i32)> = spans.iter().flat_map(|s| [(s.0, 1), (s.1, -1)]).collect();
+    edges.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal).then(x.1.cmp(&y.1)));
+    let mut live = 0;
+    let mut flagged_at = -10.0;
+    for (t, d) in edges {
+        live += d;
+        if live > 3 && t - flagged_at > 1.0 {
+            flagged_at = t;
+            findings.push(json!({"code": "SFX-PILEUP", "severity": "warning", "at": r3(t), "overlapping": live,
+                "hint": "more than three effects at full level at once: keep the one the picture motivates, thin or delay the rest"}));
+        }
+    }
+    for w in music_spans.windows(2) {
+        let (a, b) = (&w[0], &w[1]);
+        let join = b.0;
+        let overlap = a.1 - b.0;
+        let gap = b.0 - a.1;
+        if gap < 0.25 && overlap < 0.5 {
+            findings.push(json!({"code": "AUDIO-JOIN", "severity": "warning", "at": r3(join), "from": a.2, "to": b.2,
+                "overlap_s": r2(overlap.max(0.0)),
+                "hint": "the cues switch with under 0.5 s of crossfade: overlap them by at least a bar (2-4 s) with their fades, or let a riser or a reverb tail bridge into a hit"}));
+        }
+        let before = slice_lufs(&under_l, &under_r, (join - 1.0).max(0.0), join);
+        let after = slice_lufs(&under_l, &under_r, join, join + 1.0);
+        if let (Some(x), Some(y)) = (before, after) {
+            if (y - x).abs() > 4.0 {
+                findings.push(json!({"code": "AUDIO-JOIN", "severity": "warning", "at": r3(join), "from": a.2, "to": b.2,
+                    "jump_lu": r2(y - x),
+                    "hint": "the music's loudness jumps this much across the join: match the cues' levels (gain_db) or land the change on a hit"}));
+            }
+        }
+    }
+
+    // ---- duck the music and bed under hits (the deepest dip wins where they overlap)
+    let mut duck = vec![1.0f64; n];
+    for depth in [6.0f64, 3.0] {
+        let these: Vec<(f64, f64)> = spans
+            .iter()
+            .filter(|s| (role_duck_db(s.2) - depth).abs() < 1e-9)
+            .map(|s| (s.0, s.1))
+            .collect();
+        if these.is_empty() {
+            continue;
+        }
+        let curve = shape::duck_curve(n, rate, &these, depth, 0.15, 0.3);
+        for i in 0..n {
+            duck[i] = duck[i].min(curve[i]);
+        }
+    }
+    for i in 0..n {
+        under_l[i] *= duck[i];
+        under_r[i] *= duck[i];
     }
 
     // Room return, then a peak-only limiter at the true-peak ceiling.
@@ -424,8 +709,8 @@ pub fn render(
         samples: Vec::with_capacity(n * 2),
     };
     for i in 0..n {
-        out.samples.push((dry_l[i] + wet_send_l[i]) as f32);
-        out.samples.push((dry_r[i] + wet_send_r[i]) as f32);
+        out.samples.push((fx_l[i] + under_l[i] + wet_send_l[i]) as f32);
+        out.samples.push((fx_r[i] + under_r[i] + wet_send_r[i]) as f32);
     }
     let (limited, reduction) = limit_peaks(&out, CEILING_DBTP);
     let lufs = integrated_lufs(&limited);
@@ -435,10 +720,14 @@ pub fn render(
         "cues": placed.len(),
         "missing": missing,
         "placed": placed,
+        "music": music_out,
+        "findings": findings,
         "room": { "rt60_s": room.rt60, "early_reflections": room.early.len() },
-        "lufs_integrated": lufs.map(|l| (l * 100.0).round() / 100.0),
-        "limiter_reduction_db": (reduction * 100.0).round() / 100.0,
+        "lufs_integrated": lufs.map(r2),
+        "limiter_reduction_db": r2(reduction),
         "role_targets": ROLE_TARGETS.iter().map(|(r, l)| json!({ "role": r, "lufs": l })).collect::<Vec<_>>(),
+        "music_lufs": sheet.music_lufs,
+        "ducking_db": { "impact": role_duck_db(PickRole::Impact), "whoosh": role_duck_db(PickRole::Whoosh) },
     });
     Ok((limited, report))
 }
@@ -679,6 +968,10 @@ mod tests {
                     rate: 1.0,
                     gain_db: 0.0,
                     send: 0.0,
+                    fade_in: None,
+                    fade_out: None,
+                    pan: 0.0,
+                    shape: true,
                 },
                 Cue {
                     file: "loud.wav".into(),
@@ -688,9 +981,15 @@ mod tests {
                     rate: 1.0,
                     gain_db: 0.0,
                     send: 0.0,
+                    fade_in: None,
+                    fade_out: None,
+                    pan: 0.0,
+                    shape: true,
                 },
             ],
             bed: None,
+            music: vec![],
+            music_lufs: MUSIC_LUFS,
         };
         let mut load = |name: &str| -> Result<Wav, AudioError> {
             files.get(name).cloned().ok_or_else(|| AudioError {
@@ -709,6 +1008,125 @@ mod tests {
             .map(|p| p["gain_db"].as_f64().unwrap())
             .collect();
         assert!(gains[0] > gains[1], "{gains:?}");
+    }
+
+    /// A loader over in-memory files for the mix tests.
+    fn loader(files: std::collections::HashMap<String, Wav>) -> impl FnMut(&str) -> Result<Wav, AudioError> {
+        move |name: &str| {
+            files.get(name).cloned().ok_or_else(|| AudioError { code: "audio-io", message: name.to_string(), hint: "" })
+        }
+    }
+
+    fn music_bed(secs: f64, amp: f32, rate: f64) -> Wav {
+        // A steady two-tone pad, stereo.
+        let n = (secs * rate) as usize;
+        let mut samples = Vec::with_capacity(n * 2);
+        for i in 0..n {
+            let t = i as f64 / rate;
+            let v = amp * ((2.0 * std::f64::consts::PI * 220.0 * t).sin() * 0.6 + (2.0 * std::f64::consts::PI * 330.0 * t).sin() * 0.4) as f32;
+            samples.push(v);
+            samples.push(v);
+        }
+        Wav { sample_rate: rate as u32, channels: 2, bits: 32, format: SampleFormat::Float, samples }
+    }
+
+    #[test]
+    fn music_ducks_under_a_hit_and_a_hard_switch_between_cues_is_flagged() {
+        let rate = 48_000.0;
+        let mut files = std::collections::HashMap::new();
+        files.insert("a.wav".to_string(), music_bed(4.0, 0.3, rate));
+        files.insert("b.wav".to_string(), music_bed(4.0, 0.3, rate));
+        files.insert("hit.wav".to_string(), tone(0.9, 0.4, rate));
+        let sheet = sheet_from_json(&serde_json::json!({
+            "duration_s": 8.0,
+            "cues": [{ "file": "hit.wav", "role": "impact", "at": 2.0, "send": 0.0 }],
+            // b starts exactly where a ends, with no fades: a hard switch.
+            "music": [
+                { "file": "a.wav", "at": 0.0, "fade_in": 0.0, "fade_out": 0.0 },
+                { "file": "b.wav", "at": 4.0, "fade_in": 0.0, "fade_out": 0.0 }
+            ]
+        }))
+        .unwrap();
+        let mut load = loader(files);
+        let (out, report) = render(&sheet, rate, Room::default(), &mut load).unwrap();
+        let codes: Vec<&str> = report["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        assert!(codes.contains(&"AUDIO-JOIN"), "{codes:?}");
+        // The music under the hit is lower than the music a second earlier: the duck worked.
+        let lvl = |a: f64, b: f64| {
+            let (i0, i1) = ((a * rate) as usize, (b * rate) as usize);
+            let s: f64 = (i0..i1).map(|i| (out.samples[2 * i] as f64).powi(2)).sum();
+            (s / (i1 - i0) as f64).sqrt()
+        };
+        // Just after the 0.4 s hit has ended, the duck (0.3 s release) still holds the music down.
+        assert!(lvl(2.41, 2.45) < 0.75 * lvl(0.8, 1.0), "{} vs {}", lvl(2.41, 2.45), lvl(0.8, 1.0));
+        assert_eq!(report["music"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn effects_follow_the_score_and_a_forced_hit_is_flagged() {
+        let rate = 48_000.0;
+        let mut files = std::collections::HashMap::new();
+        files.insert("quiet.wav".to_string(), music_bed(6.0, 0.02, rate));
+        files.insert("hit.wav".to_string(), tone(0.9, 0.4, rate));
+        let sheet = sheet_from_json(&serde_json::json!({
+            "duration_s": 6.0,
+            "music": [{ "file": "quiet.wav", "at": 0.0, "fade_in": 0.0 }],
+            "music_lufs": -36.0,
+            "cues": [
+                { "file": "hit.wav", "role": "impact", "at": 1.0, "send": 0.0 },
+                { "file": "hit.wav", "role": "impact", "at": 3.0, "send": 0.0, "gain_db": 12.0 }
+            ]
+        }))
+        .unwrap();
+        let mut load = loader(files);
+        let (_, report) = render(&sheet, rate, Room::default(), &mut load).unwrap();
+        let placed = report["placed"].as_array().unwrap();
+        // Over quiet music the hit is set 6 LU above it, far under the -18 LUFS role target.
+        assert!(placed[0]["target_lufs"].as_f64().unwrap() < -25.0, "{}", placed[0]);
+        let loud: Vec<&Value> = report["findings"].as_array().unwrap().iter().filter(|f| f["code"] == "SFX-LOUD").collect();
+        assert_eq!(loud.len(), 1, "{}", report["findings"]);
+        assert_eq!(loud[0]["at"].as_f64().unwrap(), 3.0);
+    }
+
+    #[test]
+    fn overlapping_music_with_fades_is_a_crossfade_not_a_finding() {
+        let rate = 48_000.0;
+        let mut files = std::collections::HashMap::new();
+        files.insert("a.wav".to_string(), music_bed(6.0, 0.3, rate));
+        files.insert("b.wav".to_string(), music_bed(6.0, 0.3, rate));
+        let sheet = sheet_from_json(&serde_json::json!({
+            "duration_s": 10.0,
+            "music": [
+                { "file": "a.wav", "at": 0.0, "fade_out": 3.0 },
+                { "file": "b.wav", "at": 3.0, "fade_in": 3.0 }
+            ]
+        }))
+        .unwrap();
+        let mut load = loader(files);
+        let (_, report) = render(&sheet, rate, Room::default(), &mut load).unwrap();
+        assert!(report["findings"].as_array().unwrap().is_empty(), "{}", report["findings"]);
+    }
+
+    #[test]
+    fn effects_get_role_fades_and_a_zero_fade_on_a_cut_wave_is_flagged() {
+        let rate = 48_000.0;
+        let mut files = std::collections::HashMap::new();
+        files.insert("t.wav".to_string(), tone(0.5, 0.3, rate));
+        let sheet = sheet_from_json(&serde_json::json!({
+            "duration_s": 2.0,
+            "cues": [
+                { "file": "t.wav", "role": "whoosh", "at": 0.2 },
+                { "file": "t.wav", "role": "whoosh", "at": 1.0, "fade_in": 0.0, "fade_out": 0.0, "pan": -0.8 }
+            ]
+        }))
+        .unwrap();
+        let mut load = loader(files);
+        let (_, report) = render(&sheet, rate, Room::default(), &mut load).unwrap();
+        let placed = report["placed"].as_array().unwrap();
+        assert_eq!(placed[0]["fades_s"][0].as_f64().unwrap(), 0.03);
+        assert_eq!(placed[1]["pan"].as_f64().unwrap(), -0.8);
+        let codes: Vec<&str> = report["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+        assert!(codes.contains(&"SFX-CHOP"), "{codes:?}");
     }
 
     #[test]

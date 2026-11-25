@@ -26,12 +26,10 @@ const BAND_CENTRES: [f64; 9] = [
     63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
 ];
 /// Named by the spec for `audio hear` but not implemented here. Absent, not estimated.
-const NOT_MEASURED: [&str; 8] = [
+const NOT_MEASURED: [&str; 6] = [
     "vad",
     "diarisation",
     "word_timings",
-    "tempo",
-    "beat_grid",
     "key",
     "sections",
     "reverb",
@@ -87,6 +85,7 @@ pub fn hear(wav: &Wav) -> Value {
     let (noise, noise_reason) = split(noise_floor(&chans, rate), 2);
     let (hum_value, hum_reason) = hum(&chans, rate);
     let (width, mono) = stereo(&chans);
+    let pulse_out = pulse_of(&chans, rate);
     let stereo_note = if width.is_null() {
         json!("width and mono_compat are measured on 2-channel audio only, so they are null here")
     } else {
@@ -160,6 +159,7 @@ pub fn hear(wav: &Wav) -> Value {
             "clip_runs": analysis["clip_runs"].clone(),
             "definition": CLIP_DEFINITION,
         },
+        "pulse": pulse_out,
         "truncated": truncated,
         "not_measured": NOT_MEASURED,
         "not_measured_note": "named by the audio spec but not implemented in this module; absent rather than estimated",
@@ -932,6 +932,13 @@ mod tests {
     }
 
     #[test]
+    fn a_tone_has_no_pulse_and_says_why() {
+        let r = hear(&mono(48_000, tone(48_000, 440.0, 0.1, 4.0, 0.0)));
+        assert!(r["pulse"]["bpm"].is_null());
+        assert!(r["pulse"]["reason"].as_str().unwrap().contains("no steady pulse"));
+    }
+
+    #[test]
     fn not_measured_lists_what_is_not_implemented() {
         let r = hear(&mono(48_000, tone(48_000, 440.0, 0.1, 1.0, 0.0)));
         let listed: Vec<&str> = r["not_measured"]
@@ -946,8 +953,6 @@ mod tests {
                 "vad",
                 "diarisation",
                 "word_timings",
-                "tempo",
-                "beat_grid",
                 "key",
                 "sections",
                 "reverb"
@@ -980,5 +985,31 @@ mod tests {
         assert!(r["loudness_range_lu"].is_null());
         assert!(r["width"].is_null());
         assert_eq!(r["onsets"].as_array().unwrap().len(), 0);
+    }
+}
+
+/// Tempo, beat grid and bars (4/4 assumed) of the first 180 s, from the shape module's tracker.
+fn pulse_of(chans: &[Vec<f64>], rate: f64) -> Value {
+    let n = chans.first().map_or(0, Vec::len).min((180.0 * rate) as usize);
+    let mono: Vec<f64> = (0..n).map(|i| chans.iter().map(|c| c[i]).sum::<f64>() / chans.len().max(1) as f64).collect();
+    match crate::shape::pulse(&mono, rate) {
+        Some(p) => {
+            let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
+            json!({
+                "bpm": (p.bpm * 10.0).round() / 10.0,
+                "bar_s": r3(4.0 * 60.0 / p.bpm),
+                "confidence": (p.confidence * 100.0).round() / 100.0,
+                "beats": p.beats.len(),
+                "first_beats": p.beats.iter().take(8).map(|b| r3(*b)).collect::<Vec<_>>(),
+                "downbeats": p.downbeats.iter().map(|b| r3(*b)).collect::<Vec<_>>(),
+                "method": "spectral-flux onsets (1024/512) above a 0.5 s local mean, autocorrelation 60-190 BPM with a log prior at 120, grid phase by onset energy, bars by low-band (<200 Hz) energy, 4/4 assumed",
+                "trust": if p.confidence >= 4.0 { "measured" } else { "low: confirm against the score or a click before cutting to it" },
+                "known_limit": "orchestral and rubato cues are often read at a related tempo (2/3, 1/2, 3/2); measured on v7's Arctic cue (hand-measured 144.7 BPM) it is not reliable",
+            })
+        }
+        None => json!({
+            "bpm": null,
+            "reason": "no steady pulse: free time, a held pad, a riser or too short (needs 4 s)",
+        }),
     }
 }

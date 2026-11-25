@@ -20,6 +20,7 @@ pub mod import;
 pub mod master;
 pub mod mix;
 pub mod pick;
+pub mod shape;
 pub mod synth;
 pub mod timeline;
 pub mod wavwrite;

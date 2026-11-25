@@ -362,6 +362,11 @@ fn capabilities() -> Value {
         "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "public-domain", "unknown"],
         "ops": kinema_doc::ops::op_schema(),
         "checks": [
+            {"code": "AUDIO-JOIN", "severity": "warning", "detects": "kin audio master: two music cues that switch with under 0.5 s of crossfade, or whose loudness jumps over 4 LU across the join", "fix": false},
+            {"code": "SFX-LOUD", "severity": "warning", "detects": "kin audio master: an effect whose loudest 400 ms stands over its role cap (impact 10, whoosh 6, riser 6, tick 4 LU) above the score under it", "fix": false},
+            {"code": "SFX-HARSH", "severity": "warning", "detects": "kin audio master: an effect whose 2-5 kHz energy share is still over 0.45 after shaping", "fix": false},
+            {"code": "SFX-CHOP", "severity": "warning", "detects": "kin audio master: an effect with a fade forced to 0 on an edge that starts or ends mid-wave", "fix": false},
+            {"code": "SFX-PILEUP", "severity": "warning", "detects": "kin audio master: more than three effects in their loud first 1.2 s at once", "fix": false},
             {"code": "HARD-CUT", "severity": "error", "detects": "a 3D camera that jumps to another shot (over 50 m, or a turn over 60 degrees, in one motion sample) inside one continuous render without a declareCuts entry and reason", "fix": false},
             {"code": "TYPE-INK-HIDDEN", "severity": "error", "detects": "a 3D letter the set hides (sunk into or clipped by geometry) while the rest of its word shows, from the bake ink probe; a word mostly covered for over 1 s is a warning", "fix": false},
             {"code": "TYPE-FAKE", "severity": "error", "detects": "synthesised italic/bold/small caps, unbundled family", "fix": true},
@@ -3002,11 +3007,9 @@ fn cmd_audio_master(argv: &[String]) -> R {
         fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
     }
     fs::write(&path, &bytes).map_err(|e| io_err(&path, &e))?;
-    let findings = report
-        .get("findings")
-        .and_then(Value::as_array)
-        .map(|f| f.len())
-        .unwrap_or(0);
+    let count = |v: &Value| v.get("findings").and_then(Value::as_array).map(|f| f.len()).unwrap_or(0);
+    // The mix's own findings (AUDIO-JOIN, SFX-*) count as much as the master's.
+    let findings = count(&report) + count(&sheet_report);
     Ok(json!({
         "ok": findings == 0,
         "file": out_path,

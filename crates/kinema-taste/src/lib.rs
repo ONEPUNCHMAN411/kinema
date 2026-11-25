@@ -50,6 +50,11 @@ pub const DETECTORS: &[&str] = &[
     "CAMERA-JERK",
     "TYPE-INK-HIDDEN",
     "HARD-CUT",
+    "AUDIO-JOIN",
+    "SFX-LOUD",
+    "SFX-HARSH",
+    "SFX-CHOP",
+    "SFX-PILEUP",
 ];
 
 /// Prefixes for asserts that are a named check rather than a detector: a rubric line or a

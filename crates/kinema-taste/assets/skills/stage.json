@@ -5,7 +5,11 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P6",
-    "tags": ["3d", "motion", "design"],
+    "tags": [
+      "3d",
+      "motion",
+      "design"
+    ],
     "summary": "Depth with the layers Kinema has today, and the camera and lighting vocabulary that carries into the Blender bridge.",
     "trigger": "Use when a piece needs depth, parallax or a camera move, or when preparing a scene for the Blender bridge. Read the honest limits first: this build has no 3D renderer.",
     "procedure": [
@@ -21,43 +25,132 @@
     "tables": [
       {
         "title": "Depth without a 3D renderer",
-        "columns": ["Plane", "Parallax", "Blur", "Haze"],
+        "columns": [
+          "Plane",
+          "Parallax",
+          "Blur",
+          "Haze"
+        ],
         "rows": [
-          ["Far background", "0.2", "2-4 px", "0.25"],
-          ["Background", "0.5", "0-2 px", "0.12"],
-          ["Subject", "1.0", "0", "0"],
-          ["Foreground", "1.2-1.4", "1-3 px", "0.05"]
+          [
+            "Far background",
+            "0.2",
+            "2-4 px",
+            "0.25"
+          ],
+          [
+            "Background",
+            "0.5",
+            "0-2 px",
+            "0.12"
+          ],
+          [
+            "Subject",
+            "1.0",
+            "0",
+            "0"
+          ],
+          [
+            "Foreground",
+            "1.2-1.4",
+            "1-3 px",
+            "0.05"
+          ]
         ]
       },
       {
         "title": "Focal lengths and what they say",
-        "columns": ["Focal length", "Use", "Effect"],
+        "columns": [
+          "Focal length",
+          "Use",
+          "Effect"
+        ],
         "rows": [
-          ["24-35 mm", "environments, interiors", "wide, deep, verticals must stay level"],
-          ["50 mm", "natural eye", "neutral, documentary"],
-          ["85-135 mm", "portraits, products", "flattering, compressed, no distortion"],
-          ["200 mm+", "compressed telephoto", "layers stack, background looms"]
+          [
+            "24-35 mm",
+            "environments, interiors",
+            "wide, deep, verticals must stay level"
+          ],
+          [
+            "50 mm",
+            "natural eye",
+            "neutral, documentary"
+          ],
+          [
+            "85-135 mm",
+            "portraits, products",
+            "flattering, compressed, no distortion"
+          ],
+          [
+            "200 mm+",
+            "compressed telephoto",
+            "layers stack, background looms"
+          ]
         ]
       },
       {
         "title": "Three-point light",
-        "columns": ["Light", "Placement", "Level"],
+        "columns": [
+          "Light",
+          "Placement",
+          "Level"
+        ],
         "rows": [
-          ["Key", "45 degrees to the side, 30-40 degrees up", "100%"],
-          ["Fill", "opposite the key, lower", "about 33% of the key"],
-          ["Rim", "behind the subject", "enough to separate from the ground"],
-          ["Environment", "HDRI or world colour", "strength 0.5-1.5"]
+          [
+            "Key",
+            "45 degrees to the side, 30-40 degrees up",
+            "100%"
+          ],
+          [
+            "Fill",
+            "opposite the key, lower",
+            "about 33% of the key"
+          ],
+          [
+            "Rim",
+            "behind the subject",
+            "enough to separate from the ground"
+          ],
+          [
+            "Environment",
+            "HDRI or world colour",
+            "strength 0.5-1.5"
+          ]
         ]
       },
       {
         "title": "Blender render defaults",
-        "columns": ["Setting", "Value", "Why"],
+        "columns": [
+          "Setting",
+          "Value",
+          "Why"
+        ],
         "rows": [
-          ["Samples", "128 with denoise", "clean enough for graphics, not wasteful"],
-          ["Aperture", "f/2.8-5.6", "product scale; DOF follows scene scale"],
-          ["Background", "transparent RGBA", "composite in Kinema"],
-          ["Colour", "Rec.709 output", "do not double-transform footage"],
-          ["Camera height", "roughly eye level unless the shot says otherwise", "keeps verticals straight"]
+          [
+            "Samples",
+            "128 with denoise",
+            "clean enough for graphics, not wasteful"
+          ],
+          [
+            "Aperture",
+            "f/2.8-5.6",
+            "product scale; DOF follows scene scale"
+          ],
+          [
+            "Background",
+            "transparent RGBA",
+            "composite in Kinema"
+          ],
+          [
+            "Colour",
+            "Rec.709 output",
+            "do not double-transform footage"
+          ],
+          [
+            "Camera height",
+            "roughly eye level unless the shot says otherwise",
+            "keeps verticals straight"
+          ]
         ]
       }
     ],
@@ -90,7 +183,22 @@
           "op": "set-prop",
           "path": "comp:main/layer:far/transform.position",
           "value": {
-            "kf": [[0.0, [960, 540]], [4.0, [1040, 540]]],
+            "kf": [
+              [
+                0.0,
+                [
+                  960,
+                  540
+                ]
+              ],
+              [
+                4.0,
+                [
+                  1040,
+                  540
+                ]
+              ]
+            ],
             "ease": "bezier(0.65,0,0.35,1)"
           },
           "reason": "far plane moves 80 px, 0.2 parallax"
@@ -99,7 +207,22 @@
           "op": "set-prop",
           "path": "comp:main/layer:subject/transform.position",
           "value": {
-            "kf": [[0.0, [960, 540]], [4.0, [1360, 540]]],
+            "kf": [
+              [
+                0.0,
+                [
+                  960,
+                  540
+                ]
+              ],
+              [
+                4.0,
+                [
+                  1360,
+                  540
+                ]
+              ]
+            ],
             "ease": "bezier(0.65,0,0.35,1)"
           },
           "reason": "subject moves 400 px, 1.0 parallax"
@@ -139,10 +262,14 @@
   {
     "id": "sound-design",
     "title": "Sound design",
-    "version": "1.2.0",
+    "version": "2.0.0",
     "licence": "MIT",
     "phase": "P5",
-    "tags": ["sound", "motion", "design"],
+    "tags": [
+      "sound",
+      "motion",
+      "design"
+    ],
     "summary": "Dialogue sets the level, beds sit under it, marks land on cuts, and every level is reported rather than guessed.",
     "trigger": "Use when a piece has dialogue, music, effects or a sound mark, or when a mix needs to pass a delivery target.",
     "procedure": [
@@ -155,39 +282,116 @@
       "Limit the mix to -1 dBTP and re-measure after the limit; the limiter changes the loudness it was set for.",
       "Report the integrated loudness, the true peak and every change the mixer made. Do not say it sounds right.",
       "Master a launch film to -16 LUFS integrated with the true peak under -1 dBTP: it is `kin audio master`'s default. Calibration, the v5 launch film (2026-11-20): -14 was heard as slightly loud on the owner's speakers. Pass --lufs -14 only for a platform that normalises to it.",
-      "Level an effect by its loudest half second, not by its average. A recorded explosion may carry seconds of near-silence before its boom; averaging over that lead-in sets the gain tens of dB too high, the boom clips the mix, and the limiter pulls the whole film down. Calibration, the v7 launch film (2026-11-20): one explosion with 6 s of lead-in at -44 dB got +34 dB from an average and put the first act at -55 dB after mastering; levelled by its loudest 0.5 s it sat 3-7 dB over the music around it and the master held its range."
+      "Level an effect by its loudest half second, not by its average. A recorded explosion may carry seconds of near-silence before its boom; averaging over that lead-in sets the gain tens of dB too high, the boom clips the mix, and the limiter pulls the whole film down. Calibration, the v7 launch film (2026-11-20): one explosion with 6 s of lead-in at -44 dB got +34 dB from an average and put the first act at -55 dB after mastering; levelled by its loudest 0.5 s it sat 3-7 dB over the music around it and the master held its range.",
+      "Put the score in the cue sheet's music list, not a hand mix: each music cue is levelled to music_lufs (-20 by default) and two cues that overlap crossfade equal-power with their own fades. Overlap a join by at least a bar (2-4 s), or bridge it with a riser whose peak lands on the downbeat of the hit, or let a reverb tail fall into a short silence before the next cue's hit. AUDIO-JOIN fails a switch under 0.5 s and a loudness jump over 4 LU.",
+      "Effects are levelled against the score under them by their loudest 400 ms: a hit about 6 LU over the music, a riser 3, a whoosh 2, a tick level with it, and never above the role target. Raise one with gain_db only when the picture earns it; SFX-LOUD names the override that went too far.",
+      "Every effect gets its role's fades (impact 2 ms in, 350 ms out; whoosh 30/150 ms; riser 200/50 ms; tick 2/30 ms), a pan that follows its object, a de-harsh cut at 3.2 kHz when its 2-5 kHz share is over 0.35, and, for impacts, a transient softener at an 18 dB crest. The music and bed duck 6 dB under impacts and 3 dB under whooshes (150 ms in, 300 ms out).",
+      "Read kin audio hear's pulse before cutting to a cue's beat: trust it only when it says measured; orchestral cues are often read at a related tempo, so confirm the downbeat by ear or from the score."
     ],
     "tables": [
       {
         "title": "Delivery targets",
-        "columns": ["Target", "Integrated", "True peak", "Note"],
+        "columns": [
+          "Target",
+          "Integrated",
+          "True peak",
+          "Note"
+        ],
         "rows": [
-          ["YouTube", "-14 LUFS", "-1 dBTP", "the default for web delivery"],
-          ["Podcast", "-16 LUFS", "-1 dBTP", "spoken-word headroom"],
-          ["Broadcast", "-23 LUFS", "-1 dBTP", "EBU R128"],
-          ["Bed under dialogue", "-6 LU below dialogue", "-1 dBTP", "measured while speech runs"]
+          [
+            "YouTube",
+            "-14 LUFS",
+            "-1 dBTP",
+            "the default for web delivery"
+          ],
+          [
+            "Podcast",
+            "-16 LUFS",
+            "-1 dBTP",
+            "spoken-word headroom"
+          ],
+          [
+            "Broadcast",
+            "-23 LUFS",
+            "-1 dBTP",
+            "EBU R128"
+          ],
+          [
+            "Bed under dialogue",
+            "-6 LU below dialogue",
+            "-1 dBTP",
+            "measured while speech runs"
+          ]
         ]
       },
       {
         "title": "Placement",
-        "columns": ["Sound", "Where", "Level"],
+        "columns": [
+          "Sound",
+          "Where",
+          "Level"
+        ],
         "rows": [
-          ["Riser", "ends on the cut", "builds to the cut, never past it"],
-          ["Impact", "on the cut", "the loudest transient of the transition"],
-          ["Whoosh", "0.4-0.8 s across the transition", "under the impact"],
-          ["Bed", "whole scene", "-6 LU under dialogue, ducked"],
-          ["Button / tick", "on a beat", "quiet enough to feel, not hear"]
+          [
+            "Riser",
+            "ends on the cut",
+            "builds to the cut, never past it"
+          ],
+          [
+            "Impact",
+            "on the cut",
+            "the loudest transient of the transition"
+          ],
+          [
+            "Whoosh",
+            "0.4-0.8 s across the transition",
+            "under the impact"
+          ],
+          [
+            "Bed",
+            "whole scene",
+            "-6 LU under dialogue, ducked"
+          ],
+          [
+            "Button / tick",
+            "on a beat",
+            "quiet enough to feel, not hear"
+          ]
         ]
       },
       {
         "title": "Mix changes to report",
-        "columns": ["Change", "Why", "Number"],
+        "columns": [
+          "Change",
+          "Why",
+          "Number"
+        ],
         "rows": [
-          ["Gain", "place dialogue on target", "dB, and the measured LUFS before and after"],
-          ["Duck", "keep speech clear", "depth in LU, attack and release in ms"],
-          ["High-pass", "remove rumble", "Hz"],
-          ["Limit", "protect the ceiling", "dBTP before and after"],
-          ["Fade", "remove clicks", "ms at head and tail"]
+          [
+            "Gain",
+            "place dialogue on target",
+            "dB, and the measured LUFS before and after"
+          ],
+          [
+            "Duck",
+            "keep speech clear",
+            "depth in LU, attack and release in ms"
+          ],
+          [
+            "High-pass",
+            "remove rumble",
+            "Hz"
+          ],
+          [
+            "Limit",
+            "protect the ceiling",
+            "dBTP before and after"
+          ],
+          [
+            "Fade",
+            "remove clicks",
+            "ms at head and tail"
+          ]
         ]
       }
     ],
@@ -216,6 +420,16 @@
         "tell": "An effect levelled by its average loudness",
         "why": "Silence in the clip pulls the average down, so the event itself is over-driven and the master is pushed down around it",
         "instead": "Level by the loudest 0.5 s window (the event) against the music measured at that moment, and trim the lead-in"
+      },
+      {
+        "tell": "Two music cues switched on a frame, or with a 1 s linear fade off the bar",
+        "why": "v7's joins and its Earth break sounded harsh to the owner",
+        "instead": "Overlap a bar with equal-power fades, or bridge with a riser or a tail into silence (AUDIO-JOIN)"
+      },
+      {
+        "tell": "Every hit at the same fixed loudness whatever the music is doing",
+        "why": "over a quiet passage a fixed -18 LUFS hit stands 12-20 LU proud (measured on v7's sounds)",
+        "instead": "Level effects against the score under them (the cue sheet does it)"
       }
     ],
     "example": {
@@ -270,6 +484,26 @@
       {
         "check": "manual:true-peak",
         "why": "true peak is an estimate here, so the ceiling is checked by hand as well"
+      },
+      {
+        "check": "AUDIO-JOIN",
+        "why": "a hard switch between cues is heard as an edit, not a score"
+      },
+      {
+        "check": "SFX-LOUD",
+        "why": "an effect far above the score sounds pasted on"
+      },
+      {
+        "check": "SFX-HARSH",
+        "why": "bright 2-5 kHz energy reads as harsh against music"
+      },
+      {
+        "check": "SFX-CHOP",
+        "why": "a sound that starts or stops mid-wave clicks"
+      },
+      {
+        "check": "SFX-PILEUP",
+        "why": "more than three effects at once blur into noise"
       }
     ],
     "sources": [
