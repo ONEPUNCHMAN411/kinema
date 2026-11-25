@@ -246,6 +246,8 @@ fn list(argv: &[String]) -> R {
             "frame": v["frame"],
             "range": v["range"],
             "layers": v["layers"],
+            "box": v["box"],
+            "crop": v["crop"],
             "note": v["note"],
             "created": v["created"],
             "proposed": v["proposal"]["ops"].as_array().map(|a| a.len()),

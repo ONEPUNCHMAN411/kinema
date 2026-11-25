@@ -31,6 +31,19 @@ export interface RuntimeStore {
   assetServer: string | undefined;
   /** When non-null, `<Audio>` appends its placements here. */
   audio: Map<string, AudioPlacement> | null;
+  /**
+   * Live-preview quality, set only by the preview player (`kc preview`); null in every bake. A
+   * canvas that honours it draws fewer accumulation samples and a smaller backing buffer. The
+   * look (grade, bloom, lens, tone map) is unchanged; only smoothness and sharpness drop.
+   */
+  preview: PreviewQuality | null;
+}
+
+export interface PreviewQuality {
+  /** Accumulation samples per frame (bakes use the canvas's own count, 16 by default). */
+  samples: number;
+  /** Backing-buffer scale in (0, 1]; the canvas is still displayed at full size. */
+  scale: number;
 }
 
 export const store: RuntimeStore = {
@@ -41,6 +54,7 @@ export const store: RuntimeStore = {
   assetBase: undefined,
   assetServer: undefined,
   audio: null,
+  preview: null,
 };
 
 /**

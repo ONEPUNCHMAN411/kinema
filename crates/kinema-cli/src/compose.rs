@@ -72,7 +72,7 @@ fn locate_bun(explicit: Option<OsString>, path: Option<OsString>) -> Result<Path
 
 /// The renderer entry, `packages/compose/bin/kc.ts`: KINEMA_COMPOSE_KC, else the first checkout
 /// found walking up from the build directory or the working directory.
-fn locate_kc() -> Result<PathBuf, Value> {
+pub(crate) fn locate_kc() -> Result<PathBuf, Value> {
     if let Some(raw) = std::env::var_os("KINEMA_COMPOSE_KC") {
         let p = PathBuf::from(raw);
         return if p.is_file() {

@@ -172,6 +172,18 @@ function of time, so it can play live the way Premiere plays a timeline before e
   - safe-area and frame guides
   - a speed-graph overlay for the move under the playhead (E3)
   - the audio waveform with cue joins and hits marked (E2)
+- **Notes for the agent, drawn on the picture** (owner request 2026-11-24):
+  - Press N (or the note button), drag a box over any part of the frame, type what to change,
+    and save. The note covers the current frame, or the in/out range if one is set.
+  - Each note is written through `kin requests new` (frame or range, `--box x,y,w,h` in film
+    pixels, `--crop` with a PNG of the boxed area taken from the canvas, and `--note`). It lands
+    in `.kinema/requests/rq-NNNN.json`, the store the studio's pins already use, so I read every
+    note with `kin requests list --status open` and can look at the crop.
+  - Notes show as markers on the timeline and as outlined boxes over the picture while the
+    playhead is inside their range, coloured by status: open, claimed, fix proposed, resolved.
+  - When I fix one, I claim it and resolve it with a reason (the commit that fixed it). The
+    preview then shows "fixed, check it", and you accept or reopen it from the same box. Code-built
+    films resolve with a commit reference instead of doc ops, which `kin requests resolve` gains.
 - **For me**: `kin preview still --t <s>` and `kin preview sheet` grab draft frames and contact
   sheets in seconds without a bake, so my own reviews stop needing a render.
 - Check: PREVIEW-DRIFT renders a few frames in preview and in the final path and fails if they
@@ -267,6 +279,78 @@ function of time, so it can play live the way Premiere plays a timeline before e
   billboards, a data-rain field and height fog.
 - A drone route through the street canyons with a clearance check against the towers.
 
+**ER. Render tiers: path tracing, denoising and film lighting** (owner request 2026-11-24)
+
+Why: the v3 city (beat 6, around Nov 15) used Poly Haven facades, a Sketchfab NYC avenue and a
+daytime Shanghai HDRI photo as the backdrop, under plain raster light. That meant no bounce light,
+no haze, no real reflections, and a photo sky that did not light the 3D buildings. The owner felt
+the lighting and environment were off. Big studios and engines get their look from:
+- light that bounces (global illumination)
+- every neon sign and window actually lighting the scene
+- haze that carries that light
+- reflections of real geometry
+- a denoiser that makes all of this affordable
+
+What the big names do, and what Kinema can use (research 2026-11-24):
+- **Path tracing** (Cyberpunk "RT Overdrive", Cycles, film renderers) traces every light,
+  including thousands of emissive windows and signs, with real bounces and reflections. Kinema
+  gets it two ways:
+  - *three-gpu-pathtracer* (MIT, on three-mesh-bvh) inside the existing three.js renderer. It
+    has PBR materials, area and emissive lights, depth of field, HDRI and volumetric fog, so
+    the same scene code renders raster or path traced.
+  - *Blender Cycles* through the existing `kin blender` verb on the two P100s. Blender 5.0
+    still supports compute capability 5.0+, so Pascal should work; this is checked first. It
+    adds volumes (null scattering by default in 5.0) and a light tree for many lights.
+- **Denoising**, the offline counterpart of NVIDIA's ray reconstruction, makes path tracing
+  affordable: render far fewer samples and denoise. Intel Open Image Denoise (Apache 2.0) runs on
+  the server CPU; its CUDA path needs Turing or newer, so not the P100s. It uses albedo and
+  normal passes. Temporal flicker is caught by a new check, and OIDN 3 adds temporal denoising
+  in late 2026.
+- **DLSS and frame generation are not used.** DLSS's licence ties it to game-engine integration,
+  and it exists to hit real-time frame rates. An offline film gets more from spending that time
+  on samples. AI upscalers (Real-ESRGAN) and interpolators (RIFE) flicker or smear, so final
+  frames are rendered, not invented. AMD FSR (MIT) can speed up the live preview only, fed with
+  Kinema's exact depth and motion vectors.
+- **Upgraded raster** for the preview and for cheap shots:
+  - GTAO and SSGI (three.js built-ins)
+  - a physical sky and atmosphere (Hillaire / Bruneton)
+  - exponential height fog and froxel volumetric fog (as in The Last of Us Part II)
+  - physically scaled bloom and auto exposure
+  - a clustered light list so thousands of windows and lamps can light nearby surfaces
+
+The tiers, chosen per shot by a new `tier` field that `kin check` reads:
+
+| Tier | Renderer | Ceiling | Cost per 1080p frame (estimate, measured in P2) | Use |
+| --- | --- | --- | --- | --- |
+| 0 | live preview raster | blocking only | real time | review, timing |
+| 1 | upgraded raster | good | 1-3 s | transitions, distant or fast shots, most Moon sets |
+| 2 | three.js path tracing + OIDN | high | to be measured (64-256 spp) | Moon close-ups, the title, mid-size city shots |
+| 3 | Cycles on 2x P100 + OIDN | film | about 20-60 s | the city hero passes, the Earth explosion volumes, debris |
+
+Budget honesty: all 16,200 frames at Tier 3 would take about 90-270 hours on one P100, so Tier 3
+is kept to the hero shots and split across both cards. The plan is to measure first (P2) and then
+fix the tier map.
+
+City lighting rules (a new `city-lighting` skill, checked against test renders):
+- one dominant key colour per shot, with a neon-to-ambient contrast of 2:1 to 3:1
+- two or three colour temperatures: sodium about 2000 K, LED about 4000 K, neon as accents
+  under about 20% of the frame
+- 20-30% of windows lit, with random brightness
+- wet streets: roughness 0.05-0.15 with a clear coat, reflecting the neon
+- low haze (0.01-0.03 per metre) tinted by the city
+- exposure set from scene luminance, with clipping checked every frame
+
+New checks:
+- RENDER-FLICKER: temporal difference in static regions after denoising
+- RENDER-NOISE: residual noise variance
+- EXPOSURE: luminance percentiles and clipped percentage
+- LIGHT-COUNT: emitters in frame and how they are sampled
+- TIER: a shot marked hero but rendered below Tier 2
+
+Order: P100 Cycles test and a three-gpu-pathtracer test on one city frame and one Moon frame,
+with timing and stills, before anything else is built on them. Those two tests join the P2 look
+tests.
+
 **E8. Assets**
 - Provider adapters: Poly Haven (HDRI, textures, models; CC0; open API), NASA image and 3D
   resources, and direct CC0 URLs (JangaFX VDBs).
@@ -291,7 +375,7 @@ Reporting is one report per phase gate, no per-step updates.
 | --- | --- | --- |
 | P0 | Commit v7 as it is on `track/flagship-v7`. Branch `track/flagship-v8` from it. Bring `main` up to date with v4-v7 only if the owner wants (separate decision) | — |
 | P1 | EP live preview (opened first on v7's scene, so it is proven on a real film), then E0, E1, E8 and build hygiene | tests, clippy, release build green; **owner plays v7 in the preview** and says whether it feels like Premiere |
-| P2 | E6 native VFX plus E7 city, then two **look tests**: a 6 s Earth-break test and a 6 s city canyon test, reviewed in the live preview (no full render). The `kin vfx` server benchmark happens here | **owner looks at the two tests in the preview** |
+| P2 | ER render-tier tests (Cycles on a P100, three-gpu-pathtracer, OIDN; timed, with stills), E6 native VFX plus E7 city, then two **look tests**: a 6 s Earth-break test and a 6 s city canyon test, reviewed in the live preview (no full render). The `kin vfx` server benchmark happens here | **owner looks at the two tests in the preview** |
 | P3 | E2 audio joins, E3 curves, E4 transitions, E5 showcases | tests green; join previews to the owner |
 | P4 | v8 brief (skills from its own words), taste calibration from the refs, storyboard stills, an animatic with temp music | **owner signs off the animatic** |
 | P5 | Build v8 act by act in the new folder | stills audit per act |

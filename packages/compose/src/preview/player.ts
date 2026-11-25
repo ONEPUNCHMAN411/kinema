@@ -1,0 +1,692 @@
+/**
+ * The live preview player (browser side of `kc preview`). It drives the same runtime a bake drives
+ * (`window.__kinema.seek`) from a clock: the audio clock while playing forward at 1x, a
+ * performance clock for shuttle speeds. Like an editor it drops frames rather than slowing down, so
+ * timing and sound stay true. Frames rendered for the current source (bake or preview render) are
+ * shown from disk instead of drawn live.
+ */
+
+import type { KinemaPageApi } from '../runtime/browser.tsx';
+
+interface PreviewConfig {
+  comp: { id: string; fps: number; durationInFrames: number; width: number; height: number };
+  audio: boolean;
+  project: boolean;
+}
+
+interface NoteBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface Request {
+  id: string;
+  status: string;
+  note: string;
+  frame: number | null;
+  range: { from: number; to: number } | null;
+  box: NoteBox | null;
+}
+
+declare global {
+  interface Window {
+    __KC_PREVIEW__: PreviewConfig;
+  }
+}
+
+const QUALITY: Record<string, { samples: number; scale: number }> = {
+  draft: { samples: 1, scale: 0.5 },
+  preview: { samples: 4, scale: 0.75 },
+  full: { samples: 16, scale: 1 },
+};
+
+const cfg = window.__KC_PREVIEW__;
+const { id: compId, fps, durationInFrames: total, width: W, height: H } = cfg.comp;
+const params = new URLSearchParams(location.search);
+const quality = QUALITY[params.get('q') ?? 'draft'] ? (params.get('q') ?? 'draft') : 'draft';
+
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const stage = $<HTMLDivElement>('stage');
+const frameEl = $<HTMLDivElement>('frame');
+const root = $<HTMLDivElement>('kc-root');
+const cachedCanvas = $<HTMLCanvasElement>('cached');
+const overlay = $<HTMLCanvasElement>('overlay');
+const hud = $<HTMLDivElement>('hud');
+const banner = $<HTMLDivElement>('banner');
+const tc = $<HTMLSpanElement>('tc');
+const playBtn = $<HTMLButtonElement>('play');
+const loopBtn = $<HTMLButtonElement>('loop');
+const noteBtn = $<HTMLButtonElement>('note');
+const renderBtn = $<HTMLButtonElement>('render');
+const qualitySel = $<HTMLSelectElement>('quality');
+const timeline = $<HTMLCanvasElement>('timeline');
+const notebox = $<HTMLDivElement>('notebox');
+
+frameEl.style.width = `${W}px`;
+frameEl.style.height = `${H}px`;
+for (const c of [cachedCanvas, overlay]) {
+  c.width = W;
+  c.height = H;
+  c.style.width = `${W}px`;
+  c.style.height = `${H}px`;
+}
+qualitySel.value = quality;
+
+// ---------------------------------------------------------------- state
+let api: KinemaPageApi;
+let shown = -1;
+let busy = false;
+let playing = false;
+let rate = 1;
+let anchorT = Math.min(Math.max(0, Number(params.get('t') ?? 0)), (total - 1) / fps);
+let anchorPerf = 0;
+let anchorCtx = 0;
+let inF: number | null = params.has('in') ? Number(params.get('in')) : null;
+let outF: number | null = params.has('out') ? Number(params.get('out')) : null;
+let loop = params.get('loop') === '1';
+let noteMode = false;
+let dragStart: { x: number; y: number } | null = null;
+let dragBox: NoteBox | null = null;
+let pendingBox: NoteBox | null = null;
+const cost = new Float32Array(total); // ms per live frame; 0 = unmeasured
+let cached = new Set<number>();
+let notes: Request[] = [];
+let dropped = 0;
+let played = 0;
+let lastFpsT = performance.now();
+let framesSince = 0;
+let liveFps = 0;
+let showingCached = false;
+
+// ---------------------------------------------------------------- audio
+let ctx: AudioContext | null = null;
+let buffer: AudioBuffer | null = null;
+let source: AudioBufferSourceNode | null = null;
+
+async function loadAudio(): Promise<void> {
+  if (!cfg.audio) return;
+  ctx = new AudioContext();
+  const data = await (await fetch('/audio')).arrayBuffer();
+  buffer = await ctx.decodeAudioData(data);
+}
+
+function stopSource(): void {
+  if (source) {
+    try {
+      source.stop();
+    } catch {
+      /* already stopped */
+    }
+    source.disconnect();
+    source = null;
+  }
+}
+
+// ---------------------------------------------------------------- clock
+function now(): number {
+  if (!playing) return anchorT;
+  if (rate === 1 && ctx && source) return anchorT + (ctx.currentTime - anchorCtx);
+  return anchorT + (rate * (performance.now() - anchorPerf)) / 1000;
+}
+
+function play(r = 1): void {
+  anchorT = now();
+  if (anchorT >= (total - 1) / fps && r > 0) anchorT = (inF ?? 0) / fps;
+  stopSource();
+  rate = r;
+  playing = true;
+  anchorPerf = performance.now();
+  if (ctx && buffer && r === 1) {
+    void ctx.resume();
+    source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    anchorCtx = ctx.currentTime;
+    if (anchorT < buffer.duration) source.start(0, anchorT);
+  }
+  dropped = 0;
+  played = 0;
+  updateButtons();
+}
+
+function pause(): void {
+  anchorT = now();
+  playing = false;
+  rate = 1;
+  stopSource();
+  updateButtons();
+}
+
+function seekTime(t: number): void {
+  const was = playing;
+  const r = rate;
+  if (was) pause();
+  anchorT = Math.min(Math.max(0, t), (total - 1) / fps);
+  if (was) play(r);
+  draw();
+}
+
+function seekFrame(f: number): void {
+  seekTime(Math.min(Math.max(0, f), total - 1) / fps + 1e-6);
+}
+
+// ---------------------------------------------------------------- frames
+const bitmaps = new Map<number, ImageBitmap>();
+const loading = new Set<number>();
+
+async function fetchBitmap(f: number): Promise<void> {
+  if (bitmaps.has(f) || loading.has(f)) return;
+  loading.add(f);
+  try {
+    const res = await fetch(`/cache/${f}.png`);
+    if (res.ok) bitmaps.set(f, await createImageBitmap(await res.blob()));
+  } catch {
+    /* ignore */
+  } finally {
+    loading.delete(f);
+  }
+}
+
+function prefetch(from: number): void {
+  const ahead = playing ? Math.ceil(fps * 2) : 2;
+  for (let f = from; f < Math.min(total, from + ahead); f++) if (cached.has(f)) void fetchBitmap(f);
+  for (const k of bitmaps.keys()) {
+    if (k < from - 2 || k > from + ahead + fps) {
+      bitmaps.get(k)!.close();
+      bitmaps.delete(k);
+    }
+  }
+}
+
+async function show(f: number): Promise<void> {
+  busy = true;
+  if (playing && shown >= 0 && f > shown + 1) dropped += f - shown - 1;
+  played++;
+  const bmp = bitmaps.get(f);
+  if (cached.has(f) && bmp) {
+    const g = cachedCanvas.getContext('2d')!;
+    g.drawImage(bmp, 0, 0, W, H);
+    cachedCanvas.style.display = 'block';
+    showingCached = true;
+  } else {
+    cachedCanvas.style.display = 'none';
+    showingCached = false;
+    const t0 = performance.now();
+    const r = await api.seek({ compositionId: compId, frame: f });
+    if (!r.ok) showBanner(`frame ${f}: ${r.error.message}`);
+    cost[f] = performance.now() - t0;
+  }
+  shown = f;
+  framesSince++;
+  busy = false;
+  prefetch(f + 1);
+  drawOverlay();
+}
+
+// ---------------------------------------------------------------- UI
+function fmt(f: number): string {
+  const s = Math.floor(f / fps);
+  const ff = f % fps;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(ff)}`;
+}
+
+function updateButtons(): void {
+  playBtn.textContent = playing ? (rate === 1 ? 'Pause' : `${rate > 0 ? '▶' : '◀'} ${Math.abs(rate)}x`) : 'Play';
+  loopBtn.classList.toggle('on', loop);
+  noteBtn.classList.toggle('on', noteMode);
+  overlay.style.cursor = noteMode ? 'crosshair' : 'default';
+}
+
+function showBanner(text: string | null): void {
+  banner.style.display = text ? 'block' : 'none';
+  banner.textContent = text ?? '';
+}
+
+function fit(): void {
+  const s = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+  const x = (stage.clientWidth - W * s) / 2;
+  const y = (stage.clientHeight - H * s) / 2;
+  frameEl.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  timeline.width = timeline.clientWidth * devicePixelRatio;
+  timeline.height = timeline.clientHeight * devicePixelRatio;
+  draw();
+}
+
+function noteFrames(n: Request): [number, number] | null {
+  if (n.range) return [Math.round(n.range.from * fps), Math.round(n.range.to * fps)];
+  if (n.frame !== null && n.frame !== undefined) return [n.frame, n.frame];
+  return null;
+}
+
+const STATUS_COLOUR: Record<string, string> = {
+  open: '#e8a33d',
+  claimed: '#4aa3df',
+  proposed: '#9b7fe6',
+  resolved: '#5fb36a',
+  rejected: '#8a8f96',
+};
+
+function draw(): void {
+  const f = shown < 0 ? 0 : shown;
+  tc.textContent = `${fmt(f)}  ·  ${f}/${total - 1}`;
+  const g = timeline.getContext('2d')!;
+  const w = timeline.width;
+  const h = timeline.height;
+  const d = devicePixelRatio;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0d0e10';
+  g.fillRect(0, 0, w, h);
+  const budget = 1000 / fps;
+  // Render bar: green = rendered for this source, yellow = plays live in real time,
+  // red = live but slower than real time, grey = not yet measured.
+  const barH = 6 * d;
+  for (let px = 0; px < w; px++) {
+    const a = Math.floor((px / w) * total);
+    const b = Math.max(a + 1, Math.floor(((px + 1) / w) * total));
+    let allCached = true;
+    let worst = 0;
+    for (let k = a; k < b; k++) {
+      if (!cached.has(k)) allCached = false;
+      worst = Math.max(worst, cost[k]!);
+    }
+    g.fillStyle = allCached ? '#5fb36a' : worst === 0 ? '#3a3d42' : worst <= budget ? '#d8c34a' : '#c9503f';
+    g.fillRect(px, 0, 1, barH);
+  }
+  // In/out range.
+  if (inF !== null || outF !== null) {
+    const a = ((inF ?? 0) / total) * w;
+    const b = (((outF ?? total - 1) + 1) / total) * w;
+    g.fillStyle = 'rgba(232,163,61,0.16)';
+    g.fillRect(a, barH, b - a, h - barH);
+  }
+  // Seconds ruler.
+  g.fillStyle = '#5a5f66';
+  g.font = `${10 * d}px ui-monospace,monospace`;
+  const secs = total / fps;
+  const step = secs > 240 ? 30 : secs > 60 ? 10 : 5;
+  for (let s = 0; s <= secs; s += step) {
+    const x = (s / secs) * w;
+    g.fillRect(x, barH, 1, 6 * d);
+    g.fillText(`${s}s`, x + 3 * d, barH + 16 * d);
+  }
+  // Notes.
+  for (const n of notes) {
+    const r = noteFrames(n);
+    if (!r) continue;
+    const a = (r[0] / total) * w;
+    const b = Math.max(a + 3 * d, ((r[1] + 1) / total) * w);
+    g.fillStyle = STATUS_COLOUR[n.status] ?? '#e8a33d';
+    g.fillRect(a, h - 10 * d, b - a, 6 * d);
+  }
+  // Playhead.
+  const x = ((f + 0.5) / total) * w;
+  g.fillStyle = '#ffffff';
+  g.fillRect(x - d, 0, 2 * d, h);
+
+  const mode = showingCached ? 'RENDERED' : `LIVE ${quality}`;
+  const drop = played > 0 ? Math.round((100 * dropped) / (played + dropped)) : 0;
+  const ms = cost[f] ? `${cost[f]!.toFixed(0)} ms` : '';
+  hud.textContent = `${mode}  ${playing ? `${liveFps.toFixed(0)} fps  dropped ${drop}%` : ms}`;
+}
+
+function drawOverlay(): void {
+  const g = overlay.getContext('2d')!;
+  g.clearRect(0, 0, W, H);
+  g.lineWidth = 4;
+  g.font = '600 26px system-ui,sans-serif';
+  for (const n of notes) {
+    const r = noteFrames(n);
+    if (!r || !n.box || shown < r[0] || shown > r[1]) continue;
+    const c = STATUS_COLOUR[n.status] ?? '#e8a33d';
+    g.strokeStyle = c;
+    g.strokeRect(n.box.x, n.box.y, n.box.w, n.box.h);
+    const label = `${n.id} · ${n.status} · ${n.note.slice(0, 60)}`;
+    const tw = g.measureText(label).width + 16;
+    g.fillStyle = 'rgba(13,14,16,0.85)';
+    g.fillRect(n.box.x, Math.max(0, n.box.y - 38), tw, 34);
+    g.fillStyle = c;
+    g.fillText(label, n.box.x + 8, Math.max(26, n.box.y - 12));
+  }
+  const b = dragBox ?? pendingBox;
+  if (b) {
+    g.setLineDash([14, 8]);
+    g.strokeStyle = '#e8a33d';
+    g.strokeRect(b.x, b.y, b.w, b.h);
+    g.setLineDash([]);
+  }
+}
+
+// ---------------------------------------------------------------- notes
+function toFilm(e: PointerEvent): { x: number; y: number } {
+  const r = overlay.getBoundingClientRect();
+  return {
+    x: Math.min(Math.max(0, ((e.clientX - r.left) / r.width) * W), W),
+    y: Math.min(Math.max(0, ((e.clientY - r.top) / r.height) * H), H),
+  };
+}
+
+overlay.addEventListener('pointerdown', (e) => {
+  if (!noteMode) return;
+  if (playing) pause();
+  dragStart = toFilm(e);
+  dragBox = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+  overlay.setPointerCapture(e.pointerId);
+});
+overlay.addEventListener('pointermove', (e) => {
+  if (!dragStart) return;
+  const p = toFilm(e);
+  dragBox = {
+    x: Math.min(dragStart.x, p.x),
+    y: Math.min(dragStart.y, p.y),
+    w: Math.abs(p.x - dragStart.x),
+    h: Math.abs(p.y - dragStart.y),
+  };
+  drawOverlay();
+});
+overlay.addEventListener('pointerup', (e) => {
+  if (!dragStart || !dragBox) return;
+  const box = dragBox;
+  dragStart = null;
+  dragBox = null;
+  if (box.w < 8 || box.h < 8) {
+    drawOverlay();
+    return;
+  }
+  pendingBox = box;
+  drawOverlay();
+  openNoteBox(e.clientX, e.clientY);
+});
+
+function scopeText(): string {
+  if (inF !== null && outF !== null && outF > inF) return `Range ${fmt(inF)} – ${fmt(outF)}`;
+  return `Frame ${shown} (${fmt(shown)})`;
+}
+
+function openNoteBox(cx: number, cy: number): void {
+  const r = stage.getBoundingClientRect();
+  notebox.style.left = `${Math.min(cx - r.left + 12, r.width - 320)}px`;
+  notebox.style.top = `${Math.min(cy - r.top + 12, r.height - 160)}px`;
+  notebox.querySelector<HTMLDivElement>('.scope')!.textContent = scopeText();
+  notebox.style.display = 'block';
+  const ta = notebox.querySelector('textarea')!;
+  ta.value = '';
+  ta.focus();
+}
+
+function closeNoteBox(): void {
+  notebox.style.display = 'none';
+  pendingBox = null;
+  drawOverlay();
+}
+
+function crop(box: NoteBox): string {
+  const src: HTMLCanvasElement | null = showingCached ? cachedCanvas : root.querySelector('canvas');
+  if (!src) return '';
+  const sx = src.width / W;
+  const sy = src.height / H;
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(box.w));
+  out.height = Math.max(1, Math.round(box.h));
+  out.getContext('2d')!.drawImage(src, box.x * sx, box.y * sy, box.w * sx, box.h * sy, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
+
+async function saveNote(): Promise<void> {
+  const text = notebox.querySelector('textarea')!.value.trim();
+  if (!text || !pendingBox) return;
+  const body: Record<string, unknown> = { note: text, box: pendingBox, crop: crop(pendingBox) };
+  if (inF !== null && outF !== null && outF > inF) {
+    body.from = inF / fps;
+    body.to = (outF + 1) / fps;
+  } else body.frame = shown;
+  const res = await fetch('/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const out = (await res.json()) as { ok?: boolean; id?: string; error?: { message?: string } | string };
+  if (!res.ok || out.ok === false) {
+    const msg = typeof out.error === 'string' ? out.error : out.error?.message ?? 'could not save the note';
+    showBanner(`note not saved: ${msg}`);
+    return;
+  }
+  closeNoteBox();
+  await loadNotes();
+}
+
+notebox.addEventListener('click', (e) => {
+  const act = (e.target as HTMLElement).dataset.act;
+  if (act === 'cancel') closeNoteBox();
+  if (act === 'save') void saveNote();
+});
+notebox.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Escape') closeNoteBox();
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void saveNote();
+});
+
+async function loadNotes(): Promise<void> {
+  if (!cfg.project) return;
+  try {
+    const out = (await (await fetch('/notes')).json()) as { requests?: Request[] };
+    notes = (out.requests ?? []).filter((n) => n && typeof n.id === 'string');
+  } catch {
+    notes = [];
+  }
+  drawOverlay();
+  draw();
+}
+
+// ---------------------------------------------------------------- render bar
+async function loadCache(): Promise<void> {
+  if (!cfg.project) return;
+  try {
+    const out = (await (await fetch('/cache')).json()) as { frames: number[]; job: { from: number; to: number; done: number } | null };
+    cached = new Set(out.frames);
+    renderBtn.textContent = out.job ? `Rendering ${out.job.done}/${out.job.to - out.job.from + 1}` : 'Render in-out';
+  } catch {
+    /* ignore */
+  }
+  draw();
+}
+
+async function renderRange(): Promise<void> {
+  if (!cfg.project) {
+    showBanner('start the preview with --project <dir> to render and keep frames');
+    return;
+  }
+  const res = await fetch('/cache/render', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ from: inF ?? 0, to: outF ?? total - 1 }),
+  });
+  const out = (await res.json()) as { ok: boolean; error?: string; reason?: string };
+  showBanner(out.ok ? null : out.error ?? 'render failed');
+  if (out.reason) hud.textContent = out.reason;
+  void loadCache();
+}
+
+// ---------------------------------------------------------------- input
+function setQuality(q: string): void {
+  const u = new URL(location.href);
+  u.searchParams.set('q', q);
+  u.searchParams.set('t', String(shown < 0 ? anchorT : shown / fps));
+  if (inF !== null) u.searchParams.set('in', String(inF));
+  if (outF !== null) u.searchParams.set('out', String(outF));
+  u.searchParams.set('loop', loop ? '1' : '0');
+  location.replace(u.toString());
+}
+
+qualitySel.addEventListener('change', () => setQuality(qualitySel.value));
+playBtn.addEventListener('click', () => (playing ? pause() : play(1)));
+loopBtn.addEventListener('click', () => {
+  loop = !loop;
+  updateButtons();
+});
+noteBtn.addEventListener('click', () => {
+  noteMode = !noteMode;
+  updateButtons();
+});
+renderBtn.addEventListener('click', () => void renderRange());
+
+let scrubbing = false;
+const scrubTo = (e: PointerEvent): void => {
+  const r = timeline.getBoundingClientRect();
+  seekFrame(Math.floor(((e.clientX - r.left) / r.width) * total));
+};
+timeline.addEventListener('pointerdown', (e) => {
+  scrubbing = true;
+  timeline.setPointerCapture(e.pointerId);
+  scrubTo(e);
+});
+timeline.addEventListener('pointermove', (e) => scrubbing && scrubTo(e));
+timeline.addEventListener('pointerup', () => (scrubbing = false));
+
+window.addEventListener('keydown', (e) => {
+  if ((e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'SELECT') return;
+  const f = shown < 0 ? 0 : shown;
+  switch (e.key) {
+    case ' ':
+      e.preventDefault();
+      playing ? pause() : play(1);
+      break;
+    case 'k':
+    case 'K':
+      pause();
+      break;
+    case 'l':
+    case 'L':
+      play(playing && rate > 0 ? Math.min(rate * 2, 8) : 1);
+      break;
+    case 'j':
+    case 'J':
+      play(playing && rate < 0 ? Math.max(rate * 2, -8) : -1);
+      break;
+    case 'ArrowRight':
+      pause();
+      seekFrame(f + (e.shiftKey ? fps : 1));
+      break;
+    case 'ArrowLeft':
+      pause();
+      seekFrame(f - (e.shiftKey ? fps : 1));
+      break;
+    case 'Home':
+      seekFrame(inF ?? 0);
+      break;
+    case 'End':
+      seekFrame(outF ?? total - 1);
+      break;
+    case 'i':
+    case 'I':
+      inF = f;
+      if (outF !== null && outF < inF) outF = null;
+      draw();
+      break;
+    case 'o':
+    case 'O':
+      outF = f;
+      if (inF !== null && inF > outF) inF = null;
+      draw();
+      break;
+    case 'x':
+    case 'X':
+      inF = outF = null;
+      draw();
+      break;
+    case 'p':
+    case 'P':
+      loop = !loop;
+      updateButtons();
+      break;
+    case 'n':
+    case 'N':
+      noteMode = !noteMode;
+      updateButtons();
+      break;
+    case 'Escape':
+      noteMode = false;
+      closeNoteBox();
+      updateButtons();
+      break;
+    case 'Enter':
+      void renderRange();
+      break;
+    case 'f':
+    case 'F':
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void stage.requestFullscreen();
+      break;
+    case '1':
+      setQuality('draft');
+      break;
+    case '2':
+      setQuality('preview');
+      break;
+    case '3':
+      setQuality('full');
+      break;
+  }
+});
+
+// ---------------------------------------------------------------- loop
+function tick(): void {
+  requestAnimationFrame(tick);
+  if (playing) {
+    let t = now();
+    const endF = outF ?? total - 1;
+    const startF = inF ?? 0;
+    if (rate > 0 && t * fps >= endF + 1) {
+      if (loop) {
+        seekFrame(startF);
+        t = now();
+      } else {
+        pause();
+        anchorT = endF / fps;
+        t = anchorT;
+      }
+    } else if (rate < 0 && t * fps <= startF) {
+      pause();
+      anchorT = startF / fps;
+      t = anchorT;
+    }
+  }
+  const target = Math.min(total - 1, Math.max(0, Math.floor(now() * fps + 1e-6)));
+  if (target !== shown && !busy) void show(target).then(draw);
+  const nowMs = performance.now();
+  if (nowMs - lastFpsT >= 500) {
+    liveFps = (framesSince * 1000) / (nowMs - lastFpsT);
+    framesSince = 0;
+    lastFpsT = nowMs;
+    draw();
+  }
+}
+
+function listen(): void {
+  const es = new EventSource('/events');
+  es.onmessage = (m) => {
+    const ev = JSON.parse(m.data) as { type: string; message?: string };
+    if (ev.type === 'reload') setQuality(quality);
+    else if (ev.type === 'error') showBanner(`build failed, still showing the last good version:\n${ev.message}`);
+    else if (ev.type === 'render-done') void loadCache();
+    else if (ev.type === 'render-error') showBanner(`render failed: ${ev.message}`);
+    else if (ev.type === 'hello') showBanner(null);
+  };
+}
+
+async function boot(): Promise<void> {
+  const k = window.__kinema;
+  if (!k) {
+    showBanner('the film bundle did not load; see the terminal running kc preview');
+    return;
+  }
+  api = k;
+  api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]! });
+  window.addEventListener('resize', fit);
+  fit();
+  updateButtons();
+  listen();
+  await Promise.all([loadAudio().catch((e) => showBanner(`audio: ${(e as Error).message}`)), loadCache(), loadNotes()]);
+  setInterval(() => void loadCache(), 3000);
+  requestAnimationFrame(tick);
+}
+
+void boot();

@@ -12,7 +12,7 @@ import { flushSync } from 'react-dom';
 import type { VideoConfig } from '../context.ts';
 import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/delay.ts';
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
-import { store, type AudioPlacement } from './store.ts';
+import { store, type AudioPlacement, type PreviewQuality } from './store.ts';
 import { readText, type TextSample } from './text.ts';
 import { readCamera, readMotion, type CameraSample, type MotionSample } from './motion.ts';
 
@@ -36,7 +36,8 @@ export interface AudioSamples {
 export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; error: KinemaErrorJSON };
 
 export interface KinemaPageApi {
-  configure(options: { assetBase?: string; assetServer?: string }): void;
+  /** `preview` is set only by the live preview player (`kc preview`); bakes never pass it. */
+  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null }): void;
   seek(request: SeekRequest): Promise<SeekResult>;
   collectAudio(compositionId: string): Promise<CollectResult>;
   /** The text visible on the current frame; call after seek. */
@@ -80,6 +81,7 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     configure(options) {
       store.assetBase = options.assetBase;
       store.assetServer = options.assetServer;
+      if (options.preview !== undefined) store.preview = options.preview;
     },
     compositions() {
       return [...store.compositions.values()];

@@ -9,6 +9,7 @@ import { renderFrames, renderStill } from '../render/renderer.ts';
 import { lintFiles } from '../lint/purity.ts';
 import { sourceDigest, propsDigest } from '../render/digest.ts';
 import { VERSION } from '../version.ts';
+import { startPreview } from '../preview/server.ts';
 
 export const USAGE = `kc: Kinema composition runtime
 
@@ -17,6 +18,8 @@ export const USAGE = `kc: Kinema composition runtime
   kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
+  kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}']
+             plays the composition live in a browser; prints the URL and runs until stopped (Ctrl+C)
 
 frames: "a-b" is inclusive on both ends, "a" is one frame, "all" is the whole composition.
 `;
@@ -221,6 +224,32 @@ export async function main(argv: string[]): Promise<number> {
         const findings = await lintFiles(files);
         process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, findings }, null, 2)}\n`);
         return findings.length === 0 ? 0 : 1;
+      }
+      case 'preview': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc preview needs an entry file');
+        const portRaw = flags.get('port');
+        const server = await startPreview({
+          entry,
+          comp: required(flags, 'comp'),
+          audio: flags.get('audio'),
+          project: flags.get('project'),
+          asset: flags.get('asset'),
+          port: portRaw === undefined ? undefined : Number(portRaw),
+          props: parseProps(flags.get('props')),
+          kin: flags.get('kin'),
+        });
+        process.stdout.write(`${JSON.stringify({ ok: true, url: server.url, stop: 'Ctrl+C' })}
+`);
+        await new Promise<void>((resolve) => {
+          const done = (): void => {
+            server.stop();
+            resolve();
+          };
+          process.on('SIGINT', done);
+          process.on('SIGTERM', done);
+        });
+        return 0;
       }
       default:
         throw new KinemaComposeError('BAD_ARGS', `unknown command "${command}"`, {

@@ -20,6 +20,7 @@ mod agents;
 mod brief;
 mod requests;
 mod studio;
+mod preview;
 mod cache;
 mod compose;
 mod events;
@@ -177,6 +178,7 @@ fn dispatch(argv: &[String]) -> R {
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
+        "preview" => preview::cmd(argv),
         "brief" => brief::cmd(argv),
         "corpus" => cmd_corpus(argv),
         "net" => cmd_net(argv),
@@ -324,6 +326,7 @@ fn capabilities() -> Value {
             {"name": "typeface", "summary": "pick a pairing from a brief, with reasons and a role assignment", "args": ["recommend <brief>"]},
             {"name": "palette", "summary": "roles and contrast proofs from one accent", "args": ["--accent <#rrggbb>", "--scheme dark|light"]},
             {"name": "look", "summary": "the project's stated design system, resolved, with drift and a ready op", "args": ["--accent <#rrggbb>", "--scheme dark|light", "--comp <id>"]},
+            {"name": "preview", "summary": "play a compose asset live in the browser before rendering, like an editor timeline: real-time playback with the score in sync, draft/preview/full quality, a render bar of frames already rendered for the current source, render in-out, hot reload, and boxed notes on the picture that land in `kin requests`; foreground, prints the URL", "args": ["--project <dir>", "--asset <id>", "--audio <file|asset id>", "--port <n>", "--print"]},
             {"name": "studio", "summary": "launch the local editing app: a client of the engine that shells out to kin for every read and write", "args": ["--project <dir>", "--port <n>", "--window", "--dir <packages/studio>", "--print"]},
             {"name": "requests", "summary": "the pin as a file: a note on a frame or range, answered with ops that are accepted against the version they were written for", "args": ["new|list|show <id>|claim <id>|propose <id> --ops <file>|resolve <id> --accept|--reject --reason <text>", "--comp <c>", "--frame <n>", "--from <s> --to <s>", "--layer <id>", "--box x,y,w,h", "--crop <png>", "--check <CODE>", "--note <text>", "--status <s>", "--project <dir>"]},
             {"name": "skills", "summary": "the craft layer as data: every bundled skill with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
@@ -778,7 +781,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "review", "blender", "story", "animatic", "requests", "studio"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "review", "blender", "story", "animatic", "requests", "studio", "preview"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",

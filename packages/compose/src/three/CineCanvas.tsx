@@ -18,7 +18,7 @@ import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera } from '../runtime/motion.ts';
-import { isAudioPass } from '../runtime/store.ts';
+import { isAudioPass, store } from '../runtime/store.ts';
 
 export interface CineContext {
   scene: THREE.Scene;
@@ -265,12 +265,18 @@ function material(fs: string, uniforms: Record<string, THREE.IUniform>): THREE.S
   });
 }
 
-function build(width: number, height: number, host: HTMLElement): Pipeline {
+/**
+ * `scale` < 1 only in the live preview (store.preview): every buffer is that much smaller and the
+ * canvas is stretched back to the composition size, so the picture keeps its framing and look.
+ */
+function build(fullWidth: number, fullHeight: number, host: HTMLElement, scale = 1): Pipeline {
+  const width = Math.max(2, Math.round(fullWidth * scale));
+  const height = Math.max(2, Math.round(fullHeight * scale));
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  renderer.domElement.style.width = `${width}px`;
-  renderer.domElement.style.height = `${height}px`;
+  renderer.domElement.style.width = `${fullWidth}px`;
+  renderer.domElement.style.height = `${fullHeight}px`;
   renderer.domElement.style.display = 'block';
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -341,7 +347,7 @@ export function CineCanvas(props: CineCanvasProps) {
   useLayoutEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const p = build(width, height, element);
+    const p = build(width, height, element, store.preview?.scale ?? 1);
     p.scene.background = new THREE.Color(latest.current.background);
     latest.current.setup(p.scene, p.renderer, p.camera);
     live.current = p;
@@ -359,7 +365,7 @@ export function CineCanvas(props: CineCanvasProps) {
     // The audio pass seeks every frame and captures none: draw nothing.
     if (isAudioPass()) return;
     const props = latest.current;
-    const n = Math.max(1, props.samples ?? 16);
+    const n = Math.max(1, store.preview?.samples ?? props.samples ?? 16);
     const shutter = (props.shutter ?? 180) / 360;
     const { renderer, scene, camera } = p;
 
