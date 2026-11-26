@@ -31,7 +31,11 @@ notes are appended to `docs/HANDOFF-2026-11-25-engine.md`. Review stills are in 
 | C4 | Greebles (`src/three/greeble.ts`) | dd80f91 |
 | C3, L1.5 | Decals (`decals.ts`), nav lights (`navLights.ts`); lineup `--props '{"hero":true}'` | 66ca7c8 |
 
-## In progress (uncommitted when this was written)
+## Done after the first handoff
+
+`kin asset check <glb>` (S13, S14) and `kin detail <frames> [--ref]` (C7) committed; flags Quaternius metalness 0.6; dressed city 1.23x detail vs before.
+
+## (was) In progress
 
 `crates/kinema-cli/src/asset_check.rs` + wiring in `main.rs`: `kin asset check <glb>` (S13 intake, S14
 PBR-RANGE) and `kin detail <frames> [--ref f]` (C7 DETAIL-DENSITY). The last build fix (img.rgba) was applied;
@@ -39,7 +43,7 @@ PBR-RANGE) and `kin detail <frames> [--ref f]` (C7 DETAIL-DENSITY). The last bui
 (`cargo test --release -p kinema-cli --target-dir target/ext-build -- asset_check::`), try it on
 `packages/compose/examples/asset-lineup/assets/*.glb`, then commit.**
 
-## Held for the owner (approvals needed; ask in one question)
+## Approvals (owner APPROVED all on 2026-11-25: rustybuzz, three-bvh-csg, meshoptimizer, Camera Shakify CC0 data, Basis/KTX2 tools)
 
 1. A new cargo dependency `rustybuzz` (MIT) or npm `harfbuzzjs` for A5/S20 Devanagari text shaping.
 2. npm `three-bvh-csg` (MIT) for P5 booleans.

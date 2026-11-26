@@ -31,6 +31,7 @@ mod story_cmd;
 mod blender;
 mod ext;
 mod learn;
+mod asset_check;
 mod cue_events;
 mod review;
 mod strip;
@@ -217,6 +218,7 @@ fn dispatch(argv: &[String]) -> R {
         "blender" => blender::cmd(argv),
         "ext" | "extension" | "extensions" => ext::cmd(argv),
         "learn" | "learned" => learn::cmd(argv),
+        "detail" => asset_check::cmd_detail(argv),
         "credits" => cmd_credits(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
@@ -4182,6 +4184,9 @@ fn cmd_asset(argv: &[String]) -> R {
     }
     if sub == "doctor" {
         return asset_providers::cmd_doctor(argv);
+    }
+    if sub == "check" {
+        return asset_check::cmd_check(argv);
     }
     if sub != "add" {
         return Err(not_implemented("assets"));
