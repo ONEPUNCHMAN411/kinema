@@ -116,3 +116,5 @@ export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereD
 export { greeble, type GreebleOptions } from './greeble.ts';
 export { navLights, type NavLights, type NavLightOptions } from './navLights.ts';
 export { decals, decalAtlas, type DecalKind, type DecalOptions } from './decals.ts';
+export { lodReady, simplifyGeometry, buildLod, triangles, type LodOptions } from './lod.ts';
+export { csg, cutHatches, type CsgOp, type HatchOptions } from './booleans.ts';
