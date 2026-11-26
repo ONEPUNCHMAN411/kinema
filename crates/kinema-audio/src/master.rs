@@ -79,6 +79,9 @@ pub struct Cue {
     pub pan: f64,
     /// Shape the sound for the mix (de-harsh, transient softening). On by default for effects.
     pub shape: bool,
+    /// This cue is the accent the others step back for. Off by default, so existing sheets sound
+    /// exactly as they did.
+    pub accent: bool,
 }
 
 /// Default fades per role, in seconds (in, out): every sound starts and ends without a click, and
@@ -101,6 +104,50 @@ pub fn role_duck_db(role: PickRole) -> f64 {
         "whoosh" => 3.0,
         _ => 0.0,
     }
+}
+
+/// The gain curve that makes an accent read without raising it: the non-accent content dips by
+/// `depth_db` over the `before_s` leading into each accent, then releases over `release_s`.
+/// The ramp is linear in decibels; with no accents it is all ones. Accent cues themselves are not
+/// passed through this curve.
+pub fn accent_curve(
+    n: usize,
+    rate: f64,
+    accents: &[f64],
+    depth_db: f64,
+    before_s: f64,
+    release_s: f64,
+) -> Vec<f64> {
+    let mut gain = vec![1.0f64; n];
+    if accents.is_empty() {
+        return gain;
+    }
+    for (i, g) in gain.iter_mut().enumerate() {
+        let t = i as f64 / rate;
+        let mut dip = 0.0f64;
+        for &a in accents {
+            let d = if t < a - before_s {
+                0.0
+            } else if t < a {
+                if before_s > 0.0 {
+                    (t - (a - before_s)) / before_s
+                } else {
+                    1.0
+                }
+            } else if t < a + release_s {
+                if release_s > 0.0 {
+                    1.0 - (t - a) / release_s
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+            dip = dip.max(d);
+        }
+        *g = 10f64.powf(-depth_db * dip / 20.0);
+    }
+    gain
 }
 
 /// The loudest `window_s` of a mono sound, momentary LUFS, in 100 ms steps (whole sound when it is
@@ -231,6 +278,7 @@ fn cue_from_json(v: &Value, default_send: f64) -> Result<Cue, AudioError> {
         fade_out: num(v, "fade_out").map(|f| f.max(0.0)),
         pan: num(v, "pan").unwrap_or(0.0).clamp(-1.0, 1.0),
         shape: v.get("shape").and_then(Value::as_bool).unwrap_or(true),
+        accent: v.get("accent").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 
@@ -440,15 +488,49 @@ pub fn render(
     room: Room,
     load: &mut Loader,
 ) -> Result<(Wav, Value), AudioError> {
+    let (wav, report, _, _) = render_buses(sheet, rate, room, load)?;
+    Ok((wav, report))
+}
+
+/// The buses before the master limiter. The four stems are these buses: music, ambience, and the
+/// effects bus (which contains both the dry effects and the room return). Dialogue has no cue
+/// role in the sheet, so its stem is silence.
+struct Buses {
+    n: usize,
+    music_l: Vec<f64>,
+    music_r: Vec<f64>,
+    ambience_l: Vec<f64>,
+    ambience_r: Vec<f64>,
+    effects_l: Vec<f64>,
+    effects_r: Vec<f64>,
+}
+
+fn render_buses(
+    sheet: &Sheet,
+    rate: f64,
+    room: Room,
+    load: &mut Loader,
+) -> Result<(Wav, Value, Buses, Vec<f64>), AudioError> {
     use crate::shape;
     let n = (sheet.duration * rate).round().max(1.0) as usize;
     let mut fx_l = vec![0.0f64; n];
     let mut fx_r = vec![0.0f64; n];
     let mut wet_send_l = vec![0.0f64; n];
     let mut wet_send_r = vec![0.0f64; n];
-    // Music and bed: the bus that ducks under hits.
+    // Music and the bed have their own buses: together they are the content that ducks under
+    // hits, but the stems need them apart. Accents are a third effects path so the dip before an
+    // accent never touches the accent itself.
+    let mut music_l = vec![0.0f64; n];
+    let mut music_r = vec![0.0f64; n];
+    let mut amb_l = vec![0.0f64; n];
+    let mut amb_r = vec![0.0f64; n];
+    let mut accent_l = vec![0.0f64; n];
+    let mut accent_r = vec![0.0f64; n];
+    // Music plus bed, kept as the reference the effects are levelled against.
     let mut under_l = vec![0.0f64; n];
     let mut under_r = vec![0.0f64; n];
+    let mut accent_times: Vec<f64> = Vec::new();
+    let mut impact_levels: Vec<(f64, bool, String)> = Vec::new();
     let mut placed = Vec::new();
     let mut missing = Vec::new();
     let mut findings: Vec<Value> = Vec::new();
@@ -511,6 +593,8 @@ pub fn render(
         let start = (cue.at * rate).round() as usize;
         let len = l.len().min(n.saturating_sub(start));
         for i in 0..len {
+            music_l[start + i] += l[i] * g;
+            music_r[start + i] += r[i] * g;
             under_l[start + i] += l[i] * g;
             under_r[start + i] += r[i] * g;
         }
@@ -585,11 +669,21 @@ pub fn render(
         }
         let (pl, pr) = shape::pan_gains(cue.pan);
         {
-            let (dl, dr) = if is_bed { (&mut under_l, &mut under_r) } else { (&mut fx_l, &mut fx_r) };
+            let (dl, dr) = if is_bed {
+                (&mut amb_l, &mut amb_r)
+            } else if cue.accent {
+                (&mut accent_l, &mut accent_r)
+            } else {
+                (&mut fx_l, &mut fx_r)
+            };
             for i in 0..len {
                 let v = cut[i] * gain;
                 dl[start + i] += v * pl;
                 dr[start + i] += v * pr;
+                if is_bed {
+                    under_l[start + i] += v * pl;
+                    under_r[start + i] += v * pr;
+                }
             }
         }
         if cue.send > 0.0 {
@@ -600,6 +694,14 @@ pub fn render(
             }
         }
         let at = start as f64 / rate;
+        if cue.accent {
+            accent_times.push(at);
+        }
+        if cue.role.name() == "impact" {
+            if let Some(l) = measured {
+                impact_levels.push((l + gain_db, cue.accent, cue.file.clone()));
+            }
+        }
         let share = if is_bed { 0.0 } else { shape::band_share(&cut[..len], rate, 2000.0, 5000.0) };
         if !is_bed {
             // The loud part of an effect, for ducking: its first 1.2 s at most.
@@ -695,9 +797,35 @@ pub fn render(
             duck[i] = duck[i].min(curve[i]);
         }
     }
+    // The accent dip only touches the content the accent is meant to stand against. The accent
+    // bus itself and the room return of the accent stay at level.
+    let accent_gain = accent_curve(n, rate, &accent_times, 4.0, 0.6, 0.25);
     for i in 0..n {
-        under_l[i] *= duck[i];
-        under_r[i] *= duck[i];
+        fx_l[i] *= accent_gain[i];
+        fx_r[i] *= accent_gain[i];
+        wet_send_l[i] *= accent_gain[i];
+        wet_send_r[i] *= accent_gain[i];
+        music_l[i] *= accent_gain[i] * duck[i];
+        music_r[i] *= accent_gain[i] * duck[i];
+        amb_l[i] *= accent_gain[i] * duck[i];
+        amb_r[i] *= accent_gain[i] * duck[i];
+    }
+
+    // Contrast checks for accents: a dip into silence is not contrast, and the biggest impact
+    // should be the one the sheet marks as the accent.
+    for &t in &accent_times {
+        let pre = slice_lufs(&under_l, &under_r, (t - 0.6).max(0.0), t);
+        if pre.is_none_or(|l| l < -60.0) {
+            findings.push(json!({"code": "SFX-NO-CONTRAST", "severity": "warning", "at": r3(t),
+                "hint": "the 0.6 s before this accent is already silent, so dipping it buys no contrast: put the accent over music, a bed or other effects"}));
+        }
+    }
+    if let Some((_, false, file)) = impact_levels
+        .iter()
+        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+    {
+        findings.push(json!({"code": "SFX-NO-CONTRAST", "severity": "warning", "at": 0.0, "file": file,
+            "hint": "the loudest impact is not marked accent, so nothing steps back for it: add \"accent\": true to the hit that should land"}));
     }
 
     // Room return, then a peak-only limiter at the true-peak ceiling.
@@ -709,10 +837,11 @@ pub fn render(
         samples: Vec::with_capacity(n * 2),
     };
     for i in 0..n {
-        out.samples.push((fx_l[i] + under_l[i] + wet_send_l[i]) as f32);
-        out.samples.push((fx_r[i] + under_r[i] + wet_send_r[i]) as f32);
+        out.samples.push((fx_l[i] + accent_l[i] + music_l[i] + amb_l[i] + wet_send_l[i]) as f32);
+        out.samples.push((fx_r[i] + accent_r[i] + music_r[i] + amb_r[i] + wet_send_r[i]) as f32);
     }
-    let (limited, reduction) = limit_peaks(&out, CEILING_DBTP);
+    let (gain, reduction) = limiter_gain(&out, CEILING_DBTP);
+    let limited = apply_gain(&out, &gain);
     let lufs = integrated_lufs(&limited);
     let report = json!({
         "duration_s": sheet.duration,
@@ -728,13 +857,84 @@ pub fn render(
         "role_targets": ROLE_TARGETS.iter().map(|(r, l)| json!({ "role": r, "lufs": l })).collect::<Vec<_>>(),
         "music_lufs": sheet.music_lufs,
         "ducking_db": { "impact": role_duck_db(PickRole::Impact), "whoosh": role_duck_db(PickRole::Whoosh) },
+        "stems": ["dialogue", "music", "effects", "ambience"],
+        "dialogue_note": "the cue sheet has no dialogue role; the dialogue stem is silence",
     });
-    Ok((limited, report))
+    let buses = Buses {
+        n,
+        music_l: music_l.clone(),
+        music_r: music_r.clone(),
+        ambience_l: amb_l.clone(),
+        ambience_r: amb_r.clone(),
+        effects_l: (0..n).map(|i| fx_l[i] + accent_l[i] + wet_send_l[i]).collect(),
+        effects_r: (0..n).map(|i| fx_r[i] + accent_r[i] + wet_send_r[i]).collect(),
+    };
+    Ok((limited, report, buses, gain))
+}
+
+/// Render the same arrangement as four stems at the master's limiter gain, so their sum is the
+/// limited mix. Writes `stems/<role>.wav` (32-bit float) under `out_dir`. The dialogue stem is
+/// silence because the cue sheet has no dialogue role; that is reported, not hidden.
+pub fn render_stems(
+    sheet: &Sheet,
+    rate: f64,
+    room: Room,
+    load: &mut Loader,
+    out_dir: &std::path::Path,
+) -> Result<(Vec<(String, Wav)>, Value), AudioError> {
+    let (_mix, report, buses, gain) = render_buses(sheet, rate, room, load)?;
+    let n = buses.n;
+    let mut roles: Vec<(&str, Vec<f64>, Vec<f64>)> = vec![
+        ("dialogue", vec![0.0; n], vec![0.0; n]),
+        ("music", buses.music_l, buses.music_r),
+        ("effects", buses.effects_l, buses.effects_r),
+        ("ambience", buses.ambience_l, buses.ambience_r),
+    ];
+    let dir = out_dir.join("stems");
+    std::fs::create_dir_all(&dir).map_err(|e| AudioError {
+        code: "audio-io",
+        message: format!("cannot create {}: {e}", dir.display()),
+        hint: "choose a writable output directory",
+    })?;
+    let mut stems = Vec::new();
+    let mut written = Vec::new();
+    for (role, l, r) in roles.drain(..) {
+        let wav = Wav {
+            sample_rate: rate as u32,
+            channels: 2,
+            bits: 32,
+            format: SampleFormat::Float,
+            samples: (0..n)
+                .flat_map(|i| [(l[i] * gain[i]) as f32, (r[i] * gain[i]) as f32])
+                .collect(),
+        };
+        let path = dir.join(format!("{role}.wav"));
+        let bytes = crate::wavwrite::write_wav(&wav, 32)?;
+        std::fs::write(&path, bytes).map_err(|e| AudioError {
+            code: "audio-io",
+            message: format!("cannot write {}: {e}", path.display()),
+            hint: "choose a writable output directory",
+        })?;
+        written.push(json!({ "role": role, "path": path.display().to_string(), "bits": 32 }));
+        stems.push((role.to_string(), wav));
+    }
+    let mut report = report;
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert("stem_files".into(), json!(written));
+    }
+    Ok((stems, report))
 }
 
 /// A peak limiter with look-ahead: gain only comes down, and only where a sample would cross the
 /// ceiling. It does not ride the level of quiet passages, which is what flattened the old master.
 pub fn limit_peaks(wav: &Wav, ceiling_dbtp: f64) -> (Wav, f64) {
+    let (gain, reduction) = limiter_gain(wav, ceiling_dbtp);
+    (apply_gain(wav, &gain), reduction)
+}
+
+/// The limiter's per-frame gain and the deepest reduction in dB. Shared with the stems, which
+/// must use the same gain so that they sum to the limited mix.
+fn limiter_gain(wav: &Wav, ceiling_dbtp: f64) -> (Vec<f64>, f64) {
     let ch = wav.channels.max(1) as usize;
     let frames = wav.frames();
     let ceiling = 10f64.powf(ceiling_dbtp / 20.0);
@@ -765,18 +965,23 @@ pub fn limit_peaks(wav: &Wav, ceiling_dbtp: f64) -> (Wav, f64) {
         smooth.push(acc.min(*target));
     }
     let min_gain = smooth.iter().fold(1.0f64, |m, v| m.min(*v));
+    (smooth, 20.0 * min_gain.max(1e-6).log10())
+}
+
+fn apply_gain(wav: &Wav, gain: &[f64]) -> Wav {
+    let ch = wav.channels.max(1) as usize;
     let mut out = wav.clone();
-    for ((src, dst), gain) in wav
+    for ((src, dst), g) in wav
         .samples
         .chunks_exact(ch)
         .zip(out.samples.chunks_exact_mut(ch))
-        .zip(smooth.iter())
+        .zip(gain.iter())
     {
         for (s, d) in src.iter().zip(dst.iter_mut()) {
-            *d = (*s as f64 * gain) as f32;
+            *d = (*s as f64 * g) as f32;
         }
     }
-    (out, 20.0 * min_gain.max(1e-6).log10())
+    out
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -972,6 +1177,7 @@ mod tests {
                     fade_out: None,
                     pan: 0.0,
                     shape: true,
+                    accent: false,
                 },
                 Cue {
                     file: "loud.wav".into(),
@@ -985,6 +1191,7 @@ mod tests {
                     fade_out: None,
                     pan: 0.0,
                     shape: true,
+                    accent: false,
                 },
             ],
             bed: None,
@@ -1245,5 +1452,96 @@ mod tests {
         );
         let c = codes(audit(&thud));
         assert!(c.contains(&"AUDIO-THIN".to_string()), "{c:?}");
+    }
+
+    #[test]
+    fn the_accent_curve_dips_before_and_releases_after() {
+        let rate = 48_000.0;
+        let n = (rate * 2.0) as usize;
+        let g = accent_curve(n, rate, &[1.0], 4.0, 0.6, 0.25);
+        let db = |t: f64| 20.0 * g[(t * rate) as usize].log10();
+        assert!(db(0.4).abs() < 1e-6, "{}", db(0.4));
+        assert!((db(0.7) + 2.0).abs() < 0.05, "{}", db(0.7));
+        assert!((db(1.0) + 4.0).abs() < 0.05, "{}", db(1.0));
+        assert!((db(1.125) + 2.0).abs() < 0.05, "{}", db(1.125));
+        assert!(db(1.25).abs() < 1e-6, "{}", db(1.25));
+        assert!(accent_curve(n, rate, &[], 4.0, 0.6, 0.25).iter().all(|v| *v == 1.0));
+    }
+
+    #[test]
+    fn stems_sum_to_the_limited_mix_and_dialogue_is_silence() {
+        let rate = 48_000.0;
+        let n = (rate * 2.0) as usize;
+        let mono_tone = |amp: f64| {
+            wav(
+                (0..n)
+                    .map(|i| amp * (2.0 * std::f64::consts::PI * 220.0 * i as f64 / rate).sin())
+                    .collect(),
+                rate,
+                1,
+            )
+        };
+        let stereo_tone = |amp: f64| {
+            wav(
+                (0..n)
+                    .flat_map(|i| {
+                        let v = amp * (2.0 * std::f64::consts::PI * 220.0 * i as f64 / rate).sin();
+                        [v, v]
+                    })
+                    .collect(),
+                rate,
+                2,
+            )
+        };
+        let mut files = std::collections::HashMap::new();
+        files.insert("bed.wav".to_string(), mono_tone(0.05));
+        files.insert("music.wav".to_string(), stereo_tone(0.08));
+        files.insert("hit.wav".to_string(), mono_tone(0.4));
+        let cue = |file: &str, role, at: f64, accent: bool| Cue {
+            file: file.to_string(),
+            role,
+            at,
+            trim: None,
+            rate: 1.0,
+            gain_db: 0.0,
+            send: 0.0,
+            fade_in: None,
+            fade_out: None,
+            pan: 0.0,
+            shape: false,
+            accent,
+        };
+        let sheet = Sheet {
+            duration: 2.0,
+            cues: vec![cue("hit.wav", PickRole::Impact, 1.0, true)],
+            bed: Some(cue("bed.wav", PickRole::Bed, 0.0, false)),
+            music: vec![cue("music.wav", PickRole::Bed, 0.0, false)],
+            music_lufs: MUSIC_LUFS,
+        };
+        let dir = std::env::temp_dir().join(format!("kin-stems-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (stems, report) = render_stems(&sheet, rate, Room::default(), &mut loader(files), &dir).unwrap();
+        assert_eq!(stems.len(), 4);
+        assert_eq!(report["stem_files"].as_array().unwrap().len(), 4);
+        let (reference, _) = render(&sheet, rate, Room::default(), &mut loader({
+            let mut m = std::collections::HashMap::new();
+            m.insert("bed.wav".to_string(), mono_tone(0.05));
+            m.insert("music.wav".to_string(), stereo_tone(0.08));
+            m.insert("hit.wav".to_string(), mono_tone(0.4));
+            m
+        }))
+        .unwrap();
+        let mut worst = 0.0f64;
+        for i in 0..reference.samples.len() {
+            let sum: f64 = stems.iter().map(|(_, w)| w.samples[i] as f64).sum();
+            worst = worst.max((sum - reference.samples[i] as f64).abs());
+        }
+        assert!(worst < 1e-6, "stems differ from the mix by {worst}");
+        assert!(stems[0].1.samples.iter().all(|v| *v == 0.0), "dialogue is not silence");
+        for (role, _) in &stems {
+            assert!(dir.join("stems").join(format!("{role}.wav")).exists(), "{role} was not written");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -171,6 +171,42 @@ pub fn duck_curve(n: usize, rate: f64, spans: &[(f64, f64)], depth_db: f64, atta
     g
 }
 
+/// Add a 2-pole low-passed copy of `x` under it, for weight on an impact.
+///
+/// The copy is scaled so the low-band energy rises by `gain_db` (the combined signal is
+/// `x + g * lowpass(x)` with `g = 10^(gain_db/20) - 1`). At 100 Hz the 2-pole slope leaves
+/// everything above 1 kHz effectively untouched. A non-positive gain is a no-op rather than a
+/// phase-inverted subtraction.
+pub fn sub_layer(x: &mut [f64], rate: f64, cutoff_hz: f64, gain_db: f64) {
+    if gain_db <= 0.0 || cutoff_hz <= 0.0 || cutoff_hz >= rate / 2.0 || x.is_empty() {
+        return;
+    }
+    let g = 10f64.powf(gain_db / 20.0) - 1.0;
+    if g <= 0.0 {
+        return;
+    }
+    // RBJ low-pass, Butterworth Q.
+    let q = std::f64::consts::FRAC_1_SQRT_2;
+    let w0 = 2.0 * std::f64::consts::PI * cutoff_hz / rate;
+    let cos = w0.cos();
+    let alpha = w0.sin() / (2.0 * q);
+    let b0 = (1.0 - cos) / 2.0;
+    let b1 = 1.0 - cos;
+    let b2 = (1.0 - cos) / 2.0;
+    let a0 = 1.0 + alpha;
+    let (b0, b1, b2, a1, a2) = (b0 / a0, b1 / a0, b2 / a0, -2.0 * cos / a0, (1.0 - alpha) / a0);
+    let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+    for sample in x.iter_mut() {
+        let x0 = *sample;
+        let y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = x0;
+        y2 = y1;
+        y1 = y0;
+        *sample = x0 + g * y0;
+    }
+}
+
 /// Constant-power pan gains (left, right) for `pan` in -1 (left) .. 1 (right).
 pub fn pan_gains(pan: f64) -> (f64, f64) {
     let p = (pan.clamp(-1.0, 1.0) + 1.0) * std::f64::consts::FRAC_PI_4;
@@ -405,6 +441,38 @@ mod tests {
             let (l, r) = pan_gains(p);
             assert!((l * l + r * r - 2.0).abs() < 1e-9);
         }
+    }
+
+    #[test]
+    fn a_sub_layer_lifts_the_low_band_and_leaves_the_high_band() {
+        fn amplitude_at(x: &[f64], rate: f64, f: f64) -> f64 {
+            let start = (rate * 0.2) as usize;
+            let n = x.len() - start;
+            let (mut re, mut im) = (0.0, 0.0);
+            for (i, s) in x[start..].iter().enumerate() {
+                let phase = 2.0 * std::f64::consts::PI * f * (start + i) as f64 / rate;
+                re += s * phase.cos();
+                im += s * phase.sin();
+            }
+            2.0 * (re * re + im * im).sqrt() / n as f64
+        }
+        let n = (RATE * 1.0) as usize;
+        let mut x: Vec<f64> = (0..n)
+            .map(|i| {
+                let t = i as f64 / RATE;
+                0.35 * (2.0 * std::f64::consts::PI * 50.0 * t).sin()
+                    + 0.25 * (2.0 * std::f64::consts::PI * 2000.0 * t).sin()
+            })
+            .collect();
+        let low_before = amplitude_at(&x, RATE, 50.0);
+        let high_before = amplitude_at(&x, RATE, 2000.0);
+        sub_layer(&mut x, RATE, 100.0, 6.0);
+        let low_db = 20.0 * (amplitude_at(&x, RATE, 50.0) / low_before).log10();
+        let high_db = 20.0 * (amplitude_at(&x, RATE, 2000.0) / high_before).log10();
+        // The added copy is a 2-pole filter, so its phase at 50 Hz costs a fraction of a dB
+        // against the exact shelf gain. It is still a clear lift, and the high band is untouched.
+        assert!(low_db > 5.0, "low band moved {low_db} dB");
+        assert!(high_db.abs() < 0.5, "high band moved {high_db} dB");
     }
 
     #[test]

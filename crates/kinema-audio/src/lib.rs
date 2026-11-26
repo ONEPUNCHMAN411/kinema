@@ -13,6 +13,7 @@
 // `as_chunks` needs Rust 1.88; the workspace MSRV is 1.80.
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 
+pub mod containers;
 pub mod dsp;
 pub mod fingerprint;
 pub mod hear;
