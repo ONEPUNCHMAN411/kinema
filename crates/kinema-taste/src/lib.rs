@@ -32,6 +32,7 @@ pub const DETECTORS: &[&str] = &[
     "TYPE-SCALE",
     "TYPE-MIXED-RUN",
     "TYPE-ITALIC-EMPHASIS",
+    "SAFE-AREA",
     "LOOK-DRIFT",
     "MATTE-COVER",
     "EMPTY-COMP",

@@ -13,6 +13,7 @@ pub mod cue;
 pub mod layout;
 pub mod light;
 pub mod palette;
+pub mod safe;
 pub mod skills;
 mod cut;
 mod jump;

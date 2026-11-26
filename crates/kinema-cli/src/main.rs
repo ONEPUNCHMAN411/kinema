@@ -1722,6 +1722,7 @@ fn cmd_check(argv: &[String]) -> R {
         here.extend(checks::light::light(&project.dir));
         here.extend(checks::palette::pixels(&doc, comp, &project.dir));
         here.extend(checks::text::text_defects(&doc, comp, &project.dir));
+        here.extend(checks::safe::safe_area(&doc, comp, &project.dir));
         for d in &here {
             let mut j = d.to_json();
             j["comp"] = json!(comp);
