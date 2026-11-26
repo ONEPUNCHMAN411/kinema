@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'bun:test';
+import { Track, track } from '../src/anim/track.ts';
+
+describe('keyframe tracks (O1, O2)', () => {
+  test('every mode hits its keys exactly', () => {
+    for (const mode of ['linear', 'bezier', 'auto', 'auto-clamped', 'plateau', 'spline', 'tcb'] as const) {
+      const tr = track([[0, 0], [1, 10], [3, 4], [4, 4]], mode);
+      for (const [t, v] of [[0, 0], [1, 10], [3, 4], [4, 4]]) expect(tr.value(t!)).toBeCloseTo(v!, 9);
+    }
+  });
+
+  test('stepped and step-next hold and jump', () => {
+    const c = track([[0, 1], [2, 5]], 'constant');
+    expect(c.value(1.99)).toBe(1);
+    const n = track([[0, 1], [2, 5]], 'step-next');
+    expect(n.value(0.01)).toBe(5);
+  });
+
+  test('auto-clamped never overshoots its neighbours; spline does', () => {
+    const keys: Array<[number, number]> = [[0, 0], [1, 10], [1.2, 10.5], [3, 0]];
+    const clamped = track(keys, 'auto-clamped');
+    const spline = track(keys, 'spline');
+    let maxClamped = -Infinity;
+    let maxSpline = -Infinity;
+    for (let t = 0; t <= 3; t += 0.001) {
+      maxClamped = Math.max(maxClamped, clamped.value(t));
+      maxSpline = Math.max(maxSpline, spline.value(t));
+    }
+    expect(maxClamped).toBeLessThanOrEqual(10.5 + 1e-9);
+    expect(maxSpline).toBeGreaterThan(10.5);
+  });
+
+  test('plateau is flat between equal keys and at the ends', () => {
+    const tr = track([[0, 0], [1, 5], [2, 5], [3, 0]], 'plateau');
+    for (let t = 1; t <= 2; t += 0.05) expect(tr.value(t)).toBeCloseTo(5, 9);
+    expect(Math.abs(tr.velocity(0.0002))).toBeLessThan(0.05);
+  });
+
+  test('tcb with zero tension, continuity and bias equals Catmull-Rom on even spacing', () => {
+    const a = track([[0, 0], [1, 3], [2, 1], [3, 4]], 'tcb');
+    const b = track([[0, 0], [1, 3], [2, 1], [3, 4]], 'spline');
+    for (let t = 0; t <= 3; t += 0.1) expect(a.value(t)).toBeCloseTo(b.value(t), 9);
+    const tight = new Track([{ t: 0, v: 0, interp: 'tcb' }, { t: 1, v: 3, interp: 'tcb', tension: 1 }, { t: 2, v: 1, interp: 'tcb' }]);
+    expect(Math.abs(tight.velocity(1))).toBeLessThan(0.01); // tension 1: the curve stops at the key
+  });
+
+  test('weighted bezier handles change the timing but not the keys', () => {
+    const soft = new Track([{ t: 0, v: 0, interp: 'bezier', out: [0.9, 0], weighted: true }, { t: 1, v: 1, in: [-0.1, 0], weighted: true }]);
+    const plain = track([[0, 0], [1, 1]], 'linear');
+    expect(soft.value(0.5)).toBeLessThan(plain.value(0.5)); // a long ease-out handle: slow start
+    expect(soft.value(1)).toBeCloseTo(1, 9);
+  });
+
+  test('extrapolation: hold, linear, cycle, cycle-offset, mirror', () => {
+    const keys: Array<[number, number]> = [[0, 0], [1, 1]];
+    expect(track(keys, 'linear').value(2)).toBe(1);
+    expect(track(keys, 'linear', { post: 'linear' }).value(2)).toBeCloseTo(2, 9);
+    expect(track(keys, 'linear', { post: 'cycle' }).value(1.25)).toBeCloseTo(0.25, 9);
+    expect(track(keys, 'linear', { post: 'cycle-offset' }).value(2.5)).toBeCloseTo(2.5, 9);
+    expect(track(keys, 'linear', { post: 'mirror' }).value(1.25)).toBeCloseTo(0.75, 9);
+    expect(track(keys, 'linear', { pre: 'mirror' }).value(-0.25)).toBeCloseTo(0.25, 9);
+  });
+
+  test('bad tracks are refused', () => {
+    expect(() => new Track([])).toThrow();
+    expect(() => track([[1, 0], [1, 2]])).toThrow(/two keys/);
+  });
+});

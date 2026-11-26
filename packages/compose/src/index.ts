@@ -27,3 +27,4 @@ export {
 } from './errors.ts';
 export { declareCuts, type DeclaredCut } from './runtime/motion.ts';
 export { VERSION, TOOL_NAME } from './version.ts';
+export { Track, track, type Key, type Interp, type Extrap, type TrackOptions } from './anim/track.ts';
