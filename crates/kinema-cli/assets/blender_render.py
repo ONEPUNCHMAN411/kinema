@@ -167,6 +167,17 @@ def build_volumes(volumes):
         folder = v["dir"]
         files = sorted(f for f in os.listdir(folder) if f.lower().endswith(".vdb"))
         if not files:
+            # Packs often nest the frames (Set/SetVDB/*.vdb): use the subfolder with the most frames.
+            best = None
+            for root, _dirs, names in os.walk(folder):
+                n = sum(1 for f in names if f.lower().endswith(".vdb"))
+                if n and (best is None or n > best[1]):
+                    best = (root, n)
+            if best:
+                folder = best[0]
+                files = sorted(f for f in os.listdir(folder) if f.lower().endswith(".vdb"))
+                print("kinema: using the VDB sequence in %s (%d frames)" % (folder, len(files)))
+        if not files:
             print("kinema: no .vdb files in %s" % folder)
             continue
         bpy.ops.object.volume_import(filepath=os.path.join(folder, files[0]), directory=folder,
@@ -177,6 +188,26 @@ def build_volumes(volumes):
         obj.data.frame_start = int(v.get("start_frame", 1))
         obj.data.frame_offset = int(v.get("frame_offset", 0))
         obj.data.sequence_mode = v.get("sequence_mode", "CLIP")
+        # Retime (E7): "retime": [[render_frame, source_frame], ...] piecewise linear, e.g.
+        # [[1, 1], [6, 16], [48, 58]] plays the first 15 source frames in 5 so the blast front
+        # snaps out, then runs at normal speed. Keyed frame_offset with constant steps; whole source
+        # frames only (no interpolation, so no blending artefacts).
+        rt = v.get("retime")
+        if rt:
+            pts = sorted((float(a), float(b)) for a, b in rt)
+            # Constant steps from the start (Blender 5 actions have no flat fcurves list to edit).
+            edit = bpy.context.preferences.edit
+            saved_interp = edit.keyframe_new_interpolation_type
+            edit.keyframe_new_interpolation_type = "CONSTANT"
+            lo_f, hi_f = int(pts[0][0]), int(pts[-1][0])
+            for f in range(lo_f, hi_f + 1):
+                for (a0, b0), (a1, b1) in zip(pts, pts[1:]):
+                    if a0 <= f <= a1:
+                        src = b0 + (b1 - b0) * (f - a0) / max(1e-9, a1 - a0)
+                        break
+                obj.data.frame_offset = int(round(src)) - f
+                obj.data.keyframe_insert("frame_offset", frame=f)
+            edit.keyframe_new_interpolation_type = saved_interp
         obj.location = three_to_blender(v.get("position", [0, 0, 0]))
         obj.scale = [float(v.get("scale", 1.0))] * 3
         obj.rotation_euler = [math.radians(a) for a in v.get("rotation_deg", [0, 0, 0])]

@@ -39,6 +39,7 @@ mod text_shape;
 mod cue_events;
 mod review;
 mod qc;
+mod vfx;
 mod queue;
 mod package;
 mod look_cvd;
@@ -229,6 +230,7 @@ fn dispatch(argv: &[String]) -> R {
         "strip" => strip::cmd(argv),
         "review" => review::cmd(argv),
         "qc" => qc::cmd(argv),
+        "vfx" => vfx::cmd(argv),
         "blender" => blender::cmd(argv),
         "ext" | "extension" | "extensions" => ext::cmd(argv),
         "learn" | "learned" => learn::cmd(argv),

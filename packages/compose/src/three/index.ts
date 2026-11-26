@@ -116,6 +116,8 @@ export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereD
 export { setTier, measureCoverage, countTriangles, tierBudgetProblems, TIER_BUDGETS, BACKGROUND_MAX_SHARE, type AssetTier, type CoverageObject } from './tier.ts';
 export { applyDamage, damageAt, makeDebris, DAMAGE_RANK, type DamageState, type DamageOptions, type DamageLedger, type LedgerEntry, type Impact } from './damage.ts';
 export { motionTrail, trailPoints, ghosts, removeGuides, type TrailOptions, type GhostOptions } from './trail.ts';
+export { ParticleSystem, particlePoints, softSprite, volumeLight, curlNoise, noise3, pointsFromImage, formGrid, type ParticleSpec, type ParticleState, type EmitterShape, type PointsLook, type VolumeLightOptions } from './particles.ts';
+export { vatFromBuffer, loadVat, type Vat, type VatMeta } from './vat.ts';
 export { greeble, type GreebleOptions } from './greeble.ts';
 export { navLights, type NavLights, type NavLightOptions } from './navLights.ts';
 export { decals, decalAtlas, type DecalKind, type DecalOptions } from './decals.ts';

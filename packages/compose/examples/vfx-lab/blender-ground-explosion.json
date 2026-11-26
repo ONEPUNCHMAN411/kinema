@@ -1,0 +1,30 @@
+{
+  "comment": "VFX-EXPANSION look test: JangaFX Ground Explosion (CC0, server library) through kin blender render --remote. Grids: density, flames (no temperature: flames drive the emission). Domain about 200 units (frame 66 bounds x -88..96, y -96..112, z -160..16).",
+  "width": 1920,
+  "height": 1080,
+  "seed": 7,
+  "backend": "OPTIX",
+  "world_color": [0.004, 0.005, 0.012],
+  "world_strength": 1.0,
+  "sun": { "intensity": 0.6, "colour": "#9fb4ff", "elevation_deg": 25 },
+  "tone_mapping": "AgX",
+  "exposure": 0.0,
+  "camera": { "location": [0, -760, -60], "look_at": [0, 0, -70], "focal_mm": 32 },
+  "volumes": [
+    {
+      "dir": "/home/user/blender_work/assets/vdb/GroundExplosion",
+      "start_frame": 1,
+      "retime": [[0, 0], [5, 14], [47, 56]],
+      "position": [0, 0, 0],
+      "scale": 1.0,
+      "density": 2.0,
+      "blackbody": 0.35,
+      "temperature_grid": "flames",
+      "temperature_range": [0, 6],
+      "kelvin_min": 900,
+      "kelvin_max": 2600
+    }
+  ],
+  "volume_step_rate": 4,
+  "resolution_percent": 25
+}

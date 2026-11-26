@@ -1,0 +1,31 @@
+{
+ "schema": "kinema.vat/1",
+ "name": "cloth",
+ "vertices": 4225,
+ "triangles": 8192,
+ "frames": 12,
+ "frame_start": 1,
+ "fps": 4.0,
+ "step": 6,
+ "bounds": {
+  "min": [
+   -1.5000001192092896,
+   -0.8347698450088501,
+   -1.5000001192092896
+  ],
+  "max": [
+   1.500000238418579,
+   1.399999976158142,
+   1.500000238418579
+  ]
+ },
+ "offsets": {
+  "indices": 0,
+  "uv": 98304,
+  "positions": 132104,
+  "normals": 740504
+ },
+ "bin": "cloth.vat.bin",
+ "axes": "three.js (Y up)",
+ "source": "demo:cloth"
+}

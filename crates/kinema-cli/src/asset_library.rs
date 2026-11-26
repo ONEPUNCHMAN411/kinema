@@ -85,6 +85,16 @@ fn record_for(root: &Path, file: &Path) -> Option<(PathBuf, Value)> {
                 return Some((p, v));
             }
         }
+        // A record named after the folder, beside it (`GroundExplosion.source.json` next to
+        // `GroundExplosion/`), as volume sets and downloaded packs are filed.
+        if d != root {
+            if let (Some(parent), Some(name)) = (d.parent(), d.file_name()) {
+                let p = parent.join(format!("{}.source.json", name.to_string_lossy()));
+                if let Some(v) = read_json(&p) {
+                    return Some((p, v));
+                }
+            }
+        }
         if d == root {
             break;
         }
@@ -585,8 +595,13 @@ mod tests {
         fs::write(root.join("textures/source.json"), r#"{ "spdx": "CC0-1.0", "author": "Poly Haven", "tags": ["stone"] }"#).unwrap();
         png(&root.join("loose/mystery.png"), 16, 16);
         fs::write(root.join("loose/notes.md"), "not indexed").unwrap();
+        fs::create_dir_all(root.join("vdb/Blast/frames")).unwrap();
+        fs::write(root.join("vdb/Blast/frames/blast_0001.vdb"), b"VDB").unwrap();
+        fs::write(root.join("vdb/Blast.source.json"), r#"{ "spdx": "CC0-1.0" }"#).unwrap();
         let index = build_index(&root).unwrap();
-        assert_eq!(index["summary"]["files"], json!(2), "{index}");
+        assert_eq!(index["summary"]["files"], json!(3), "{index}");
+        let blast = index["items"].as_array().unwrap().iter().find(|i| i["kind"] == "volume").unwrap();
+        assert_eq!(blast["licence"]["record"], json!("vdb/Blast.source.json"));
         let items = index["items"].as_array().unwrap();
         let granite = items.iter().find(|i| i["path"] == "textures/rock/granite_wall.png").unwrap();
         assert_eq!(granite["licence"]["status"], json!("ok"));

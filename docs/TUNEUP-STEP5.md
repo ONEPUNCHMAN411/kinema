@@ -28,3 +28,14 @@ where, and what done looks like.
 | B4 | Compose `setTier`, `measureCoverage`, `applyDamage`, `damageAt` are documented only in code comments | In the compose README API list with one example each |
 | B5 | Git Bash rewrites `/home/...` arguments into Windows paths before `kin` sees them (broke the first remote run) | `kin` detects the rewritten form (a Git install prefix before a POSIX path) for `--remote-input`, `--keep-remote` and remote exe paths and undoes it, with a test |
 | B6 | Server libraries cannot be indexed (`kin asset library` needs a Linux `kin`) | `kin` built on the server (cargo is installed) and the VDB and scan folders indexed there |
+
+## C. Found in steps 6 and 7 (2026-11-26), same second pass
+
+| # | Item | Done when |
+| --- | --- | --- |
+| C1 | Particle volumes still read grainy (sprites draw small; a stray streak crosses the dust in `examples/vfx-lab/particles.tsx`) | Point size in pixels checked against the render scale; dust reads as smoke in `Downloads/kinema-review/p9-particles-f75.png`'s successor |
+| C2 | VAT playback is CPU (fine to about 100k vertices); no lab render of the cloth yet | A lab still of `test/fixtures/vat/cloth.vat.*` draped over a ball; GPU texture path for dense bakes |
+| C3 | The preview graph panel (V) was not opened in a browser | Opened by the owner or with the preview smoke tool; curves and playhead drawn |
+| C4 | VFX-EXPANSION threshold (0.3 s) and the coverage mask are first-pass | Calibrated on real explosion reference footage |
+| C5 | Eight JangaFX sets blocked by MediaFire's bot check | Owner downloads them in a browser onto the server (links in tools/assets/fetch_jangafx.py) |
+| C6 | VFX-LAYERS and VFX-NOLIGHT (E6), beam stack (E2), planet stack (E3), WebGL pyro solver (E4), Blender PNG compositing with depth (E5) are not built | Built in a later step-7 pass |

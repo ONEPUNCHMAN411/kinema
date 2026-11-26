@@ -312,6 +312,19 @@ def main():
         unwrap(hero)
     REPORT["tiers"]["hero"]["masks"] = bake_masks(hero, f"{name}-hero")
     export(hero, os.path.join(A["out"], f"{name}-hero.glb"))
+    # The tiers are derivatives of the scan: carry its licence record so the library and
+    # `kin credits` see the same licence and credit (marked as derived).
+    src_dir = os.path.dirname(os.path.abspath(A["in"]))
+    for cand in (A["in"] + ".source.json", os.path.splitext(A["in"])[0] + ".source.json", os.path.join(src_dir, "source.json")):
+        if os.path.exists(cand):
+            with open(cand) as f:
+                rec = json.load(f)
+            rec["derived_from"] = os.path.basename(A["in"])
+            rec["derived_by"] = "kin asset scan-prep (tiers, baked normal, colour and mask maps)"
+            with open(os.path.join(A["out"], "source.json"), "w") as f:
+                json.dump(rec, f, indent=1)
+            REPORT["licence_record"] = "source.json (copied from the scan)"
+            break
     REPORT["seconds"] = round(time.time() - T0, 1)
     with open(os.path.join(A["out"], f"{name}-prep.json"), "w") as f:
         json.dump(REPORT, f, indent=1)
