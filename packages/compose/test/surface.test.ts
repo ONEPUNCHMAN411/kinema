@@ -77,3 +77,27 @@ describe('greebles (C4)', () => {
     }
   });
 });
+
+import { navLights } from '../src/three/navLights.ts';
+
+describe('nav lights (L1.5)', () => {
+  test('red on the port extreme, green on starboard, strobes flash at the set rate', () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(6, 1, 10), new THREE.MeshStandardMaterial()));
+    const nav = navLights(g, { strobeRate: 60 });
+    const [port, star, tail] = nav.group.children as THREE.Mesh[];
+    expect(port!.position.x).toBeCloseTo(-3, 5); // forward -Z: left is -X
+    expect(star!.position.x).toBeCloseTo(3, 5);
+    expect(tail!.position.z).toBeCloseTo(5, 5);
+    expect((port!.material as THREE.MeshBasicMaterial).color.r).toBeGreaterThan((port!.material as THREE.MeshBasicMaterial).color.g);
+    const strobe = nav.group.children[3]!;
+    let flashes = 0;
+    let prev = false;
+    for (let f = 0; f < 600; f++) {
+      nav.update(f / 60);
+      if (strobe.visible && !prev) flashes++;
+      prev = strobe.visible;
+    }
+    expect(flashes).toBe(10); // 60 per minute over 10 s
+  });
+});

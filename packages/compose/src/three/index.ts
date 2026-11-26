@@ -114,3 +114,5 @@ export {
 } from './physicalCamera.ts';
 export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereDirections, type WearOptions } from './surface.ts';
 export { greeble, type GreebleOptions } from './greeble.ts';
+export { navLights, type NavLights, type NavLightOptions } from './navLights.ts';
+export { decals, decalAtlas, type DecalKind, type DecalOptions } from './decals.ts';

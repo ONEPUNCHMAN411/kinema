@@ -34,7 +34,7 @@ export interface WearOptions {
   panelSize?: number;
   /** Noise feature size in model units. Default 0.08. */
   noiseScale?: number;
-  /** AO rays per vertex. Default 24. */
+  /** AO rays per vertex. Default 16. */
   aoRays?: number;
   /** AO search distance as a fraction of the model's size. Default 0.12. */
   aoDistance?: number;
@@ -49,7 +49,7 @@ const DEFAULTS: Required<Omit<WearOptions, 'wearColor' | 'grimeColor'>> = {
   panelTone: 0.08,
   panelSize: 0.25,
   noiseScale: 0.08,
-  aoRays: 24,
+  aoRays: 16,
   aoDistance: 0.12,
   seed: 1,
 };
@@ -210,7 +210,15 @@ export function aoMask(geometry: THREE.BufferGeometry, world: THREE.Matrix4, bvh
   const b = new THREE.Vector3();
   const q = new THREE.Quaternion();
   const zUp = new THREE.Vector3(0, 0, 1);
+  // Split vertices share a position (and often a normal): ray-cast each distinct pair once.
+  const cache = new Map<string, number>();
   for (let i = 0; i < pos.count; i++) {
+    const ck = `${key(pos.getX(i), pos.getY(i), pos.getZ(i))}|${Math.round(nor.getX(i) * 20)},${Math.round(nor.getY(i) * 20)},${Math.round(nor.getZ(i) * 20)}`;
+    const known = cache.get(ck);
+    if (known !== undefined) {
+      out[i] = known;
+      continue;
+    }
     p.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(world);
     nrm.set(nor.getX(i), nor.getY(i), nor.getZ(i)).applyMatrix3(normalMatrix).normalize();
     q.setFromUnitVectors(zUp, nrm);
@@ -223,6 +231,7 @@ export function aoMask(geometry: THREE.BufferGeometry, world: THREE.Matrix4, bvh
       if (h && h.distance < distance) hit += 1 - h.distance / distance;
     }
     out[i] = 1 - hit / dirs.length;
+    cache.set(ck, out[i]!);
   }
   void b;
   return out;
