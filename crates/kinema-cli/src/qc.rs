@@ -178,40 +178,53 @@ fn flash(argv: &[String], pos: &[String]) -> R {
             events.push((frames[k + 1].0, up >= down));
         }
     }
-    let mut flashes: Vec<f64> = Vec::new();
+    // Keep the transitions that reverse direction (the first one always counts): a run of
+    // same-direction steps is one change, not several. A flash is a PAIR of opposing
+    // transitions, so a window's flash count is its opposing transitions halved. Counting every
+    // reversal as a whole flash would fail sequences at half the WCAG rate.
+    let mut opposing: Vec<u32> = Vec::new();
     let mut last: Option<bool> = None;
     for (frame, up) in &events {
-        if let Some(prev) = last {
-            if prev != *up {
-                flashes.push(*frame as f64 / fps);
-            }
+        if last != Some(*up) {
+            opposing.push(*frame);
         }
         last = Some(*up);
     }
 
     let last_frame = frames.last().map(|(n, _)| *n).unwrap_or(0);
-    let mut windows = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let max_transitions = 2 * MAX_FLASHES_PER_SECOND;
+    let mut windows: Vec<Value> = Vec::new();
     let mut worst = (0.0f64, 0usize);
+    let mut open: Option<(f64, usize)> = None;
+    // One-second windows in whole frames: float second edges let rounding pull a frame in.
+    let window = (fps.round() as u32).max(1);
     for start in 0..=last_frame {
         let a = start as f64 / fps;
-        let b = a + 1.0;
-        let count = flashes.iter().filter(|t| **t >= a && **t < b).count();
+        let count = opposing.iter().filter(|f| **f >= start && **f < start + window).count();
         if count > worst.1 {
             worst = (a, count);
         }
-        if count > MAX_FLASHES_PER_SECOND && seen.insert(count) {
-            windows.push(json!({ "start_s": round(a), "flashes": count }));
+        // Merge consecutive failing window starts into one reported span with its peak.
+        if count > max_transitions {
+            open = Some(match open {
+                Some((s, peak)) => (s, peak.max(count)),
+                None => (a, count),
+            });
+        } else if let Some((s, peak)) = open.take() {
+            windows.push(json!({ "start_s": round(s), "flashes": peak as f64 / 2.0, "transitions": peak }));
         }
+    }
+    if let Some((s, peak)) = open {
+        windows.push(json!({ "start_s": round(s), "flashes": peak as f64 / 2.0, "transitions": peak }));
     }
 
     Ok(json!({
-        "ok": worst.1 <= MAX_FLASHES_PER_SECOND,
+        "ok": worst.1 <= max_transitions,
         "code": "FLASH-SAFETY",
         "fps": fps,
         "frames": frames.len(),
         "windows": windows,
-        "worst": { "start_s": round(worst.0), "flashes": worst.1 },
+        "worst": { "start_s": round(worst.0), "flashes": worst.1 as f64 / 2.0, "transitions": worst.1 },
         "thresholds": {
             "step": STEP,
             "darker_below": DARK_BELOW,
@@ -411,7 +424,10 @@ fn frames(argv: &[String], pos: &[String]) -> R {
                 ));
             }
         }
-        let expected_s = frames.len() as f64 / fps;
+        // The picture's length is its timeline (frame 0 to the last frame number), so missing
+        // frames, already reported as QC-GAP, do not also shorten the expected audio.
+        let span = frames.last().map_or(0, |(n, _)| *n as usize + 1);
+        let expected_s = span as f64 / fps;
         if (wav.duration() - expected_s).abs() > 1.0 / fps {
             findings.push(finding(
                 "QC-DURATION",
@@ -616,7 +632,7 @@ mod tests {
         let out = run(&dir, 30.0);
         assert_eq!(out["ok"], json!(false), "{out}");
         assert_eq!(out["code"], json!("FLASH-SAFETY"));
-        assert!(out["worst"]["flashes"].as_u64().unwrap() > 3, "{out}");
+        assert!(out["worst"]["flashes"].as_f64().unwrap() > 3.0, "{out}");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -630,7 +646,7 @@ mod tests {
         }
         let out = run(&dir, 30.0);
         assert_eq!(out["ok"], json!(true), "{out}");
-        assert!(out["worst"]["flashes"].as_u64().unwrap() <= 3, "{out}");
+        assert!(out["worst"]["flashes"].as_f64().unwrap() <= 3.0, "{out}");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -652,7 +668,7 @@ mod tests {
         }
         let out = run(&dir, 30.0);
         assert_eq!(out["ok"], json!(true), "{out}");
-        assert_eq!(out["worst"]["flashes"], json!(0), "{out}");
+        assert_eq!(out["worst"]["flashes"], json!(0.0), "{out}");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -666,7 +682,39 @@ mod tests {
         }
         let out = run(&dir, 30.0);
         assert_eq!(out["ok"], json!(true), "{out}");
-        assert_eq!(out["worst"]["flashes"], json!(0), "{out}");
+        assert_eq!(out["worst"]["flashes"], json!(0.0), "{out}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn toggle(name: &str, period: u32) -> Value {
+        let dir = scratch(name);
+        for n in 0..90u32 {
+            let v = if (n / period) % 2 == 0 { 255 } else { 0 };
+            write_png(&dir, n, 64, 36, move |_, _| [v, v, v]);
+        }
+        let out = run(&dir, 30.0);
+        let _ = fs::remove_dir_all(&dir);
+        out
+    }
+
+    #[test]
+    fn a_flash_is_a_pair_of_transitions_not_each_reversal() {
+        // Toggling every 8 frames at 30 fps is 3.75 transitions a second: under two flashes.
+        // Counting every reversal as a flash (the first version) failed this sequence.
+        let out = toggle("pair8", 8);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert!(out["worst"]["flashes"].as_f64().unwrap() <= 2.0, "{out}");
+    }
+
+    #[test]
+    fn three_flashes_a_second_pass_and_four_fail() {
+        // Every 5 frames: 6 transitions in any 30-frame window, exactly 3 flashes: allowed.
+        let three = toggle("three", 5);
+        assert_eq!(three["ok"], json!(true), "{three}");
+        assert_eq!(three["worst"]["flashes"], json!(3.0), "{three}");
+        // Every 4 frames: 7-8 transitions a second, more than 3 flashes: fails.
+        let four = toggle("four", 4);
+        assert_eq!(four["ok"], json!(false), "{four}");
+        assert_eq!(four["windows"].as_array().unwrap().len(), 1, "one merged span: {four}");
     }
 }

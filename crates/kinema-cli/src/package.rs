@@ -1,8 +1,9 @@
 //! `kin package <project> --out <dir>`: a self-contained copy of a project that can be moved to
 //! another machine and opened without guessing.
 //!
-//! It copies doc.json, every non-compose asset at its project-relative path, and each compose
-//! asset's entry module. package.json records the engine, Bun and Chrome versions, the blake3 and
+//! It copies doc.json, every non-compose asset (at its project-relative path, or under
+//! `external/<id>/` with the packaged doc.json rewritten when the path is absolute or outside the
+//! project), and each compose asset's entry folder sources under `compose/<id>/`. package.json records the engine, Bun and Chrome versions, the blake3 and
 //! byte count of every copied file, and each asset's licence and credit line. credits.json is the
 //! credit roll-up. A non-compose asset with no licence, an unknown licence, or a licence that
 //! forbids commercial use is refused before anything is written; compose assets are the project's
@@ -23,20 +24,72 @@ fn typed(code: &'static str, message: impl Into<String>, hint: &'static str) -> 
     })
 }
 
-fn relative_inside(project: &Path, rel: &str) -> Result<PathBuf, Value> {
+/// Where an asset file comes from and where it goes in the package. A plain project-relative
+/// path keeps its place. An absolute path, or one that climbs out of the project (real projects
+/// point at shared libraries this way), is copied to `external/<id>/<file>` and the packaged
+/// doc.json is rewritten to that path, so the bundle opens without the original folders.
+fn place(project: &Path, rel: &str, id: &str) -> Result<(PathBuf, String, bool), Value> {
     let path = Path::new(rel);
-    if path.is_absolute()
-        || path
-            .components()
-            .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
-    {
-        return Err(typed(
-            "package-bad-path",
-            format!("`{rel}` is not a project-relative path"),
-            "asset paths must stay inside the project folder",
-        ));
+    let climbs = path
+        .components()
+        .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)));
+    if !path.is_absolute() && !climbs {
+        return Ok((project.join(path), rel.replace('\\', "/"), false));
     }
-    Ok(project.join(path))
+    let src = if path.is_absolute() { path.to_path_buf() } else { project.join(path) };
+    let name = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty() && *n != "..")
+        .ok_or_else(|| {
+            typed(
+                "package-bad-path",
+                format!("`{rel}` does not name a file"),
+                "asset paths must name a file",
+            )
+        })?;
+    let packaged = format!("external/{}/{name}", safe_id(id));
+    Ok((src, packaged, true))
+}
+
+/// An asset id as a folder name: anything but letters, digits, `-`, `_` and `.` becomes `_`.
+fn safe_id(id: &str) -> String {
+    let s: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
+        .collect();
+    if s.is_empty() || s.chars().all(|c| c == '.') { "_".into() } else { s }
+}
+
+/// Source files of a compose entry's folder: the entry imports its neighbours, so the module
+/// alone does not render. Media folders and build output stay behind (media the document uses
+/// is packaged as assets); only code and small data files are taken.
+fn entry_sources(dir: &Path) -> Vec<PathBuf> {
+    const SKIP_DIRS: [&str; 6] = ["assets", "node_modules", "out", "renders", ".kinema", "target"];
+    const EXTS: [&str; 13] = ["ts", "tsx", "js", "jsx", "mjs", "json", "py", "sh", "md", "glsl", "wgsl", "frag", "vert"];
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&d) else { continue };
+        for entry in rd.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if path.is_dir() {
+                if !SKIP_DIRS.contains(&name.as_str()) && !name.starts_with('.') {
+                    stack.push(path);
+                }
+            } else if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| EXTS.contains(&e.to_ascii_lowercase().as_str()))
+                && fs::metadata(&path).is_ok_and(|m| m.len() <= 4 * 1024 * 1024)
+            {
+                out.push(path);
+            }
+        }
+    }
+    out.sort();
+    out
 }
 
 fn bun_version() -> Option<String> {
@@ -161,21 +214,47 @@ pub fn package(project: &Path, out: &Path) -> Result<Value, Value> {
         Ok(())
     };
 
-    copy_one(&doc_path, "doc.json", "doc.json")?;
+    // The packaged doc.json, rewritten only where a path had to move; otherwise copied as is.
+    let mut packaged_doc: Value = serde_json::from_str(&src)
+        .map_err(|e| typed("package-bad-doc", e.to_string(), "the project's doc.json must be JSON"))?;
+    let mut rewritten = Vec::new();
     for (id, asset) in &doc.assets {
         let rel = if asset.kind == "compose" {
-            asset.compose.as_ref().map(|c| c.entry.clone()).ok_or_else(|| {
+            let entry = asset.compose.as_ref().map(|c| c.entry.clone()).ok_or_else(|| {
                 typed(
                     "package-bad-asset",
                     format!("compose asset `{id}` has no entry module"),
                     "re-bake the composition with kin compose bake",
                 )
-            })?
+            })?;
+            let entry_path = if Path::new(&entry).is_absolute() { PathBuf::from(&entry) } else { project.join(&entry) };
+            let dir = entry_path.parent().map(Path::to_path_buf).unwrap_or_else(|| project.to_path_buf());
+            let file = entry_path.file_name().and_then(|n| n.to_str()).unwrap_or("entry.tsx").to_string();
+            let base = format!("compose/{}", safe_id(id));
+            if !entry_path.is_file() {
+                return Err(typed(
+                    "package-missing",
+                    format!("asset `{id}` entry module is missing at {}", entry_path.display()),
+                    "restore the entry, or remove the asset from doc.json",
+                ));
+            }
+            for f in entry_sources(&dir) {
+                let inner = f.strip_prefix(&dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
+                copy_one(&f, &format!("{base}/{inner}"), &format!("asset `{id}` source"))?;
+            }
+            let packaged = format!("{base}/{file}");
+            packaged_doc["assets"][id.as_str()]["compose"]["entry"] = json!(packaged);
+            rewritten.push(json!({ "asset": id, "field": "compose.entry", "from": entry, "to": packaged }));
+            packaged
         } else {
-            asset.path.clone()
+            let (src_path, packaged, moved) = place(project, &asset.path, id)?;
+            copy_one(&src_path, &packaged, &format!("asset `{id}`"))?;
+            if moved {
+                packaged_doc["assets"][id.as_str()]["path"] = json!(packaged);
+                rewritten.push(json!({ "asset": id, "field": "path", "from": asset.path, "to": packaged }));
+            }
+            packaged
         };
-        let src_path = relative_inside(project, &rel)?;
-        copy_one(&src_path, &rel, &format!("asset `{id}`"))?;
         let licence = asset.licence.as_ref().map(|l| {
             json!({
                 "spdx": l.spdx,
@@ -205,6 +284,21 @@ pub fn package(project: &Path, out: &Path) -> Result<Value, Value> {
         }));
     }
 
+    if rewritten.is_empty() {
+        copy_one(&doc_path, "doc.json", "doc.json")?;
+    } else {
+        let bytes = format!(
+            "{}
+",
+            serde_json::to_string_pretty(&packaged_doc).map_err(|e| typed("package-io", e.to_string(), ""))?
+        )
+        .into_bytes();
+        let dst = out.join("doc.json");
+        fs::write(&dst, &bytes)
+            .map_err(|e| typed("package-io", format!("cannot write {}: {e}", dst.display()), "choose a writable output folder"))?;
+        files.push(json!({ "path": "doc.json", "bytes": bytes.len(), "blake3": deps::hash_bytes(&bytes) }));
+        copied += 1;
+    }
     files.sort_by(|a, b| a["path"].as_str().unwrap_or("").cmp(b["path"].as_str().unwrap_or("")));
     let chrome = chrome_version(&doc, project);
     let package = json!({
@@ -217,6 +311,8 @@ pub fn package(project: &Path, out: &Path) -> Result<Value, Value> {
         },
         "assets": assets,
         "files": files,
+        "rewritten_paths": rewritten,
+        "compose_note": "compose entries are packaged with the source files of their folder; they import the Kinema compose runtime at the versions above, and their bake caches are not packaged (kin compose bake rebuilds them)",
         "end_slate_required": !credit_lines.is_empty(),
         "credits": credit_lines,
     });
@@ -350,5 +446,47 @@ mod tests {
         let err = package(&dir, &dir.join("package")).unwrap_err();
         assert_eq!(err["error"]["code"], json!("package-unlicensed"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn outside_assets_and_compose_sources_are_copied_and_the_doc_rewritten() {
+        // Real projects point at shared folders with absolute or climbing paths; the first
+        // version refused every one of them, so no real project could be packaged.
+        let root = temp("outside");
+        let dir = root.join("proj");
+        let lib = root.join("library");
+        let entry_dir = root.join("entries/film");
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&lib).unwrap();
+        fs::create_dir_all(entry_dir.join("assets")).unwrap();
+        fs::write(lib.join("music.wav"), b"music bytes").unwrap();
+        fs::write(entry_dir.join("film.tsx"), b"import { a } from './look.ts';").unwrap();
+        fs::write(entry_dir.join("look.ts"), b"export const a = 1;").unwrap();
+        fs::write(entry_dir.join("assets/huge.glb"), b"not code").unwrap();
+        let abs = lib.join("music.wav").display().to_string();
+        project(
+            &dir,
+            json!({
+                "music": { "id": "music", "kind": "audio", "path": abs, "licence": licence(true) },
+                "film": { "id": "film", "kind": "compose", "path": ".kinema/cache/compose/film",
+                    "compose": { "entry": "../entries/film/film.tsx", "comp": "main", "width": 64, "height": 36,
+                        "fps": 24.0, "frames": 1, "bake_dir": ".kinema/cache/compose/film" } }
+            }),
+        );
+        let out = root.join("package");
+        let report = package(&dir, &out).unwrap();
+        assert_eq!(report["ok"], json!(true), "{report}");
+        assert_eq!(fs::read(out.join("external/music/music.wav")).unwrap(), b"music bytes");
+        assert!(out.join("compose/film/film.tsx").exists());
+        assert!(out.join("compose/film/look.ts").exists(), "the entry's neighbour module is packaged");
+        assert!(!out.join("compose/film/assets/huge.glb").exists(), "media folders stay behind");
+        let doc: Value = serde_json::from_str(&fs::read_to_string(out.join("doc.json")).unwrap()).unwrap();
+        assert_eq!(doc["assets"]["music"]["path"], json!("external/music/music.wav"));
+        assert_eq!(doc["assets"]["film"]["compose"]["entry"], json!("compose/film/film.tsx"));
+        let pkg: Value = serde_json::from_str(&fs::read_to_string(out.join("package.json")).unwrap()).unwrap();
+        let doc_rec = pkg["files"].as_array().unwrap().iter().find(|f| f["path"] == "doc.json").unwrap();
+        assert_eq!(doc_rec["blake3"], json!(deps::hash_bytes(&fs::read(out.join("doc.json")).unwrap())));
+        assert_eq!(pkg["rewritten_paths"].as_array().unwrap().len(), 2);
+        let _ = fs::remove_dir_all(&root);
     }
 }

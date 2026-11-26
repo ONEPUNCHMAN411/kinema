@@ -155,7 +155,11 @@ pub fn fit(
     for (j, &bar) in take.iter().enumerate() {
         let start = downbeat + bar * bar_frames;
         let place = j * bar_frames;
-        if j > 0 {
+        // Only a real edit gets a crossfade. Bars that were neighbours in the source are copied
+        // straight on: crossfading a signal with itself sums two equal-power ramps of the same
+        // samples, a +3 dB bump at every untouched bar line.
+        let joined = j > 0 && take[j - 1] + 1 != bar;
+        if joined {
             // Fade the previous tail out first; the incoming pre-roll will occupy the same span.
             for i in 0..fade {
                 let dst = place.saturating_sub(fade) + i;
@@ -168,19 +172,20 @@ pub fn fit(
                 out_r[dst] *= g;
             }
         }
-        let from = start.saturating_sub(if j == 0 { 0 } else { fade });
-        let copy = bar_frames + if j == 0 { 0 } else { fade };
+        let pre = if joined { fade } else { 0 };
+        let from = start.saturating_sub(pre);
+        let copy = bar_frames + pre;
         for i in 0..copy {
             let src = from + i;
             if src >= left.len() {
                 break;
             }
-            let dst = place.saturating_sub(if j == 0 { 0 } else { fade }) + i;
+            let dst = place.saturating_sub(pre) + i;
             if dst >= n {
                 break;
             }
             let mut g = 1.0;
-            if j > 0 && i < fade {
+            if joined && i < fade {
                 // Equal-power fade in, reaching unity exactly on the downbeat.
                 let u = (i as f64 + 1.0) / fade as f64;
                 g = (u * std::f64::consts::FRAC_PI_2).sin();
@@ -188,7 +193,7 @@ pub fn fit(
             out_l[dst] += left[src] * g;
             out_r[dst] += right[src] * g;
         }
-        if j > 0 {
+        if joined {
             joins.push(serde_json::json!({
                 "at_s": (place as f64 / rate * 1000.0).round() / 1000.0,
                 "from_bar": take[j - 1],
@@ -302,5 +307,54 @@ mod tests {
         let (out, report) = fit(&source, 120.0, 0.0, 8.0, End::Tail).unwrap();
         assert_eq!(report["bars_out"], 4);
         assert!((out.frames() as f64 / rate - 9.0).abs() < 1e-6, "{report}");
+    }
+
+    fn steady_tone(bars: usize, rate: f64) -> Wav {
+        let n = (bars as f64 * 2.0 * rate) as usize;
+        Wav {
+            sample_rate: rate as u32,
+            channels: 1,
+            bits: 32,
+            format: SampleFormat::Float,
+            samples: (0..n)
+                .map(|i| (0.5 * (2.0 * std::f64::consts::PI * 220.0 * i as f64 / rate).sin()) as f32)
+                .collect(),
+        }
+    }
+
+    /// Peak level in dB over a sliding 10 ms window, as (min, max) across the file.
+    fn level_range(w: &Wav) -> (f64, f64) {
+        let mono: Vec<f64> = w.samples.chunks_exact(2).map(|f| f[0] as f64).collect();
+        let win = (w.sample_rate as f64 * 0.01) as usize;
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for chunk in mono.chunks_exact(win) {
+            let p = chunk.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let db = 20.0 * p.log10();
+            lo = lo.min(db);
+            hi = hi.max(db);
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn untouched_bar_lines_have_no_level_bump() {
+        // Same length in and out: no edits, so a steady tone must stay steady. The first version
+        // crossfaded every bar line with itself and peaked about 3 dB high at each one.
+        let rate = 48_000.0;
+        let (out, report) = fit(&steady_tone(8, rate), 120.0, 0.0, 16.0, End::Cut).unwrap();
+        assert_eq!(report["joins"].as_array().unwrap().len(), 0, "{report}");
+        let (lo, hi) = level_range(&out);
+        assert!(hi - lo < 0.1, "level varies {lo:.2}..{hi:.2} dB");
+    }
+
+    #[test]
+    fn only_real_edits_are_crossfaded() {
+        let rate = 48_000.0;
+        let (_, report) = fit(&steady_tone(8, rate), 120.0, 0.0, 10.0, End::Cut).unwrap();
+        let bars: Vec<u64> = report["bars"].as_array().unwrap().iter().map(|b| b.as_u64().unwrap()).collect();
+        let edits = bars.windows(2).filter(|w| w[1] != w[0] + 1).count();
+        assert!(edits > 0, "{report}");
+        assert_eq!(report["joins"].as_array().unwrap().len(), edits, "{report}");
     }
 }

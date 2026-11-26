@@ -66,3 +66,29 @@ final output.
 
 The three pre-existing untracked paths were left alone and are not in any commit:
 `.kinema/`, `docs/HANDOFF-2026-11-20-other-1pct.md`, `packages/compose/examples/other-1pct/`.
+
+## Claude's review (2026-11-26)
+
+Re-ran everything on the branch: 976 Rust tests, clippy, tsc and 257 bun tests all passed, as reported.
+File ownership and the no-new-dependencies rule were respected. The mixer refactor (T7) renders
+`target/audio-join-test/sheet.json` byte-identical to the pre-branch binary.
+
+End-to-end runs on real material (not only the unit tests) found four bugs, fixed in one commit on
+this branch with new tests (982 Rust tests pass after the fix):
+
+1. **T1 flash count doubled.** Every opposing transition was counted as a flash; WCAG counts a pair.
+   Sequences at about 2 flashes a second failed. Now opposing transitions are counted per one-second
+   window in whole frames and halved; failing windows are merged into spans.
+2. **T8 +3 dB at untouched bar lines.** Every bar line was crossfaded, including bars that were
+   neighbours in the source, so the same audio summed with itself. Only real edits are crossfaded now.
+3. **T9 hero shots queued last.** A shot with no priority defaulted to 0 and ran before priority 1.
+   Unmarked shots now run after all prioritised ones; the unset tier defaults to `raster`.
+4. **T10 no real project could be packaged.** Absolute and outside-project asset paths were refused
+   (every real project uses them) and only the compose entry file was copied, not the modules it
+   imports. Such assets now go to `external/<id>/`, the entry folder's sources to `compose/<id>/`, and
+   the packaged doc.json is rewritten (recorded in `rewritten_paths`). `kin package` on
+   `target/film-v7/film` now gives 45 files, 27 paths rewritten.
+
+Also: QC-DURATION now measures the frame timeline (last frame number + 1), not the count of frames
+present. Left as is: `true_peak_dbtp` in hear.rs duplicates `mix::track_true_peak_dbtp`; SAFE-AREA is
+an error, so titles that fly in from off frame will fail `kin check` (consider an exemption for motion).

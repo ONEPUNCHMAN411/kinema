@@ -132,10 +132,12 @@ fn shots_from(v: &Value) -> Result<Vec<Shot>, Value> {
             tier: item
                 .get("tier")
                 .and_then(Value::as_str)
-                .unwrap_or("strict")
+                .unwrap_or("raster")
                 .to_string(),
             out: PathBuf::from(out),
-            priority: item.get("priority").and_then(Value::as_i64).unwrap_or(0),
+            // Lower runs first. A shot with no priority runs after every prioritised one, so a
+            // hero shot marked 1 is never queued behind unmarked shots.
+            priority: item.get("priority").and_then(Value::as_i64).unwrap_or(i64::MAX),
         });
     }
     if shots.is_empty() {
@@ -656,6 +658,29 @@ mod tests {
         };
         run_queue(&path, &runner).unwrap();
         assert_eq!(&*order.lock().unwrap(), &["first".to_string(), "late".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unmarked_shot_runs_after_a_hero_shot() {
+        let dir = temp("unmarked");
+        let path = write_queue(
+            &dir,
+            json!({ "workers": 1, "shots": [
+                { "id": "aaa-plain", "entry": "entry.tsx", "frames": "0-0", "out": "plain" },
+                { "id": "zzz-hero", "entry": "entry.tsx", "frames": "0-0", "out": "hero", "priority": 1 }
+            ]}),
+        );
+        let order = Mutex::new(Vec::new());
+        let runner = |job: &Job| -> Result<Vec<Frame>, String> {
+            order.lock().unwrap().push(job.shot_id.clone());
+            fs::create_dir_all(&job.out).unwrap();
+            let bytes = b"x".to_vec();
+            fs::write(job.out.join(frame_name(job.start)), &bytes).unwrap();
+            Ok(vec![Frame { frame: job.start, file: frame_name(job.start), sha256: sha256_hex(&bytes), bytes: 1 }])
+        };
+        run_queue(&path, &runner).unwrap();
+        assert_eq!(&*order.lock().unwrap(), &["zzz-hero".to_string(), "aaa-plain".to_string()]);
         let _ = fs::remove_dir_all(&dir);
     }
 }
