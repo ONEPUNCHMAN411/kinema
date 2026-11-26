@@ -128,3 +128,30 @@ describe('modifiers, secondary motion, pose-to-pose (O5, O7, O9)', () => {
     expect(r.map((k) => k.t)).toEqual([0, 1, 3, 4]);
   });
 });
+
+import { checkMotion, keysOf, reduceKeys } from '../src/anim/analyze.ts';
+
+describe('curve clean-up and animation checks (O10, O12)', () => {
+  test('dense noisy-free samples reduce to few keys within tolerance', () => {
+    const times: number[] = [];
+    const values: number[] = [];
+    for (let i = 0; i <= 240; i++) {
+      times.push(i / 60);
+      values.push(Math.sin(i / 30) * 2);
+    }
+    const tr = reduceKeys(times, values, 0.01);
+    expect(tr.keys.length).toBeLessThan(30);
+    for (let i = 0; i <= 240; i++) expect(Math.abs(tr.value(times[i]!) - values[i]!)).toBeLessThanOrEqual(0.0100001);
+  });
+  test('checks find a pop, a boomerang, a dead hold and a robotic start', () => {
+    const pop = new Track([{ t: 0, v: 0, interp: 'linear' }, { t: 1, v: 1, interp: 'linear' }, { t: 2, v: 1.2, interp: 'linear' }]);
+    expect(checkMotion(pop).map((f) => f.code)).toContain('KEY-POP');
+    expect(checkMotion(pop).map((f) => f.code)).toContain('LINEAR-ROBOTIC');
+    const boom = new Track(keysOf([[0, 0], [1, 10], [1.2, 10.5], [3, 0]], 'spline'));
+    expect(checkMotion(boom).map((f) => f.code)).toContain('OVERSHOOT-UNINTENDED');
+    const dead = new Track(keysOf([[0, 0], [1, 1], [2, 1], [3, 0]], 'plateau'));
+    expect(checkMotion(dead).map((f) => f.code)).toContain('DEAD-HOLD');
+    const clean = new Track(keysOf([[0, 0], [1, 1], [2, 0.4]], 'auto-clamped'));
+    expect(checkMotion(clean)).toEqual([]);
+  });
+});
