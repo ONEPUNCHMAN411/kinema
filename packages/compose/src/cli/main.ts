@@ -12,6 +12,9 @@ import { VERSION } from '../version.ts';
 import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
 import * as path from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { curveGraphSvg, curveSummary, curveTable, sampleCurve, tracksFromKeyFile, type KeyFile } from '../anim/graph.ts';
+import { checkMotion } from '../anim/analyze.ts';
 
 export const USAGE = `kc: Kinema composition runtime
 
@@ -21,6 +24,8 @@ export const USAGE = `kc: Kinema composition runtime
   kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--aovs depth,normal,id,albedo]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
+  kc curves <keys.json> [--out graph.svg] [--fps 30] [--from s] [--to s] [--table]
+             value, speed and acceleration of each keyed track, keys marked, plus motion checks (O11, O12)
   kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}']
              plays the composition live in a browser; prints the URL and runs until stopped (Ctrl+C)
 
@@ -148,6 +153,28 @@ export async function main(argv: string[]): Promise<number> {
           written[light] = m.frames.length;
         }
         process.stdout.write(`${JSON.stringify({ ok: true, out: outDir, frames: written, angles: pick.map((f) => Math.round((f / 48) * 360)) }, null, 2)}
+`);
+        return 0;
+      }
+      case 'curves': {
+        const file = positional[1];
+        if (file === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc curves needs a key file: {"fps": 30, "tracks": {"name": {"keys": [{"t": 0, "v": 0}, ...]}}}');
+        const spec = JSON.parse(readFileSync(path.resolve(file), 'utf8')) as KeyFile;
+        const fps = Number(flags.get('fps') ?? spec.fps ?? 30);
+        const tracks = tracksFromKeyFile(spec);
+        const from = flags.get('from') !== undefined ? Number(flags.get('from')) : Math.min(...tracks.map(([, t]) => t.start));
+        const to = flags.get('to') !== undefined ? Number(flags.get('to')) : Math.max(...tracks.map(([, t]) => t.end));
+        const samples = tracks.map(([name, t]) => sampleCurve(name, t, from, to, fps));
+        const out = flags.get('out');
+        if (out !== undefined) writeFileSync(path.resolve(out), curveGraphSvg(samples));
+        const result = {
+          ok: true,
+          fps,
+          graph: out ?? null,
+          tracks: tracks.map(([name, t], i) => ({ ...curveSummary(samples[i]!), findings: checkMotion(t, { fps }) })),
+          tables: flags.has('table') ? Object.fromEntries(samples.map((s) => [s.name, curveTable(s)])) : undefined,
+        };
+        process.stdout.write(`${JSON.stringify(result, null, 2)}
 `);
         return 0;
       }

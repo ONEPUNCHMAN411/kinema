@@ -1,0 +1,30 @@
+# Step 5 second pass (owner, 2026-11-26: "note the needed tune up for step 5 for a 2nd pass later on")
+
+Do this after steps 6 and 7, before any v8 hero shot uses these tools. Each item: what is wrong,
+where, and what done looks like.
+
+## A. Look tune-ups
+
+| # | Problem | Where | Done when |
+| --- | --- | --- | --- |
+| A1 | Level-1 greebles read as plain grey slabs on Bob (flat boxes with one flat colour) | `tools/blender/hero_ship.py` `greebles()`, `add_part()` | Level-1 parts have bevelled edges, a panel inset or vent pattern, and take the hull's paint (not a separate flat grey); Bob and Striker close-ups reviewed |
+| A2 | Portholes land on cockpit canopies and other dark glass | `lights()` | Faces are rejected when the baked base colour is dark or glossy (sample the source texture at the face), or when the face belongs to the canopy material; no windows on canopies in the Striker close-up |
+| A3 | Treated paint is slightly softer than the original texture | `treat()` bake | Texel density check: at least the source texture's density on the hull (UDIMs or a larger map for long hulls, L1.6); side-by-side crop matches the original sharpness |
+| A4 | Greeble density and size are one setting for every ship | `--greeble`, `levels` | Density scales with hull area and silhouette (no crowding on small fighters); two more base ships reviewed (a Sketchfab CC0 hull and a Quaternius capital ship) |
+| A5 | Scan prep gives lower tiers a flat roughness 0.7 | `tools/blender/scan_prep.py` `baked_material()` | Roughness (and metallic when present) is baked from the full scan like colour and normal |
+| A6 | Far tier facets the silhouette | scan prep `--far` | Optional silhouette-preserving decimation (planar plus boundary weighting), or a documented minimum ratio per use |
+| A7 | Sculpture materials (L2.2) and relief lighting (L2.3) are not built yet | new | Sandstone, bronze patina and worn gold driven by the curvature and cavity maps; raking-light look test on the bust |
+| A8 | ASSET-TIER share is a projected bounding box (an upper bound) | `packages/compose/src/three/tier.ts` | Calibrated on real shots, or replaced by an ID-pass pixel count on sample frames |
+| A9 | DAMAGE-CONTINUITY ignores layer trims and retimes | `crates/kinema-checks/src/damage.rs` | Bake frames are mapped through the layer's trim and time remap |
+| A10 | Damage looks: scorch is vertex colour only (soft on low-poly meshes); debris is one rock shape | `packages/compose/src/three/damage.ts` | Scorch as a decal or texture layer on large faces; two or three debris shapes; a review still of damaged and destroyed states |
+
+## B. Agent-friendliness gaps (found 2026-11-26)
+
+| # | Gap | Done when |
+| --- | --- | --- |
+| B1 | None of the new verbs are in `kin capabilities`: asset tier/library/damage/hero-ship/scan-prep, qc flash/frames, look-cvd/match/banding, audio fit-music, render queue, package, ext export/import; also older detail, shape-text, asset check, learn | Every dispatched verb is listed with summary and args, and a test fails when one is missing |
+| B2 | Codes from standalone verbs are not in `DETECTORS` (FLASH-SAFETY, QC-*, CVD-CONTRAST, TIER-MATCH, SFX-NO-CONTRAST, ASSET-BUDGET), so skills cannot assert them | Registered (or a second list for verb codes that skills may assert) |
+| B3 | Only `hero-ship-shots` teaches the new tools | Skills (or skill sections) for damage continuity, asset tiers and the library, scan prep, delivery QC (`kin qc` before export), music fitting; selection words route briefs to them ("destroyed", "aftermath", "wreck", "deliver", "export", "statue", "scan") |
+| B4 | Compose `setTier`, `measureCoverage`, `applyDamage`, `damageAt` are documented only in code comments | In the compose README API list with one example each |
+| B5 | Git Bash rewrites `/home/...` arguments into Windows paths before `kin` sees them (broke the first remote run) | `kin` detects the rewritten form (a Git install prefix before a POSIX path) for `--remote-input`, `--keep-remote` and remote exe paths and undoes it, with a test |
+| B6 | Server libraries cannot be indexed (`kin asset library` needs a Linux `kin`) | `kin` built on the server (cargo is installed) and the VDB and scan folders indexed there |

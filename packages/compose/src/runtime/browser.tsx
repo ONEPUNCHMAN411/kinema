@@ -15,6 +15,7 @@ import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors
 import { store, type AudioPlacement, type PreviewQuality } from './store.ts';
 import { readText, type TextSample } from './text.ts';
 import { readCamera, readCoverage, readDeclaredCuts, readInk3D, readMotion, type CameraSample, type CoverageSample, type DeclaredCut, type Ink3DSample, type MotionSample } from './motion.ts';
+import { readCurves, type CurveSamples } from '../anim/graph.ts';
 
 export interface SeekRequest {
   compositionId: string;
@@ -53,6 +54,8 @@ export interface KinemaPageApi {
   readInk3D(): Ink3DSample | null;
   /** Screen share of tier-tagged objects on the current frame (bakes, motion-sample frames). */
   readCoverage?(): CoverageSample | null;
+  /** Curves registered with showCurves, sampled per frame (the preview graph panel, O11). */
+  readCurves?(fps: number, frames: number): CurveSamples[];
   /** The cuts the film declared with declareCuts (HARD-CUT). */
   readDeclaredCuts(): DeclaredCut[];
   compositions(): VideoConfig[];
@@ -113,6 +116,9 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     },
     readCoverage() {
       return readCoverage();
+    },
+    readCurves(fps: number, frames: number) {
+      return readCurves(fps, frames);
     },
     readDeclaredCuts() {
       return readDeclaredCuts();

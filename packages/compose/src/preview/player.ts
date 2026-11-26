@@ -520,10 +520,72 @@ overlay.addEventListener('mousemove', (e) => {
   drawCompare();
 });
 
+// ---------------------------------------------------------------- graph panel (O11)
+
+let curvesOn = false;
+let curveData: Array<{ name: string; t: number[]; value: number[]; speed: number[]; keys: number[] }> | null = null;
+const CURVE_COLOURS = ['#6ea8ff', '#ff9a5c', '#5fd39a', '#c69bff', '#ff7a9c', '#9fb7c4'];
+
+/** Value (top half) and speed (bottom half) of every registered curve, keys as ticks, the playhead. */
+function drawCurvesPanel(g: CanvasRenderingContext2D): void {
+  if (!curveData || curveData.length === 0) return;
+  const ph = Math.round(H * 0.32);
+  const top = H - ph;
+  const pad = 24;
+  g.save();
+  g.fillStyle = 'rgba(10,12,16,0.78)';
+  g.fillRect(0, top, W, ph);
+  const x = (frame: number) => pad + (frame / Math.max(1, total - 1)) * (W - 2 * pad);
+  const half = (ph - 3 * pad) / 2;
+  const rows: Array<['value' | 'speed', number]> = [['value', top + pad], ['speed', top + 2 * pad + half]];
+  g.font = '500 18px system-ui,sans-serif';
+  for (const [measure, y0] of rows) {
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.fillText(measure, pad, y0 - 6);
+    curveData.forEach((c, ci) => {
+      const arr = c[measure];
+      let lo = Math.min(...arr);
+      let hi = Math.max(...arr);
+      if (hi - lo < 1e-9) {
+        lo -= 1;
+        hi += 1;
+      }
+      const y = (v: number) => y0 + half - ((v - lo) / (hi - lo)) * half;
+      g.strokeStyle = CURVE_COLOURS[ci % CURVE_COLOURS.length]!;
+      g.lineWidth = 2;
+      g.beginPath();
+      arr.forEach((v, i) => (i === 0 ? g.moveTo(x(i), y(v)) : g.lineTo(x(i), y(v))));
+      g.stroke();
+      g.globalAlpha = 0.35;
+      for (const k of c.keys) {
+        const kx = x(k * fps);
+        g.beginPath();
+        g.moveTo(kx, y0);
+        g.lineTo(kx, y0 + half);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    });
+  }
+  curveData.forEach((c, ci) => {
+    g.fillStyle = CURVE_COLOURS[ci % CURVE_COLOURS.length]!;
+    g.fillText(`■ ${c.name}`, pad + 120 + ci * 220, top + pad - 6);
+  });
+  const f = shown < 0 ? 0 : shown;
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x(f), top + 8);
+  g.lineTo(x(f), H - 8);
+  g.stroke();
+  g.restore();
+}
+
 function drawOverlay(): void {
   const g = overlay.getContext('2d')!;
   g.clearRect(0, 0, W, H);
   drawScopes();
+  if (curvesOn) drawCurvesPanel(g);
   g.lineWidth = 4;
   g.font = '600 26px system-ui,sans-serif';
   for (const n of notes) {
@@ -812,6 +874,14 @@ window.addEventListener('keydown', (e) => {
     case 'c':
     case 'C':
       void cycleCompare();
+      break;
+    case 'v':
+    case 'V':
+      // O11: the graph panel. Curves come from showCurves() in the composition.
+      curvesOn = !curvesOn;
+      curveData = curvesOn ? (api.readCurves?.(fps, total) ?? []) : null;
+      if (curvesOn && curveData!.length === 0) showBanner('no curves to show: call showCurves({ name: track }) in the composition');
+      drawOverlay();
       break;
     case 'g':
     case 'G':

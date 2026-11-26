@@ -157,7 +157,7 @@ function shell(config: unknown): string {
       <button id="loop" title="P">Loop</button>
       <button id="note" title="N">Note</button>
       <button id="render" title="Enter">Render in-out</button>
-      <span id="help">Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference</span>
+      <span id="help">Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference · V curves</span>
     </div>
     <canvas id="timeline"></canvas>
   </div>
