@@ -36,6 +36,7 @@ mod text_shape;
 mod cue_events;
 mod review;
 mod qc;
+mod queue;
 mod look_cvd;
 mod look_match;
 mod look_banding;
@@ -1184,6 +1185,9 @@ fn op_err(e: &serde_json::Error) -> Value {
 }
 
 fn cmd_render(argv: &[String]) -> R {
+    if positionals(argv).get(1).map(String::as_str) == Some("queue") {
+        return queue::cmd(argv);
+    }
     if video::wants_video(argv) {
         return video::render_mp4(argv);
     }
