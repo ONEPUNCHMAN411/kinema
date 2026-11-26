@@ -31,3 +31,4 @@ export { Track, track, type Key, type Interp, type Extrap, type TrackOptions } f
 export { QuatTrack, unwrapEuler, maxEulerStep, type QuatKey } from './anim/rotation.ts';
 export * from './anim/modifiers.ts';
 export { reduceKeys, checkMotion, keysOf, type MotionFinding, type MotionCheckOptions } from './anim/analyze.ts';
+export { motionPath, layered, placeClip, type PathKey, type MotionPath, type Layer, type ClipPlacement } from './anim/path.ts';

@@ -155,3 +155,33 @@ describe('curve clean-up and animation checks (O10, O12)', () => {
     expect(checkMotion(clean)).toEqual([]);
   });
 });
+
+import { layered, motionPath, placeClip } from '../src/anim/path.ts';
+
+describe('path and speed, layers and clips (O3, O6)', () => {
+  test('the path passes its waypoints on time and never reverses', () => {
+    const p = motionPath([{ t: 0, p: [0, 0, 0] }, { t: 1, p: [10, 0, 0] }, { t: 3, p: [10, 0, -10] }]);
+    expect(p.position(1).distanceTo(new THREE.Vector3(10, 0, 0))).toBeLessThan(0.15);
+    let prev = -1;
+    for (let t = 0; t <= 3; t += 0.01) {
+      const along = p.position(t).x + -p.position(t).z;
+      expect(along).toBeGreaterThanOrEqual(prev - 1e-6);
+      prev = along;
+    }
+  });
+  test('roving keys give even speed', () => {
+    const p = motionPath([{ t: 0, p: [0, 0, 0] }, { t: 0.2, p: [5, 0, 0] }, { t: 2, p: [10, 0, 0] }], { roving: true });
+    const d1 = p.position(0.5).distanceTo(p.position(0));
+    const d2 = p.position(1.5).distanceTo(p.position(1));
+    expect(Math.abs(d1 - d2)).toBeLessThan(0.05);
+  });
+  test('layers add or override with weights; clips repeat and blend', () => {
+    const v = layered(() => 1, [{ curve: () => 2, mode: 'add', weight: 0.5 }, { curve: () => 10, mode: 'override', weight: (t) => t }]);
+    expect(v(0)).toBe(2);
+    expect(v(1)).toBe(10);
+    const c = placeClip((t) => t, { start: 1, length: 2, repeat: 2, blendIn: 0.5 });
+    expect(c.value(4)).toBeCloseTo(1, 9); // second repeat, 1 s in
+    expect(c.weight(1.25)).toBeCloseTo(0.5, 9);
+    expect(c.weight(6)).toBe(0);
+  });
+});
