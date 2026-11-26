@@ -108,3 +108,19 @@ A2 (Blender far clip): **verified visible** (`a2-blender-explosion/frame-0045.pn
 Held for the owner (needs approval): rustybuzz or harfbuzzjs for A5 Devanagari shaping (new dependency); Camera Shakify
 CC0 shake data download (P3).
 Not done yet in step 4: S9 froxel fog, S11 shadows; P10 print-stock curves beyond the filmic curve.
+
+### Continued (same evening)
+
+| Item | Commit | Evidence (Downloads/kinema-review) |
+| --- | --- | --- |
+| L5 review tools in the preview: S scopes (waveform, vectorscope, histogram, false colour), G grab reference, C compare wipe | 0c0ae5c | `l5-scopes/sheet.png` |
+| `kc turntable <model>` (studio + night) | 8022b5b | `l5-turntable-striker/sheet.png` |
+| C2 procedural wear (crease-distance edges, curvature, BVH AO, grime, panel tone); fix: audio pass now uses render props | e93e43a | `c2-wear-ships.png` |
+| City: C5 set dressing, S16 interior-mapped windows, S17 wet streets | 4f26295 | `c5-city-dressed/sheet.png` |
+| C4 greebles | dd80f91 | `c4-greebles-wear.png` |
+| C3 decals, L1.5 nav lights | 66ca7c8 | `l1-hero-treatment.png` (lineup `--props '{"hero":true}'`) |
+
+A2 explosion look: the white speckle is saturated emission. Neither blackbody strength (0.02-200) nor removing the
+sun changes it, so the temperature-to-Kelvin mapping or the flames grid's range is wrong. Grids are
+density/flames/temperature. Needs the grid value ranges (E5 work). Quick tests: `resolution_percent: 25`,
+`volume_step_rate: 4`, 16 spp: about 38 s per frame.
