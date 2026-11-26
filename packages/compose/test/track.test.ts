@@ -66,3 +66,31 @@ describe('keyframe tracks (O1, O2)', () => {
     expect(() => track([[1, 0], [1, 2]])).toThrow(/two keys/);
   });
 });
+
+import * as THREE from 'three';
+import { QuatTrack, maxEulerStep, unwrapEuler } from '../src/anim/rotation.ts';
+
+describe('rotation (O4)', () => {
+  const q = (x: number, y: number, z: number) => {
+    const r = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+    return [r.x, r.y, r.z, r.w] as [number, number, number, number];
+  };
+  test('squad passes through its keys and takes the short way round', () => {
+    const tr = new QuatTrack([{ t: 0, q: q(0, 0, 0) }, { t: 1, q: q(0, 1.5, 0) }, { t: 2, q: q(0.5, 2.5, 0) }]);
+    expect(tr.value(1).angleTo(new THREE.Quaternion(...q(0, 1.5, 0)))).toBeLessThan(1e-6);
+    // A key stored with the opposite sign still interpolates the short way.
+    const neg = q(0, 0.4, 0).map((v) => -v) as [number, number, number, number];
+    const short = new QuatTrack([{ t: 0, q: q(0, 0, 0) }, { t: 1, q: neg }]);
+    expect(short.value(0.5).angleTo(new THREE.Quaternion())).toBeCloseTo(0.2, 3);
+  });
+  test('the Euler filter removes 360 and 180 degree flips', () => {
+    const raw: Array<[number, number, number]> = [];
+    for (let i = 0; i < 40; i++) {
+      const z = i * 0.2;
+      // Wrapped to (-pi, pi], as most exporters write it.
+      raw.push([0, 0, Math.atan2(Math.sin(z), Math.cos(z))]);
+    }
+    expect(maxEulerStep(raw)).toBeGreaterThan(5);
+    expect(maxEulerStep(unwrapEuler(raw))).toBeLessThan(0.21);
+  });
+});
