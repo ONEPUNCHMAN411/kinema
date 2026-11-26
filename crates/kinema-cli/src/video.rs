@@ -467,6 +467,7 @@ mod tests {
         doc.assets.insert(
             "v".into(),
             Asset {
+                tier: None,
                 id: "v".into(),
                 kind: "audio".into(),
                 path: wav.display().to_string(),

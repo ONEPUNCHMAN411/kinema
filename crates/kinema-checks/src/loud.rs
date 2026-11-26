@@ -489,6 +489,7 @@ pub(crate) mod testkit {
             doc.assets.insert(
                 (*asset).into(),
                 Asset {
+                    tier: None,
                     id: (*asset).into(),
                     kind: "audio".into(),
                     path: format!("{asset}.wav"),

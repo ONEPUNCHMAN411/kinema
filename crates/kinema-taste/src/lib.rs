@@ -33,6 +33,8 @@ pub const DETECTORS: &[&str] = &[
     "TYPE-MIXED-RUN",
     "TYPE-ITALIC-EMPHASIS",
     "SAFE-AREA",
+    "ASSET-TIER",
+    "DAMAGE-CONTINUITY",
     "LOOK-DRIFT",
     "MATTE-COVER",
     "EMPTY-COMP",

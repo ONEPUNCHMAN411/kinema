@@ -25,7 +25,7 @@ import { serveDirectory, type AssetServer } from './assetServer.ts';
 import { loadEntry } from './entry.ts';
 import type { AudioSamples, CollectResult, SeekResult } from '../runtime/browser.tsx';
 import type { TextSample } from '../runtime/text.ts';
-import type { CameraSample, Ink3DSample, MotionSample } from '../runtime/motion.ts';
+import type { CameraSample, CoverageSample, Ink3DSample, MotionSample } from '../runtime/motion.ts';
 import {
   isTextSampleFrame,
   mergeTextSamples,
@@ -456,6 +456,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
     const cameras: Array<{ frame: number; camera: CameraSample | null }> = [];
     const inks: Array<{ frame: number; words: Ink3DSample['words'] }> = [];
+    const coverage: Array<{ frame: number; objects: CoverageSample['objects'] }> = [];
     const duration = session.config.durationInFrames;
     for (const index of options.frames) {
       const frame = compositionFrameFor(index, handles, duration);
@@ -472,6 +473,8 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
         cameras.push({ frame, camera: await readCameraSample(session) });
         const ink = (await session.page.evaluate(() => window.__kinema!.readInk3D?.() ?? null)) as Ink3DSample | null;
         if (ink !== null && ink.words.length > 0) inks.push({ frame, words: ink.words });
+        const cov = (await session.page.evaluate(() => window.__kinema!.readCoverage?.() ?? null)) as CoverageSample | null;
+        if (cov !== null && cov.objects.length > 0) coverage.push({ frame, objects: cov.objects });
       }
       const bytes = await capture(session);
       const file = frameFileName(index);
@@ -512,6 +515,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const cameraTrack = mergeCameraSamples(cameras);
     if (cameraTrack !== undefined) motionManifest.camera = cameraTrack;
     if (inks.length > 0) motionManifest.ink3d = inks;
+    if (coverage.length > 0) motionManifest.coverage = coverage;
     const cuts = (await session.page.evaluate(() => window.__kinema!.readDeclaredCuts?.() ?? [])) as Array<{ t: number; reason: string }>;
     if (cuts.length > 0) {
       const fps = session.config.fps;

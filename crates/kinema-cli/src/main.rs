@@ -32,6 +32,9 @@ mod blender;
 mod ext;
 mod learn;
 mod asset_check;
+mod asset_library;
+mod blender_tools;
+mod damage;
 mod text_shape;
 mod cue_events;
 mod review;
@@ -1735,6 +1738,7 @@ fn cmd_check(argv: &[String]) -> R {
         here.extend(checks::palette::pixels(&doc, comp, &project.dir));
         here.extend(checks::text::text_defects(&doc, comp, &project.dir));
         here.extend(checks::safe::safe_area(&doc, comp, &project.dir));
+        here.extend(checks::damage::damage_continuity(&doc, comp, &project.dir));
         for d in &here {
             let mut j = d.to_json();
             j["comp"] = json!(comp);
@@ -4233,6 +4237,57 @@ fn cmd_net(argv: &[String]) -> R {
     }
 }
 
+/// `kin asset tier <id> <hero|mid|background|none>`: record an asset's quality tier. Budgets
+/// (`kin asset check --tier`) and the ASSET-TIER frame-share check read it.
+fn cmd_asset_tier(argv: &[String], pos: &[String]) -> R {
+    let (Some(id), Some(tier)) = (pos.get(2), pos.get(3)) else {
+        return Err(usage("kin asset tier <id> <hero|mid|background|none>"));
+    };
+    let tier = tier.to_ascii_lowercase();
+    if tier != "none" && !kinema_doc::model::ASSET_TIERS.contains(&tier.as_str()) {
+        return Err(usage(&format!("`{tier}` is not a tier; use hero, mid, background, or none to clear it")));
+    }
+    let project = Project::open(argv)?;
+    let mut doc = project.load()?;
+    let Some(existing) = doc.assets.get(id.as_str()) else {
+        return Err(json!({
+            "ok": false,
+            "error": {
+                "code": "unknown-asset",
+                "message": format!("no asset `{id}` in this project"),
+                "hint": "list assets with kin assets verify, or add one with kin asset add",
+                "fix_op": null,
+                "doc": "docs/UPGRADE-PLAN.md#workstream-c",
+            }
+        }));
+    };
+    let mut asset = existing.clone();
+    let before = asset.tier.clone();
+    asset.tier = if tier == "none" { None } else { Some(tier.clone()) };
+    let reason = format!("set the quality tier of `{id}` to {tier}");
+    let op = Op::SetAsset { asset: asset.clone(), reason: reason.clone() };
+    let res = doc.apply(&op).map_err(|e| doc_err(&e))?;
+    project.append_journal(&json!({
+        "seq": doc.version,
+        "at": now(),
+        "actor": actor(),
+        "op": op,
+        "reason": reason,
+        "inverse": res.inverse,
+        "doc_after": deps::hash_doc(&doc),
+    }))?;
+    project.save(&doc)?;
+    let budget = asset_check::tier_budget(asset.tier.as_deref().unwrap_or("hero"));
+    Ok(json!({
+        "ok": true,
+        "asset": id,
+        "tier": asset.tier,
+        "was": before,
+        "budget": if asset.tier.is_some() { json!({ "triangles": budget.0, "texture_px": budget.1 }) } else { Value::Null },
+        "version": doc.version,
+    }))
+}
+
 fn cmd_asset(argv: &[String]) -> R {
     let pos = positionals(argv);
     let sub = pos.get(1).map(String::as_str).unwrap_or("");
@@ -4255,6 +4310,21 @@ fn cmd_asset(argv: &[String]) -> R {
     }
     if sub == "check" {
         return asset_check::cmd_check(argv);
+    }
+    if sub == "tier" {
+        return cmd_asset_tier(argv, &pos);
+    }
+    if sub == "library" {
+        return asset_library::cmd(argv, &pos);
+    }
+    if sub == "damage" {
+        return damage::cmd(argv, &pos);
+    }
+    if sub == "hero-ship" {
+        return blender_tools::hero_ship(argv);
+    }
+    if sub == "scan-prep" {
+        return blender_tools::scan_prep(argv);
     }
     if sub != "add" {
         return Err(not_implemented("assets"));
@@ -4308,6 +4378,7 @@ fn cmd_asset(argv: &[String]) -> R {
     // build cannot read leaves them absent and says why, rather than inventing zeros.
     let (media, probe_error) = probe_media(&kind, &path, &bytes);
     let asset = kinema_doc::Asset {
+        tier: None,
         id: id.clone(),
         kind,
         compose: None,
@@ -4467,6 +4538,23 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--beat-ms",
         "--colors",
         "--clusters",
+        "--tier",
+        "--library",
+        "--impact",
+        "--remote",
+        "--remote-blender",
+        "--keep-remote",
+        "--panel",
+        "--greeble",
+        "--tex",
+        "--forward",
+        "--samples",
+        "--res",
+        "--mid",
+        "--far",
+        "--floaters",
+        "--name",
+        "--kind",
         "--mp4",
         "--no-cache",
         "--backend",

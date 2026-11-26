@@ -126,6 +126,64 @@ pub fn decode_image(bytes: &[u8]) -> Result<Image, MediaError> {
 ///
 /// The width and height agree with [`decode_image`], including the EXIF orientation of JPEG.
 /// Errors are the same codes as [`decode_image`] for the header checks.
+/// Width, height and format from the header alone, with no decode-size limit: for indexing a
+/// library of very large maps (a 21600 px Earth) that `image_info` refuses to admit for decoding.
+pub fn image_size(bytes: &[u8]) -> Result<(u32, u32, &'static str), MediaError> {
+    let format = sniff(bytes)?;
+    let (width, height) = match format {
+        Format::Png => {
+            if bytes.len() < 24 || bytes[12..16] != *b"IHDR" {
+                return Err(corrupt("PNG is missing its IHDR chunk"));
+            }
+            (
+                u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]),
+                u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]),
+            )
+        }
+        Format::Jpeg => {
+            let (w, h) = jpeg_frame_size(bytes).ok_or_else(|| corrupt("JPEG has no frame header"))?;
+            if exif_orientation(bytes) >= 5 { (h, w) } else { (w, h) }
+        }
+        Format::Bmp => {
+            let bmp = bmp_header(bytes)?;
+            (bmp.width, bmp.height)
+        }
+    };
+    Ok((width, height, format.name()))
+}
+
+/// The size in a JPEG's start-of-frame segment, found by walking the marker segments.
+fn jpeg_frame_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    let mut i = 2usize;
+    while i + 4 <= bytes.len() {
+        if bytes[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let marker = bytes[i + 1];
+        if marker == 0xFF {
+            i += 1;
+            continue;
+        }
+        if marker == 0xD8 || (0xD0..=0xD7).contains(&marker) || marker == 0x01 {
+            i += 2;
+            continue;
+        }
+        let len = usize::from(u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]));
+        let is_sof = (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC);
+        if is_sof && i + 9 <= bytes.len() {
+            let h = u32::from(u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]));
+            let w = u32::from(u16::from_be_bytes([bytes[i + 7], bytes[i + 8]]));
+            return (w > 0 && h > 0).then_some((w, h));
+        }
+        if marker == 0xDA {
+            return None;
+        }
+        i += 2 + len;
+    }
+    None
+}
+
 pub fn image_info(bytes: &[u8]) -> Result<(u32, u32, &'static str), MediaError> {
     let format = sniff(bytes)?;
     let (width, height) = match format {

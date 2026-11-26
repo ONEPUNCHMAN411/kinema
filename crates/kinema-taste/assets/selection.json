@@ -362,6 +362,23 @@
       "skills": [
         "keyframes"
       ]
+    },
+    {
+      "words": [
+        "ship",
+        "spaceship",
+        "spacecraft",
+        "starship",
+        "cruiser",
+        "hull",
+        "fleet",
+        "freighter"
+      ],
+      "skills": [
+        "hero-ship-shots",
+        "drone-flight"
+      ],
+      "section": "stage"
     }
   ]
 }

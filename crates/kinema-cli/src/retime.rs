@@ -324,6 +324,7 @@ mod tests {
         doc.assets.insert(
             "clip".into(),
             Asset {
+                tier: None,
                 id: "clip".into(),
                 kind: "video".into(),
                 path: "assets/clip.mp4".into(),

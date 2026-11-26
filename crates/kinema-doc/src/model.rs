@@ -921,7 +921,15 @@ pub struct Asset {
     /// (the bake directory). Absent for every other kind, so older docs are unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compose: Option<ComposeAsset>,
+    /// The asset's quality tier: `hero` (close-up, full detail), `mid`, or `background` (seen small
+    /// or far). Budgets (triangles, texture size) and the ASSET-TIER frame-share check read it.
+    /// Absent for an untiered asset, so older docs are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<String>,
 }
+
+/// The asset tiers, best first.
+pub const ASSET_TIERS: [&str; 3] = ["hero", "mid", "background"];
 
 fn is_zero_u32(v: &u32) -> bool {
     *v == 0
@@ -1908,6 +1916,7 @@ mod tests {
     #[test]
     fn licence_credit_lines() {
         let asset = Asset {
+            tier: None,
             id: "whoosh".into(),
             kind: "sfx".into(),
             path: "assets/whoosh.wav".into(),

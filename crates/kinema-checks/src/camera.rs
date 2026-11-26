@@ -59,6 +59,11 @@ pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
         return out;
     };
     let fps = doc.fps.as_f64().max(1.0);
+    let tiers: std::collections::BTreeMap<String, String> = doc
+        .assets
+        .iter()
+        .filter_map(|(id, a)| a.tier.clone().map(|t| (id.clone(), t)))
+        .collect();
     for l in &c.layers {
         if l.kind != LayerKind::Video {
             continue;
@@ -88,6 +93,7 @@ pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
                 camera3d_defects(&manifest, fps, &mut found);
                 crate::type3d::ink3d_defects(&manifest, fps, &mut found);
                 crate::cuts3d::hard_cut_defects(&manifest, fps, &mut found);
+                crate::tier::tier_defects(&manifest, fps, &tiers, &mut found);
             }
         }
         for d in found.iter_mut() {

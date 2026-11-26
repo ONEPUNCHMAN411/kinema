@@ -130,13 +130,89 @@ pub fn check_gltf(doc: &Value, bin: Option<&[u8]>) -> Vec<Value> {
     out
 }
 
+/// Budgets per tier as (triangles, largest texture side in px). [P] first-pass numbers to tune: a
+/// hero ship fills the frame in close-up; a background tower is a few hundred pixels at most.
+pub fn tier_budget(tier: &str) -> (u64, u32) {
+    match tier {
+        "background" => (50_000, 2048),
+        "mid" => (300_000, 4096),
+        _ => (2_000_000, 8192),
+    }
+}
+
+/// Triangles drawn by every primitive of every mesh (indexed or not; triangle modes only).
+pub fn triangle_count(doc: &Value) -> u64 {
+    let accessors = doc["accessors"].as_array().cloned().unwrap_or_default();
+    let count = |k: Option<u64>| -> u64 {
+        k.and_then(|k| accessors.get(k as usize)).and_then(|a| a["count"].as_u64()).unwrap_or(0)
+    };
+    let mut tris = 0u64;
+    for mesh in doc["meshes"].as_array().cloned().unwrap_or_default() {
+        for prim in mesh["primitives"].as_array().cloned().unwrap_or_default() {
+            let mode = prim["mode"].as_u64().unwrap_or(4);
+            let n = if prim.get("indices").is_some() {
+                count(prim["indices"].as_u64())
+            } else {
+                count(prim["attributes"]["POSITION"].as_u64())
+            };
+            tris += match mode {
+                4 => n / 3,
+                5 | 6 => n.saturating_sub(2),
+                _ => 0,
+            };
+        }
+    }
+    tris
+}
+
+/// The largest side of any embedded image (GLB buffer views), 0 when none is embedded.
+pub fn largest_texture(doc: &Value, bin: Option<&[u8]>) -> u32 {
+    let Some(bin) = bin else { return 0 };
+    let views = doc["bufferViews"].as_array().cloned().unwrap_or_default();
+    let mut best = 0u32;
+    for img in doc["images"].as_array().cloned().unwrap_or_default() {
+        let Some(view) = img["bufferView"].as_u64().and_then(|k| views.get(k as usize)) else { continue };
+        let off = view["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let len = view["byteLength"].as_u64().unwrap_or(0) as usize;
+        let Some(bytes) = bin.get(off..off.saturating_add(len)) else { continue };
+        if let Ok((w, h, _)) = kinema_media::image::image_info(bytes) {
+            best = best.max(w.max(h));
+        }
+    }
+    best
+}
+
+/// ASSET-BUDGET findings for a model against a tier, plus an info line with the measured numbers.
+pub fn budget_findings(doc: &Value, bin: Option<&[u8]>, tier: &str) -> Vec<Value> {
+    let (max_tris, max_tex) = tier_budget(tier);
+    let tris = triangle_count(doc);
+    let tex = largest_texture(doc, bin);
+    let mut out = Vec::new();
+    if tris > max_tris {
+        out.push(finding("ASSET-BUDGET", "warning", format!("{tris} triangles is over the {tier} budget of {max_tris}: make a lower level of detail (kin asset scan-prep or lod())")));
+    }
+    if tex > max_tex {
+        out.push(finding("ASSET-BUDGET", "warning", format!("a {tex} px texture is over the {tier} budget of {max_tex} px: downsize it or move the asset up a tier")));
+    }
+    out.push(json!({ "code": "ASSET-TIER-BUDGET", "severity": "info", "tier": tier,
+        "triangles": tris, "triangle_budget": max_tris, "texture_px": tex, "texture_budget": max_tex,
+        "status": "budgets are first-pass numbers to calibrate" }));
+    out
+}
+
 pub fn cmd_check(argv: &[String]) -> R {
     let pos = positionals(argv);
     let file = pos.get(2).ok_or_else(|| usage("kin asset check <model.glb|model.gltf>"))?;
     let path = Path::new(file);
     let bytes = fs::read(path).map_err(|e| io_err(path, &e))?;
     let (doc, bin) = read_gltf(&bytes).map_err(|e| json!({ "ok": false, "error": { "code": "asset-unreadable", "message": e, "hint": "pass a .glb or .gltf", "fix_op": null, "doc": "docs/UPGRADE-PLAN.md#workstream-s" } }))?;
-    let findings = check_gltf(&doc, bin.as_deref());
+    let mut findings = check_gltf(&doc, bin.as_deref());
+    if let Some(tier) = super::get(argv, "--tier") {
+        if !kinema_doc::model::ASSET_TIERS.contains(&tier) {
+            return Err(usage("--tier is hero, mid or background"));
+        }
+        findings.extend(budget_findings(&doc, bin.as_deref(), tier));
+    }
     let errors = findings.iter().filter(|f| f["severity"] == json!("error")).count();
     let warnings = findings.iter().filter(|f| f["severity"] == json!("warning")).count();
     Ok(json!({ "ok": errors == 0, "file": file, "errors": errors, "warnings": warnings, "findings": findings }))
@@ -270,5 +346,19 @@ mod tests {
         // The flat tile only sees the busy one along its shared border column.
         assert!(t[0].0 * 50.0 < t[1].0, "flat {t:?}");
         assert!(t[1].0 > 1000.0, "busy tile {t:?}");
+    }
+
+    #[test]
+    fn budgets_count_triangles_against_the_tier() {
+        let doc = json!({
+            "accessors": [ { "count": 300_000 }, { "count": 60_000 } ],
+            "meshes": [ { "primitives": [ { "attributes": { "POSITION": 1 }, "indices": 0 } ] } ]
+        });
+        assert_eq!(triangle_count(&doc), 100_000);
+        let bg = budget_findings(&doc, None, "background");
+        assert!(bg.iter().any(|f| f["code"] == "ASSET-BUDGET"), "{bg:?}");
+        let mid = budget_findings(&doc, None, "mid");
+        assert!(!mid.iter().any(|f| f["code"] == "ASSET-BUDGET"), "{mid:?}");
+        assert_eq!(tier_budget("hero"), (2_000_000, 8192));
     }
 }

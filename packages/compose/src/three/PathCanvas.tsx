@@ -25,7 +25,9 @@ import * as THREE from 'three';
 import { DenoiseMaterial, PhysicalCamera, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { continueRender, delayRender } from '../async/delay.ts';
-import { reportCamera } from '../runtime/motion.ts';
+import { reportCamera, reportCoverage } from '../runtime/motion.ts';
+import { isMotionSampleFrame } from '../render/motionManifest.ts';
+import { measureCoverage } from './tier.ts';
 import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
@@ -95,7 +97,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 export function PathCanvas(props: PathCanvasProps) {
   const frame = useFrame();
-  const { width, height, fps } = useVideoConfig();
+  const { width, height, fps, durationInFrames } = useVideoConfig();
   const host = useRef<HTMLDivElement>(null);
   const live = useRef<Live | null>(null);
   const latest = useRef(props);
@@ -171,6 +173,7 @@ export function PathCanvas(props: PathCanvasProps) {
       p.update({ scene, camera, t: frame / fps, frame, fps });
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
+      reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera) } : null);
 
       renderer.setRenderTarget(l.acc);
       renderer.setClearColor(0x000000, 0);

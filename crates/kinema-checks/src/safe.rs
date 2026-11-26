@@ -147,6 +147,7 @@ mod tests {
         doc.assets.insert(
             "shot".into(),
             Asset {
+                tier: None,
                 id: "shot".into(),
                 kind: "compose".into(),
                 path: bake_dir.into(),

@@ -355,6 +355,7 @@ mod tests {
             doc.assets.insert(
                 "pic".into(),
                 kinema_doc::Asset {
+                    tier: None,
                     id: "pic".into(),
                     kind: "image".into(),
                     path: "assets/pic.png".into(),
@@ -416,6 +417,7 @@ mod tests {
         doc.assets.insert(
             "clip".into(),
             kinema_doc::Asset {
+                tier: None,
                 id: "clip".into(),
                 kind: "video".into(),
                 path: "assets/clip.mp4".into(),
@@ -485,6 +487,7 @@ mod compose_identity_tests {
         doc.assets.insert(
             "shot".into(),
             Asset {
+                tier: None,
                 id: "shot".into(),
                 kind: "compose".into(),
                 path: "bake".into(),

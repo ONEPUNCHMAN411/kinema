@@ -1,0 +1,239 @@
+//! `kin asset hero-ship` and `kin asset scan-prep`: Kinema's Blender asset tools (L1, L2.1).
+//!
+//! Both run a script shipped with Kinema (`tools/blender/hero_ship.py`, `tools/blender/scan_prep.py`)
+//! in Blender, on this machine or on the server:
+//!
+//!   kin asset hero-ship <base.glb> --out hero.glb [--seed n] [--panel f] [--greeble f] [--tex px]
+//!       [--forward -y] [--render <dir>] [--before] [--samples n] [--res pct]
+//!   kin asset scan-prep <scan.glb|gltf|obj|ply|stl> --out <dir> [--mid 0.25] [--far 0.05] [--tex px]
+//!
+//! Remote: `--remote user@host` (or KINEMA_BLENDER_REMOTE) with `--key` (KINEMA_BLENDER_KEY) and
+//! `--remote-blender <path>` (KINEMA_BLENDER_REMOTE_EXE). `--remote-input` says the input path is
+//! already on the server (big scans and libraries live there, not on this PC); `--keep-remote <dir>`
+//! leaves the results in that server folder instead of copying them back.
+
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use super::{get, has, io_err, positionals, usage, R};
+
+const HERO_SHIP: &str = include_str!("../../../tools/blender/hero_ship.py");
+const SCAN_PREP: &str = include_str!("../../../tools/blender/scan_prep.py");
+
+/// Flags passed straight through to each script.
+const HERO_FLAGS: [&str; 8] = ["--seed", "--panel", "--greeble", "--tex", "--forward", "--samples", "--res", "--render"];
+const SCAN_FLAGS: [&str; 5] = ["--mid", "--far", "--tex", "--floaters", "--name"];
+
+fn tool_err(code: &'static str, message: String, hint: &str) -> Value {
+    json!({ "ok": false, "error": { "code": code, "message": message, "hint": hint, "fix_op": null, "doc": "docs/PLAN-HERO-QUALITY.md" } })
+}
+
+/// The script arguments after `--`, with paths replaced by `input` and `output`.
+fn script_args(argv: &[String], flags: &[&str], input: &str, output: &str, render: Option<&str>) -> Vec<String> {
+    let mut out = vec!["--in".to_string(), input.to_string(), "--out".to_string(), output.to_string()];
+    for f in flags {
+        if *f == "--render" {
+            continue;
+        }
+        if let Some(v) = get(argv, f) {
+            out.push((*f).to_string());
+            out.push(v.to_string());
+        }
+    }
+    if let Some(r) = render {
+        out.push("--render".into());
+        out.push(r.into());
+        if has(argv, "--before") {
+            out.push("--before".into());
+        }
+    }
+    out
+}
+
+pub fn hero_ship(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let input = pos.get(2).ok_or_else(|| usage("kin asset hero-ship <base.glb> --out hero.glb [--render dir] [--before] [--remote user@host]"))?;
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin asset hero-ship needs --out hero.glb"))?;
+    run("hero_ship.py", HERO_SHIP, argv, input, out, true, &HERO_FLAGS)
+}
+
+pub fn scan_prep(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let input = pos.get(2).ok_or_else(|| usage("kin asset scan-prep <scan> --out <dir> [--mid 0.25] [--far 0.05] [--remote user@host]"))?;
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin asset scan-prep needs --out <dir>"))?;
+    run("scan_prep.py", SCAN_PREP, argv, input, out, false, &SCAN_FLAGS)
+}
+
+/// The files a model input needs: a .gltf brings its .bin and textures (its whole folder).
+fn input_files(input: &Path) -> Vec<PathBuf> {
+    let is_gltf = input.extension().is_some_and(|e| e.eq_ignore_ascii_case("gltf"));
+    if !is_gltf {
+        return vec![input.to_path_buf()];
+    }
+    vec![input.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."))]
+}
+
+fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is_file: bool, flags: &[&str]) -> R {
+    let remote = get(argv, "--remote").map(str::to_string).or_else(|| std::env::var("KINEMA_BLENDER_REMOTE").ok());
+    let Some(host) = remote else {
+        return run_local(name, script, argv, input, out, flags);
+    };
+    let key = get(argv, "--key").map(str::to_string).or_else(|| std::env::var("KINEMA_BLENDER_KEY").ok());
+    let exe = get(argv, "--remote-blender")
+        .map(str::to_string)
+        .or_else(|| std::env::var("KINEMA_BLENDER_REMOTE_EXE").ok())
+        .unwrap_or_else(|| "blender".into());
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dir = format!("kinema-blender/{}-{stamp}", std::process::id());
+    let ssh = |cmd: &str| -> Result<std::process::Output, Value> {
+        let mut c = Command::new("ssh");
+        if let Some(k) = &key {
+            c.arg("-i").arg(k);
+        }
+        c.args(["-o", "BatchMode=yes"]).arg(&host).arg(cmd);
+        c.output().map_err(|e| usage(&format!("could not run ssh: {e}")))
+    };
+    let scp = |args: &[String]| -> Result<std::process::Output, Value> {
+        let mut c = Command::new("scp");
+        if let Some(k) = &key {
+            c.arg("-i").arg(k);
+        }
+        c.args(["-q", "-r", "-o", "BatchMode=yes"]).args(args);
+        c.output().map_err(|e| usage(&format!("could not run scp: {e}")))
+    };
+    let check = |o: std::process::Output, what: &str| -> Result<std::process::Output, Value> {
+        if o.status.success() {
+            Ok(o)
+        } else {
+            Err(tool_err("blender-remote", format!("{what} failed: {}", String::from_utf8_lossy(&o.stderr).trim()), "check --remote, --key and --remote-blender"))
+        }
+    };
+    check(ssh(&format!("mkdir -p {dir}/in {dir}/out"))?, "creating the remote folder")?;
+    let work = std::env::temp_dir().join(format!("kin-tool-{}", std::process::id()));
+    fs::create_dir_all(&work).map_err(|e| io_err(&work, &e))?;
+    let local_script = work.join(name);
+    fs::write(&local_script, script).map_err(|e| io_err(&local_script, &e))?;
+    check(scp(&[local_script.display().to_string(), format!("{host}:{dir}/{name}")])?, "copying the script")?;
+    // The input: already on the server, or copied there (a .gltf with its folder).
+    let remote_input = if has(argv, "--remote-input") {
+        input.to_string()
+    } else {
+        let p = Path::new(input);
+        if !p.exists() {
+            return Err(tool_err("tool-input-missing", format!("no input at {input}"), "pass --remote-input when the file is on the server"));
+        }
+        for f in input_files(p) {
+            check(scp(&[f.display().to_string(), format!("{host}:{dir}/in/")])?, "copying the input")?;
+        }
+        let file = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("gltf")) {
+            let folder = p.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            format!("$HOME/{dir}/in/{folder}/{file}")
+        } else {
+            format!("$HOME/{dir}/in/{file}")
+        }
+    };
+    let keep = get(argv, "--keep-remote").map(str::to_string);
+    let out_name = Path::new(out).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
+    let remote_out_root = keep.clone().unwrap_or_else(|| format!("$HOME/{dir}/out"));
+    let remote_out = format!("{remote_out_root}/{out_name}");
+    let remote_render = get(argv, "--render").map(|_| format!("{remote_out_root}/renders"));
+    let quoted: Vec<String> = script_args(argv, flags, &remote_input, &remote_out, remote_render.as_deref())
+        .into_iter()
+        .map(|a| if a.contains('$') { format!("\"{a}\"") } else { format!("'{}'", a.replace('\'', "'\\''")) })
+        .collect();
+    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep)|Error|Traceback' | tail -30", quoted.join(" "));
+    let ran = ssh(&cmd)?;
+    let log = String::from_utf8_lossy(&ran.stdout).to_string();
+    if !log.contains("] done") {
+        let _ = ssh(&format!("rm -rf {dir}"));
+        let err = String::from_utf8_lossy(&ran.stderr).to_string();
+        let tail: Vec<&str> = log.lines().chain(err.lines()).rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(tool_err("blender-tool-failed", format!("{name} did not finish on {host}"), &tail.join("
+")));
+    }
+    // scp (SFTP mode) does not expand $HOME: the copies below use home-relative paths.
+    let mut fetched = Vec::new();
+    if keep.is_none() {
+        let local_out = PathBuf::from(out);
+        let dest = if out_is_file { local_out.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(".")) } else { local_out.clone() };
+        fs::create_dir_all(&dest).map_err(|e| io_err(&dest, &e))?;
+        if out_is_file {
+            let stem = Path::new(&out_name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            for remote_file in [remote_out.clone(), format!("{remote_out_root}/{stem}.json")] {
+                check(scp(&[format!("{host}:{}", remote_file.replace("$HOME/", "")), dest.display().to_string()])?, "copying results back")?;
+            }
+            fetched.push(local_out.display().to_string());
+        } else {
+            check(scp(&[format!("{host}:{}/.", remote_out.replace("$HOME/", "")), dest.display().to_string()])?, "copying results back")?;
+            fetched.push(dest.display().to_string());
+        }
+        if let (Some(r), Some(local_r)) = (&remote_render, get(argv, "--render")) {
+            fs::create_dir_all(local_r).map_err(|e| io_err(Path::new(local_r), &e))?;
+            check(scp(&[format!("{host}:{}/.", r.replace("$HOME/", "")), local_r.to_string()])?, "copying renders back")?;
+            fetched.push(local_r.to_string());
+        }
+        let _ = ssh(&format!("rm -rf {dir}"));
+    } else {
+        let _ = ssh(&format!("rm -rf {dir}/in {dir}/{name}"));
+    }
+    let _ = fs::remove_dir_all(&work);
+    Ok(json!({ "ok": true, "tool": name, "host": host, "log": log.lines().collect::<Vec<_>>(),
+        "results": if keep.is_some() { json!({ "on_server": remote_out }) } else { json!(fetched) } }))
+}
+
+fn run_local(name: &str, script: &str, argv: &[String], input: &str, out: &str, flags: &[&str]) -> R {
+    let Some((exe, version)) = super::blender::find() else {
+        return Err(tool_err("blender-missing", "no Blender on this machine".into(), "pass --remote user@host to run it on the server, or install Blender 4.2+"));
+    };
+    let work = std::env::temp_dir().join(format!("kin-tool-{}", std::process::id()));
+    fs::create_dir_all(&work).map_err(|e| io_err(&work, &e))?;
+    let path = work.join(name);
+    fs::write(&path, script).map_err(|e| io_err(&path, &e))?;
+    if let Some(parent) = Path::new(out).parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+    }
+    let args = script_args(argv, flags, input, out, get(argv, "--render"));
+    let o = Command::new(&exe)
+        .args(["-b", "--factory-startup", "--python"])
+        .arg(&path)
+        .arg("--")
+        .args(&args)
+        .output()
+        .map_err(|e| usage(&format!("could not start Blender: {e}")))?;
+    let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.contains("Error") || l.contains("Traceback")).collect();
+    let _ = fs::remove_dir_all(&work);
+    if !text.contains("] done") {
+        return Err(tool_err("blender-tool-failed", format!("{name} did not finish"), &log.join("\n")));
+    }
+    Ok(json!({ "ok": true, "tool": name, "blender": { "path": exe.display().to_string(), "version": version }, "log": log, "results": out }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scripts_are_embedded_and_flags_pass_through() {
+        assert!(HERO_SHIP.contains("L1.1") && SCAN_PREP.contains("L2.1"));
+        let argv: Vec<String> = ["asset", "hero-ship", "a.glb", "--out", "h.glb", "--seed", "3", "--render", "r", "--before", "--panel", "0.1"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let a = script_args(&argv, &HERO_FLAGS, "IN", "OUT", Some("R"));
+        assert_eq!(&a[..4], &["--in", "IN", "--out", "OUT"]);
+        assert!(a.windows(2).any(|w| w[0] == "--seed" && w[1] == "3"));
+        assert!(a.windows(2).any(|w| w[0] == "--panel" && w[1] == "0.1"));
+        assert!(a.windows(2).any(|w| w[0] == "--render" && w[1] == "R"));
+        assert!(a.contains(&"--before".to_string()));
+    }
+
+    #[test]
+    fn a_gltf_input_brings_its_folder() {
+        assert_eq!(input_files(Path::new("scans/bust/bust.gltf")), vec![PathBuf::from("scans/bust")]);
+        assert_eq!(input_files(Path::new("ship.glb")), vec![PathBuf::from("ship.glb")]);
+    }
+}

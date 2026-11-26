@@ -5,6 +5,7 @@ use kinema_doc::{Asset, ComposeAsset, Doc, Layer, LayerKind, Op};
 
 fn compose_asset(manifest_digest: &str) -> Asset {
     Asset {
+        tier: None,
         id: "shot".into(),
         kind: "compose".into(),
         path: ".kinema/compose/shot".into(),
@@ -31,6 +32,7 @@ fn compose_asset(manifest_digest: &str) -> Asset {
 
 fn image_asset() -> Asset {
     Asset {
+        tier: None,
         id: "pic".into(),
         kind: "image".into(),
         path: "assets/pic.png".into(),

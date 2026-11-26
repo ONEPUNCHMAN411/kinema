@@ -206,7 +206,8 @@ pub fn doc_schema() -> Value {
                     "path": {"type": "string"},
                     "digest": {"type": "string", "description": "blake3 of the file"},
                     "licence": {"$ref": "#/$defs/licence"},
-                    "compose": {"$ref": "#/$defs/compose"}
+                    "compose": {"$ref": "#/$defs/compose"},
+                    "tier": {"enum": ["hero", "mid", "background"], "description": "quality tier: budgets and the ASSET-TIER frame-share check read it"}
                 }
             },
             "compose": {

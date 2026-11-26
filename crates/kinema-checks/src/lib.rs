@@ -22,6 +22,8 @@ mod motion;
 pub mod story;
 pub mod text;
 pub mod type3d;
+pub mod tier;
+pub mod damage;
 pub mod cuts3d;
 
 #[derive(Debug, Clone)]
@@ -2279,6 +2281,7 @@ mod tests {
         doc.assets.insert(
             "clip".into(),
             Asset {
+                tier: None,
                 id: "clip".into(),
                 kind: "video".into(),
                 path: "assets/clip.mp4".into(),

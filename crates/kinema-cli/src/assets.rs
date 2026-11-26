@@ -1062,6 +1062,7 @@ mod tests {
     #[test]
     fn a_credit_string_overrides_the_default_line() {
         let asset = Asset {
+            tier: None,
             id: "hero".into(),
             kind: "image".into(),
             path: "assets/hero.png".into(),

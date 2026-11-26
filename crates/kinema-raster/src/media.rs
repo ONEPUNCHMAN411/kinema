@@ -681,6 +681,7 @@ mod layer_tests {
         main.layers.clear();
         doc.apply(&Op::SetAsset {
             asset: Asset {
+                tier: None,
                 id: "pic".into(),
                 kind: "image".into(),
                 path: path.display().to_string(),
@@ -864,6 +865,7 @@ mod compose_tests {
         main.layers.clear();
         doc.apply(&Op::SetAsset {
             asset: Asset {
+                tier: None,
                 id: "shot".into(),
                 kind: "compose".into(),
                 path: dir.display().to_string(),

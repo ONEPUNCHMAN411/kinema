@@ -8,6 +8,7 @@ use serde_json::json;
 
 fn asset(id: &str, kind: &str) -> Asset {
     Asset {
+        tier: None,
         id: id.into(),
         kind: kind.into(),
         path: format!("assets/{id}"),

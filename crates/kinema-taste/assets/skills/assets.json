@@ -5,7 +5,13 @@
     "version": "1.0.0",
     "licence": "MIT",
     "phase": "P5",
-    "tags": ["assets", "design", "licence", "research", "workflow"],
+    "tags": [
+      "assets",
+      "design",
+      "licence",
+      "research",
+      "workflow"
+    ],
     "summary": "Collect the few assets a piece needs without burning a provider quota: slot first, narrow queries, one shared budget, and provenance on every candidate.",
     "trigger": "Use before searching or downloading footage, stills, textures or sound from any provider. Read it before the first request, not after a 429.",
     "procedure": [
@@ -23,61 +29,221 @@
     "tables": [
       {
         "title": "Working budgets at 80%",
-        "columns": ["Provider", "Documented", "Working budget", "Gap", "Source of truth"],
+        "columns": [
+          "Provider",
+          "Documented",
+          "Working budget",
+          "Gap",
+          "Source of truth"
+        ],
         "rows": [
-          ["Pexels", "200/hour, 20,000/month", "160/hour, burst 1", "22.5 s", "X-Ratelimit-Remaining and Reset"],
-          ["Unsplash demo", "50/hour", "40/hour, burst 1", "90 s", "X-Ratelimit-Limit and Remaining"],
-          ["Unsplash production", "1,000/hour", "800/hour, burst 1", "4.5 s", "X-Ratelimit-Limit and Remaining"],
-          ["Unknown provider", "none published", "1/second, burst 1", "1 s", "read the first response headers"],
-          ["Paid or negotiated", "per contract", "80% of contract", "contract/0.8", "the contract, not a blog post"]
+          [
+            "Pexels",
+            "200/hour, 20,000/month",
+            "160/hour, burst 1",
+            "22.5 s",
+            "X-Ratelimit-Remaining and Reset"
+          ],
+          [
+            "Unsplash demo",
+            "50/hour",
+            "40/hour, burst 1",
+            "90 s",
+            "X-Ratelimit-Limit and Remaining"
+          ],
+          [
+            "Unsplash production",
+            "1,000/hour",
+            "800/hour, burst 1",
+            "4.5 s",
+            "X-Ratelimit-Limit and Remaining"
+          ],
+          [
+            "Unknown provider",
+            "none published",
+            "1/second, burst 1",
+            "1 s",
+            "read the first response headers"
+          ],
+          [
+            "Paid or negotiated",
+            "per contract",
+            "80% of contract",
+            "contract/0.8",
+            "the contract, not a blog post"
+          ]
         ]
       },
       {
         "title": "Query ladder",
-        "columns": ["Level", "Shape", "Example", "Use when"],
+        "columns": [
+          "Level",
+          "Shape",
+          "Example",
+          "Use when"
+        ],
         "rows": [
-          ["Subject", "noun phrase", "harbour at night", "the slot is generic"],
-          ["Subject + shot", "subject, shot size", "harbour at night wide shot", "the crop is known"],
-          ["Subject + light", "subject, lighting", "harbour at night, sodium light", "the look is warm or cold"],
-          ["Subject + medium", "subject, capture", "harbour at night, 35mm film", "the texture matters"],
-          ["Subject + era", "subject, period", "harbour, 1970s documentary", "the piece has a period"]
+          [
+            "Subject",
+            "noun phrase",
+            "harbour at night",
+            "the slot is generic"
+          ],
+          [
+            "Subject + shot",
+            "subject, shot size",
+            "harbour at night wide shot",
+            "the crop is known"
+          ],
+          [
+            "Subject + light",
+            "subject, lighting",
+            "harbour at night, sodium light",
+            "the look is warm or cold"
+          ],
+          [
+            "Subject + medium",
+            "subject, capture",
+            "harbour at night, 35mm film",
+            "the texture matters"
+          ],
+          [
+            "Subject + era",
+            "subject, period",
+            "harbour, 1970s documentary",
+            "the piece has a period"
+          ]
         ]
       },
       {
         "title": "429 ladder",
-        "columns": ["Signal", "Action", "Never"],
+        "columns": [
+          "Signal",
+          "Action",
+          "Never"
+        ],
         "rows": [
-          ["Retry-After present", "cooldown the host for at least that long, then one retry", "retry before it expires"],
-          ["No Retry-After", "cooldown 60 s, then exponential backoff with full jitter", "retry in a tight loop"],
-          ["Remaining header at 0", "stop until Reset; schedule the next run", "rotate keys or proxies to continue"],
-          ["Repeated 429 after two retries", "stop the run and report the window", "add workers to push through"],
-          ["401 or 403", "fix credentials or terms; do not retry", "treat it as a rate limit"]
+          [
+            "Retry-After present",
+            "cooldown the host for at least that long, then one retry",
+            "retry before it expires"
+          ],
+          [
+            "No Retry-After",
+            "cooldown 60 s, then exponential backoff with full jitter",
+            "retry in a tight loop"
+          ],
+          [
+            "Remaining header at 0",
+            "stop until Reset; schedule the next run",
+            "rotate keys or proxies to continue"
+          ],
+          [
+            "Repeated 429 after two retries",
+            "stop the run and report the window",
+            "add workers to push through"
+          ],
+          [
+            "401 or 403",
+            "fix credentials or terms; do not retry",
+            "treat it as a rate limit"
+          ]
         ]
       },
       {
         "title": "Provenance record",
-        "columns": ["Field", "Where it comes from", "Required"],
+        "columns": [
+          "Field",
+          "Where it comes from",
+          "Required"
+        ],
         "rows": [
-          ["provider", "the source you queried", "yes"],
-          ["page_url", "the asset's human page", "yes"],
-          ["download_url", "the exact file fetched", "yes"],
-          ["author", "the provider's credit field", "yes"],
-          ["spdx", "the provider's licence, looked up", "yes"],
-          ["retrieved_at", "the date of the fetch", "yes"],
-          ["query and slot", "your own run", "yes"],
-          ["digest", "kin asset add", "yes"],
-          ["width, height, duration", "kin asset add", "when the format is readable"]
+          [
+            "provider",
+            "the source you queried",
+            "yes"
+          ],
+          [
+            "page_url",
+            "the asset's human page",
+            "yes"
+          ],
+          [
+            "download_url",
+            "the exact file fetched",
+            "yes"
+          ],
+          [
+            "author",
+            "the provider's credit field",
+            "yes"
+          ],
+          [
+            "spdx",
+            "the provider's licence, looked up",
+            "yes"
+          ],
+          [
+            "retrieved_at",
+            "the date of the fetch",
+            "yes"
+          ],
+          [
+            "query and slot",
+            "your own run",
+            "yes"
+          ],
+          [
+            "digest",
+            "kin asset add",
+            "yes"
+          ],
+          [
+            "width, height, duration",
+            "kin asset add",
+            "when the format is readable"
+          ]
         ]
       },
       {
         "title": "Batch order",
-        "columns": ["Pass", "Requests", "Output", "Stop when"],
+        "columns": [
+          "Pass",
+          "Requests",
+          "Output",
+          "Stop when"
+        ],
         "rows": [
-          ["Slots", "0", "slot list", "every shot has a slot"],
-          ["Search", "1 per query", "candidate ids and page URLs", "3-5 candidates per slot"],
-          ["Preview", "1 per candidate", "thumbnails, licence notes", "1-2 finalists per slot"],
-          ["Full fetch", "1 per finalist", "the file, its digest, its record", "the slot is filled"],
-          ["Verify", "0", "crop, palette, contrast check", "the asset survives the frame"]
+          [
+            "Slots",
+            "0",
+            "slot list",
+            "every shot has a slot"
+          ],
+          [
+            "Search",
+            "1 per query",
+            "candidate ids and page URLs",
+            "3-5 candidates per slot"
+          ],
+          [
+            "Preview",
+            "1 per candidate",
+            "thumbnails, licence notes",
+            "1-2 finalists per slot"
+          ],
+          [
+            "Full fetch",
+            "1 per finalist",
+            "the file, its digest, its record",
+            "the slot is filled"
+          ],
+          [
+            "Verify",
+            "0",
+            "crop, palette, contrast check",
+            "the asset survives the frame"
+          ]
         ]
       }
     ],
@@ -149,6 +315,86 @@
       "kin net is a governor, not an HTTP client: it reserves and records request slots, then the agent makes the request. Nothing prevents a tool that ignores it from burning quota.",
       "The 80% figure is deliberate headroom, not a law: rate limits may be enforced over shorter windows than the published period, so a burst that looks within the hour can still fail.",
       "Pexels only returns rate headers on 2xx responses, so a 429 tells you nothing about the remaining monthly quota; keep your own count from the governor."
+    ]
+  },
+  {
+    "id": "hero-ship-shots",
+    "title": "Hero ship shots",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "3d",
+      "ships",
+      "camera",
+      "lighting",
+      "assets"
+    ],
+    "summary": "Make a ship read as huge and real in close-up: a hero-treated model, a slow heavy camera, deep focus, a hard key with cool fill and rim, haze between parts, and scale lights always in frame.",
+    "trigger": "Use for any shot where a spacecraft or large vehicle fills more than about a quarter of the frame, or where the camera passes close to a hull.",
+    "procedure": [
+      "Treat the model first: kin asset hero-ship <base.glb> --out hero.glb --render <dir> --before (panelled seams, three greeble scales, baked wear, running lights, portholes). Review the before and after stills before using it.",
+      "Tier it: kin asset tier <id> hero, so ASSET-TIER does not warn when it fills the frame; any background copy of the same ship stays a background asset and stays small.",
+      "Move the camera slowly on one or two axes only, as a motion-control rig would. A big ship is heavy: no whip pans, no handheld shake on the ship itself.",
+      "Keep deep focus: no shallow depth of field on the hull. Model photography used f/16-f/22; blur makes a ship look like a toy.",
+      "Light hard: one key (sun) with crisp shadows, a cool fill from the opposite side, a rim to separate the silhouette from space. Let some surfaces go bright.",
+      "Put haze or dust between ship parts and between the ship and the camera, so depth reads through aerial perspective.",
+      "Keep scale cues visible: running lights (red port, green starboard, white tail), strobes at 40-100 a minute, rows of tiny porthole lights.",
+      "Move foreground and background independently (stars, a planet, a second ship), so the parallax tells the size."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Shallow depth of field across the hull",
+        "why": "Miniature-style blur says 'small object close to the lens'",
+        "instead": "Deep focus; separate the ship with light and haze, not blur"
+      },
+      {
+        "tell": "A fast orbit around the ship",
+        "why": "Fast rotation of a huge object reads as a small model on a turntable",
+        "instead": "A slow push or pass on one or two axes"
+      },
+      {
+        "tell": "A smooth, evenly lit hull",
+        "why": "No detail at decreasing scales and no light variation means no size",
+        "instead": "Hero treatment plus a hard key that rakes across the panels"
+      }
+    ],
+    "example": {
+      "brief": "A 6-second close pass along a cruiser's flank before it fires.",
+      "ops": [],
+      "expected": "The cruiser treated with kin asset hero-ship and tiered hero, a slow lateral dolly at constant speed with a slight push, deep focus, a hard key from above and behind, a cool fill, haze between the hull and the engines, portholes and nav lights visible, stars drifting in the background at a different rate."
+    },
+    "asserts": [
+      {
+        "check": "ASSET-TIER",
+        "why": "a ship filling the frame must be a hero-tier asset"
+      },
+      {
+        "check": "rubric:deep-focus",
+        "why": "whether the hull is sharp front to back is a look review"
+      },
+      {
+        "check": "rubric:scale-cues",
+        "why": "running lights and portholes must be visible in the frame"
+      }
+    ],
+    "sources": [
+      {
+        "title": "American Cinematographer: John Knoll on Rogue One's visual effects, part 2 (kit-part libraries, detail at decreasing scales)",
+        "url": "https://theasc.com/article/john-knoll-on-rogue-ones-visual-effects-part-2"
+      },
+      {
+        "title": "befores & afters: Miniature ships, big impact (deep focus, motion-control camera limits, hard light on The Mandalorian's models)",
+        "url": "https://beforesandafters.com/2021/03/19/miniature-ships-big-impact"
+      },
+      {
+        "title": "American Cinematographer: Star Wars miniature effects (Dykstra)",
+        "url": "https://theasc.com/articles/star-wars-miniature-effects-dykstra"
+      }
+    ],
+    "notes": [
+      "The tool and this skill are Kinema's own; the studio practice comes from published production accounts listed in the hero-quality plan.",
+      "Practice summary with all sources: docs/PLAN-HERO-QUALITY.md (L1)."
     ]
   }
 ]

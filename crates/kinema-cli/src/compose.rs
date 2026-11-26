@@ -493,6 +493,7 @@ fn asset_from_info(
     let props_digest = info_str(info, "propsDigest")?;
     let bake_rel = bake_dir_for(id, &source, &props_digest);
     Ok(Asset {
+        tier: None,
         id: id.to_string(),
         kind: "compose".into(),
         path: bake_rel.clone(),

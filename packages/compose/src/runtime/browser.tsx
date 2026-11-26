@@ -14,7 +14,7 @@ import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/d
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
 import { store, type AudioPlacement, type PreviewQuality } from './store.ts';
 import { readText, type TextSample } from './text.ts';
-import { readCamera, readDeclaredCuts, readInk3D, readMotion, type CameraSample, type DeclaredCut, type Ink3DSample, type MotionSample } from './motion.ts';
+import { readCamera, readCoverage, readDeclaredCuts, readInk3D, readMotion, type CameraSample, type CoverageSample, type DeclaredCut, type Ink3DSample, type MotionSample } from './motion.ts';
 
 export interface SeekRequest {
   compositionId: string;
@@ -51,6 +51,8 @@ export interface KinemaPageApi {
   readCamera(): CameraSample | null;
   /** Ink visibility of the 3D type on the current frame (bakes, motion-sample frames); call after seek. */
   readInk3D(): Ink3DSample | null;
+  /** Screen share of tier-tagged objects on the current frame (bakes, motion-sample frames). */
+  readCoverage?(): CoverageSample | null;
   /** The cuts the film declared with declareCuts (HARD-CUT). */
   readDeclaredCuts(): DeclaredCut[];
   compositions(): VideoConfig[];
@@ -108,6 +110,9 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     },
     readInk3D() {
       return readInk3D();
+    },
+    readCoverage() {
+      return readCoverage();
     },
     readDeclaredCuts() {
       return readDeclaredCuts();

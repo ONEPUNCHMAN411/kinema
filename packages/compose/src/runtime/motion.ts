@@ -176,3 +176,19 @@ export function reportInk3D(sample: Ink3DSample | null): void {
 export function readInk3D(): Ink3DSample | null {
   return inkNow;
 }
+
+/** Screen share of each tier-tagged object on the current frame (ASSET-TIER); see three/tier.ts. */
+export interface CoverageSample {
+  objects: Array<{ asset: string; tier?: 'hero' | 'mid' | 'background'; damage?: 'intact' | 'damaged' | 'destroyed'; share: number }>;
+}
+
+let coverageNow: CoverageSample | null = null;
+
+/** Called by a canvas on bake sample frames with the tagged objects' screen shares. */
+export function reportCoverage(sample: CoverageSample | null): void {
+  coverageNow = sample;
+}
+
+export function readCoverage(): CoverageSample | null {
+  return coverageNow;
+}
