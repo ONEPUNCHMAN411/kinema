@@ -94,3 +94,37 @@ describe('rotation (O4)', () => {
     expect(maxEulerStep(unwrapEuler(raw))).toBeLessThan(0.21);
   });
 });
+
+import { breakdown, clampCurve, movingHold, noise1, retime, sine, smooth, springFollow, stack, stepped, withNoise } from '../src/anim/modifiers.ts';
+
+describe('modifiers, secondary motion, pose-to-pose (O5, O7, O9)', () => {
+  test('noise is smooth, bounded and seeded; stepped holds on twos', () => {
+    expect(noise1(1.37, 4)).toBe(noise1(1.37, 4));
+    for (let x = 0; x < 20; x += 0.13) expect(Math.abs(noise1(x))).toBeLessThanOrEqual(1);
+    const c = stepped((t) => t, 2, 24);
+    expect(c(1 / 24)).toBe(0);
+    expect(c(2 / 24)).toBeCloseTo(2 / 24, 9);
+    const n = withNoise(() => 5, { strength: 0.1, seed: 2 });
+    expect(Math.abs(n(0.4) - 5)).toBeLessThanOrEqual(0.1);
+  });
+  test('stack applies modifiers in order', () => {
+    const c = stack(sine(2, 1), (x) => clampCurve(x, -1, 1), (x) => smooth(x, 0.01));
+    expect(Math.abs(c(0.25))).toBeLessThanOrEqual(1);
+  });
+  test('a spring follower lags, overshoots and settles', () => {
+    const step = (t: number) => (t < 0.1 ? 0 : 1);
+    const f = springFollow(step, 0, 3, { frequency: 2, damping: 0.3 });
+    expect(f(0.12)).toBeLessThan(0.5); // lag
+    let peak = 0;
+    for (let t = 0.1; t < 1; t += 0.005) peak = Math.max(peak, f(t));
+    expect(peak).toBeGreaterThan(1.05); // overshoot
+    expect(Math.abs(f(3) - 1)).toBeLessThan(0.02); // settles
+  });
+  test('breakdown, moving hold and retime', () => {
+    const b = breakdown({ t: 0, v: 0 }, { t: 2, v: 10 }, 0.7);
+    expect(b).toEqual({ t: 1, v: 7, interp: undefined });
+    expect(movingHold({ t: 1, v: 5 }, 2, 0.02, 10)[1]).toEqual({ t: 2, v: 5.2, interp: undefined });
+    const r = retime([{ t: 0, v: 0 }, { t: 1, v: 1 }, { t: 2, v: 2 }, { t: 3, v: 3 }], 1, 2, 2);
+    expect(r.map((k) => k.t)).toEqual([0, 1, 3, 4]);
+  });
+});
