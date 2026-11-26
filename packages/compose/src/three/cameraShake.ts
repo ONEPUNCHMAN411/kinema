@@ -42,6 +42,18 @@ export interface ShakeOptions {
   offset?: number;
   /** Rotation only (no translation), as for distant subjects. Default false. */
   rotationOnly?: boolean;
+  /** Let the shake die out: full until `start` seconds, then down to zero over `duration` (a
+   * quadratic fall, so it settles rather than stops). For a shake that dies into a cut or black. */
+  decay?: { start: number; duration: number };
+}
+
+/** The decay envelope at time t: 1 before the start, then (1 - x)^2 down to 0. */
+export function shakeEnvelope(t: number, decay?: { start: number; duration: number }): number {
+  if (!decay) return 1;
+  const x = (t - decay.start) / Math.max(1e-6, decay.duration);
+  if (x <= 0) return 1;
+  if (x >= 1) return 0;
+  return (1 - x) * (1 - x);
 }
 
 function sample(points: Array<[number, number]>, frame: number): number {
@@ -69,7 +81,7 @@ function sample(points: Array<[number, number]>, frame: number): number {
 export function recordedShake(name: ShakeName | string, t: number, opts: ShakeOptions = {}): { position: [number, number, number]; rotation: [number, number, number] } {
   const rec = SHAKES[name];
   if (!rec) throw new Error(`unknown shake "${name}"; known: ${shakeNames().join(', ')}`);
-  const k = opts.amount ?? 1;
+  const k = (opts.amount ?? 1) * shakeEnvelope(t, opts.decay);
   const frame = (t * (opts.speed ?? 1) + (opts.offset ?? 0)) * rec.fps;
   const ch = (path: string, i: number) => sample(rec.channels[`${path}.${i}`] ?? [], frame);
   // The recordings drift (a handheld wander); remove the mean so the camera stays where it is aimed.
