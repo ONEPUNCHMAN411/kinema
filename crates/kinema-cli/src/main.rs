@@ -37,6 +37,7 @@ mod cue_events;
 mod review;
 mod qc;
 mod queue;
+mod package;
 mod look_cvd;
 mod look_match;
 mod look_banding;
@@ -231,6 +232,7 @@ fn dispatch(argv: &[String]) -> R {
         "detail" => asset_check::cmd_detail(argv),
         "shape-text" => text_shape::cmd(argv),
         "credits" => cmd_credits(argv),
+        "package" => package::cmd(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
         "verify" => cmd_verify(argv),
