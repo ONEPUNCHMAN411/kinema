@@ -500,6 +500,42 @@ of the sculpture [S]:
 **Respect rule (skill `devotional-imagery`):** follow the iconography, play nothing for comedy,
 never fracture a deity, and the owner reviews every pose.
 
+4. **Auto-rigging with UniRig, M (owner request, 2026-11-26).** UniRig (VAST-AI Research; code and
+   weights MIT, so it fits rule 3) predicts a skeleton and skin weights for a static mesh. It is the
+   missing step that lets routes 2 and 3 move the scan itself, and it is the core of the `kin rig`
+   tool in `docs/SKILLS-VIDEO-TOOLING.md`. It runs on the P100 server (needs a CUDA GPU with at
+   least 8 GB; the P100s have 16 GB).
+   - **Pipeline:** scan (CC0 Nataraja bronze, once the owner approves the download) → `kin asset
+     scan-prep` → **split the scan in Blender** into the dancer, the ring of fire (prabhavali), the
+     pedestal and the dwarf Apasmara (only the dancer is rigged; the rest stay rigid and intact) →
+     UniRig skeleton and skinning on the dancer → owner-reviewed fixes to the skeleton (four arms,
+     flying locks of hair as their own chains) → retarget (route 2) or pose (route 3) → bake → GLB
+     with clips → compose skinned playback.
+   - **Four arms:** captured or keyed human motion drives one pair; the second pair follows with lag
+     and overshoot (`springFollow`, O7) or is hand-keyed for the mudras. UniRig's own prediction for
+     the extra arms is a starting point, not trusted until checked.
+   - **Known risks, each with a gate:**
+     - *Fused scan:* weights leak between arms, body, fire ring and base. Gate: segment first; a
+       weight heat-map review (the `weight-heatmap-check` skill) shows no influence across parts.
+     - *P100 compatibility:* the install expects `flash_attn` (not supported on Pascal) and bf16 (not
+       on P100). Gate: it runs with standard attention (PyTorch SDPA) in fp16 or fp32; record the
+       time per mesh.
+     - *Checkpoints:* the model page still lists the full checkpoints as "coming soon", and the
+       authors point to a successor (SkinTokens). Gate: confirm which weights are published and their
+       licence before relying on them; re-check SkinTokens' licence as an alternative.
+     - *Respect:* bending a temple bronze's limbs goes beyond "living bronze". The owner decides
+       per scene; the respect rule above holds (upright, intact, never fractured or comic).
+   - **First test (allowed now, not Nataraja work):** install UniRig on the server and rig a CC0
+     human scan (not a deity). Report: runs on the P100 or not, seconds per mesh, skeleton quality,
+     weight leaks at the armpits and between the legs, and a 4-beat test pose rendered as bronze.
+   - **Checks to add with it:** WEIGHT-DEAD (vertices with no influence), WEIGHT-LEAK (influence
+     across separate parts), plus FOOT-SLIDE and ANIM-POP from route 3.
+   - **Not chosen:** image-to-3D generation (Hi3D and similar) for the deity itself. Real CC0 scans
+     carry the true iconography; generated geometry guesses arms, mudras and attributes, and Hi3D's
+     weights derive from Stable Video Diffusion (not MIT). At most it could make background props.
+   - Sources: UniRig model card https://huggingface.co/VAST-AI/UniRig, repository
+     https://github.com/VAST-AI-Research/UniRig, paper https://arxiv.org/abs/2504.12451.
+
 #### M2. Render queue
 `kin render queue <project>`:
 - a tier for each shot (raster, path-traced or Blender), declared in the film
