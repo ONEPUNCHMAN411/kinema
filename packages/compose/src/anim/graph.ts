@@ -7,6 +7,7 @@
 
 import type { Curve } from './modifiers.ts';
 import { Track, type Key, type TrackOptions } from './track.ts';
+import { feelKeys, type Feel } from './feel.ts';
 
 export interface CurveSamples {
   name: string;
@@ -149,13 +150,21 @@ function escapeXml(s: string): string {
 }
 
 /** A key file: tracks as plain data, the form agents edit. */
+/** A track spec: explicit `keys`, or `feel` + `pairs` (built with feelKeys, see feel.ts). */
+export type TrackSpec = ({ keys: Key[] } | { feel: Feel | Feel[]; pairs: Array<[number, number]> }) & TrackOptions;
+
 export interface KeyFile {
   fps?: number;
-  tracks: Record<string, { keys: Key[] } & TrackOptions>;
+  tracks: Record<string, TrackSpec>;
 }
 
 export function tracksFromKeyFile(file: KeyFile): Array<[string, Track]> {
-  return Object.entries(file.tracks).map(([name, spec]) => [name, new Track(spec.keys, { pre: spec.pre, post: spec.post })]);
+  return Object.entries(file.tracks).map(([name, spec]) => {
+    const opts = { pre: spec.pre, post: spec.post };
+    if ('feel' in spec) return [name, new Track(feelKeys(spec.pairs, spec.feel), opts)];
+    if (!('keys' in spec)) throw new Error(`track '${name}' needs "keys" or "feel" with "pairs"`);
+    return [name, new Track(spec.keys, opts)];
+  });
 }
 
 // ---------------------------------------------------------------------------------- preview registry

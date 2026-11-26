@@ -32,5 +32,6 @@ export { QuatTrack, unwrapEuler, maxEulerStep, type QuatKey } from './anim/rotat
 export * from './anim/modifiers.ts';
 export { reduceKeys, checkMotion, keysOf, type MotionFinding, type MotionCheckOptions } from './anim/analyze.ts';
 export { motionPath, layered, placeClip, type PathKey, type MotionPath, type Layer, type ClipPlacement } from './anim/path.ts';
-export { sampleCurve, curveSummary, curveTable, curveGraphSvg, showCurves, tracksFromKeyFile, type CurveSamples, type KeyFile, type GraphOptions } from './anim/graph.ts';
+export { sampleCurve, curveSummary, curveTable, curveGraphSvg, showCurves, tracksFromKeyFile, type CurveSamples, type KeyFile, type TrackSpec, type GraphOptions } from './anim/graph.ts';
+export { FEELS, feelKeys, feelTrack, type Feel, type FeelSpec } from './anim/feel.ts';
 export { driver, aimAt, followPath, parentTo, limitDistance, inertialBounce } from './anim/constraints.ts';

@@ -157,6 +157,7 @@ makes so `kin check` can see it in the bake's motion manifest.
 | `motionTrail(pos, { from, to, fps })` / `ghosts(obj, pose, { at, fps })` | Animator views: frame ticks along a path, onion-skin copies | `scene.add(motionTrail(p, { from: 0, to: 2, fps: 30 }))` |
 | `showCurves({ name: track })` | Show tracks in `kin preview`'s graph panel (key V) | `showCurves({ height: heightTrack })` |
 | `sampleCurve`, `curveTable`, `curveGraphSvg` | Value, speed and acceleration of a track as data, a text table or an SVG (`kc curves keys.json`) | `curveTable(sampleCurve('x', track, 0, 2, 30))` |
+| `feelTrack(pairs, feel)` / `FEELS` | Named easing presets (`linear`, `easy-ease`, `ease-in`, `ease-out`, `snappy`, `heavy`, `floaty`, `mechanical`, `whip`) written as bezier handles; `feel` may be one per segment; a key file track may use `"feel"` with `"pairs"` instead of `"keys"` | `const x = feelTrack([[0, 0], [1, 10]], 'snappy')` |
 
 ## The determinism contract
 
