@@ -94,6 +94,7 @@ pub fn camera(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
                 crate::type3d::ink3d_defects(&manifest, fps, &mut found);
                 crate::cuts3d::hard_cut_defects(&manifest, fps, &mut found);
                 crate::tier::tier_defects(&manifest, fps, &tiers, &mut found);
+                crate::vfx::vfx_defects(&manifest, &mut found);
             }
         }
         for d in found.iter_mut() {

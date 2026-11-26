@@ -180,6 +180,8 @@ export function readInk3D(): Ink3DSample | null {
 /** Screen share of each tier-tagged object on the current frame (ASSET-TIER); see three/tier.ts. */
 export interface CoverageSample {
   objects: Array<{ asset: string; tier?: 'hero' | 'mid' | 'background'; damage?: 'intact' | 'damaged' | 'destroyed'; share: number }>;
+  /** Tagged VFX layers per effect group (E6). */
+  vfx?: Array<{ group: string; layers: string[] }>;
 }
 
 let coverageNow: CoverageSample | null = null;

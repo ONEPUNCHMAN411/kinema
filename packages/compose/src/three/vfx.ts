@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { createRandom } from '../math/random.ts';
+import { tagVfx } from './vfxLayers.ts';
 
 const NOISE = /* glsl */ `
 float vHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -150,6 +151,7 @@ void main() {
     fog: false,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), material);
+  tagVfx(mesh, 'fireball');
   mesh.position.copy(o.center);
   mesh.scale.setScalar(o.radius);
   mesh.frustumCulled = false;
@@ -271,6 +273,7 @@ void main() {
     fog: false,
   });
   const mesh = new THREE.Mesh(g, material);
+  tagVfx(mesh, 'embers');
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
   return {
@@ -332,6 +335,7 @@ void main() {
     fog: false,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), material);
+  tagVfx(mesh, 'shockwave');
   mesh.position.copy(o.center);
   mesh.lookAt(o.center.clone().add(o.normal ?? new THREE.Vector3(0, 1, 0)));
   mesh.frustumCulled = false;
@@ -354,6 +358,7 @@ void main() {
 export function blastLight(center: THREE.Vector3, range: number, peak = 2.0e6): { light: THREE.PointLight; update(heat: number): void } {
   const light = new THREE.PointLight(0xffffff, 0, range, 2);
   light.position.copy(center);
+  tagVfx(light, 'light');
   const hot = new THREE.Color('#fff2dc').convertSRGBToLinear();
   const warm = new THREE.Color('#ff7a1f').convertSRGBToLinear();
   return {

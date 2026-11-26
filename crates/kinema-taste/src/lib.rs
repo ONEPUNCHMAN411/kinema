@@ -35,6 +35,8 @@ pub const DETECTORS: &[&str] = &[
     "SAFE-AREA",
     "ASSET-TIER",
     "DAMAGE-CONTINUITY",
+    "VFX-LAYERS",
+    "VFX-NOLIGHT",
     "LOOK-DRIFT",
     "MATTE-COVER",
     "EMPTY-COMP",

@@ -118,6 +118,11 @@ export { applyDamage, damageAt, makeDebris, DAMAGE_RANK, type DamageState, type 
 export { motionTrail, trailPoints, ghosts, removeGuides, type TrailOptions, type GhostOptions } from './trail.ts';
 export { ParticleSystem, particlePoints, softSprite, volumeLight, curlNoise, noise3, pointsFromImage, formGrid, type ParticleSpec, type ParticleState, type EmitterShape, type PointsLook, type VolumeLightOptions } from './particles.ts';
 export { vatFromBuffer, loadVat, type Vat, type VatMeta } from './vat.ts';
+export { tagVfx, groupVfx, vfxInventory, type VfxLayer, type VfxGroup } from './vfxLayers.ts';
+export { beam, type BeamOptions, type Beam } from './beam.ts';
+export { planet, type PlanetOptions, type Planet } from './planet.ts';
+export { PyroSim, pyroVolume, type PyroSpec, type PyroSource, type PyroLook } from './pyro.ts';
+export { depthPlate, plateDepth, type Plate, type PlateDepth } from './plate.ts';
 export { greeble, type GreebleOptions } from './greeble.ts';
 export { navLights, type NavLights, type NavLightOptions } from './navLights.ts';
 export { decals, decalAtlas, type DecalKind, type DecalOptions } from './decals.ts';

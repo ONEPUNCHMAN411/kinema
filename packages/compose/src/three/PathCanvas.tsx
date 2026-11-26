@@ -28,6 +28,7 @@ import { continueRender, delayRender } from '../async/delay.ts';
 import { reportCamera, reportCoverage } from '../runtime/motion.ts';
 import { isMotionSampleFrame } from '../render/motionManifest.ts';
 import { measureCoverage } from './tier.ts';
+import { vfxInventory } from './vfxLayers.ts';
 import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
@@ -173,7 +174,7 @@ export function PathCanvas(props: PathCanvasProps) {
       p.update({ scene, camera, t: frame / fps, frame, fps });
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
-      reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera) } : null);
+      reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera), vfx: vfxInventory(scene) } : null);
 
       renderer.setRenderTarget(l.acc);
       renderer.setClearColor(0x000000, 0);

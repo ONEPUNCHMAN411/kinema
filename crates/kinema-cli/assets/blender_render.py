@@ -355,6 +355,45 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.render.render(animation=True)
     print("kinema: rendered frames %s-%s to %s" % (frames[0], frames[1], out_dir))
+    if spec.get("depth_pass"):
+        render_depth(out_dir)
+
+
+def render_depth(out_dir):
+    """E5: a second, cheap pass that writes the camera distance of every surface pixel as float EXR
+    (out/depth/frame-####.exr), for depth-aware compositing in compose (depthPlate). Surfaces only:
+    volumes have no single depth, so a volume plate uses a constant depth in compose instead.
+    A material override (emission = view distance) works the same in every Blender version, with no
+    compositor API involved."""
+    sc = bpy.context.scene
+    mat = bpy.data.materials.new("kinema-depth")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    cam = nt.nodes.new("ShaderNodeCameraData")
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(cam.outputs["View Distance"], em.inputs["Strength"])
+    em.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    sc.view_layers[0].material_override = mat
+    for o in sc.objects:
+        if o.type == "VOLUME":
+            o.hide_render = True
+    world = bpy.data.worlds.new("kinema-depth-world")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
+    sc.world = world
+    sc.cycles.samples = 1
+    sc.cycles.use_denoising = False
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.exposure = 0.0
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    sc.render.filepath = os.path.join(out_dir, "depth", "frame-")
+    bpy.ops.render.render(animation=True)
+    print("kinema: depth pass written to %s" % os.path.join(out_dir, "depth"))
 
 
 if __name__ == "__main__":

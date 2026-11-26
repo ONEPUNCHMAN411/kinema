@@ -462,6 +462,12 @@ fn render_remote(
         &format!("{host}:{remote_dir}/out/frame-*.png"),
         &out_dir.display().to_string(),
     )?;
+    // E5: the depth pass (float EXR per frame) when the spec asked for one.
+    if log.contains("kinema: depth pass written") {
+        let depth = out_dir.join("depth");
+        fs::create_dir_all(&depth).map_err(|e| io_err(&depth, &e))?;
+        let _ = scp(&format!("{host}:{remote_dir}/out/depth/frame-*.exr"), &depth.display().to_string())?;
+    }
     let _ = ssh(&format!("rm -rf {remote_dir}"));
     let _ = fs::remove_dir_all(&work);
     let mut frames: Vec<String> = Vec::new();

@@ -38,4 +38,6 @@ where, and what done looks like.
 | C3 | The preview graph panel (V) was not opened in a browser | Opened by the owner or with the preview smoke tool; curves and playhead drawn |
 | C4 | VFX-EXPANSION threshold (0.3 s) and the coverage mask are first-pass | Calibrated on real explosion reference footage |
 | C5 | Eight JangaFX sets blocked by MediaFire's bot check | Owner downloads them in a browser onto the server (links in tools/assets/fetch_jangafx.py) |
-| C6 | VFX-LAYERS and VFX-NOLIGHT (E6), beam stack (E2), planet stack (E3), WebGL pyro solver (E4), Blender PNG compositing with depth (E5) are not built | Built in a later step-7 pass |
+| C6 | Done 2026-11-26 (second step-7 pass): VFX-LAYERS/VFX-NOLIGHT, beam, planet, pyro, depth plates. Left from E: beam heat distortion (screen-space refraction in the finishing stage); per-pixel depth-map plates are verified by maths and a decoded EXR but not yet composited in a lab | A lab composite of a mesh render with its depth map; heat distortion in finish.ts |
+| C7 | Pyro looks soft at 36^3 (fine for blocking, not for hero shots) | A GPU solver (3D textures in fragment shaders) at 96^3+, or hero fire through Blender/VDB as planned |
+| C8 | The beam's brightness needed bloom-aware defaults (fixed); the planet's ocean mask is estimated from the day map | A real ocean mask (NASA land/water) and a planet close-up review |

@@ -58,7 +58,7 @@ export interface MotionManifest {
    */
   ink3d?: Array<{ frame: number; words: Ink3DSample['words'] }>;
   /** Present only when a canvas tagged objects with setTier: per sampled frame, each one's screen share. Read by ASSET-TIER. */
-  coverage?: Array<{ frame: number; objects: CoverageSample['objects'] }>;
+  coverage?: Array<{ frame: number; objects: CoverageSample['objects']; vfx?: CoverageSample['vfx'] }>;
   /** Cuts the film declared on purpose (declareCuts), as composition frames; read by HARD-CUT. */
   declared_cuts?: Array<{ frame: number; reason: string }>;
 }
