@@ -37,3 +37,14 @@ Blender sequences, and the VFX-LAYERS / VFX-NOLIGHT checks (TUNEUP C6). Then ste
 systems). Ship flight (N2) last; Nataraja (M1) on hold. A DeepSeek skill-extraction prompt for
 the owner's tutorial videos is at `Downloads/DEEPSEEK_SKILL_PROMPT.md`; vet its output with
 `kin skills vet` and review before promoting any skill into the bundled set.
+
+## Update: step 7 finished (same day, commit after 52141f3)
+
+E2 `beam()`, E3 `planet()`, E4 `PyroSim`/`pyroVolume`, E5 `depthPlate`/`plateDepth` plus the bridge's
+`"depth_pass": true`, E6 `tagVfx`/`vfxInventory` with checks VFX-LAYERS and VFX-NOLIGHT. Look tests:
+`packages/compose/examples/vfx-lab/stacks.tsx`, `pyro.tsx`, `plate.tsx` (lab textures in the git-ignored
+`examples/vfx-lab/assets/`). Stills in `Downloads/kinema-review/`. Remaining E items and look notes are in
+`docs/TUNEUP-STEP5.md` C6-C8. Next in the master order: step 8 (D motion systems).
+
+Gotcha: with `MSYS_NO_PATHCONV=1` set in Git Bash, `/c/...` paths reach Bun unconverted and it writes to
+`C:\c\...`; use `C:/...` paths for Bun when that variable is set.
