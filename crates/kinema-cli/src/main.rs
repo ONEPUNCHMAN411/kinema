@@ -36,6 +36,7 @@ mod text_shape;
 mod cue_events;
 mod review;
 mod qc;
+mod look_cvd;
 mod strip;
 mod transitions;
 mod video;
@@ -196,6 +197,7 @@ fn dispatch(argv: &[String]) -> R {
         "typeface" => Ok(cmd_typeface(argv)),
         "palette" => cmd_palette(argv),
         "look" => cmd_look(argv),
+        "look-cvd" => look_cvd::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
@@ -4479,6 +4481,7 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--namespace",
         "--min",
         "--ids",
+        "--pairs",
     ];
     let mut out = Vec::new();
     let mut i = 0;
