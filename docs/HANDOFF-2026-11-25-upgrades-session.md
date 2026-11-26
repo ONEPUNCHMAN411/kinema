@@ -98,5 +98,5 @@ hero-ship script, L2 scan-prep), then step 6 Workstream O keyframes.
 | O4 rotation (`src/anim/rotation.ts`: QuatTrack squad, unwrapEuler, maxEulerStep) | 9f0cc2f |
 | O5/O7/O9 (`src/anim/modifiers.ts`: modifiers, springFollow, breakdown, movingHold, retime) | see git log |
 
-Not yet: O3 path-and-speed for any object (generalise `three/drone.ts`), O6 layers/clips, O8 drivers and constraints,
-O10 curve fitting (Schneider), O11 graphs/trails in the preview, O12 checks (KEY-POP, OVERSHOOT, EULER-FLIP, DEAD-HOLD).
+Also done: O10 reduceKeys and O12 checkMotion (`src/anim/analyze.ts`), O3 motionPath and O6 layers/clips (`src/anim/path.ts`).
+Not yet: O8 drivers and constraints, O11 graphs and motion trails in the preview, wiring O12 into `kin check` via the motion manifest, a keyframes skill.
