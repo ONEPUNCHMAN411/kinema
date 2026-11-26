@@ -466,6 +466,184 @@
         "film-explosion"
       ],
       "section": "stage"
+    },
+    {
+      "words": [
+        "kaleidoscope",
+        "whip",
+        "mirrored",
+        "tiled"
+      ],
+      "skills": [
+        "mirror-tile-corridor",
+        "rotation-half-turn-cut"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "portal",
+        "ring"
+      ],
+      "skills": [
+        "inverted-ring-portal"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "shatter",
+        "glass",
+        "break"
+      ],
+      "skills": [
+        "glass-shatter-burst"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "warp",
+        "fisheye",
+        "suck"
+      ],
+      "skills": [
+        "fisheye-suck-warp"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "punch"
+      ],
+      "skills": [
+        "one-frame-effect-hit",
+        "tile-zoom-punch"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "shake",
+        "outro"
+      ],
+      "skills": [
+        "shake-out-to-black"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "leak"
+      ],
+      "skills": [
+        "light-leak-join"
+      ],
+      "section": "colour"
+    },
+    {
+      "words": [
+        "dolly",
+        "speed",
+        "easing"
+      ],
+      "skills": [
+        "camera-speed-hump",
+        "drawn-flight-path-guide",
+        "path-follow-fixed-offset",
+        "wide-lens-card-push"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "cinemascope",
+        "anamorphic",
+        "letterbox",
+        "widescreen"
+      ],
+      "skills": [
+        "cinemascope-camera-hold"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "bokeh",
+        "dof"
+      ],
+      "skills": [
+        "wide-lens-dof-stage"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "parallax",
+        "2.5d"
+      ],
+      "skills": [
+        "wide-lens-card-push",
+        "scene-parented-null-chain"
+      ],
+      "section": "camera"
+    },
+    {
+      "words": [
+        "road",
+        "car",
+        "driving",
+        "highway"
+      ],
+      "skills": [
+        "array-built-road",
+        "displaced-road-surface",
+        "path-follow-fixed-offset"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "bevel",
+        "modelling",
+        "modeling"
+      ],
+      "skills": [
+        "crease-and-bevel-weight",
+        "edge-bevel-ring-profile",
+        "face-orientation-before-bevel",
+        "mirror-clip-seam",
+        "pin-modifiers-before-mirror",
+        "shrinkwrap-normal-blend",
+        "bridge-edge-loops-elbow",
+        "loop-extrude-rim",
+        "grid-fill-window",
+        "origin-to-geometry-placement"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "mocap",
+        "retarget",
+        "rig"
+      ],
+      "skills": [
+        "mocap-retarget-to-rig",
+        "root-motion-off-export",
+        "action-strip-track",
+        "weight-heatmap-check"
+      ],
+      "section": "motion"
+    },
+    {
+      "words": [
+        "match"
+      ],
+      "skills": [
+        "match-cut-centre-lock"
+      ],
+      "section": "motion"
     }
   ]
 }

@@ -152,10 +152,12 @@ fn score(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<String>) -> u32
     total
 }
 
-/// A skill is selected when a word points at it, or when one of its id words is a term.
+/// A skill is selected when a word points at it, or when one of its id words is a term. Skills
+/// tagged `teardown` (learned from tutorial videos, many and narrow) are selected only by their
+/// selection words, so common id words like "camera" or "cut" do not crowd the brief.
 fn selected_by(s: &Skill, terms: &BTreeSet<String>, targets: &BTreeSet<String>) -> bool {
     targets.contains(s.id.as_str())
-        || s.id.split('-').map(norm).any(|w| terms.contains(&w))
+        || (!s.tags.iter().any(|t| t == "teardown") && s.id.split('-').map(norm).any(|w| terms.contains(&w)))
 }
 
 /// The matched skills, best first, ties broken by id. Nothing is capped: every skill a word
@@ -1195,6 +1197,17 @@ mod tests {
         "critique",
         "polish-pass",
     ];
+
+    #[test]
+    fn teardown_skills_come_only_from_their_own_words() {
+        let v = assemble(&argv(&["brief", "--for", "a mocap walk retargeted onto our rig, then a match cut with a zoom punch"])).unwrap();
+        let got = ids(&v);
+        for s in ["mocap-retarget-to-rig", "match-cut-centre-lock", "tile-zoom-punch"] {
+            assert!(got.contains(&s.to_string()), "{s} missing from {got:?}");
+        }
+        let plain = ids(&assemble(&argv(&["brief", "--for", "a slow camera move with one cut"])).unwrap());
+        assert!(!plain.iter().any(|s| s == "camera-speed-hump" || s == "match-cut-centre-lock"), "{plain:?}");
+    }
 
     #[test]
     fn the_v7_brief_selects_every_skill_it_missed() {
