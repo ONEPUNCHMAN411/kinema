@@ -38,6 +38,7 @@ mod review;
 mod qc;
 mod look_cvd;
 mod look_match;
+mod look_banding;
 mod strip;
 mod transitions;
 mod video;
@@ -200,6 +201,7 @@ fn dispatch(argv: &[String]) -> R {
         "look" => cmd_look(argv),
         "look-cvd" => look_cvd::cmd(argv),
         "look-match" => look_match::cmd(argv),
+        "look-banding" => look_banding::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
