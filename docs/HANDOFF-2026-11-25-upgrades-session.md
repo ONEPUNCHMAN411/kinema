@@ -89,3 +89,14 @@ CLI or an encoder package; not started).
 
 Next in the master order: rest of step 5 (C1 tiers + ASSET-TIER, C6 library index, S18 damage states, L1 Blender
 hero-ship script, L2 scan-prep), then step 6 Workstream O keyframes.
+
+### Step 6 (Workstream O) started
+
+| Item | Commit |
+| --- | --- |
+| O1/O2 keyframe tracks (`src/anim/track.ts`: all interpolation types, extrapolation) | 756ea44 |
+| O4 rotation (`src/anim/rotation.ts`: QuatTrack squad, unwrapEuler, maxEulerStep) | 9f0cc2f |
+| O5/O7/O9 (`src/anim/modifiers.ts`: modifiers, springFollow, breakdown, movingHold, retime) | see git log |
+
+Not yet: O3 path-and-speed for any object (generalise `three/drone.ts`), O6 layers/clips, O8 drivers and constraints,
+O10 curve fitting (Schneider), O11 graphs/trails in the preview, O12 checks (KEY-POP, OVERSHOOT, EULER-FLIP, DEAD-HOLD).
