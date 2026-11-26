@@ -100,3 +100,11 @@ hero-ship script, L2 scan-prep), then step 6 Workstream O keyframes.
 
 Also done: O10 reduceKeys and O12 checkMotion (`src/anim/analyze.ts`), O3 motionPath and O6 layers/clips (`src/anim/path.ts`).
 Not yet: O8 drivers and constraints, O11 graphs and motion trails in the preview, wiring O12 into `kin check` via the motion manifest, a keyframes skill.
+
+### A2 explosion fixed (2026-11-26)
+
+Grid ranges read with Blender's bundled `openvdb` module: density 0-0.5, flames 0-5.8, temperature 7-6960.
+The volume material is now explicit nodes (absorption + scatter + Blackbody emission); `a2-explosion-fixed.png`
+shows fireball, fire and smoke stages. O8 constraints and the keyframes skill also committed (c7c1e1b).
+Next: Workstream E (beam stack E2, planet stack E3, WebGL pyro E4, compositing Blender frames into shots E5,
+VFX-LAYERS/VFX-NOLIGHT/VFX-EXPANSION checks), plus S28-S31.
