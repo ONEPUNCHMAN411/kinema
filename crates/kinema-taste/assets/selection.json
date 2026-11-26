@@ -342,6 +342,26 @@
       "skills": [
         "finishing"
       ]
+    },
+    {
+      "words": [
+        "keyframe",
+        "keyframes",
+        "key",
+        "keys",
+        "tangent",
+        "ease",
+        "easing",
+        "overshoot",
+        "spring",
+        "secondary",
+        "mocap",
+        "retime",
+        "rotation"
+      ],
+      "skills": [
+        "keyframes"
+      ]
     }
   ]
 }

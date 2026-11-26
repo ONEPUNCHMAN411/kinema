@@ -32,3 +32,4 @@ export { QuatTrack, unwrapEuler, maxEulerStep, type QuatKey } from './anim/rotat
 export * from './anim/modifiers.ts';
 export { reduceKeys, checkMotion, keysOf, type MotionFinding, type MotionCheckOptions } from './anim/analyze.ts';
 export { motionPath, layered, placeClip, type PathKey, type MotionPath, type Layer, type ClipPlacement } from './anim/path.ts';
+export { driver, aimAt, followPath, parentTo, limitDistance, inertialBounce } from './anim/constraints.ts';
