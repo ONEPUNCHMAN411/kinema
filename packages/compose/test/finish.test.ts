@@ -122,3 +122,17 @@ describe('physical camera (S1)', () => {
     expect(ev100(8, 1 / 50, 200)).toBeCloseTo(ev100(8, 1 / 50, 100) - 1, 9);
   });
 });
+
+import { recordedShake, shakeNames } from '../src/three/cameraShake.ts';
+
+describe('recorded camera shake (P3)', () => {
+  test('nine CC0 recordings, small zero-mean motion, deterministic', () => {
+    expect(shakeNames().length).toBe(9);
+    const a = recordedShake('handycam_run', 1.234);
+    expect(recordedShake('handycam_run', 1.234)).toEqual(a);
+    for (const v of [...a.position, ...a.rotation]) expect(Math.abs(v)).toBeLessThan(1);
+    expect(() => recordedShake('nope', 0)).toThrow(/unknown shake/);
+    const half = recordedShake('handycam_run', 1.234, { amount: 0.5 });
+    expect(half.rotation[0]).toBeCloseTo(a.rotation[0] * 0.5, 9);
+  });
+});
