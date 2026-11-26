@@ -92,3 +92,11 @@ teardown folder is 2.7 GB, with 1.8 GB of video and a 508 MB ffmpeg copy):
 4. Shatter, shape mattes, light leaks.
 5. `kin rig` + skinned playback (with plan step 14, figures).
 6. `kin ref teardown` on the server.
+
+## 7. From teardown batch 2 (see docs/TEARDOWN-2-REVIEW.md)
+
+- **P2 light cookies (gobos)** for area and spot lights (three.js tiers and the Blender bridge).
+- **P2 IES profiles** in the raster tier, or route those shots to Cycles.
+- **P2 finishing-stage controls:** vignette in stops with softness and anamorphic ratio; a tone-curve
+  knee; halation scatter radius separate from amount.
+- **P3 audio onset report per layer**, to set stagger offsets in milliseconds.
