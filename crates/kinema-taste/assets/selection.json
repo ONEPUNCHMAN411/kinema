@@ -644,6 +644,103 @@
         "match-cut-centre-lock"
       ],
       "section": "motion"
+    },
+    {
+      "words": [
+        "lighting",
+        "kicker",
+        "rim",
+        "backlight",
+        "exposure"
+      ],
+      "skills": [
+        "key-light-ratios"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "softbox",
+        "gobo",
+        "gobos",
+        "cookie"
+      ],
+      "skills": [
+        "strip-softbox-and-gobo"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "lamp",
+        "lamps",
+        "practical",
+        "practicals",
+        "ies",
+        "fixture",
+        "fixtures"
+      ],
+      "skills": [
+        "practical-fixtures-ies"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "impact",
+        "impacts",
+        "boom",
+        "layered"
+      ],
+      "skills": [
+        "impact-layer-jobs"
+      ],
+      "section": "sound"
+    },
+    {
+      "words": [
+        "reverb",
+        "whoosh",
+        "whooshes",
+        "muddy"
+      ],
+      "skills": [
+        "eq-before-reverb"
+      ],
+      "section": "sound"
+    },
+    {
+      "words": [
+        "halation",
+        "grain",
+        "emulation",
+        "filmic"
+      ],
+      "skills": [
+        "film-finish-halation-grain"
+      ],
+      "section": "colour"
+    },
+    {
+      "words": [
+        "vignette",
+        "vignetting"
+      ],
+      "skills": [
+        "vignette-in-stops"
+      ],
+      "section": "colour"
+    },
+    {
+      "words": [
+        "easing",
+        "overshoot",
+        "anticipation"
+      ],
+      "skills": [
+        "asymmetric-ease"
+      ],
+      "section": "motion"
     }
   ]
 }
