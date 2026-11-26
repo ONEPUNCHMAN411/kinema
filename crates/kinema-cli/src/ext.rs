@@ -74,8 +74,14 @@ pub fn cmd(argv: &[String]) -> R {
         "remove" => remove(&arg.ok_or_else(|| usage("kin ext remove <id>"))?, &project_dir(argv)),
         "trust" => trust(&arg.ok_or_else(|| usage("kin ext trust <id>"))?, &project_dir(argv)),
         "run" => run(&arg.ok_or_else(|| usage("kin ext run <id> [--project p]"))?, &project_dir(argv), argv),
+        "export" => {
+            let id = arg.ok_or_else(|| usage("kin ext export <id> --out <dir|file.zip>"))?;
+            let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin ext export <id> --out <dir|file.zip>"))?;
+            export(&id, Path::new(out), &project_dir(argv))
+        }
+        "import" => import(&PathBuf::from(arg.ok_or_else(|| usage("kin ext import <dir> [--project p]"))?), &project_dir(argv)),
         other => Err(usage(&format!(
-            "ext is new, validate, test, add, list, info, enable, disable, remove, trust or run, not `{other}`"
+            "ext is new, validate, test, add, list, info, enable, disable, remove, trust, run, export or import, not `{other}`"
         ))),
     }
 }
@@ -758,6 +764,211 @@ fn scaffold(kind: &str, id: &str, dir: Option<PathBuf>) -> R {
     Ok(json!({ "ok": true, "dir": abs, "files": written, "next": "fill every TODO, then `kin ext test <dir>` and `kin ext add <dir>`" }))
 }
 
+// ---------------------------------------------------------------------------------------------
+// export / import
+
+fn entry_json(id: &str, entry: &Value) -> Value {
+    json!({
+        "id": id,
+        "version": entry["version"],
+        "kind": entry["kind"],
+        "name": entry["name"],
+        "content_hash": entry["content_hash"],
+        "status": "candidate",
+        "enabled": true,
+        "note": "exported as a candidate; import never restores verified or trusted",
+    })
+}
+
+/// `kin ext export <id> --out <dir|file.zip>`: the extension's files (out/, the report and
+/// node_modules excluded) plus registry-entry.json.
+fn export(id: &str, out: &Path, project: &Path) -> R {
+    let reg = load_registry(project);
+    let entry = reg.get(id).ok_or_else(|| fail("ext-unknown", format!("no extension `{id}` in this project"), "`kin ext list` shows what is registered"))?;
+    let dir = PathBuf::from(entry["path"].as_str().unwrap_or(""));
+    if !dir.is_dir() {
+        return Err(fail("ext-missing", format!("{id} is registered at {}, which is not a folder", dir.display()), "re-add the extension, or fix its path"));
+    }
+    let files = files_of(&dir);
+    let registry_entry = entry_json(id, entry);
+    let rel = |p: &Path| p.strip_prefix(&dir).unwrap_or(p).to_string_lossy().replace('\\', "/");
+    if out.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+        let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+        for f in &files {
+            let bytes = fs::read(f).map_err(|e| io_err(f, &e))?;
+            entries.push((rel(f), bytes));
+        }
+        entries.push(("registry-entry.json".to_string(), serde_json::to_vec_pretty(&registry_entry).unwrap_or_default()));
+        let bytes = zip_stored(&entries);
+        if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+        }
+        fs::write(out, &bytes).map_err(|e| io_err(out, &e))?;
+        return Ok(json!({ "ok": true, "id": id, "out": out.display().to_string(), "files": entries.len(), "bytes": bytes.len(), "format": "zip-stored" }));
+    }
+    fs::create_dir_all(out).map_err(|e| io_err(out, &e))?;
+    let mut copied = 0usize;
+    for f in &files {
+        let rel = rel(f);
+        let dst = out.join(&rel);
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+        }
+        fs::copy(f, &dst).map_err(|e| io_err(&dst, &e))?;
+        copied += 1;
+    }
+    fs::write(out.join("registry-entry.json"), serde_json::to_vec_pretty(&registry_entry).unwrap_or_default()).map_err(|e| io_err(out, &e))?;
+    Ok(json!({ "ok": true, "id": id, "out": out.display().to_string(), "files": copied + 1, "format": "dir" }))
+}
+
+/// `kin ext import <dir>`: validate, scan for GPL, copy to `<project>/.kinema/ext/<id>/` and
+/// register it as a candidate. Import never verifies or trusts anything.
+fn import(src: &Path, project: &Path) -> R {
+    let src = strip_verbatim(&fs::canonicalize(src).map_err(|e| io_err(src, &e))?);
+    let (m, problems) = load_and_validate(&src)?;
+    if !problems.is_empty() {
+        return Err(fail("ext-invalid", format!("the manifest has {} problem(s): {}", problems.len(), problems.join("; ")), "run `kin ext validate <dir>`"));
+    }
+    let gpl = gpl_scan(&src);
+    if !gpl.is_empty() {
+        return Err(json!({
+            "ok": false,
+            "error": {
+                "code": "ext-gpl",
+                "message": format!("{} file(s) carry GPL-family licence text and cannot be imported", gpl.len()),
+                "hint": "GPL tools run as separate programs, never copied into an extension",
+                "fix_op": null,
+                "doc": "docs/UPGRADE-PLAN.md#workstream-r",
+                "files": gpl.iter().map(|(f, mk)| json!({ "file": f, "marker": mk })).collect::<Vec<_>>(),
+            }
+        }));
+    }
+    let id = m["id"].as_str().unwrap_or("").to_string();
+    let dest = project.join(".kinema").join("ext").join(&id);
+    if dest.exists() {
+        return Err(fail("ext-exists", format!("{id} is already imported at {}", dest.display()), "remove the folder or the registry entry before importing again"));
+    }
+    let files = files_of(&src);
+    for f in &files {
+        let rel = f.strip_prefix(&src).unwrap_or(f);
+        if rel == Path::new("registry-entry.json") {
+            continue;
+        }
+        let dst = dest.join(rel);
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+        }
+        fs::copy(f, &dst).map_err(|e| io_err(&dst, &e))?;
+    }
+    let hash = content_hash(&dest);
+    let caps: Vec<Value> = m.get("capabilities").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut reg = load_registry(project);
+    let entry = json!({
+        "id": id,
+        "version": m["version"],
+        "kind": m["kind"],
+        "name": m["name"],
+        "path": dest.to_string_lossy(),
+        "content_hash": hash,
+        "status": "candidate",
+        "enabled": true,
+        "capabilities": caps,
+        "needs_owner": !caps.is_empty(),
+        "imported": true,
+    });
+    reg.insert(id.clone(), entry.clone());
+    save_registry(project, &reg)?;
+    Ok(json!({ "ok": true, "imported": entry, "files": files.len(), "dir": dest.display().to_string(), "note": "candidate: run `kin ext test` in the imported folder, then add it again to verify; trust is the owner's decision" }))
+}
+
+const CRC_TABLE: [u32; 256] = crc_table();
+
+const fn crc_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut k = 0;
+        while k < 8 {
+            c = if c & 1 != 0 { 0xedb88320 ^ (c >> 1) } else { c >> 1 };
+            k += 1;
+        }
+        table[i] = c;
+        i += 1;
+    }
+    table
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xffffffffu32;
+    for b in data {
+        crc = CRC_TABLE[((crc ^ u32::from(*b)) & 0xff) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xffffffff
+}
+
+fn push_u16(out: &mut Vec<u8>, v: u16) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+fn push_u32(out: &mut Vec<u8>, v: u32) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+/// A stored-entry ZIP (method 0). No compression, no external crate, no timestamps: the archive
+/// is deterministic from the files.
+fn zip_stored(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for (name, data) in entries {
+        let offset = out.len() as u32;
+        let crc = crc32(data);
+        push_u32(&mut out, 0x04034b50);
+        push_u16(&mut out, 20);
+        push_u16(&mut out, 0);
+        push_u16(&mut out, 0);
+        push_u16(&mut out, 0);
+        push_u16(&mut out, 0);
+        push_u32(&mut out, crc);
+        push_u32(&mut out, data.len() as u32);
+        push_u32(&mut out, data.len() as u32);
+        push_u16(&mut out, name.len() as u16);
+        push_u16(&mut out, 0);
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(data);
+
+        push_u32(&mut central, 0x02014b50);
+        push_u16(&mut central, 20);
+        push_u16(&mut central, 20);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u32(&mut central, crc);
+        push_u32(&mut central, data.len() as u32);
+        push_u32(&mut central, data.len() as u32);
+        push_u16(&mut central, name.len() as u16);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u16(&mut central, 0);
+        push_u32(&mut central, 0);
+        push_u32(&mut central, offset);
+        central.extend_from_slice(name.as_bytes());
+    }
+    let central_offset = out.len() as u32;
+    out.extend_from_slice(&central);
+    push_u32(&mut out, 0x06054b50);
+    push_u16(&mut out, 0);
+    push_u16(&mut out, 0);
+    push_u16(&mut out, entries.len() as u16);
+    push_u16(&mut out, entries.len() as u16);
+    push_u32(&mut out, central.len() as u32);
+    push_u32(&mut out, central_offset);
+    push_u16(&mut out, 0);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -814,6 +1025,83 @@ mod tests {
         assert_ne!(h1, content_hash(&tmp));
         assert!(gpl_scan(&tmp).is_empty());
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_then_import_registers_a_candidate() {
+        let sample = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/compose/examples/ext-twist");
+        let tag = std::env::temp_dir().join(format!("kin-ext-share-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tag);
+        let home = tag.join("home");
+        let exported = tag.join("exported");
+        fs::create_dir_all(&home).unwrap();
+        add(&sample, &home).unwrap();
+        let out = export("kinema.twist", &exported, &home).unwrap();
+        assert_eq!(out["format"], json!("dir"));
+        assert!(exported.join(MANIFEST).is_file());
+        assert!(exported.join("registry-entry.json").is_file());
+
+        let other = tag.join("other");
+        fs::create_dir_all(&other).unwrap();
+        let imported = import(&exported, &other).unwrap();
+        assert_eq!(imported["imported"]["status"], json!("candidate"));
+        assert_eq!(imported["imported"]["enabled"], json!(true));
+        assert!(other.join(".kinema/ext/kinema.twist/kinema-ext.json").is_file());
+        assert!(!other.join(".kinema/ext/kinema.twist/registry-entry.json").exists());
+        let _ = fs::remove_dir_all(&tag);
+    }
+
+    #[test]
+    fn a_gpl_header_blocks_import() {
+        let tag = std::env::temp_dir().join(format!("kin-ext-gpl-import-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tag);
+        let src = tag.join("src");
+        let project = tag.join("project");
+        fs::create_dir_all(&src).unwrap();
+        fs::create_dir_all(&project).unwrap();
+        fs::write(src.join("skill.json"), "{}").unwrap();
+        fs::write(src.join("notes.txt"), "GNU General Public License version 3\n").unwrap();
+        let manifest = json!({
+            "id": "test.gpl",
+            "version": "0.1.0",
+            "api": 1,
+            "kind": "check",
+            "name": "GPL",
+            "summary": "fixture",
+            "licence": "MIT",
+            "provenance": { "type": "original" },
+            "deterministic": true,
+            "capabilities": [],
+            "skill": "skill.json",
+            "command": ["true"],
+            "code": "EXT-GPL"
+        });
+        fs::write(src.join(MANIFEST), serde_json::to_string_pretty(&manifest).unwrap()).unwrap();
+        let err = import(&src, &project).unwrap_err();
+        assert_eq!(err["error"]["code"], json!("ext-gpl"));
+        assert!(!project.join(".kinema/ext/test.gpl").exists());
+        let _ = fs::remove_dir_all(&tag);
+    }
+
+    #[test]
+    fn a_zip_export_uses_stored_entries_and_our_crc32() {
+        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
+        let sample = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/compose/examples/ext-twist");
+        let tag = std::env::temp_dir().join(format!("kin-ext-zip-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tag);
+        let home = tag.join("home");
+        fs::create_dir_all(&home).unwrap();
+        add(&sample, &home).unwrap();
+        let zip = tag.join("twist.zip");
+        let out = export("kinema.twist", &zip, &home).unwrap();
+        assert_eq!(out["format"], json!("zip-stored"));
+        let bytes = fs::read(&zip).unwrap();
+        assert_eq!(&bytes[..4], b"PK\x03\x04");
+        assert!(bytes.windows(4).any(|w| w == b"PK\x05\x06"), "no end-of-central-directory record");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("kinema-ext.json"));
+        assert!(text.contains("registry-entry.json"));
+        let _ = fs::remove_dir_all(&tag);
     }
 
     #[test]
