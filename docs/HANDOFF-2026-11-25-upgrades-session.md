@@ -74,3 +74,18 @@ cd packages/compose && bun test && bunx tsc --noEmit -p .
 cargo test --release --workspace --no-fail-fast --target-dir target/ext-build
 ```
 (`target/release/kin.exe` may be locked by a running preview; the side target dir avoids that.)
+
+## Done after the approvals (2026-11-25, late)
+
+| Item | Commit | Evidence |
+| --- | --- | --- |
+| `kin asset check` (S13, S14), `kin detail` (C7) | 2cd6df5 | flags Quaternius metalness 0.6; dressed city 1.23x detail |
+| S15 LOD (meshoptimizer 1.3.0), P5 booleans (three-bvh-csg 0.0.17: newest that accepts three 0.178) | c35cfaa | unit tests |
+| P3 recorded camera shake (Camera Shakify CC0 data, 9 recordings; `tools/shake2json.py`) | 79de462 | unit tests |
+| A5/S20 `kin shape-text` (rustybuzz) + `font.shaped.text` | 890dc71 | `kinema-review/a5-devanagari.png` (tested with Windows Nirmala UI; ship with an OFL font such as Noto Sans Devanagari, which needs a download) |
+
+Still to do from the approvals: **S7 KTX2/Basis** (three ships the Basis transcoder; encoding needs the basisu
+CLI or an encoder package; not started).
+
+Next in the master order: rest of step 5 (C1 tiers + ASSET-TIER, C6 library index, S18 damage states, L1 Blender
+hero-ship script, L2 scan-prep), then step 6 Workstream O keyframes.
