@@ -85,6 +85,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
         .map(str::to_string)
         .or_else(|| std::env::var("KINEMA_BLENDER_REMOTE_EXE").ok())
         .unwrap_or_else(|| "blender".into());
+    let exe = super::remote_path(&exe);
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     let dir = format!("kinema-blender/{}-{stamp}", std::process::id());
     let ssh = |cmd: &str| -> Result<std::process::Output, Value> {
@@ -118,7 +119,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
     check(scp(&[local_script.display().to_string(), format!("{host}:{dir}/{name}")])?, "copying the script")?;
     // The input: already on the server, or copied there (a .gltf with its folder).
     let remote_input = if has(argv, "--remote-input") {
-        input.to_string()
+        super::remote_path(input)
     } else {
         let p = Path::new(input);
         if !p.exists() {
@@ -135,7 +136,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
             format!("$HOME/{dir}/in/{file}")
         }
     };
-    let keep = get(argv, "--keep-remote").map(str::to_string);
+    let keep = get(argv, "--keep-remote").map(super::remote_path);
     let out_name = Path::new(out).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
     let remote_out_root = keep.clone().unwrap_or_else(|| format!("$HOME/{dir}/out"));
     let remote_out = format!("{remote_out_root}/{out_name}");

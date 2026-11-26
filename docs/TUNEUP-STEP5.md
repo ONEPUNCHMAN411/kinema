@@ -18,7 +18,7 @@ where, and what done looks like.
 | A9 | DAMAGE-CONTINUITY ignores layer trims and retimes | `crates/kinema-checks/src/damage.rs` | Bake frames are mapped through the layer's trim and time remap |
 | A10 | Damage looks: scorch is vertex colour only (soft on low-poly meshes); debris is one rock shape | `packages/compose/src/three/damage.ts` | Scorch as a decal or texture layer on large faces; two or three debris shapes; a review still of damaged and destroyed states |
 
-## B. Agent-friendliness gaps (found 2026-11-26)
+## B. Agent-friendliness gaps (found 2026-11-26). B1-B6 DONE 2026-11-26 (capabilities + coverage test, VERB_CODES, six skills, README API table, remote_path, server kin)
 
 | # | Gap | Done when |
 | --- | --- | --- |

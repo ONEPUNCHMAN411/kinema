@@ -381,6 +381,29 @@ fn capabilities() -> Value {
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
             {"name": "net cooldown", "summary": "pause a host for every process after a 429, drain its bucket and restart the queue one gap later", "args": ["--host <host>", "--seconds <n>", "--state <dir>"]},
             {"name": "net retry", "summary": "plan one retry: Retry-After as a floor, otherwise capped exponential backoff with full jitter", "args": ["--attempt <n>", "--retry-after <s>", "--base-ms <n>", "--cap-ms <n>", "--max-attempts <n>", "--seed <n>"]},
+            {"name": "asset check", "summary": "measure a model before use: scale, normals, UVs, embedded texture size, PBR ranges; with --tier, triangle and texture budgets (ASSET-BUDGET)", "args": ["<model.glb|gltf>", "--tier hero|mid|background"]},
+            {"name": "asset tier", "summary": "record an asset's quality tier; budgets and the ASSET-TIER frame-share check read it", "args": ["<id>", "hero|mid|background|none", "--project <dir>"]},
+            {"name": "asset library", "summary": "index a shared asset folder (licence records, tags, measured or recorded tier, thumbnails), search it, or record a tier", "args": ["index|search|tier", "[words...]", "--kind <k>", "--tier <t>", "--library <dir>", "--thumbs"]},
+            {"name": "asset damage", "summary": "the damage ledger: record intact/damaged/destroyed with impacts at a film time, or show the state at a time (DAMAGE-CONTINUITY reads it)", "args": ["<asset> <state> --at <s> [--impact x,y,z,r] [--repair]", "show [<asset>] [--at <s>]", "--project <dir>"]},
+            {"name": "asset hero-ship", "summary": "Blender hero treatment of a ship (panel seams, three greeble scales, baked wear, nav lights, portholes) to a GLB; locally or on the server", "args": ["<base.glb>", "--out hero.glb", "--render <dir>", "--before", "--remote user@host", "--key <file>", "--remote-blender <path>"]},
+            {"name": "asset scan-prep", "summary": "Blender scan preparation: clean, hero/mid/far tiers, baked normal, colour, roughness and mask maps; big inputs can stay on the server", "args": ["<scan>", "--out <dir>", "--mid 0.25", "--far 0.05", "--remote user@host", "--remote-input", "--keep-remote <dir>"]},
+            {"name": "audio fit-music", "summary": "shorten or lengthen a music cue on its own bar grid with equal-power joins at real edits only; writes the WAV and an edit list", "args": ["<music.wav>", "--bpm <n>", "--downbeat <s>", "--length <s>", "--end cut|tail", "-o out.wav"]},
+            {"name": "render queue", "summary": "a resumable local render queue: 24-frame chunks, hero shots first, sha256 resume, retries, progress file", "args": ["<queue.json>"]},
+            {"name": "qc flash", "summary": "WCAG 2.3.1 general-flash check on a PNG sequence (FLASH-SAFETY)", "args": ["<frames-dir>", "--fps <n>"]},
+            {"name": "qc frames", "summary": "final technical QC: black, frozen, missing frames; with --audio, loudness, true peak, mono loss and duration (QC-*)", "args": ["<frames-dir>", "--fps <n>", "--audio <wav>"]},
+            {"name": "look-cvd", "summary": "colour-vision-deficiency contrast of a frame's main colours (CVD-CONTRAST)", "args": ["<frame.png>"]},
+            {"name": "look-match", "summary": "shot-to-shot match: luma, black level, highlights, chroma, a/b, grain, sharpness (TIER-MATCH)", "args": ["<a.png>", "<b.png>"]},
+            {"name": "look-banding", "summary": "dark-gradient banding in a frame (BANDING)", "args": ["<frame.png>"]},
+            {"name": "vfx library", "summary": "index pre-simulated VDB volume sets (frames, pattern, size, licence, tags), or search them", "args": ["[search <words>]", "--library <dir>"]},
+            {"name": "vfx check", "summary": "explosion timing of a rendered sequence: onset, peak, time to 70% size (VFX-EXPANSION)", "args": ["<frames-dir>", "--fps <n>"]},
+            {"name": "package", "summary": "a movable project bundle: doc, assets (outside paths rewritten), compose sources, licences, credits, hashes and tool versions", "args": ["<project>", "--out <dir>"]},
+            {"name": "ext", "summary": "agent-built extensions: new, validate, test, add, list, info, enable, disable, remove, trust, run, export, import", "args": ["<subcommand>", "..."]},
+            {"name": "learn", "summary": "the learned library: propose, approve, reject, export, import, rate, pick, feedback, prefs", "args": ["<subcommand>", "..."]},
+            {"name": "detail", "summary": "detail density per 64x64 tile against a reference (DETAIL-DENSITY)", "args": ["<frames>", "--ref <frame>"]},
+            {"name": "shape-text", "summary": "complex-script shaping (rustybuzz) into a typeface for extrudedText", "args": ["<font>", "<text>", "-o <typeface.json>"]},
+            {"name": "retime", "summary": "time remapping of a layer or clip", "args": ["..."]},
+            {"name": "camera", "summary": "camera rig operations on a document", "args": ["..."]},
+            {"name": "shape", "summary": "vector shapes and SVG paths into a document", "args": ["..."]},
             {"name": "log", "summary": "the op journal", "args": []}
         ],
         "licences": ["cc0-1.0", "cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nd-4.0", "mit", "apache-2.0", "bsd-3-clause", "ofl-1.1", "public-domain", "unknown"],
@@ -4496,6 +4519,22 @@ fn has(argv: &[String], name: &str) -> bool {
     argv.iter().any(|a| a == name) || argv.iter().any(|a| a.starts_with(&format!("{name}=")))
 }
 
+/// Undo Git Bash's path conversion for an argument meant for another machine. Git Bash rewrites
+/// `/home/user/x` into `C:/Program Files/Git/home/user/x` before a Windows program sees it; a remote
+/// path must reach the server as written. Anything else is returned unchanged.
+pub(crate) fn remote_path(arg: &str) -> String {
+    let norm = arg.replace('\\', "/");
+    if let Some(i) = norm.find("/Git/") {
+        let rest = &norm[i + 4..];
+        let top = rest.trim_start_matches('/').split('/').next().unwrap_or("");
+        let drive = norm.as_bytes().get(1) == Some(&b':');
+        if drive && ["home", "usr", "tmp", "opt", "mnt", "etc", "var", "srv", "root", "data", "media"].contains(&top) {
+            return rest.to_string();
+        }
+    }
+    arg.to_string()
+}
+
 fn positionals(argv: &[String]) -> Vec<String> {
     let value_flags = [
         "--project",
@@ -5429,6 +5468,43 @@ mod tests {
         assert_eq!(err["error"]["code"], "io");
         let err = cmd_palette(&args(&["palette", "from"])).unwrap_err();
         assert_eq!(err["error"]["code"], "usage");
+    }
+
+    #[test]
+    fn git_bash_rewritten_server_paths_are_restored() {
+        assert_eq!(remote_path("C:/Program Files/Git/home/user/x.glb"), "/home/user/x.glb");
+        assert_eq!(remote_path(r"C:\Program Files\Git\opt\b"), "/opt/b");
+        assert_eq!(remote_path("C:/Users/user/Git/project/x"), "C:/Users/user/Git/project/x");
+        assert_eq!(remote_path("/home/user/x"), "/home/user/x");
+    }
+
+    #[test]
+    fn every_dispatched_verb_is_in_capabilities() {
+        // Agents discover kin through `kin capabilities`; a verb missing there does not exist for them.
+        let src = include_str!("main.rs");
+        let body = &src[src.find("fn dispatch(").unwrap()..];
+        let body = &body[..body.find("
+}
+").unwrap()];
+        let c = capabilities();
+        let names: Vec<String> = c["verbs"].as_array().unwrap().iter().filter_map(|v| v["name"].as_str().map(str::to_string)).collect();
+        let mut missing = Vec::new();
+        for line in body.lines() {
+            let t = line.trim_start();
+            if !t.starts_with('"') || !t.contains("=>") {
+                continue;
+            }
+            let arm = &t[..t.find("=>").unwrap()];
+            let aliases: Vec<&str> = arm.split('|').map(|a| a.trim().trim_matches('"')).collect();
+            if aliases.iter().any(|a| a.starts_with('-') || *a == "help") {
+                continue;
+            }
+            let found = aliases.iter().any(|a| names.iter().any(|n| n == a || n.starts_with(&format!("{a} "))));
+            if !found {
+                missing.push(aliases[0].to_string());
+            }
+        }
+        assert!(missing.is_empty(), "verbs missing from kin capabilities: {missing:?}");
     }
 
     #[test]

@@ -349,8 +349,28 @@ pub fn vet(pack: &[Skill]) -> Vec<String> {
     problems
 }
 
+/// Codes from standalone verbs (`kin qc`, `kin look-*`, `kin vfx check`, `kin asset check`, the
+/// audio mixer): not part of `kin check`, but real measurements a skill may require.
+pub const VERB_CODES: &[&str] = &[
+    "FLASH-SAFETY",
+    "QC-BLACK",
+    "QC-FROZEN",
+    "QC-GAP",
+    "QC-LOUDNESS",
+    "QC-TRUEPEAK",
+    "QC-MONO",
+    "QC-DURATION",
+    "CVD-CONTRAST",
+    "TIER-MATCH",
+    "SFX-NO-CONTRAST",
+    "ASSET-BUDGET",
+    "VFX-EXPANSION",
+    "DETAIL-DENSITY",
+];
+
 fn assert_known(check: &str) -> bool {
     DETECTORS.contains(&check)
+        || VERB_CODES.contains(&check)
         || CHECK_PREFIXES
             .iter()
             .any(|p| check.starts_with(p) && check.len() > p.len())

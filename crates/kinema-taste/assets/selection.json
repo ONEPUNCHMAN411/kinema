@@ -379,6 +379,93 @@
         "drone-flight"
       ],
       "section": "stage"
+    },
+    {
+      "words": [
+        "destroyed",
+        "damage",
+        "damaged",
+        "wreck",
+        "aftermath",
+        "ruins",
+        "scorched",
+        "debris"
+      ],
+      "skills": [
+        "damage-continuity",
+        "film-explosion"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "asset",
+        "assets",
+        "model",
+        "library",
+        "download",
+        "tier"
+      ],
+      "skills": [
+        "asset-tiers-and-library"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "scan",
+        "statue",
+        "sculpture",
+        "bust",
+        "photogrammetry",
+        "relief"
+      ],
+      "skills": [
+        "scan-to-shot",
+        "asset-tiers-and-library"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "deliver",
+        "delivery",
+        "export",
+        "upload",
+        "master",
+        "final"
+      ],
+      "skills": [
+        "delivery-qc"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "music",
+        "cue",
+        "score",
+        "soundtrack"
+      ],
+      "skills": [
+        "music-to-picture"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "explosion",
+        "explode",
+        "blast",
+        "fireball",
+        "detonation",
+        "beam",
+        "laser"
+      ],
+      "skills": [
+        "film-explosion"
+      ],
+      "section": "stage"
     }
   ]
 }

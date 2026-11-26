@@ -396,5 +396,386 @@
       "The tool and this skill are Kinema's own; the studio practice comes from published production accounts listed in the hero-quality plan.",
       "Practice summary with all sources: docs/PLAN-HERO-QUALITY.md (L1)."
     ]
+  },
+  {
+    "id": "damage-continuity",
+    "title": "Damage continuity",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "vfx",
+      "3d",
+      "continuity",
+      "assets"
+    ],
+    "summary": "Damage carries from shot to shot: one ledger says what is intact, damaged or destroyed at every moment of the film, and every shot builds its wreck from it.",
+    "trigger": "Use when anything is hit, scorched, broken or destroyed and appears in more than one shot, or when a brief says aftermath, wreck, ruins or destroyed.",
+    "procedure": [
+      "Record each hit in the ledger at the film time it happens: kin asset damage <asset> damaged --at <s> --impact x,y,z,r (world units).",
+      "Escalate with later entries (destroyed); impacts accumulate. Only an intended repair may lower the state: add --repair.",
+      "In every shot, build the asset from the ledger: damageAt(ledger, id, shotTime), then applyDamage(obj, state, { impacts, seed: id }). The same seed rebuilds the same wreck.",
+      "Leave the debris and scorch where they fell: the next shot must show them too.",
+      "Run kin check: DAMAGE-CONTINUITY flags any later shot where the asset looks less damaged without a recorded repair."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A building is scorched in one shot and spotless in the next",
+        "why": "Viewers notice continuity breaks instantly; it reads as a mistake",
+        "instead": "Build every shot from damageAt on the same ledger"
+      },
+      {
+        "tell": "Damage placed by hand per shot with random seeds",
+        "why": "Each shot invents a different wreck",
+        "instead": "Record impacts once in the ledger and seed by asset id"
+      }
+    ],
+    "example": {
+      "brief": "A tower is hit at 12 s and collapses at 20 s; three later shots show the skyline.",
+      "ops": [],
+      "expected": "Ledger entries at 12 s (damaged, one impact) and 20 s (destroyed); every later shot shows the destroyed tower with the same holes and debris; DAMAGE-CONTINUITY passes."
+    },
+    "asserts": [
+      {
+        "check": "DAMAGE-CONTINUITY",
+        "why": "catches a shot that shows less damage than an earlier one"
+      },
+      {
+        "check": "rubric:same-wreck-every-shot",
+        "why": "the same holes and debris read in each shot"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Wikipedia: Continuity editing",
+        "url": "https://en.wikipedia.org/wiki/Continuity_editing"
+      },
+      {
+        "title": "SideFX Houdini docs: fracturing",
+        "url": "https://www.sidefx.com/docs/houdini/dyno/fracturing.html"
+      }
+    ],
+    "notes": [
+      "Tools: kin asset damage, damageAt and applyDamage in packages/compose/src/three/damage.ts."
+    ]
+  },
+  {
+    "id": "asset-tiers-and-library",
+    "title": "Asset tiers and the library",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "assets",
+      "3d",
+      "library",
+      "licence"
+    ],
+    "summary": "Pick assets by how close the camera gets: hero for close-ups, mid for medium shots, background for far away, and keep every library file licensed and findable.",
+    "trigger": "Use when choosing or placing any 3D model or texture in a shot, or when adding downloads to a library.",
+    "procedure": [
+      "Search before downloading: kin asset library search <words> --kind model --tier hero (the index carries licence status and measured tier).",
+      "Check a candidate's budget: kin asset check <model.glb> --tier <tier> (triangles and largest texture).",
+      "Record the tier on the project asset: kin asset tier <id> hero|mid|background, and tag it in the scene with setTier(obj, tier, id).",
+      "Keep background assets small on screen: ASSET-TIER warns above 15% of the frame. Move a close-up to a hero model instead of enlarging a cheap one.",
+      "Every downloaded file gets a licence record beside it (name.source.json with spdx, author and source_url) before it is indexed; kin asset library index lists the ones missing."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A background tower fills a third of the frame",
+        "why": "Its low-poly edges and soft textures give away the game-asset look",
+        "instead": "Swap in a hero model for that shot, or frame it smaller"
+      },
+      {
+        "tell": "Files in the library with no licence record",
+        "why": "They cannot be released and nobody can credit them",
+        "instead": "Write the source.json when downloading, then re-index"
+      }
+    ],
+    "example": {
+      "brief": "A city flyover that ends on a close pass by one tower.",
+      "ops": [],
+      "expected": "Background towers tagged background stay under 15% of the frame; the close tower is a hero asset tiered hero; ASSET-TIER passes; every model has a licence in the library index."
+    },
+    "asserts": [
+      {
+        "check": "ASSET-TIER",
+        "why": "background assets must stay small on screen"
+      },
+      {
+        "check": "ASSET-BUDGET",
+        "why": "a model must fit its tier's budget"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Wikipedia: Level of detail (computer graphics)",
+        "url": "https://en.wikipedia.org/wiki/Level_of_detail_(computer_graphics)"
+      },
+      {
+        "title": "Poly Haven: CC0 models",
+        "url": "https://polyhaven.com/models"
+      }
+    ],
+    "notes": [
+      "Budgets are first-pass numbers (hero 2M triangles / 8K textures, mid 300k / 4K, background 50k / 2K)."
+    ]
+  },
+  {
+    "id": "scan-to-shot",
+    "title": "Scans in a shot",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "assets",
+      "3d",
+      "sculpture",
+      "scan"
+    ],
+    "summary": "Turn a dense photogrammetry or museum scan into level-of-detail tiers with baked maps, light it for relief, and keep sacred subjects whole.",
+    "trigger": "Use when a shot uses a 3D scan: a sculpture, a statue, a rock, a building part, or the owner's own photogrammetry.",
+    "procedure": [
+      "Prepare tiers on the server: kin asset scan-prep <scan> --out <dir> --remote user@host --remote-input --keep-remote <dir> (hero, mid 25%, far 5%, baked normal, colour, roughness, cavity and curvature maps).",
+      "Use the hero tier only in close-up; mid for medium shots; far beyond that. Tier each with kin asset tier.",
+      "Drive the material from the cavity and curvature maps (sculptureMaterial): dirt or patina in recesses, polish on raised areas.",
+      "Light carving with a low raking key, 15-30 degrees above the surface, a warm rim from behind, and haze between camera and subject.",
+      "Keep a devotional subject upright and intact: never fracture, explode or parody it."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A frontal flat light on a carved relief",
+        "why": "Carving disappears without a low light angle",
+        "instead": "Rake the key across the surface"
+      },
+      {
+        "tell": "The full scan used in every shot",
+        "why": "Millions of triangles where 5% would look the same",
+        "instead": "Use the tier that matches the camera distance"
+      }
+    ],
+    "example": {
+      "brief": "A slow push on a marble bust in a dark hall.",
+      "ops": [],
+      "expected": "Mid tier at the start, hero tier for the close-up, cavity-darkened marble, raking key from the left, warm rim, light haze; no visible tier switch."
+    },
+    "asserts": [
+      {
+        "check": "ASSET-TIER",
+        "why": "the tier must match how close the camera gets"
+      },
+      {
+        "check": "rubric:relief-reads",
+        "why": "the carving reads under the raking light"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Blender manual: Decimate modifier",
+        "url": "https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/decimate.html"
+      },
+      {
+        "title": "Blender manual: Cycles baking",
+        "url": "https://docs.blender.org/manual/en/latest/render/cycles/baking.html"
+      }
+    ],
+    "notes": [
+      "Scan prep copies the scan's licence record to its tiers (derived_from)."
+    ]
+  },
+  {
+    "id": "delivery-qc",
+    "title": "Delivery QC",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "delivery",
+      "qc",
+      "sound",
+      "accessibility"
+    ],
+    "summary": "Before anything leaves the building, measure it: flashes, black and frozen frames, missing frames, loudness, true peak, mono compatibility and length.",
+    "trigger": "Use before exporting, uploading or sending any finished render, and after every re-render of a delivered piece.",
+    "procedure": [
+      "Run kin qc flash <frames> --fps <n>: more than three flashes in any second is an error (WCAG 2.3.1).",
+      "Run kin qc frames <frames> --fps <n> --audio <mix.wav>: black and missing frames are errors; frozen frames, loudness outside -14 +- 1 LUFS, true peak above -1 dBTP, mono loss over 3 dB and a length mismatch are warnings.",
+      "Check colour-blind contrast on key frames: kin look-cvd <frame.png>.",
+      "Check dark gradients for banding: kin look-banding <frame.png>; add dither or grain if it warns.",
+      "Fix and re-run until clean; keep the JSON reports with the delivery."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Exporting straight after the last render",
+        "why": "Flash, loudness and missing-frame faults are invisible on a laptop preview",
+        "instead": "Run both kin qc checks first"
+      },
+      {
+        "tell": "Normalising peaks instead of loudness",
+        "why": "Platforms normalise by loudness; a peak-normalised mix plays too quiet or too loud",
+        "instead": "Master to -14 LUFS integrated with -1 dBTP true peak"
+      }
+    ],
+    "example": {
+      "brief": "Deliver a 60-second launch film for YouTube.",
+      "ops": [],
+      "expected": "Both qc reports clean (or every warning explained), no CVD-CONTRAST warnings on title frames, mix at -14 LUFS and under -1 dBTP."
+    },
+    "asserts": [
+      {
+        "check": "FLASH-SAFETY",
+        "why": "no more than three flashes in any second"
+      },
+      {
+        "check": "QC-LOUDNESS",
+        "why": "integrated loudness near -14 LUFS"
+      },
+      {
+        "check": "QC-TRUEPEAK",
+        "why": "true peak at or below -1 dBTP"
+      }
+    ],
+    "sources": [
+      {
+        "title": "W3C: Understanding WCAG 2.1, three flashes or below threshold",
+        "url": "https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html"
+      },
+      {
+        "title": "EBU R 128 loudness",
+        "url": "https://tech.ebu.ch/publications/r128"
+      },
+      {
+        "title": "ITU-R BS.1770",
+        "url": "https://www.itu.int/rec/R-REC-BS.1770"
+      }
+    ],
+    "notes": [
+      "The red-flash part of WCAG 2.3.1 is not measured yet."
+    ]
+  },
+  {
+    "id": "music-to-picture",
+    "title": "Music to picture",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "sound",
+      "music",
+      "edit",
+      "timing"
+    ],
+    "summary": "Make a music cue the length of the cut by removing or repeating whole bars, so every join lands on a bar line and the ending lands on the last frame.",
+    "trigger": "Use when a music cue is longer or shorter than the cut it plays under.",
+    "procedure": [
+      "Find the tempo and the first downbeat (kin audio hear reports a pulse; confirm by ear or by the waveform).",
+      "Fit: kin audio fit-music <cue.wav> --bpm <n> --downbeat <s> --length <s> --end cut|tail -o fitted.wav.",
+      "Keep the first two and last two bars (the cue's opening and landing); edits happen in the middle and are crossfaded over 50 ms only where bars were removed or repeated.",
+      "Use --end tail when the cue's last chord should ring past the final frame.",
+      "Read the edit list (fitted.edit.json) and listen to each join."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Fading the music out early because it is too long",
+        "why": "The cue never resolves; the ending feels cut off",
+        "instead": "Remove middle bars so it lands on its own ending"
+      },
+      {
+        "tell": "Time-stretching the whole cue to fit",
+        "why": "Changes tempo and pitch character",
+        "instead": "Edit whole bars"
+      }
+    ],
+    "example": {
+      "brief": "A 52-second cue under a 45-second cut.",
+      "ops": [],
+      "expected": "About three middle bars removed at bar lines, joins inaudible, the final chord lands on the last frame."
+    },
+    "asserts": [
+      {
+        "check": "AUDIO-JOIN",
+        "why": "joins must not click or jump in level"
+      },
+      {
+        "check": "rubric:ending-lands",
+        "why": "the cue resolves on the last frame"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Wikipedia: Bar (music)",
+        "url": "https://en.wikipedia.org/wiki/Bar_(music)"
+      }
+    ],
+    "notes": [
+      "Tempo must be steady; a cue with tempo changes needs its own grid per section."
+    ]
+  },
+  {
+    "id": "film-explosion",
+    "title": "Film-grade explosions",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "vfx",
+      "explosion",
+      "fire",
+      "lighting"
+    ],
+    "summary": "An explosion reads as real when it is layered (core, smoke, embers, debris, shockwave or flash), lights its surroundings, and expands fast before it billows.",
+    "trigger": "Use for any explosion, blast, impact fireball, beam strike or energy discharge.",
+    "procedure": [
+      "Start from a pre-simulated CC0 volume: kin vfx library search explosion (the server's JangaFX sets); render through kin blender render with a retime curve if it is slow.",
+      "Check timing: kin vfx check <frames> --fps <n>; the effect must reach 70% of its size within about 0.3 s of onset (VFX-EXPANSION).",
+      "Layer it: fireball or core, smoke, embers or sparks, debris, and a shockwave or flash; tag your own pieces with tagVfx.",
+      "Add a light that follows the heat (blastLight, or the beam's own lights) so nearby surfaces react.",
+      "Composite a Blender volume into the shot with depthPlate at the volume's distance so ships pass in front of and behind it.",
+      "In space there is no rising smoke column: keep debris on straight lines and let the fireball fade, not climb."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "A single orange sphere that grows",
+        "why": "Reads as CG at once: no layers, no light",
+        "instead": "Five layer kinds plus a light"
+      },
+      {
+        "tell": "A slow, floaty fireball",
+        "why": "Real blasts flash and expand within a few frames",
+        "instead": "More energy at the start (retime or solver time scale)"
+      }
+    ],
+    "example": {
+      "brief": "A ship explodes beside a station.",
+      "ops": [],
+      "expected": "A retimed CC0 volume as a depth plate, shockwave ring, embers and debris, the blast light flaring on the station hull; VFX-EXPANSION, VFX-LAYERS and VFX-NOLIGHT pass."
+    },
+    "asserts": [
+      {
+        "check": "VFX-LAYERS",
+        "why": "an explosion needs five layer kinds"
+      },
+      {
+        "check": "VFX-NOLIGHT",
+        "why": "fire must light its surroundings"
+      },
+      {
+        "check": "VFX-EXPANSION",
+        "why": "the blast must expand fast"
+      }
+    ],
+    "sources": [
+      {
+        "title": "JangaFX: free VDB animations (CC0)",
+        "url": "https://jangafx.com/software/embergen/download/free-vdb-animations"
+      },
+      {
+        "title": "Blender manual: fluid domain settings",
+        "url": "https://docs.blender.org/manual/en/latest/physics/fluid/type/domain/settings.html"
+      }
+    ],
+    "notes": [
+      "Tools: kin vfx library and check, the bridge retime curve, depthPlate, beam, PyroSim for blocking."
+    ]
   }
 ]

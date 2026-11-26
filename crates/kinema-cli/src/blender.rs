@@ -355,6 +355,7 @@ fn render_remote(
         .map(str::to_string)
         .or_else(|| std::env::var("KINEMA_BLENDER_REMOTE_EXE").ok())
         .unwrap_or_else(|| "blender".to_string());
+    let exe = super::remote_path(&exe);
     let out = get(argv, "--out").unwrap_or("blender-out");
     let out_dir = PathBuf::from(out);
     fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, &e))?;

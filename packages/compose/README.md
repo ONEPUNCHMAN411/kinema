@@ -136,6 +136,28 @@ contours (skia-pathops), and writes three.js typeface JSON with a `kern` table. 
 gives the layout alone. Type inside a canvas is invisible to the layout detectors
 (LAYOUT-BLIND): check it on contact sheets.
 
+### Assets, damage, VFX and animation tools (2026-11)
+
+All from `@kinema/compose/three` (or `src/index.ts` for the animation tools). Each tags what it
+makes so `kin check` can see it in the bake's motion manifest.
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `setTier(obj, tier, assetId)` | Tag an object `hero`, `mid` or `background`; ASSET-TIER warns when a background asset fills over 15% of the frame | `scene.add(setTier(tower, 'background', 'tower-a'))` |
+| `measureCoverage(scene, camera)` | Screen share of each tagged object (the canvases call it on bake sample frames) | `measureCoverage(scene, cam)` |
+| `applyDamage(obj, state, { impacts })` | Dents, scorch, holes and debris for `damaged` / `destroyed`; tags the state for DAMAGE-CONTINUITY | `applyDamage(tower, 'damaged', { impacts: [{ at: [0, 40, 0], radius: 6 }] })` |
+| `damageAt(ledger, id, t)` | State and impacts at film time `t` from the project's `damage.json` (`kin asset damage`) | `const d = damageAt(ledger, 'tower', t)` |
+| `tagVfx(obj, layer, group)` / `vfxInventory(scene)` | Name the layers of an effect for VFX-LAYERS and VFX-NOLIGHT | `tagVfx(light, 'light', 'blast-1')` |
+| `beam({ from, to, start, duration })` | Core, glow, flares, impact sparks and lights; `update(t, camera)` per frame | `const b = beam({ from, to, start: 1, duration: 2 })` |
+| `planet({ radius, day, night, clouds, sunDir })` | Terminator, night lights, ocean glint, two cloud shells, atmosphere rim | `planet({ radius: 40, day, night, clouds, sunDir })` |
+| `new PyroSim(spec)` + `pyroVolume(sim)` | Scrubbable smoke-and-fire solver drawn as a blackbody volume (blocking; hero fire comes from Blender/VDB) | `const v = pyroVolume(new PyroSim({ sources: [...] }))` |
+| `depthPlate()` | A Blender render placed in the shot with real depth (constant or EXR depth map) | `plate.set(tex, { distance: 760 })` |
+| `new ParticleSystem(spec)` + `particlePoints(sys, look)` | Scrubbable particles (emitters, forces, trails) with optional self-shadowing (`light`) | `particlePoints(sys, { light: { lightDir: [1, -1, 0] } })` |
+| `vatFromBuffer(meta, buf)` / `loadVat(url)` | Play a Blender simulation baked by `tools/blender/vat_export.py` | `const cloth = await loadVat(assetUrl('cloth.vat.json'))` |
+| `motionTrail(pos, { from, to, fps })` / `ghosts(obj, pose, { at, fps })` | Animator views: frame ticks along a path, onion-skin copies | `scene.add(motionTrail(p, { from: 0, to: 2, fps: 30 }))` |
+| `showCurves({ name: track })` | Show tracks in `kin preview`'s graph panel (key V) | `showCurves({ height: heightTrack })` |
+| `sampleCurve`, `curveTable`, `curveGraphSvg` | Value, speed and acceleration of a track as data, a text table or an SVG (`kc curves keys.json`) | `curveTable(sampleCurve('x', track, 0, 2, 30))` |
+
 ## The determinism contract
 
 1. A composition is a pure function of `(props, frame)`. Time is read only from
