@@ -15,6 +15,7 @@
 
 pub mod containers;
 pub mod dsp;
+pub mod musicfit;
 pub mod fingerprint;
 pub mod hear;
 pub mod import;

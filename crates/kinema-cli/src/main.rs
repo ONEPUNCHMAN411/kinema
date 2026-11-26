@@ -1983,6 +1983,7 @@ fn cmd_audio(argv: &[String]) -> R {
         "pick" => return cmd_audio_pick(argv, &pos),
         "master" => return cmd_audio_master(argv),
         "cue" => return cmd_audio_cue(argv, &pos),
+        "fit-music" => return cmd_audio_fit_music(argv, &pos),
         "audit" => return cmd_audio_audit(&pos),
         _ => return Err(not_implemented("audio")),
     }
@@ -3645,6 +3646,56 @@ fn cmd_audio_synth(argv: &[String], pos: &[String]) -> R {
     }))
 }
 
+/// `kin audio fit-music <music.wav> --bpm 120 --downbeat 0 --length 10 -o out.wav`
+/// Shortens or lengthens a cue on its own 4/4 grid, writes the WAV and an edit list beside it.
+fn cmd_audio_fit_music(argv: &[String], pos: &[String]) -> R {
+    use kinema_audio::musicfit::{fit, End};
+    let Some(file) = pos.get(2) else {
+        return Err(usage(
+            "kin audio fit-music <music.wav> --bpm <n> --downbeat <s> --length <s> [--end cut|tail] -o out.wav",
+        ));
+    };
+    let bpm = get(argv, "--bpm")
+        .ok_or_else(|| usage("fit-music needs --bpm, the cue's tempo"))?
+        .parse::<f64>()
+        .map_err(|_| usage("--bpm takes a number, e.g. --bpm 120"))?;
+    let downbeat = get(argv, "--downbeat")
+        .ok_or_else(|| usage("fit-music needs --downbeat, the first downbeat in seconds"))?
+        .parse::<f64>()
+        .map_err(|_| usage("--downbeat takes seconds, e.g. --downbeat 0.25"))?;
+    let length = get(argv, "--length")
+        .ok_or_else(|| usage("fit-music needs --length, the cut's length in seconds"))?
+        .parse::<f64>()
+        .map_err(|_| usage("--length takes seconds, e.g. --length 10.0"))?;
+    let end = End::parse(get(argv, "--end").unwrap_or("cut"))
+        .ok_or_else(|| usage("--end is `cut` (stop on the bar line) or `tail` (add the last bar's decay)"))?;
+    let Some(out_path) = get(argv, "-o").or_else(|| get(argv, "--out")) else {
+        return Err(usage("fit-music needs -o, e.g. -o music-fit.wav"));
+    };
+    let (wav, _) = load_wav(file)?;
+    let (fitted, report) = fit(&wav, bpm, downbeat, length, end).map_err(audio_err)?;
+    let bytes = kinema_audio::wavwrite::write_wav(&fitted, 32).map_err(audio_err)?;
+    let path = PathBuf::from(out_path);
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| io_err(parent, &e))?;
+    }
+    fs::write(&path, &bytes).map_err(|e| io_err(&path, &e))?;
+    let edit_path = path.with_extension("edit.json");
+    let edit_json = serde_json::to_vec_pretty(&report).map_err(|e| {
+        json!({ "ok": false, "error": { "code": "audio-json", "message": e.to_string(), "hint": "", "fix_op": null, "doc": "" } })
+    })?;
+    fs::write(&edit_path, &edit_json).map_err(|e| io_err(&edit_path, &e))?;
+    Ok(json!({
+        "ok": true,
+        "file": out_path,
+        "edit_list": edit_path.display().to_string(),
+        "bits": 32,
+        "digest": deps::hash_bytes(&bytes),
+        "fit": report,
+        "audio": kinema_audio::analyze(&fitted),
+    }))
+}
+
 /// `kin audio mix --dialogue a.wav --bed b.wav --sfx c.wav@1.5 --target youtube -o out.wav`
 fn cmd_audio_mix(argv: &[String]) -> R {
     use kinema_audio::mix::{Track, TrackRole};
@@ -4380,6 +4431,10 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--expect-version",
         "--slot",
         "--sheet",
+        "--bpm",
+        "--downbeat",
+        "--length",
+        "--end",
         "--role",
         "--claim",
         "--proof-kind",
