@@ -91,6 +91,32 @@ export interface FinishSettings {
   lightWrap: number;
   /** Seed for weave and breath. */
   seed: number;
+  /** Which glow level feeds halation: 1 (tight) to 5 (wide). Default 2. */
+  halationLevel: number;
+  /** Lens warp: + barrel (fisheye), - pinch, 0 off; about -0.6..0.6. */
+  warp: number;
+  /** Per-axis stretch of the warped image (1, 1 = none); one axis above 1 is a directional suck/stretch. */
+  warpStretch: [number, number];
+  /** Warp centre in frame UV (0.5, 0.5 = middle). */
+  warpCenter: [number, number];
+  /** Tile the frame: repeats across and down (1, 1 = off; 5, 1 = five across). */
+  tile: [number, number];
+  /** Tile offset in tiles (animate it to slide the repeats). */
+  tilePhase: [number, number];
+  /** Mirror alternate tiles so every seam is a fold, not a butt join. */
+  tileMirror: boolean;
+  /** Vignette in stops of edge darkening, applied in scene light before the tone curve. 0 = off (the
+   * older single-amount vignette still works). Film emulators use about 0.3-1.5 stops. */
+  vignetteStops: number;
+  /** Where the darkening starts (0 = centre, 1 = corners) and how wide its ramp is. */
+  vignetteMid: number;
+  vignetteSoft: number;
+  /** Anamorphic ratio: 1 = round; 2 = an oval twice as wide (anamorphic lenses). */
+  vignetteRatio: number;
+  /** Highlight shoulder: scene-linear level where compression starts (0 = off; 0.8-2 typical). */
+  knee: number;
+  /** Letterbox to this aspect ratio (2.39 for cinemascope); 0 = off. Bars are pure black. */
+  letterbox: number;
 }
 
 export const FINISH_DEFAULTS: FinishSettings = {
@@ -112,6 +138,19 @@ export const FINISH_DEFAULTS: FinishSettings = {
   saturation: 1,
   split: 0,
   toneCurve: 'aces',
+  halationLevel: 2,
+  warp: 0,
+  warpStretch: [1, 1],
+  warpCenter: [0.5, 0.5],
+  tile: [1, 1],
+  tilePhase: [0, 0],
+  tileMirror: true,
+  vignetteStops: 0,
+  vignetteMid: 0.35,
+  vignetteSoft: 0.65,
+  vignetteRatio: 1,
+  knee: 0,
+  letterbox: 0,
   contrast: 1,
   liftRGB: [0, 0, 0],
   gammaRGB: [1, 1, 1],
@@ -151,6 +190,48 @@ export function resolveFinish(...parts: Array<Partial<FinishSettings> | undefine
 // CPU helpers (pure)
 
 /** Linear RGB of a blackbody at `kelvin`, normalised to max 1 (Tanner Helland's fit of the Planck locus). */
+/** CPU twin of the finishing stage's tile: the source UV shown at `uv`. */
+export function tileUv(uv: [number, number], count: [number, number], phase: [number, number] = [0, 0], mirror = true): [number, number] {
+  return [0, 1].map((k) => {
+    const t = (uv[k]! - 0.5) * count[k]! + 0.5 + phase[k]!;
+    if (!mirror) return t - Math.floor(t);
+    const m = ((t % 2) + 2) % 2;
+    return m < 1 ? m : 2 - m;
+  }) as [number, number];
+}
+
+/** CPU twin of the lens warp: the source UV shown at `uv` (aspect = width / height). */
+export function warpUv(uv: [number, number], k: number, aspect: number, stretch: [number, number] = [1, 1], center: [number, number] = [0.5, 0.5]): [number, number] {
+  let qx = (uv[0] - center[0]) * aspect;
+  let qy = uv[1] - center[1];
+  const f = 1 + k * (qx * qx + qy * qy);
+  qx = (qx * f) / stretch[0];
+  qy = (qy * f) / stretch[1];
+  return [qx / aspect + center[0], qy + center[1]];
+}
+
+/** CPU twin of the vignette in stops: the light factor at `uv`. */
+export function vignetteStopsFactor(uv: [number, number], stops: number, mid = 0.35, soft = 0.65, ratio = 1): number {
+  const qx = ((uv[0] - 0.5) * 2) / ratio;
+  const qy = (uv[1] - 0.5) * 2;
+  const r = Math.hypot(qx, qy) / Math.hypot(1 / ratio, 1);
+  const x = Math.min(1, Math.max(0, (r - mid) / Math.max(1e-6, soft)));
+  return 2 ** (-stops * x * x * (3 - 2 * x));
+}
+
+/** CPU twin of the highlight knee on a scene-linear luminance. */
+export function kneeCompress(l: number, knee: number): number {
+  if (knee <= 0 || l <= knee) return l;
+  return knee + (l - knee) / (1 + (l - knee) / knee);
+}
+
+/** The picture area inside letterbox bars, in pixels, and its title-safe area (90%). */
+export function letterboxRect(width: number, height: number, aspect: number): { x: number; y: number; w: number; h: number; safe: { x: number; y: number; w: number; h: number } } {
+  const bar = aspect > 0 ? Math.max(0, (height - width / aspect) / 2) : 0;
+  const h = height - 2 * bar;
+  return { x: 0, y: bar, w: width, h, safe: { x: width * 0.05, y: bar + h * 0.05, w: width * 0.9, h: h * 0.9 } };
+}
+
 export function kelvinToRgb(kelvin: number): [number, number, number] {
   const t = Math.min(40000, Math.max(1000, kelvin)) / 100;
   let r: number;
@@ -541,6 +622,18 @@ uniform vec4 lightPos[4];
 uniform vec3 lightColor[4];
 uniform float flares;
 uniform float streak;
+uniform float warpK;
+uniform vec2 warpStretch;
+uniform vec2 warpCenter;
+uniform vec2 tileCount;
+uniform vec2 tilePhase;
+uniform float tileMirror;
+uniform float vStops;
+uniform float vMid;
+uniform float vSoft;
+uniform float vRatio;
+uniform float knee;
+uniform float letterbox;
 varying vec2 vUv;
 
 vec3 hdr(vec2 uv) {
@@ -633,6 +726,20 @@ void main() {
     c = vec2(c.x * cr - c.y * sr, c.x * sr + c.y * cr) / overscan;
     uv = c / vec2(resolution.x / resolution.y, 1.0) + 0.5 - shift / resolution;
   }
+  // Tile (repeats with mirrored folds), then lens warp, both before any sampling.
+  if (tileCount.x != 1.0 || tileCount.y != 1.0 || tilePhase.x != 0.0 || tilePhase.y != 0.0) {
+    vec2 t = (uv - 0.5) * tileCount + 0.5 + tilePhase;
+    if (tileMirror > 0.5) { vec2 m = mod(t, 2.0); t = mix(m, 2.0 - m, step(1.0, m)); }
+    else t = fract(t);
+    uv = t;
+  }
+  if (warpK != 0.0 || warpStretch.x != 1.0 || warpStretch.y != 1.0) {
+    vec2 asp = vec2(resolution.x / resolution.y, 1.0);
+    vec2 q = (uv - warpCenter) * asp;
+    q *= 1.0 + warpK * dot(q, q);
+    q /= warpStretch;
+    uv = q / asp + warpCenter;
+  }
   vec2 d = uv - 0.5;
   vec3 c;
   c.r = hdr(uv - d * aberration).r;
@@ -654,6 +761,18 @@ void main() {
     float target = mid + (lb - mid) * (1.0 - localExposure) + (log2(L) - lb);
     c *= exp2(target - log2(L));
   }
+  if (vStops > 0.0) {
+    // Optical vignette in stops, in scene light; the ratio stretches it into an anamorphic oval.
+    vec2 q = (vUv - 0.5) * 2.0;
+    q.x /= vRatio;
+    float r = length(q) / length(vec2(1.0 / vRatio, 1.0));
+    c *= exp2(-vStops * smoothstep(vMid, vMid + vSoft, r));
+  }
+  if (knee > 0.0) {
+    // Highlight shoulder: compress luminance above the knee towards twice the knee, keeping hue.
+    float L = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-6);
+    if (L > knee) c *= (knee + (L - knee) / (1.0 + (L - knee) / knee)) / L;
+  }
   c += lift;
   vec3 mapped = curve > 0.5 ? filmic(c) : aces(c);
   float l0 = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
@@ -674,6 +793,10 @@ void main() {
   float n = hash(gp + vec2(frame * 17.0, frame * 31.0)) + hash(gp * 1.7 + vec2(frame * 7.0, 3.0)) - 1.0;
   float luma = dot(outc, vec3(0.299, 0.587, 0.114));
   outc += n * grain * (0.6 + 0.4 * (1.0 - luma));
+  if (letterbox > 0.0) {
+    float bar = max(0.0, 0.5 - 0.5 * (resolution.x / resolution.y) / letterbox);
+    if (vUv.y < bar || vUv.y > 1.0 - bar) outc = vec3(0.0);
+  }
   gl_FragColor = vec4(outc, 1.0);
 }
 `;
@@ -773,6 +896,9 @@ export class Finisher {
       halation: { value: 0 },
       halationTint: { value: new THREE.Vector3() },
       vignette: { value: 0 },
+      warpK: { value: 0 }, warpStretch: { value: new THREE.Vector2(1, 1) }, warpCenter: { value: new THREE.Vector2(0.5, 0.5) },
+      tileCount: { value: new THREE.Vector2(1, 1) }, tilePhase: { value: new THREE.Vector2(0, 0) }, tileMirror: { value: 1 },
+      vStops: { value: 0 }, vMid: { value: 0.35 }, vSoft: { value: 0.65 }, vRatio: { value: 1 }, knee: { value: 0 }, letterbox: { value: 0 },
       grain: { value: 0 },
       grainSize: { value: 1 },
       aberration: { value: 0 },
@@ -912,7 +1038,7 @@ export class Finisher {
     const margin = Math.abs(shift[0]) + Math.abs(shift[1]) + Math.abs(s.roll) * 6;
     u.accum!.value = input;
     u.bloom!.value = this.up[0]!.texture;
-    u.halo!.value = s.halation > 0 ? this.up[2]!.texture : this.black;
+    u.halo!.value = s.halation > 0 ? this.up[Math.min(this.up.length - 1, Math.max(1, Math.round(s.halationLevel)))]!.texture : this.black;
     u.count!.value = count;
     u.exposure!.value = s.exposure * Math.pow(2, s.ev) * breathFactor(frame, s.breath, s.seed);
     u.bloomStrength!.value = s.bloomStrength;
@@ -920,6 +1046,18 @@ export class Finisher {
     u.halation!.value = s.halation;
     (u.halationTint!.value as THREE.Vector3).set(...s.halationTint);
     u.vignette!.value = s.vignette;
+    u.warpK!.value = s.warp;
+    (u.warpStretch!.value as THREE.Vector2).set(...s.warpStretch);
+    (u.warpCenter!.value as THREE.Vector2).set(...s.warpCenter);
+    (u.tileCount!.value as THREE.Vector2).set(...s.tile);
+    (u.tilePhase!.value as THREE.Vector2).set(...s.tilePhase);
+    u.tileMirror!.value = s.tileMirror ? 1 : 0;
+    u.vStops!.value = s.vignetteStops;
+    u.vMid!.value = s.vignetteMid;
+    u.vSoft!.value = s.vignetteSoft;
+    u.vRatio!.value = Math.max(0.1, s.vignetteRatio);
+    u.knee!.value = s.knee;
+    u.letterbox!.value = s.letterbox;
     u.grain!.value = s.grain;
     u.grainSize!.value = Math.max(1, s.grainSize);
     u.aberration!.value = s.aberration;
