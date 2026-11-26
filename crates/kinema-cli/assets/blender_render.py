@@ -180,38 +180,56 @@ def build_volumes(volumes):
         obj.location = three_to_blender(v.get("position", [0, 0, 0]))
         obj.scale = [float(v.get("scale", 1.0))] * 3
         obj.rotation_euler = [math.radians(a) for a in v.get("rotation_deg", [0, 0, 0])]
+        # Fire and smoke from explicit nodes (2026-11-25: the Principled Volume route rendered a
+        # saturated blue-white speckle whatever the blackbody strength): smoke = absorption plus
+        # scatter from the density grid; fire = emission whose colour is a Blackbody node fed by
+        # the temperature grid mapped to kelvin_min..kelvin_max, and whose strength is the flames
+        # grid times `blackbody`.
         mat = bpy.data.materials.new("kinema-pyro")
         mat.use_nodes = True
         nt = mat.node_tree
         nt.nodes.clear()
-        vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-        vol.inputs["Color"].default_value = tuple(v.get("smoke_color", [0.06, 0.05, 0.045])) + (1.0,)
-        dens = nt.nodes.new("ShaderNodeAttribute")
-        dens.attribute_name = v.get("density_grid", "density")
-        dmul = nt.nodes.new("ShaderNodeMath")
-        dmul.operation = "MULTIPLY"
-        dmul.inputs[1].default_value = float(v.get("density", 1.0))
-        nt.links.new(dens.outputs["Fac"], dmul.inputs[0])
-        nt.links.new(dmul.outputs["Value"], vol.inputs["Density"])
-        flame = nt.nodes.new("ShaderNodeAttribute")
-        flame.attribute_name = v.get("flame_grid", "flames")
-        fmul = nt.nodes.new("ShaderNodeMath")
-        fmul.operation = "MULTIPLY"
-        fmul.inputs[1].default_value = float(v.get("blackbody", 8.0))
-        nt.links.new(flame.outputs["Fac"], fmul.inputs[0])
-        nt.links.new(fmul.outputs["Value"], vol.inputs["Blackbody Intensity"])
-        temp = nt.nodes.new("ShaderNodeAttribute")
-        temp.attribute_name = v.get("temperature_grid", "temperature")
-        rng = nt.nodes.new("ShaderNodeMapRange")
+        def attr(name):
+            a = nt.nodes.new("ShaderNodeAttribute")
+            a.attribute_type = "GEOMETRY"
+            a.attribute_name = name
+            return a.outputs["Fac"]
+        def mul(x, k):
+            m = nt.nodes.new("ShaderNodeMath")
+            m.operation = "MULTIPLY"
+            nt.links.new(x, m.inputs[0])
+            m.inputs[1].default_value = float(k)
+            return m.outputs[0]
+        dens = mul(attr(v.get("density_grid", "density")), v.get("density", 1.0))
+        smoke_rgb = tuple(v.get("smoke_color", [0.06, 0.05, 0.045])) + (1.0,)
+        absorb = nt.nodes.new("ShaderNodeVolumeAbsorption")
+        absorb.inputs["Color"].default_value = smoke_rgb
+        nt.links.new(dens, absorb.inputs["Density"])
+        scatter = nt.nodes.new("ShaderNodeVolumeScatter")
+        scatter.inputs["Color"].default_value = (0.5, 0.48, 0.45, 1.0)
+        nt.links.new(mul(dens, float(v.get("scatter", 0.6))), scatter.inputs["Density"])
         lo_t, hi_t = v.get("temperature_range", [0.0, 1.0])
-        rng.inputs["From Min"].default_value = float(lo_t)
-        rng.inputs["From Max"].default_value = float(hi_t)
-        rng.inputs["To Min"].default_value = float(v.get("kelvin_min", 900.0))
-        rng.inputs["To Max"].default_value = float(v.get("kelvin_max", 2800.0))
-        nt.links.new(temp.outputs["Fac"], rng.inputs["Value"])
-        nt.links.new(rng.outputs["Result"], vol.inputs["Temperature"])
+        rng = nt.nodes.new("ShaderNodeMapRange")
+        rng.data_type = "FLOAT"
+        rng.clamp = True
+        rng.inputs[1].default_value = float(lo_t)
+        rng.inputs[2].default_value = float(hi_t)
+        rng.inputs[3].default_value = float(v.get("kelvin_min", 900.0))
+        rng.inputs[4].default_value = float(v.get("kelvin_max", 2800.0))
+        nt.links.new(attr(v.get("temperature_grid", "temperature")), rng.inputs[0])
+        bb = nt.nodes.new("ShaderNodeBlackbody")
+        nt.links.new(rng.outputs[0], bb.inputs["Temperature"])
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(bb.outputs["Color"], emit.inputs["Color"])
+        nt.links.new(mul(attr(v.get("flame_grid", "flames")), v.get("blackbody", 8.0)), emit.inputs["Strength"])
+        add1 = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(absorb.outputs[0], add1.inputs[0])
+        nt.links.new(scatter.outputs[0], add1.inputs[1])
+        add2 = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(add1.outputs[0], add2.inputs[0])
+        nt.links.new(emit.outputs[0], add2.inputs[1])
         out = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+        nt.links.new(add2.outputs[0], out.inputs["Volume"])
         obj.data.materials.append(mat)
         made.append(obj.name)
     return made

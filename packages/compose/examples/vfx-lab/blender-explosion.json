@@ -1,5 +1,5 @@
 {
-  "comment": "Remote Cycles test of the JangaFX Aerial Explosion (CC0) through kin blender render --remote. Camera in Blender coordinates (Z up).",
+  "comment": "Remote Cycles test of the JangaFX Aerial Explosion (CC0) through kin blender render --remote. Camera in Blender coordinates (Z up). Grid ranges (frame 10): density 0-0.5, flames 0-5.8, temperature 7-6960. Look-dev settings: resolution_percent 50, 32 spp, step rate 4 renders in about 5.5 s per frame on 2x P100.",
   "width": 1920,
   "height": 1080,
   "seed": 7,
@@ -40,14 +40,15 @@
         0
       ],
       "scale": 1.0,
-      "density": 3.0,
-      "blackbody": 2.5,
+      "density": 2.0,
+      "blackbody": 0.35,
       "temperature_range": [
-        0,
-        9000
+        300,
+        7000
       ],
-      "kelvin_min": 800,
-      "kelvin_max": 3200
+      "kelvin_min": 700,
+      "kelvin_max": 2600
     }
-  ]
+  ],
+  "volume_step_rate": 4
 }
