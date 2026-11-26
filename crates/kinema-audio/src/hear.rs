@@ -267,6 +267,18 @@ fn sinc(x: f64) -> f64 {
     }
 }
 
+/// The true peak of a whole file in dBTP, by the same 4x oversampling the report uses.
+/// `None` for silence, where a logarithmic peak has no finite value.
+pub fn true_peak_dbtp(wav: &Wav) -> Option<f64> {
+    let chans = deinterleave(wav);
+    let (peak, _) = true_peak(&chans, wav.sample_rate as usize);
+    if peak > 0.0 {
+        db20(peak)
+    } else {
+        None
+    }
+}
+
 /// Largest magnitude after 4x oversampling over all channels, and the largest per second.
 /// Returns (linear peak, per-second linear peaks).
 fn true_peak(chans: &[Vec<f64>], rate: usize) -> (f64, Vec<f64>) {
@@ -834,6 +846,15 @@ mod tests {
         let want = 20.0 * amp.log10();
         assert!((tp - want).abs() < 0.1, "true peak {tp}, want {want}");
         assert!(tp >= f(&r, "sample_peak_dbfs"));
+    }
+
+    #[test]
+    fn the_true_peak_wrapper_matches_the_report() {
+        let w = mono(48_000, tone(48_000, 997.0, 0.7, 1.0, 0.3));
+        let direct = true_peak_dbtp(&w).expect("a sine has a peak");
+        let reported = f(&hear(&w), "true_peak_dbtp");
+        assert!((direct - reported).abs() < 0.01, "{direct} vs {reported}");
+        assert!(true_peak_dbtp(&mono(48_000, vec![0.0; 480])).is_none());
     }
 
     #[test]

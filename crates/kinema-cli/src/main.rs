@@ -35,6 +35,7 @@ mod asset_check;
 mod text_shape;
 mod cue_events;
 mod review;
+mod qc;
 mod strip;
 mod transitions;
 mod video;
@@ -216,6 +217,7 @@ fn dispatch(argv: &[String]) -> R {
         "events" => events::cmd(argv),
         "strip" => strip::cmd(argv),
         "review" => review::cmd(argv),
+        "qc" => qc::cmd(argv),
         "blender" => blender::cmd(argv),
         "ext" | "extension" | "extensions" => ext::cmd(argv),
         "learn" | "learned" => learn::cmd(argv),
