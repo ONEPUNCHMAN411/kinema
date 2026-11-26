@@ -47,6 +47,12 @@ export interface TypefaceData {
   familyName?: string;
   boundingBox?: { xMin: number; yMin: number; xMax: number; yMax: number };
   underlineThickness?: number;
+  /**
+   * Present when the typeface was made by `kin shape-text` (complex scripts: Devanagari, Tamil,
+   * Arabic, ligatures): `text` spells the shaped line in the typeface's private-use glyph keys, so
+   * `extrudedText(font, font.shaped.text, ...)` draws it; `source` is the original text.
+   */
+  shaped?: { text: string; source: string; clusters?: Array<{ glyph: string; text: string }>; shaper?: string };
 }
 
 export interface TextLayoutOptions {

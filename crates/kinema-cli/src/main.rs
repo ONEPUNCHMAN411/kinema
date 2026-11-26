@@ -32,6 +32,7 @@ mod blender;
 mod ext;
 mod learn;
 mod asset_check;
+mod text_shape;
 mod cue_events;
 mod review;
 mod strip;
@@ -219,6 +220,7 @@ fn dispatch(argv: &[String]) -> R {
         "ext" | "extension" | "extensions" => ext::cmd(argv),
         "learn" | "learned" => learn::cmd(argv),
         "detail" => asset_check::cmd_detail(argv),
+        "shape-text" => text_shape::cmd(argv),
         "credits" => cmd_credits(argv),
         "log" => cmd_log(argv),
         "undo" => cmd_undo(argv),
@@ -4458,6 +4460,8 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--in",
         "--fps",
         "--dir",
+        "--font",
+        "--text",
         "--type",
         "--status",
         "--body-file",

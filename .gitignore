@@ -34,3 +34,6 @@ packages/compose/examples/asset-lineup/assets/
 # Extension test outputs (kin ext test)
 packages/compose/examples/ext-*/out/
 .kinema-ext-report.json
+
+# Test typefaces made from system fonts (not redistributable)
+packages/compose/examples/type-lab/*.json
