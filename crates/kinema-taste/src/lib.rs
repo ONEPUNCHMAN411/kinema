@@ -369,6 +369,11 @@ pub const VERB_CODES: &[&str] = &[
     "ASSET-BUDGET",
     "VFX-EXPANSION",
     "DETAIL-DENSITY",
+    "MESH-NONMANIFOLD",
+    "MESH-FLIPPED",
+    "MESH-INSIDE-OUT",
+    "MESH-MIRROR-SEAM",
+    "WEIGHT-DEAD",
 ];
 
 fn assert_known(check: &str) -> bool {
