@@ -128,6 +128,8 @@ interface Session {
   entryBasename: string;
   props: Record<string, unknown>;
   timeoutMs: number | undefined;
+  /** Page errors and console errors seen so far (reported with every still and render). */
+  problems?: string[];
   transparent: boolean;
   digests: { source: string; props: string };
   gl: { requested: GlMode; mode: ResolvedGlMode; renderer: string };
@@ -331,6 +333,7 @@ async function openSession(
     session.page = page;
     await page.setViewport({ width: config.width, height: config.height, deviceScaleFactor: 1 });
     const problems: string[] = [];
+    session.problems = problems;
     page.on('pageerror', (error) => problems.push(String((error as Error).message ?? error)));
     page.on('console', (message) => {
       if (message.type() === 'error') problems.push(message.text());
@@ -559,7 +562,9 @@ export async function renderStill(options: StillOptions): Promise<{ file: string
     const bytes = await capture(session);
     await mkdir(path.dirname(path.resolve(options.outFile)), { recursive: true });
     await writeFile(options.outFile, bytes);
-    return { file: path.resolve(options.outFile), bytes: bytes.byteLength, sha256: sha256Hex(bytes) };
+    // Errors in the page (a throw in setup leaves a blank frame) are reported, not swallowed.
+    const pageErrors = session.problems?.length ? { page_errors: session.problems.slice(0, 20) } : {};
+    return { file: path.resolve(options.outFile), bytes: bytes.byteLength, sha256: sha256Hex(bytes), ...pageErrors };
   } finally {
     await closeSession(session);
   }

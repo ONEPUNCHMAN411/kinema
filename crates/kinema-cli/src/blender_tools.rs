@@ -24,6 +24,7 @@ const SCAN_PREP: &str = include_str!("../../../tools/blender/scan_prep.py");
 const MODEL_OPS: &str = include_str!("../../../tools/blender/model_ops.py");
 const PYRO_SIM: &str = include_str!("../../../tools/blender/pyro_sim.py");
 const LIQUID_SIM: &str = include_str!("../../../tools/blender/liquid_sim.py");
+const RIG_TOOLS: &str = include_str!("../../../tools/blender/rig_tools.py");
 const LIQUID_FLAGS: [&str; 6] = ["--scene", "--res", "--frames", "--fps", "--size", "--viscosity"];
 const PYRO_FLAGS: [&str; 14] = [
     "--emitter", "--radius", "--thickness", "--res", "--frames", "--radial", "--gravity", "--vorticity",
@@ -155,6 +156,33 @@ pub fn liquid_sim(argv: &[String]) -> R {
     Ok(v)
 }
 
+/// `kin rig mannequin --height 1.75 --out m.glb` builds a CC0 skinned mannequin;
+/// `kin rig retarget <source.glb|bvh|fbx> --target <rig.glb> --out out.glb [--clips Dance,Wave|all]
+/// [--root keep|in-place] [--map map.json]` moves clips onto another rig (tools/blender/rig_tools.py).
+/// With --remote the target must already be on the server (pass its server path).
+pub fn rig(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin rig mannequin|retarget ... --out <file.glb>"))?;
+    let mut args = argv.to_vec();
+    match pos.get(1).map(String::as_str) {
+        Some("mannequin") => {
+            args.push("--mannequin".into());
+            args.push(get(argv, "--height").unwrap_or("1.75").into());
+            run("rig_tools.py", RIG_TOOLS, &args, "", out, true, &["--mannequin"])
+        }
+        Some("retarget") => {
+            let input = pos.get(2).ok_or_else(|| usage("kin rig retarget <source.glb|bvh|fbx> --target <rig.glb> --out out.glb"))?;
+            if get(argv, "--target").is_none() {
+                return Err(usage("kin rig retarget needs --target <rig.glb> (on the server when --remote)"));
+            }
+            args.push("--retarget".into());
+            args.push("1".into());
+            run("rig_tools.py", RIG_TOOLS, &args, input, out, true, &["--retarget", "--target", "--clips", "--root", "--map"])
+        }
+        other => Err(usage(&format!("rig is mannequin or retarget, not `{}`", other.unwrap_or("")))),
+    }
+}
+
 pub fn scan_prep(argv: &[String]) -> R {
     let pos = positionals(argv);
     let input = pos.get(2).ok_or_else(|| usage("kin asset scan-prep <scan> --out <dir> [--mid 0.25] [--far 0.05] [--far-iou 0.98] [--remote user@host]"))?;
@@ -243,7 +271,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
         .into_iter()
         .map(|a| if a.contains('$') { format!("\"{a}\"") } else { format!("'{}'", a.replace('\'', "'\\''")) })
         .collect();
-    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops|pyro_sim|liquid_sim)|Error|Traceback' | tail -30", quoted.join(" "));
+    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops|pyro_sim|liquid_sim|rig_tools)|Error|Traceback' | tail -30", quoted.join(" "));
     let ran = ssh(&cmd)?;
     let log = String::from_utf8_lossy(&ran.stdout).to_string();
     if !log.contains("] done") {
@@ -303,7 +331,7 @@ fn run_local(name: &str, script: &str, argv: &[String], input: &str, out: &str, 
         .output()
         .map_err(|e| usage(&format!("could not start Blender: {e}")))?;
     let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
-    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.starts_with("[pyro_sim") || l.starts_with("[liquid_sim") || l.contains("Error") || l.contains("Traceback")).collect();
+    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.starts_with("[pyro_sim") || l.starts_with("[liquid_sim") || l.starts_with("[rig_tools") || l.contains("Error") || l.contains("Traceback")).collect();
     let _ = fs::remove_dir_all(&work);
     if !text.contains("] done") {
         return Err(tool_err("blender-tool-failed", format!("{name} did not finish"), &log.join("\n")));

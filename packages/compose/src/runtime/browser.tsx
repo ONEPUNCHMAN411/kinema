@@ -84,6 +84,15 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     flushSync(() => reactRoot.render(createElement(Root)));
     if (captured !== undefined) throw captured;
   };
+  // Errors from effects (a canvas's setup and update run there) arrive after render() returns; seek
+  // checks for them once the frame has settled, so they fail the render instead of leaving a blank page.
+  const late = (): void => {
+    if (captured !== undefined) {
+      const e = captured;
+      captured = undefined;
+      throw e;
+    }
+  };
 
   // First render with no active composition only registers every <Composition>.
   store.activeId = null;
@@ -126,6 +135,7 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
     async seek(request) {
       try {
         await seekInternal(request, render);
+        late();
         return { ok: true };
       } catch (error) {
         return { ok: false, error: toErrorJSON(error) };
