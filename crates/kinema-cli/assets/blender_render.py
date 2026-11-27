@@ -231,7 +231,20 @@ def build_volumes(volumes):
             nt.links.new(x, m.inputs[0])
             m.inputs[1].default_value = float(k)
             return m.outputs[0]
-        dens = mul(attr(v.get("density_grid", "density")), v.get("density", 1.0))
+        dens_in = attr(v.get("density_grid", "density"))
+        # density_floor: wavelet noise leaves a faint haze everywhere, which shows the domain's box.
+        dfloor = float(v.get("density_floor", 0.0))
+        if dfloor > 0.0:
+            dsub = nt.nodes.new("ShaderNodeMath")
+            dsub.operation = "SUBTRACT"
+            nt.links.new(dens_in, dsub.inputs[0])
+            dsub.inputs[1].default_value = dfloor
+            dmax = nt.nodes.new("ShaderNodeMath")
+            dmax.operation = "MAXIMUM"
+            nt.links.new(dsub.outputs[0], dmax.inputs[0])
+            dmax.inputs[1].default_value = 0.0
+            dens_in = dmax.outputs[0]
+        dens = mul(dens_in, v.get("density", 1.0))
         smoke_rgb = tuple(v.get("smoke_color", [0.06, 0.05, 0.045])) + (1.0,)
         absorb = nt.nodes.new("ShaderNodeVolumeAbsorption")
         absorb.inputs["Color"].default_value = smoke_rgb
@@ -252,7 +265,25 @@ def build_volumes(volumes):
         nt.links.new(rng.outputs[0], bb.inputs["Temperature"])
         emit = nt.nodes.new("ShaderNodeEmission")
         nt.links.new(bb.outputs["Color"], emit.inputs["Color"])
-        nt.links.new(mul(attr(v.get("flame_grid", "flames")), v.get("blackbody", 8.0)), emit.inputs["Strength"])
+        flame = attr(v.get("flame_grid", "flames"))
+        # Fire reads sharp when weak flame gives no light and the core climbs steeply (C7):
+        # flame_floor cuts values below it, flame_gamma shapes the rest. Both off by default.
+        floor, gamma = float(v.get("flame_floor", 0.0)), float(v.get("flame_gamma", 1.0))
+        if floor > 0.0 or gamma != 1.0:
+            sub = nt.nodes.new("ShaderNodeMath")
+            sub.operation = "SUBTRACT"
+            nt.links.new(flame, sub.inputs[0])
+            sub.inputs[1].default_value = floor
+            mx = nt.nodes.new("ShaderNodeMath")
+            mx.operation = "MAXIMUM"
+            nt.links.new(sub.outputs[0], mx.inputs[0])
+            mx.inputs[1].default_value = 0.0
+            pw = nt.nodes.new("ShaderNodeMath")
+            pw.operation = "POWER"
+            nt.links.new(mx.outputs[0], pw.inputs[0])
+            pw.inputs[1].default_value = gamma
+            flame = pw.outputs[0]
+        nt.links.new(mul(flame, v.get("blackbody", 8.0)), emit.inputs["Strength"])
         add1 = nt.nodes.new("ShaderNodeAddShader")
         nt.links.new(absorb.outputs[0], add1.inputs[0])
         nt.links.new(scatter.outputs[0], add1.inputs[1])

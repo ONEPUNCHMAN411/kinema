@@ -26,7 +26,8 @@ pub fn cmd(argv: &[String]) -> R {
     match pos.get(1).map(String::as_str).unwrap_or("") {
         "library" => library_cmd(argv, &pos),
         "check" => check_cmd(argv, &pos),
-        other => Err(usage(&format!("vfx is library or check, not `{other}`; try `kin vfx library` or `kin vfx check <frames> --fps 24`"))),
+        "pyro-sim" => super::blender_tools::pyro_sim(argv),
+        other => Err(usage(&format!("vfx is library, check or pyro-sim, not `{other}`; try `kin vfx library`, `kin vfx check <frames> --fps 24` or `kin vfx pyro-sim --out ring --emitter ring --radial 1.5`"))),
     }
 }
 

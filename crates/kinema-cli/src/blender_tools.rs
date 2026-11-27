@@ -22,6 +22,11 @@ use super::{get, has, io_err, positionals, usage, R};
 const HERO_SHIP: &str = include_str!("../../../tools/blender/hero_ship.py");
 const SCAN_PREP: &str = include_str!("../../../tools/blender/scan_prep.py");
 const MODEL_OPS: &str = include_str!("../../../tools/blender/model_ops.py");
+const PYRO_SIM: &str = include_str!("../../../tools/blender/pyro_sim.py");
+const PYRO_FLAGS: [&str; 14] = [
+    "--emitter", "--radius", "--thickness", "--res", "--frames", "--radial", "--gravity", "--vorticity",
+    "--flame-vorticity", "--burn", "--fuel", "--noise", "--dissolve", "--report-only",
+];
 
 /// Flags passed straight through to each script.
 const HERO_FLAGS: [&str; 8] = ["--seed", "--panel", "--greeble", "--tex", "--forward", "--samples", "--res", "--render"];
@@ -103,6 +108,30 @@ pub fn model(argv: &[String]) -> R {
         script = script.replacen("CAMERA_INLINE = None", &format!("CAMERA_INLINE = json.loads({:?})", cam.to_string()), 1);
     }
     run("model_ops.py", &script, argv, input, out, true, &["--silhouette"])
+}
+
+/// `kin vfx pyro-sim --out <name> [--emitter ring|sphere|plane|mesh] [--in mesh.glb] ...`: hero fire
+/// with Blender's gas solver (tools/blender/pyro_sim.py lists the settings). On the server the VDB
+/// frames stay there, under `$HOME/kinema-assets/pyro/<name>` unless `--keep-remote` says otherwise;
+/// the log's `volume` line is the entry to paste into a scene spec's `volumes`.
+pub fn pyro_sim(argv: &[String]) -> R {
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin vfx pyro-sim --out <name> [--emitter ring|sphere|plane|mesh] [--in mesh.glb] [--radius 1] [--res 160] [--frames 96] [--radial 0] [--gravity 1] [--noise 0] [--remote user@host]"))?;
+    let input = get(argv, "--in").unwrap_or("");
+    let remote = get(argv, "--remote").is_some() || std::env::var("KINEMA_BLENDER_REMOTE").is_ok();
+    let mut args = argv.to_vec();
+    // Volume frames are hundreds of megabytes: on the server they stay on the server.
+    if remote && get(argv, "--keep-remote").is_none() {
+        args.push("--keep-remote".into());
+        args.push("$HOME/kinema-assets/pyro".into());
+    }
+    if !input.is_empty() {
+        args.push("--remote-input".into());
+    }
+    let mut out_val = run("pyro_sim.py", PYRO_SIM, &args, input, out, false, &PYRO_FLAGS)?;
+    if let Some(o) = out_val.as_object_mut() {
+        o.insert("next".into(), json!("paste the log's `volume` entry into a scene spec's volumes (set blackbody, flame_floor, flame_gamma, kelvin_max), then kin blender render --scene <spec> --remote ..."));
+    }
+    Ok(out_val)
 }
 
 pub fn scan_prep(argv: &[String]) -> R {
@@ -193,7 +222,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
         .into_iter()
         .map(|a| if a.contains('$') { format!("\"{a}\"") } else { format!("'{}'", a.replace('\'', "'\\''")) })
         .collect();
-    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops)|Error|Traceback' | tail -30", quoted.join(" "));
+    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops|pyro_sim)|Error|Traceback' | tail -30", quoted.join(" "));
     let ran = ssh(&cmd)?;
     let log = String::from_utf8_lossy(&ran.stdout).to_string();
     if !log.contains("] done") {
@@ -253,7 +282,7 @@ fn run_local(name: &str, script: &str, argv: &[String], input: &str, out: &str, 
         .output()
         .map_err(|e| usage(&format!("could not start Blender: {e}")))?;
     let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
-    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.contains("Error") || l.contains("Traceback")).collect();
+    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.starts_with("[pyro_sim") || l.contains("Error") || l.contains("Traceback")).collect();
     let _ = fs::remove_dir_all(&work);
     if !text.contains("] done") {
         return Err(tool_err("blender-tool-failed", format!("{name} did not finish"), &log.join("\n")));

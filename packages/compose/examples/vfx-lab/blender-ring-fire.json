@@ -1,0 +1,55 @@
+{
+ "comment": "C7 hero fire, ring of fire (prabhamandala) test. Made by: kin vfx pyro-sim --out ring3 --emitter ring --res 160 --frames 72 --radial 1.2 --gravity 0.5 --thickness 0.08 --vorticity 1.0 --flame-vorticity 1.5 --noise 2 --remote <server> (437 s bake, 6.1 s/frame, 721 MB kept on the server). The volume entry is the one pyro-sim logs; look settings found by review: flame_floor 0.12 and flame_gamma 1.4 carve tongues out of the glow, density_floor 0.004 hides the domain box, Filmic keeps the cores golden (AgX turns them peach). 160 spp, volume_step_rate 1: about 15 s a frame at 1280x1280 on 2x P100.",
+ "width": 1280,
+ "height": 1280,
+ "seed": 7,
+ "backend": "CUDA",
+ "world_color": [
+  0.002,
+  0.002,
+  0.003
+ ],
+ "world_strength": 1.0,
+ "tone_mapping": "Filmic",
+ "exposure": 0.0,
+ "camera": {
+  "location": [
+   0,
+   -8.5,
+   0
+  ],
+  "look_at": [
+   0,
+   0,
+   0
+  ],
+  "focal_mm": 40
+ },
+ "volumes": [
+  {
+   "dir": "/home/user/kinema-assets/pyro/ring3/noise",
+   "density_grid": "density_noise",
+   "flame_grid": "flame_noise",
+   "temperature_grid": "flame_noise",
+   "position": [
+    -1.9739,
+    -1.9739,
+    0.9039
+   ],
+   "scale": 0.98919,
+   "start_frame": 1,
+   "temperature_range": [
+    0.0,
+    0.9136
+   ],
+   "density": 3.0,
+   "blackbody": 70.0,
+   "kelvin_min": 1000,
+   "kelvin_max": 4200.0,
+   "flame_floor": 0.12,
+   "flame_gamma": 1.4,
+   "density_floor": 0.004
+  }
+ ],
+ "volume_step_rate": 1
+}
