@@ -3,7 +3,8 @@
  * `kc render --aovs depth,normal,id,albedo` writes them next to the frames as `aov-<name>/frame-N.png`.
  *
  * - depth: distance along the view axis, log-scaled between the camera's near and far planes and
- *   packed into 24 bits of RGB: d = R/255 + G/255^2 + B/255^3, distance = near * (far/near)^d.
+ *   packed base 256 into 24 bits of RGB: d = (R * 65536 + G * 256 + B) / 16777215, distance =
+ *   near * (far/near)^d (see `decodeDepth`; `kin pass defocus` reads it the same way).
  *   Empty sky is white (d = 1, the far plane).
  * - normal: view-space normals, n * 0.5 + 0.5.
  * - id: a flat colour per object (from `userData.kinemaId`, else the object's name, else its

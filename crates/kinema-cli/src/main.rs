@@ -40,6 +40,7 @@ mod cue_events;
 mod review;
 mod qc;
 mod vfx;
+mod pass;
 mod queue;
 mod package;
 mod look_cvd;
@@ -231,6 +232,7 @@ fn dispatch(argv: &[String]) -> R {
         "review" => review::cmd(argv),
         "qc" => qc::cmd(argv),
         "vfx" => vfx::cmd(argv),
+        "pass" => pass::cmd(argv),
         "model" => blender_tools::model(argv),
         "blender" => blender::cmd(argv),
         "ext" | "extension" | "extensions" => ext::cmd(argv),
@@ -397,6 +399,10 @@ fn capabilities() -> Value {
             {"name": "look-banding", "summary": "dark-gradient banding in a frame (BANDING)", "args": ["<frame.png>"]},
             {"name": "vfx library", "summary": "index pre-simulated VDB volume sets (frames, pattern, size, licence, tags), or search them", "args": ["[search <words>]", "--library <dir>"]},
             {"name": "vfx pyro-sim", "summary": "hero fire with Blender's gas solver on the server: a ring (prabhamandala), sphere, plane or mesh emitter, buoyancy and an optional radial push, wavelet noise; VDB frames stay on the server and the log gives the scene-spec volume entry (placement corrected, grid names and value ranges measured)", "args": ["--out <name>", "--emitter ring|sphere|plane|mesh", "--in mesh.glb", "--radius 1", "--thickness 0.06", "--res 160", "--frames 96", "--radial 0", "--gravity 1", "--vorticity 0.5", "--flame-vorticity 1", "--burn 0.6", "--fuel 1.5", "--noise 0", "--dissolve 40", "--report-only 1", "--remote user@host"]},
+            {"name": "pass relight", "summary": "add a key or rim light to rendered frames from their normal and albedo passes, without re-rendering", "args": ["<frames-dir>", "--normal <aov-normal dir>", "--albedo <aov-albedo dir>", "--light x,y,z", "--color #rrggbb", "--intensity 0.6", "--rim 3", "--out <dir>"]},
+            {"name": "pass defocus", "summary": "depth of field from the depth pass (blur px = blur x |1 - focus/distance|, no foreground smear)", "args": ["<frames-dir>", "--depth <aov-depth dir>", "--focus <distance>", "--blur 10", "--near 0.05", "--far 400", "--out <dir>"]},
+            {"name": "pass deflicker", "summary": "even out frame-to-frame brightness flicker (path-traced noise, auto exposure); reports the gains", "args": ["<frames-dir>", "--window 7", "--out <dir>"]},
+            {"name": "pass matte", "summary": "a matte for one object from the ID pass, or grade only that object", "args": ["<frames-dir>", "--id <aov-id dir>", "--pick x,y | --color #rrggbb", "--exposure <stops>", "--saturation 1", "--out <dir>"]},
             {"name": "vfx check", "summary": "explosion timing of a rendered sequence: onset, peak, time to 70% size (VFX-EXPANSION)", "args": ["<frames-dir>", "--fps <n>"]},
             {"name": "package", "summary": "a movable project bundle: doc, assets (outside paths rewritten), compose sources, licences, credits, hashes and tool versions", "args": ["<project>", "--out <dir>"]},
             {"name": "ext", "summary": "agent-built extensions: new, validate, test, add, list, info, enable, disable, remove, trust, run, export, import", "args": ["<subcommand>", "..."]},
@@ -4599,6 +4605,19 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--mid",
         "--far",
         "--far-iou",
+        "--depth",
+        "--color",
+        "--normal",
+        "--albedo",
+        "--light",
+        "--rim",
+        "--focus",
+        "--blur",
+        "--near",
+        "--window",
+        "--pick",
+        "--exposure",
+        "--saturation",
         "--emitter",
         "--radius",
         "--thickness",
