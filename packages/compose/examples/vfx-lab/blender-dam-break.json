@@ -1,0 +1,39 @@
+{
+ "comment": "P16 liquid test: kin vfx liquid-sim --out dam4 --scene dam --res 160 --frames 72 (163 s bake, 680 MB Alembic kept on the server, 87k triangles mid-shot). Water: glass at IOR 1.333 with blue-green absorption, Laplacian smoothing after the cache. Reads as water in mid and far shots; for close-ups the free surface is still granular and spray meshes as balls: needs res 256+ with surface upres and whitewater particles.",
+ "width": 1280,
+ "height": 720,
+ "seed": 3,
+ "backend": "CUDA",
+ "gltf": "/home/user/kinema-assets/liquid/dam4/set.glb",
+ "alembic": [
+  {
+   "path": "/home/user/kinema-assets/liquid/dam4/liquid.abc",
+   "material": "water"
+  }
+ ],
+ "camera": {
+  "location": [
+   0.9,
+   -4.2,
+   1.5
+  ],
+  "look_at": [
+   0.2,
+   0.0,
+   0.45
+  ],
+  "focal_mm": 35
+ },
+ "sun": {
+  "intensity": 3.0,
+  "elevation_deg": 35
+ },
+ "tone_mapping": "AgX",
+ "exposure": 0.0,
+ "world_color": [
+  0.32,
+  0.5,
+  0.78
+ ],
+ "world_strength": 0.8
+}

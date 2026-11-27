@@ -121,7 +121,7 @@ this order rather than the order of the letters):**
 | 6 | O professional keyframes | most motion work builds on it |
 | 7 | E VFX (explosions as fast simulations), P9 and P2 particles, P7 vertex animation textures | the attack scenes |
 | T | Tune-ups A7 (bronze, patina and worn-gold materials, raking light) and C7 (fire sharp enough for hero shots: GPU solver at 96^3+ or Blender/VDB fire), from docs/TUNEUP-STEP5.md | the dance scene's statue and ring of fire |
-| 13 | F cloth and inflate, L4 simulation rules, P16 liquids, P12 energy and lightning, P13, P18, P20, P22 | richer simulations and looks |
+| 13 | DONE 2026-11-27 (cd954b1 cloth/strands/inflate + SIM checks, 605f503 P12, 00879a6 P13+P22, e2193be P20, 71cccaa P18, P16 liquids pipeline): F cloth and inflate, L4 simulation rules, P16 liquids, P12 energy and lightning, P13, P18, P20, P22. Open: hero-quality water (res 256+, surface upres, whitewater particles); compose playback of liquids (Alembic is Blender-only for now) | richer simulations and looks |
 | 14 | J and L3 figures, P23-P26 2D rigging, physics and lip sync, M5 crowds | characters and life |
 | 11 | G path tracer, N1 tier matching, P6 and P8 raster realism | intercut shots look the same |
 | 10 | I sound | real, layered, well-placed sound |

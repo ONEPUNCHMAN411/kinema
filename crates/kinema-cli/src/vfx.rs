@@ -27,7 +27,8 @@ pub fn cmd(argv: &[String]) -> R {
         "library" => library_cmd(argv, &pos),
         "check" => check_cmd(argv, &pos),
         "pyro-sim" => super::blender_tools::pyro_sim(argv),
-        other => Err(usage(&format!("vfx is library, check or pyro-sim, not `{other}`; try `kin vfx library`, `kin vfx check <frames> --fps 24` or `kin vfx pyro-sim --out ring --emitter ring --radial 1.5`"))),
+        "liquid-sim" => super::blender_tools::liquid_sim(argv),
+        other => Err(usage(&format!("vfx is library, check, pyro-sim or liquid-sim, not `{other}`; try `kin vfx library`, `kin vfx check <frames> --fps 24` or `kin vfx pyro-sim --out ring --emitter ring --radial 1.5`"))),
     }
 }
 

@@ -297,6 +297,68 @@ def build_volumes(volumes):
     return made
 
 
+def water_material(spec):
+    """Clear water: glass-like surface (IOR 1.333) with a faint blue-green absorption inside."""
+    m = bpy.data.materials.new("kinema-water")
+    m.use_nodes = True
+    nt = m.node_tree
+    pb = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    pb.inputs["Base Color"].default_value = (0.9, 0.96, 1.0, 1.0)
+    pb.inputs["Roughness"].default_value = float(spec.get("roughness", 0.02))
+    pb.inputs["IOR"].default_value = 1.333
+    for name in ("Transmission Weight", "Transmission"):
+        if name in pb.inputs:
+            pb.inputs[name].default_value = 1.0
+            break
+    absorb = nt.nodes.new("ShaderNodeVolumeAbsorption")
+    absorb.inputs["Color"].default_value = tuple(spec.get("tint", [0.55, 0.82, 0.86])) + (1.0,)
+    absorb.inputs["Density"].default_value = float(spec.get("absorption", 0.35))
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    nt.links.new(absorb.outputs[0], out.inputs["Volume"])
+    return m
+
+
+def build_alembics(items):
+    """Alembic caches (liquids from `kin vfx liquid-sim`, any mesh sequence): imported as written
+    (Blender coordinates), with `material: water` for liquids."""
+    made = []
+    for it in items or []:
+        before = set(bpy.data.objects)
+        bpy.ops.wm.alembic_import(filepath=it["path"], as_background_job=False)
+        new = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+        mat = water_material(it) if it.get("material", "water") == "water" else None
+        for o in new:
+            # The cache modifier replaces the mesh every frame (and with it materials and smoothing),
+            # so smoothing and the material are set by a geometry-nodes modifier after it.
+            ng = bpy.data.node_groups.new("kinema-liquid-look", "GeometryNodeTree")
+            ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+            ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+            gin = ng.nodes.new("NodeGroupInput")
+            gout = ng.nodes.new("NodeGroupOutput")
+            smooth = ng.nodes.new("GeometryNodeSetShadeSmooth")
+            last = smooth.outputs["Geometry"]
+            ng.links.new(gin.outputs[0], smooth.inputs["Geometry"])
+            if mat is not None:
+                setm = ng.nodes.new("GeometryNodeSetMaterial")
+                setm.inputs["Material"].default_value = mat
+                ng.links.new(last, setm.inputs["Geometry"])
+                last = setm.outputs["Geometry"]
+            ng.links.new(last, gout.inputs[0])
+            # Smooth the solver's surface (FLIP at a few-cm cell size is lumpy; studios smooth after
+            # meshing): a Laplacian smooth keeps the volume better than a plain smooth.
+            if int(it.get("smooth", 8)) > 0:
+                sm = o.modifiers.new("kinema-liquid-smooth", "LAPLACIANSMOOTH")
+                sm.iterations = int(it.get("smooth", 8))
+                sm.lambda_factor = float(it.get("smooth_factor", 2.5))
+                sm.use_volume_preserve = True
+                sm.use_normalized = True
+            mod = o.modifiers.new("kinema-liquid-look", "NODES")
+            mod.node_group = ng
+            made.append(o.name)
+        print("kinema: alembic %s -> %s" % (it["path"], made))
+    return made
+
+
 def build_world_color(rgb, strength):
     world = bpy.data.worlds.new("kinema-world")
     world.use_nodes = True
@@ -367,7 +429,8 @@ def main():
     clear()
     imported = import_gltf(spec.get("gltf"))
     volumes = build_volumes(spec.get("volumes"))
-    if not imported and not volumes:
+    liquids = build_alembics(spec.get("alembic"))
+    if not imported and not volumes and not liquids:
         demo_scene()
     if spec.get("world_color") is not None:
         build_world_color(spec["world_color"], spec.get("world_strength", 1.0))

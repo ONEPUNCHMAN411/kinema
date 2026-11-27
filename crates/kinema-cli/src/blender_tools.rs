@@ -23,6 +23,8 @@ const HERO_SHIP: &str = include_str!("../../../tools/blender/hero_ship.py");
 const SCAN_PREP: &str = include_str!("../../../tools/blender/scan_prep.py");
 const MODEL_OPS: &str = include_str!("../../../tools/blender/model_ops.py");
 const PYRO_SIM: &str = include_str!("../../../tools/blender/pyro_sim.py");
+const LIQUID_SIM: &str = include_str!("../../../tools/blender/liquid_sim.py");
+const LIQUID_FLAGS: [&str; 6] = ["--scene", "--res", "--frames", "--fps", "--size", "--viscosity"];
 const PYRO_FLAGS: [&str; 14] = [
     "--emitter", "--radius", "--thickness", "--res", "--frames", "--radial", "--gravity", "--vorticity",
     "--flame-vorticity", "--burn", "--fuel", "--noise", "--dissolve", "--report-only",
@@ -134,6 +136,25 @@ pub fn pyro_sim(argv: &[String]) -> R {
     Ok(out_val)
 }
 
+/// `kin vfx liquid-sim --out <name> [--scene dam|pour|drop] [--res 96] [--frames 72] ...`: liquid with
+/// Blender's FLIP solver (tools/blender/liquid_sim.py). On the server the Alembic surface and the set
+/// stay there (`$HOME/kinema-assets/liquid/<name>`); the log's `spec` line gives the scene-spec
+/// `gltf`, `alembic` and camera to render it with `kin blender render`.
+pub fn liquid_sim(argv: &[String]) -> R {
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin vfx liquid-sim --out <name> [--scene dam|pour|drop] [--res 96] [--frames 72] [--fps 24] [--size 1] [--viscosity 0] [--remote user@host]"))?;
+    let remote = get(argv, "--remote").is_some() || std::env::var("KINEMA_BLENDER_REMOTE").is_ok();
+    let mut args = argv.to_vec();
+    if remote && get(argv, "--keep-remote").is_none() {
+        args.push("--keep-remote".into());
+        args.push("$HOME/kinema-assets/liquid".into());
+    }
+    let mut v = run("liquid_sim.py", LIQUID_SIM, &args, "", out, false, &LIQUID_FLAGS)?;
+    if let Some(o) = v.as_object_mut() {
+        o.insert("next".into(), json!("put the log's spec (gltf, alembic, camera) in a scene spec with a sky or world and a sun, then kin blender render --scene <spec> --remote ..."));
+    }
+    Ok(v)
+}
+
 pub fn scan_prep(argv: &[String]) -> R {
     let pos = positionals(argv);
     let input = pos.get(2).ok_or_else(|| usage("kin asset scan-prep <scan> --out <dir> [--mid 0.25] [--far 0.05] [--far-iou 0.98] [--remote user@host]"))?;
@@ -222,7 +243,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
         .into_iter()
         .map(|a| if a.contains('$') { format!("\"{a}\"") } else { format!("'{}'", a.replace('\'', "'\\''")) })
         .collect();
-    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops|pyro_sim)|Error|Traceback' | tail -30", quoted.join(" "));
+    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops|pyro_sim|liquid_sim)|Error|Traceback' | tail -30", quoted.join(" "));
     let ran = ssh(&cmd)?;
     let log = String::from_utf8_lossy(&ran.stdout).to_string();
     if !log.contains("] done") {
@@ -282,7 +303,7 @@ fn run_local(name: &str, script: &str, argv: &[String], input: &str, out: &str, 
         .output()
         .map_err(|e| usage(&format!("could not start Blender: {e}")))?;
     let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
-    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.starts_with("[pyro_sim") || l.contains("Error") || l.contains("Traceback")).collect();
+    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.starts_with("[pyro_sim") || l.starts_with("[liquid_sim") || l.contains("Error") || l.contains("Traceback")).collect();
     let _ = fs::remove_dir_all(&work);
     if !text.contains("] done") {
         return Err(tool_err("blender-tool-failed", format!("{name} did not finish"), &log.join("\n")));
