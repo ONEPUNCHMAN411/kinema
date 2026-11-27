@@ -618,7 +618,8 @@
         "bridge-edge-loops-elbow",
         "loop-extrude-rim",
         "grid-fill-window",
-        "origin-to-geometry-placement"
+        "origin-to-geometry-placement",
+        "form-tier-modelling-order"
       ],
       "section": "stage"
     },
@@ -741,6 +742,42 @@
         "asymmetric-ease"
       ],
       "section": "motion"
+    },
+    {
+      "words": [
+        "blockout",
+        "topology",
+        "silhouette"
+      ],
+      "skills": [
+        "form-tier-modelling-order",
+        "context-before-topology",
+        "reference-traced-blockout"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "boolean",
+        "chamfer",
+        "lowpoly"
+      ],
+      "skills": [
+        "radial-array-boolean-cutters",
+        "lowpoly-chamfer-detail"
+      ],
+      "section": "stage"
+    },
+    {
+      "words": [
+        "lookdev",
+        "pinching",
+        "turntable"
+      ],
+      "skills": [
+        "glossy-shading-check"
+      ],
+      "section": "stage"
     }
   ]
 }

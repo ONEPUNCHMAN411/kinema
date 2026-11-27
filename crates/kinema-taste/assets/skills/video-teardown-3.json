@@ -1,0 +1,374 @@
+[
+  {
+    "id": "form-tier-modelling-order",
+    "title": "Model in form tiers: primary, then secondary, then tertiary, with detail last",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "workflow", "blockout", "teardown"],
+    "summary": "Build any model in a fixed order: reference, context, sort the forms into primary, secondary and tertiary, block out the primary forms only, refine with the secondary forms, then add detail, then polish in context. Never start with bevels or small details.",
+    "trigger": "Read before modelling any asset from scratch, and when a model keeps being reworked because details went in before the proportions were right. Not for fixing a single mesh fault on a finished model.",
+    "procedure": [
+      "Sort the object before building it. Primary forms are the main body and the major shapes, anything that defines the overall silhouette. Secondary forms refine proportions and transitions and support the primary shapes. Tertiary forms are surface information that adds realism and finish (1:46-1:57).",
+      "Block out the primary forms only: no bevels, no small details, only proportions and silhouette. If the proportions are wrong here, no amount of detail fixes them later (2:13-2:25).",
+      "Refine next: add the secondary forms, cut in the larger features and adjust the transitions between them. Start thinking about topology here, but keep the focus on form (2:35-2:52).",
+      "Detail only after the form is approved: bevels, support edges and the smaller features (screws, rifling, vents) (2:52-2:58).",
+      "Polish last: look at the model the way it will be used and fix shading artifacts and pinching before it moves on (3:19-3:45).",
+      "Keep form and topology as separate passes. The early passes settle the form; topology is worked on once the form and proportions are done, because topology drives how the surface shades (2:57-3:13)."
+    ],
+    "tables": [
+      {
+        "title": "The seven steps and what each one is allowed to touch",
+        "columns": ["Step", "Works on", "Not yet", "Seen"],
+        "rows": [
+          ["1 Reference", "how it is built, materials, sharp versus soft edges", "any geometry", "0:52"],
+          ["2 Context", "end use: game, cinematic, animation or print", "any geometry", "1:10"],
+          ["3 Breakdown", "list primary, secondary and tertiary forms", "any geometry", "1:46"],
+          ["4 Blockout", "primary forms: proportions and silhouette", "bevels, small details", "2:08"],
+          ["5 Refine", "secondary forms, larger cut-ins, transitions", "final topology, small details", "2:35"],
+          ["6 Detail", "bevels, support edges, tertiary forms", "changing proportions", "2:52"],
+          ["7 Polish", "shading, materials, test renders in context", "new forms", "3:19"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Edge loops and bevels appear before the proportions have been checked.",
+        "why": "Detail fixes the topology around a shape that is still changing, so every proportion change breaks the detail and forces rework.",
+        "instead": "Finish and check the blockout silhouette first; add bevels only in the detail pass."
+      },
+      {
+        "tell": "Small details are used to rescue a shape that reads wrong.",
+        "why": "Wrong proportions in the blockout cannot be fixed by detail; the silhouette still reads wrong at a distance.",
+        "instead": "Go back to the blockout objects, fix the proportions, then redo the refine pass."
+      },
+      {
+        "tell": "Topology clean-up and form changes happen in the same pass.",
+        "why": "Every form change undoes the clean-up; separating form from topology is what makes complex objects manageable.",
+        "instead": "Approve the form, then do topology as its own pass."
+      }
+    ],
+    "example": {
+      "brief": "Model a long-barrel revolver for a close-up hero shot: blockout of separate boxes and cylinders, then cut-ins, then chamfers and screws.",
+      "ops": [],
+      "expected": "The first model report has only primitives and extrusions, no bevel steps; bevel steps appear only after a silhouette render was checked; the final report has tertiary details on top of an unchanged silhouette."
+    },
+    "asserts": [
+      {"check": "rubric:blockout-has-no-bevels", "why": "bevels in the blockout mean detail went in before the form was settled"},
+      {"check": "rubric:silhouette-checked-before-detail", "why": "proportions must be right before detail, or the detail is reworked"},
+      {"check": "DETAIL-DENSITY", "why": "tertiary detail should match how close the camera gets, not be spread evenly"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown of the video (captions and frames); evidence in docs/teardowns/om3d-model-anything.md.",
+      "The video gives order and reasons, not numbers, for this skill; the numbers are in the other skills of this pack.",
+      "Kinema mapping: run each tier as its own `kin model` call and keep each report, so the reports show the order. Shot coverage (how close the camera gets) is the context for the tertiary tier; ASSET-TIER and DETAIL-DENSITY read it."
+    ]
+  },
+  {
+    "id": "context-before-topology",
+    "title": "Decide the model's end use before judging or building its topology",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "topology", "planning", "teardown"],
+    "summary": "Before modelling, state what the model is for (real-time game, cinematic render, animation or 3D print). That one decision sets how clean the topology has to be, how dense the mesh is and which modelling method to use; topology cannot be judged without it.",
+    "trigger": "Read at the start of any modelling job, and before reviewing someone's topology. Not for picking materials or lighting.",
+    "procedure": [
+      "Write down the end use before any geometry: real-time game, cinematic render, animation, or 3D print (1:10-1:23).",
+      "From the end use, decide three things: how clean the topology must be, how dense the mesh may be, and which method builds it (poly, sculpt, CAD) (1:33-1:46).",
+      "Expect the same object to be built differently for different uses. The revolver in the source is a low-poly game model with triangles, not a subdivision model (1:42-1:46, 3:03).",
+      "Answer topology questions only against that context. A review of 'how does my topology look' without the end use has no right answer (1:23-1:36)."
+    ],
+    "tables": [
+      {
+        "title": "What the end use decides (from the narration)",
+        "columns": ["Decision", "Depends on", "Seen"],
+        "rows": [
+          ["How clean the topology must be", "game, cinematic, animation or print", "1:35"],
+          ["How dense the mesh may be", "game, cinematic, animation or print", "1:38"],
+          ["Which modelling tools and method", "game, cinematic, animation or print", "1:40"],
+          ["Low-poly with tris versus subdivision", "the revolver is low-poly for a game", "3:03"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Topology is reviewed or rebuilt with no stated end use.",
+        "why": "The same mesh is fine for a still render and wrong for a deforming character or a game budget; without the use there is no standard to judge against.",
+        "instead": "State the end use first, then judge topology against it."
+      },
+      {
+        "tell": "Every model is built as clean all-quad subdivision geometry by default.",
+        "why": "A game or a distant prop does not need it; triangles and low density are correct there and much cheaper.",
+        "instead": "Pick low-poly with triangles or subdivision from the end use and the camera distance."
+      }
+    ],
+    "example": {
+      "brief": "A prop revolver seen only in a 3 s medium shot of a rendered film.",
+      "ops": [],
+      "expected": "The brief records the end use (cinematic render, medium shot), the chosen method (low-poly with chamfers, no subdivision) and a triangle budget, before any modelling step."
+    },
+    "asserts": [
+      {"check": "rubric:end-use-stated-first", "why": "topology and density are only judgeable against the end use"},
+      {"check": "ASSET-TIER", "why": "in Kinema the shot's camera distance is the context, and the asset tier must match it"},
+      {"check": "ASSET-BUDGET", "why": "density follows from the end use; the budget check holds it"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
+      "Kinema mapping: for film work the end use is always a render, so the context that varies is the camera distance per shot. Read the shot's coverage tier from the motion manifest before choosing density."
+    ]
+  },
+  {
+    "id": "reference-traced-blockout",
+    "title": "Block out over reference planes with separate simple objects",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "blockout", "reference", "teardown"],
+    "summary": "Put the side and front references on planes in the scene, then build the blockout from many separate simple objects (boxes, cylinders, a plane strip extruded along a traced outline) in flat grey with no bevels, scaling with mirror editing in orthographic views until the silhouette matches.",
+    "trigger": "Read when starting the blockout of a hard-surface object from reference images. Not for organic sculpts.",
+    "procedure": [
+      "Study the reference for how the object is built: materials, edges, and where surfaces break, soften and connect, not only its shape (1:00).",
+      "Place the side reference on a plane behind the model and work in the matching orthographic view (2:13, 2:23).",
+      "Trace profile parts as a flat strip: start from a plane and extrude edge by edge along the reference outline (the revolver grip) (2:13-2:20).",
+      "Add a single loop cut where the profile must bend, then slide it into place (2:20-2:22).",
+      "Build the other primary forms as separate objects: a box for the barrel and frame, cylinders for the drum; extrude faces through the frame where parts join (2:17-2:24).",
+      "Match proportions in orthographic views with mirror editing on: the barrel is scaled on X to 0.654 against the front reference (2:25-2:26).",
+      "Stay in flat grey solid shading with no bevels until the silhouette matches the reference from the side and the front (2:13-2:26).",
+      "Use whatever tool reaches the shape fastest: poly modelling, curves/NURBS, sculpting or CAD; the blockout is about the big picture, not the method (2:27-2:35)."
+    ],
+    "tables": [
+      {
+        "title": "Blockout moves seen in the demo",
+        "columns": ["Part", "Move", "Value", "Seen"],
+        "rows": [
+          ["Grip", "plane strip, Extrude Region and Move along the outline", "edge by edge", "2:17-2:20"],
+          ["Grip bend", "Loop Cut and Slide", "1 cut, smoothness 0", "2:20-2:22"],
+          ["Barrel", "box, faces extruded through the frame", "separate object", "2:23-2:24"],
+          ["Barrel width", "Resize with Mirror Editing, back orthographic", "X 0.654", "2:25-2:26"],
+          ["Shading", "solid flat grey, no bevels", "-", "2:13-2:26"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "The blockout is one merged mesh from the first minute.",
+        "why": "Merged geometry makes every proportion change a topology edit; separate objects can be moved and scaled freely.",
+        "instead": "Keep primary forms as separate simple objects until the proportions are approved."
+      },
+      {
+        "tell": "Proportions are judged in a perspective view only.",
+        "why": "Perspective distorts lengths; the reference images are orthographic, so only an orthographic view can be compared with them.",
+        "instead": "Compare in side and front orthographic views against reference planes."
+      }
+    ],
+    "example": {
+      "brief": "Block out a long-barrel revolver from a side and a front reference image.",
+      "ops": [],
+      "expected": "Several separate objects (grip strip, barrel box, drum cylinder, frame box), no bevel steps, and a side-orthographic silhouette render that overlays the reference outline."
+    },
+    "asserts": [
+      {"check": "rubric:silhouette-matches-reference-ortho", "why": "the blockout is right when its side and front silhouettes match the reference"},
+      {"check": "rubric:blockout-has-no-bevels", "why": "bevels belong to the detail pass"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
+      "Panel values (loop cut count, X 0.654) were read from 1 fps frames at 1080p; the exact scale is the source's and only matters as a ratio to its reference.",
+      "Kinema mapping: `kin model` has primitive, extrude, mirror and subdivide steps. It lacks reference planes, separate objects per step and an orthographic silhouette render; those are tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8)."
+    ]
+  },
+  {
+    "id": "radial-array-boolean-cutters",
+    "title": "Cut repeated holes with a radial array of cutters and an exact boolean",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "hard-surface", "boolean", "teardown"],
+    "summary": "In the refine pass, cut evenly spaced holes (a revolver drum's six chambers) with one cutter cylinder, an Array modifier at a fixed count whose offset is a rotated empty, and a Boolean Difference with the exact solver. Cut panel recesses with Inset Faces (boundary and even offset) and push them in.",
+    "trigger": "Read when a refine pass needs evenly spaced cut-outs round an axis, or recessed panels on a flat face. Not for organic forms.",
+    "procedure": [
+      "Model one cutter and put it at the first hole's position (2:39).",
+      "Add an Array modifier to the cutter: Fit Type Fixed Count, Count 6, Relative Offset off, Object Offset on, with a rotated empty as the offset object, so the copies go round the axis (2:39).",
+      "Rotate the offset empty by 360 / count degrees about the drum axis (60 deg for 6). The empty's rotation is not readable in the frames, so this value follows from the count.",
+      "Add a Boolean modifier to the drum: Difference, Operand Type Object, the cutter as the object, Solver Exact (2:40).",
+      "Keep the drum's segment count high enough for a round silhouette at its screen size; the source drum is a 36-segment cylinder and other parts are 72-segment (object names, 2:40).",
+      "For recessed panels, use Inset Faces with Boundary and Offset Even on: thickness 0.25 cm on the first panel and 0.35 cm on the second; then move the inset faces inwards (2:41-2:44)."
+    ],
+    "tables": [
+      {
+        "title": "Modifier settings read from the panels",
+        "columns": ["Modifier or op", "Setting", "Value", "Seen"],
+        "rows": [
+          ["Array", "Fit Type / Count", "Fixed Count / 6", "2:39"],
+          ["Array", "Relative Offset / Object Offset", "off / on (Empty.005)", "2:39"],
+          ["Boolean", "Operation / Operand Type", "Difference / Object", "2:40"],
+          ["Boolean", "Solver", "Exact", "2:40"],
+          ["Drum", "segments", "36 (object name Cylinder.36seg)", "2:39"],
+          ["Inset Faces", "Boundary / Offset Even", "on / on", "2:41"],
+          ["Inset Faces", "Thickness", "0.25 cm, then 0.35 cm", "2:41-2:44"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Each hole is cut by its own hand-placed cutter.",
+        "why": "Hand placement drifts, so the spacing reads uneven; changing the count means redoing every cutter.",
+        "instead": "Use one cutter and a fixed-count array with a rotated empty as the offset."
+      },
+      {
+        "tell": "The boolean is applied on a low-segment cylinder and the rim looks faceted.",
+        "why": "The cut inherits the cylinder's facets, and a close camera sees each one.",
+        "instead": "Raise the drum's segments before cutting (the source uses 36 and 72) and keep the modifier live until the form is approved."
+      }
+    ],
+    "example": {
+      "brief": "Cut six chambers in a revolver drum and a recessed panel along the barrel side.",
+      "ops": [],
+      "expected": "Six identical holes evenly spaced 60 deg apart, a clean round rim at the shot's distance, and a recess with an even border."
+    },
+    "asserts": [
+      {"check": "rubric:even-radial-spacing", "why": "the array exists to make the spacing exact"},
+      {"check": "rubric:rim-round-at-shot-distance", "why": "too few segments shows as facets on the cut rim"},
+      {"check": "ASSET-BUDGET", "why": "high-segment cylinders and booleans raise the triangle count"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md. Array and Boolean values come from native-resolution crops.",
+      "The boolean object name starts BTool_, which suggests the Bool Tool add-on made it; the modifier itself is a standard Boolean.",
+      "Kinema mapping: `kin model` has no array or boolean step yet. Both are tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8). Inset exists as a step."
+    ]
+  },
+  {
+    "id": "lowpoly-chamfer-detail",
+    "title": "Low-poly detail: one-segment chamfers, triangles routed by sliding, tertiary bits last",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "hard-surface", "topology", "lowpoly", "teardown"],
+    "summary": "For a low-poly asset (not subdivision), detail the edges with a single-segment chamfer of fixed width, tidy where curved meets flat by sliding vertices into place and leaving triangles, and add tertiary details like screws and rifling only at the end.",
+    "trigger": "Read when detailing a hard-surface model that will not be subdivided (game assets, mid-distance film props). Not for subdivision models that need support loops.",
+    "procedure": [
+      "Confirm the model is low-poly with triangles, not a subdivision model; this decides how edges are detailed (3:03).",
+      "Chamfer the long hard edges with a Bevel of Width Type Offset, width 0.11053 cm, Segments 1, Shape 0.500 (2:46-2:48).",
+      "Keep Loop Slide on, Miter Outer and Inner Sharp, Intersection Type Grid Fill, Profile Superellipse, Clamp Overlap and Harden Normals off (2:46).",
+      "Where a curved part meets a flat part, Edge Slide the meeting vertices along the curve (factor about 0.15, Clamp and Correct UVs on) and let triangles fan into the curve instead of forcing quads (3:03-3:07).",
+      "Around cut-outs on curved parts, Vertex Slide the nearest loop to the hole boundary and accept triangles (3:07-3:10).",
+      "Add tertiary details last: screws along the barrel, rifling in the muzzle (2:55-2:58)."
+    ],
+    "tables": [
+      {
+        "title": "Bevel panel read at native resolution (2:46)",
+        "columns": ["Setting", "Value"],
+        "rows": [
+          ["Affect", "Edges"],
+          ["Width Type / Width", "Offset / 0.11053 cm"],
+          ["Segments / Shape", "1 / 0.500"],
+          ["Harden Normals / Clamp Overlap / Loop Slide", "off / off / on"],
+          ["Miter Outer / Inner", "Sharp / Sharp"],
+          ["Intersection Type / Face Strength", "Grid Fill / None"],
+          ["Profile Type", "Superellipse"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "Long hard edges are left as perfect 90 deg corners.",
+        "why": "A perfect corner never catches a highlight, so the edge disappears in a render; a single chamfer gives it a highlight line.",
+        "instead": "Chamfer with one segment at a fixed small width (the source uses 0.11053 cm)."
+      },
+      {
+        "tell": "A low-poly game model gets support loops and an all-quad grid as if it were going to be subdivided.",
+        "why": "Support loops are for subdivision; on a low-poly mesh they add triangles without improving the shading.",
+        "instead": "Slide the vertices where curved meets flat, accept triangles, and check the shading."
+      }
+    ],
+    "example": {
+      "brief": "Detail the refined revolver for a medium close-up: chamfer the barrel edges, tidy the drum-to-frame join, add screws and rifling.",
+      "ops": [],
+      "expected": "A thin highlight runs along every long edge, no shading pinches where the drum meets the frame, and screws and rifling are present only where the shot sees them."
+    },
+    "asserts": [
+      {"check": "rubric:highlight-on-every-hard-edge", "why": "the chamfer exists to catch light"},
+      {"check": "rubric:no-pinching-at-curve-joins", "why": "badly routed triangles show as shading pinches"},
+      {"check": "DETAIL-DENSITY", "why": "tertiary detail belongs where the camera looks"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
+      "The bevel width is in the source scene's units. Keep its ratio to the part size, not the absolute value, when the model is a different size.",
+      "The Edge Slide factor (0.154) was read from a 1 fps frame and is approximate.",
+      "Kinema mapping: `kin model` bevel takes width, segments and profile. Edge and vertex slide are not steps; weighted normals are the closest automatic fix for shading at curve joins."
+    ]
+  },
+  {
+    "id": "glossy-shading-check",
+    "title": "Check shading in a glossy saturated colour, then in context",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": ["3d", "modelling", "shading", "lookdev", "polish", "teardown"],
+    "summary": "Matte grey hides shading faults. Before calling a model done, switch it to a glossy saturated colour (the source uses red) and orbit it so the highlights run over every surface; then test it under an HDRI with chrome and diffuse spheres, then in a quick studio render the way it will be used.",
+    "trigger": "Read at the end of modelling, before a model goes into a shot, and when a render shows odd dark patches or dents in the reflections. Not for judging proportions (use the silhouette for that).",
+    "procedure": [
+      "Switch the viewport from matte grey to a glossy saturated colour (red in the source) and orbit the model; the highlight should flow smoothly along each surface and every chamfer (3:11-3:18).",
+      "Look for pinching, dents and wobbles in the reflections, especially at panel lines, vents and where curved meets flat; the car's bonnet shows how vents and panel gaps bend the highlight (3:24-3:30).",
+      "Test the material under an outdoor HDRI with chrome and diffuse reference spheres in view (3:31-3:36).",
+      "Make a quick studio render the way the model will be used: one camera, one area light and a curved backdrop (3:37-3:40).",
+      "Fix what the checks find before the model moves down the pipeline; polish adds no new forms (3:35-3:45)."
+    ],
+    "tables": [
+      {
+        "title": "Polish passes in the order shown",
+        "columns": ["Pass", "Set-up", "Finds", "Seen"],
+        "rows": [
+          ["Glossy colour", "saturated red, glossy, orbiting viewport", "pinching, dents, faceting", "3:11-3:30"],
+          ["Look development", "outdoor HDRI, chrome and diffuse spheres", "material response", "3:31-3:36"],
+          ["Studio render", "camera, one area light, curved backdrop", "how it reads in use", "3:37-3:40"]
+        ]
+      }
+    ],
+    "anti_patterns": [
+      {
+        "tell": "The model is approved from matte grey screenshots only.",
+        "why": "Matte grey has no reflections, so pinching and faceting are invisible until the first real material shows them.",
+        "instead": "Orbit it in a glossy saturated colour before approval."
+      },
+      {
+        "tell": "The model is judged only in the modelling scene, never from the camera that will use it.",
+        "why": "Faults that matter depend on distance and light; the shot's camera decides which ones show.",
+        "instead": "Render it the way it will be used: the shot's camera and light, or a simple studio set-up."
+      }
+    ],
+    "example": {
+      "brief": "Approve a hero revolver model before it goes into a close-up shot.",
+      "ops": [],
+      "expected": "A glossy red turntable with smooth highlights over every chamfer, an HDRI test with reference spheres, and a render from the shot's own camera with no shading pinches."
+    },
+    "asserts": [
+      {"check": "rubric:glossy-turntable-clean", "why": "glossy reflections expose pinching that matte grey hides"},
+      {"check": "rubric:checked-from-shot-camera", "why": "the shot's camera decides which faults show"},
+      {"check": "ASSET-TIER", "why": "the model must hold up at the closest distance the shot reaches"}
+    ],
+    "sources": [
+      {"title": "How to 3D Model Anything in 5 Minutes (On Mars 3D)", "url": "https://www.youtube.com/watch?v=p5N5oikFWE8"}
+    ],
+    "notes": [
+      "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
+      "The red colour, its roughness and the HDRI are not shown in any panel; a saturated mid red with low roughness reproduces the look.",
+      "Kinema mapping: `kin model --render` uses grey clay. A glossy check material and a render from the shot camera are tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8)."
+    ]
+  }
+]

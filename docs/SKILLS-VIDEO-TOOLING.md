@@ -100,3 +100,17 @@ teardown folder is 2.7 GB, with 1.8 GB of video and a 508 MB ffmpeg copy):
 - **P2 finishing-stage controls:** vignette in stops with softness and anamorphic ratio; a tone-curve
   knee; halation scatter radius separate from amount.
 - **P3 audio onset report per layer**, to set stagger offsets in milliseconds.
+
+## 8. From teardown 3: "How to 3D Model Anything" (docs/teardowns/om3d-model-anything.md)
+
+Six skills in `video-teardown-3.json` (form tiers, context first, reference blockout, radial array and boolean
+cutters, low-poly chamfer detail, glossy shading check). What `kin model` needs for an agent to follow them:
+
+- **P1 silhouette render**: flat black on white from given views (side and front orthographic, and the shot
+  camera), so proportions can be judged before detail.
+- **P1 render from the shot camera**: load the shot's camera into the model render ("test it in context").
+- **P2 glossy check material**: a `--look glossy` render option (saturated red, low roughness) next to grey clay.
+- **P2 array (fixed count, object or radial offset) and boolean (difference, exact) steps**.
+- **P2 reference planes**: images on planes in the model scene for side and front.
+- **P2 separate objects per step**, so a blockout can stay many simple parts until it is approved.
+- **P3 edge and vertex slide**, and a tier tag (primary, secondary, tertiary) on each step in the report.
