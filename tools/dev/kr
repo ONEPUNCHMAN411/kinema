@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# kin on the render server, summarised: `tools/dev/kr model --ops ops.json --out a.glb --render r`
+# picks the server, passes host, key and Blender path through kin's own environment variables,
+# and prints a short summary of kin's JSON (tools/dev/summ.py). Add --raw for the full JSON.
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/remote.sh"
+cd "$here/../.."
+raw=0
+args=()
+for a in "$@"; do [ "$a" = "--raw" ] && raw=1 || args+=("$a"); done
+if [ "$raw" = 1 ]; then
+  ./target/debug/kin "${args[@]}"
+else
+  ./target/debug/kin "${args[@]}" 2>&1 | python -I "$(cygpath -m "$here/summ.py")"
+fi

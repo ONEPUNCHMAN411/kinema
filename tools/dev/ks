@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# A shell command on the render server: `tools/dev/ks 'ls ~/kinema-assets'`.
+# With --get <remote path> <local dir>, copies files back (tar, so globs and folders work).
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/remote.sh"
+if [ "${1:-}" = "--get" ]; then
+  mkdir -p "$3"
+  ssh -i "$KINEMA_BLENDER_KEY" -o BatchMode=yes "$KINEMA_BLENDER_REMOTE" "cd \$(dirname $2) && tar cf - \$(basename $2)" | tar xf - -C "$3" 2>/dev/null
+  ls -la "$3" | tail -n +2
+else
+  ssh -i "$KINEMA_BLENDER_KEY" -o BatchMode=yes "$KINEMA_BLENDER_REMOTE" "$@"
+fi
