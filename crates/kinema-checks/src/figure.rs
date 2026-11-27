@@ -45,7 +45,7 @@ pub fn figure_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
             for j in f.get("folds").and_then(Value::as_array).into_iter().flatten() {
                 let (Some(joint), Some(a)) = (j.get("joint").and_then(Value::as_str), j.get("angle").and_then(Value::as_f64)) else { continue };
                 let k = (name.clone(), joint.to_string());
-                if folds.get(&k).map_or(true, |w| a > w.0) {
+                if folds.get(&k).is_none_or(|w| a > w.0) {
                     folds.insert(k, (a, frame));
                 }
             }
