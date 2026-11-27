@@ -109,6 +109,8 @@ Do them in this order unless the owner says otherwise. One commit (or a few) per
 **Master build order (2026-11-25; the workstreams below were written over one day, so follow
 this order rather than the order of the letters):**
 
+**Reordered 2026-11-26 (owner):** steps 1-7 are done. The dance scene's needs come next: tune-ups A7 and C7, then step 13 (cloth and strands for the hair and sash, energy), 14 (rigging and skinned playback), 11 (path tracer for bronze close-ups) and 10 (real sound), then the other tune-ups and steps 8, 9, 12, 15, 16 and 17. Step numbers are kept so older notes still match; the rows below are in the new order. M1 itself stays on hold: these are general tools that the dance scene will use.
+
 | Step | Work | Why here |
 | --- | --- | --- |
 | 1 | A: finish and verify what exists | small, and makes everything after it trustworthy |
@@ -118,13 +120,15 @@ this order rather than the order of the letters):**
 | 5 | L5 review loop, then C assets and L1-L2 hero quality (with P5 booleans) | stops the "game asset" look |
 | 6 | O professional keyframes | most motion work builds on it |
 | 7 | E VFX (explosions as fast simulations), P9 and P2 particles, P7 vertex animation textures | the attack scenes |
-| 8 | D motion systems, with P14 MoGraph pieces, P15 procedural animators, P19 motion presets | motion-design power |
-| 9 | K world building, M4 nature and water, P17 growth and cables, P21 sun position | worlds with detail |
-| 10 | I sound | real, layered, well-placed sound |
-| 11 | G path tracer, N1 tier matching, P6 and P8 raster realism | intercut shots look the same |
-| 12 | N3-N8 and M2, M3, M6: lens, screen direction, `kin qc`, alternative angles, platform versions, HDR, render queue, delivery quality, previs | professional finishing and delivery |
+| T | Tune-ups A7 (bronze, patina and worn-gold materials, raking light) and C7 (fire sharp enough for hero shots: GPU solver at 96^3+ or Blender/VDB fire), from docs/TUNEUP-STEP5.md | the dance scene's statue and ring of fire |
 | 13 | F cloth and inflate, L4 simulation rules, P16 liquids, P12 energy and lightning, P13, P18, P20, P22 | richer simulations and looks |
 | 14 | J and L3 figures, P23-P26 2D rigging, physics and lip sync, M5 crowds | characters and life |
+| 11 | G path tracer, N1 tier matching, P6 and P8 raster realism | intercut shots look the same |
+| 10 | I sound | real, layered, well-placed sound |
+| T2 | The other tune-ups in docs/TUNEUP-STEP5.md (A1-A4, A8, A10, C1, C2, C6, C8) | ship and VFX polish, not needed by the dance scene |
+| 8 | D motion systems, with P14 MoGraph pieces, P15 procedural animators, P19 motion presets | motion-design power |
+| 9 | K world building, M4 nature and water, P17 growth and cables, P21 sun position | worlds with detail |
+| 12 | N3-N8 and M2, M3, M6: lens, screen direction, `kin qc`, alternative angles, platform versions, HDR, render queue, delivery quality, previs | professional finishing and delivery |
 | 15 | Q2, Q7, Q3, Q5, Q6 style kits and effect learning; R4-R6 recreate-a-feature, safety, sharing | learning and extending at full strength |
 | 16 | P1 Gaussian splats (after a three.js upgrade check), N9-N10 (only if the owner asks) | needs the base in place |
 | 17 | **N2 ship flight** (owner: after the other upgrades) | |

@@ -1,6 +1,6 @@
 # Step 5 second pass (owner, 2026-11-26: "note the needed tune up for step 5 for a 2nd pass later on")
 
-Do this after steps 6 and 7, before any v8 hero shot uses these tools. Each item: what is wrong,
+Do this after steps 6 and 7, before any v8 hero shot uses these tools. Reordered 2026-11-26 (owner): A7 and C7 go first (the dance scene); the rest follow steps 13, 14, 11 and 10 (docs/UPGRADE-PLAN.md). Each item: what is wrong,
 where, and what done looks like.
 
 ## A. Look tune-ups
