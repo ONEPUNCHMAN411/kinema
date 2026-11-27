@@ -456,7 +456,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
     const cameras: Array<{ frame: number; camera: CameraSample | null }> = [];
     const inks: Array<{ frame: number; words: Ink3DSample['words'] }> = [];
-    const coverage: Array<{ frame: number; objects: CoverageSample['objects']; vfx?: CoverageSample['vfx'] }> = [];
+    const coverage: Array<{ frame: number } & CoverageSample> = [];
     const duration = session.config.durationInFrames;
     for (const index of options.frames) {
       const frame = compositionFrameFor(index, handles, duration);
@@ -474,7 +474,10 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
         const ink = (await session.page.evaluate(() => window.__kinema!.readInk3D?.() ?? null)) as Ink3DSample | null;
         if (ink !== null && ink.words.length > 0) inks.push({ frame, words: ink.words });
         const cov = (await session.page.evaluate(() => window.__kinema!.readCoverage?.() ?? null)) as CoverageSample | null;
-        if (cov !== null && (cov.objects.length > 0 || (cov.vfx?.length ?? 0) > 0)) coverage.push({ frame, objects: cov.objects, ...(cov.vfx?.length ? { vfx: cov.vfx } : {}) });
+        // Keep every field the canvas reported (sims, finish and figures feed checks too; dropping them
+        // left SIM-*, GLITCH-OVERUSE and the figure checks with no data in real bakes).
+        const has = cov !== null && (cov.objects.length > 0 || (cov.vfx?.length ?? 0) > 0 || (cov.sims?.length ?? 0) > 0 || cov.finish !== undefined || (cov.figures?.length ?? 0) > 0);
+        if (has) coverage.push({ frame, ...cov! });
       }
       const bytes = await capture(session);
       const file = frameFileName(index);

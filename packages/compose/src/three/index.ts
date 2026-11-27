@@ -141,3 +141,4 @@ export { bakeDrape, applyDrape, refineMesh, balloonGeometry, bakeStrands, strand
 export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, EnergyPath, glyphOutlines, ringPath, type BoltOptions, type BoltChannel, type StrikeOptions, type LightningOptions, type EnergyOptions } from './energy.ts';
 export { Plexus, type PlexusOptions } from './plexus.ts';
 export { applyToon, addOutlines, toonGradient } from './toon.ts';
+export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';

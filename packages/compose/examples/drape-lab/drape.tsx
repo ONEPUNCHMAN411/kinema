@@ -5,6 +5,7 @@
  * - `inflate`: 3D text inflating like a balloon (F acceptance).
  */
 import * as THREE from 'three';
+import { useRef } from 'react';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Composition } from '../../src/index.ts';
 import { CineCanvas, applyDrape, applyStrands, bakeDrape, bakeStrands, balloonGeometry, glyphShapes, strandMesh, useTypeface, type SimBake, type DrapeMesh } from '../../src/three/index.ts';
@@ -27,7 +28,7 @@ function lights(scene: THREE.Scene) {
 }
 
 function Sash() {
-  const S: { mesh?: THREE.Mesh; bake?: SimBake & { mesh: DrapeMesh } } = {};
+  const S = useRef<{ mesh?: THREE.Mesh; bake?: SimBake & { mesh: DrapeMesh } }>({}).current;
   return (
     <CineCanvas
       samples={8}
@@ -64,7 +65,7 @@ function Sash() {
 }
 
 function Locks() {
-  const S: { tubes?: THREE.Mesh; head?: THREE.Group; bake?: SimBake & { strands: number; points: number } } = {};
+  const S = useRef<{ tubes?: THREE.Mesh; head?: THREE.Group; bake?: SimBake & { strands: number; points: number } }>({}).current;
   // The head turns back and forth at dance speed (peaks near 8 rad/s): locks fly out when the turn's
   // pull beats gravity (omega^2 r > g), as the Nataraja's jata do.
   const turn = (t: number) => 1.3 * Math.sin(t * 4.2) + 0.3 * Math.sin(t * 9.7);
@@ -110,7 +111,7 @@ function Locks() {
 
 function Inflate() {
   const type = useTypeface('assets/type/inter-650.json');
-  const S: { mesh?: THREE.Mesh; bake?: SimBake & { mesh: DrapeMesh } } = {};
+  const S = useRef<{ mesh?: THREE.Mesh; bake?: SimBake & { mesh: DrapeMesh } }>({}).current;
   if (!type) return null;
   return (
     <CineCanvas

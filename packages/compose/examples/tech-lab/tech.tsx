@@ -3,6 +3,7 @@
  * 2 s (the taste rule allows one glitch moment a minute).
  */
 import * as THREE from 'three';
+import { useRef } from 'react';
 import { Composition } from '../../src/index.ts';
 import { CineCanvas, Plexus, glitchBurst } from '../../src/three/index.ts';
 
@@ -10,7 +11,7 @@ import { CineCanvas, Plexus, glitchBurst } from '../../src/three/index.ts';
 const beat = (t: number) => Math.exp(-((t % 0.5) / 0.09));
 
 function Web() {
-  const S: { web?: Plexus } = {};
+  const S = useRef<{ web?: Plexus }>({}).current;
   return (
     <CineCanvas
       samples={6}

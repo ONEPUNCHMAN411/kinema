@@ -6,6 +6,7 @@
  *   wobbling, flickering and carrying travelling pulses, lighting the floor.
  */
 import * as THREE from 'three';
+import { useRef } from 'react';
 import { Composition } from '../../src/index.ts';
 import { CineCanvas, EnergyPath, Lightning, glyphOutlines, ringPath, useTypeface } from '../../src/three/index.ts';
 
@@ -14,7 +15,7 @@ function size(renderer: THREE.WebGLRenderer) {
 }
 
 function Storm() {
-  const S: { bolt?: Lightning } = {};
+  const S = useRef<{ bolt?: Lightning }>({}).current;
   return (
     <CineCanvas
       samples={6}
@@ -39,7 +40,7 @@ function Storm() {
 
 function Title() {
   const type = useTypeface('assets/type/inter-650.json');
-  const S: { ring?: EnergyPath; title?: EnergyPath } = {};
+  const S = useRef<{ ring?: EnergyPath; title?: EnergyPath }>({}).current;
   if (!type) return null;
   return (
     <CineCanvas

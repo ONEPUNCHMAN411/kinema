@@ -24,6 +24,7 @@ import { reportCamera, reportCoverage, reportInk3D } from '../runtime/motion.ts'
 import { measureCoverage } from './tier.ts';
 import { vfxInventory } from './vfxLayers.ts';
 import { simInventory } from './drape.ts';
+import { figureInventory } from './figure.ts';
 import { isMotionSampleFrame } from '../render/motionManifest.ts';
 import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
@@ -231,7 +232,7 @@ export function CineCanvas(props: CineCanvasProps) {
     // Bakes only: how much of each 3D letter this frame shows, for TYPE-INK-HIDDEN.
     reportInk3D(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { words: probeInk(renderer, scene, camera) } : null);
     // Bakes only: screen share of tier-tagged assets, for ASSET-TIER.
-    reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera), vfx: vfxInventory(scene), ...(simInventory(scene).length ? { sims: simInventory(scene) } : {}), ...glitchRecord(props.post?.(frame)) } : null);
+    reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera), vfx: vfxInventory(scene), ...(simInventory(scene).length ? { sims: simInventory(scene) } : {}), ...glitchRecord(props.post?.(frame)), ...(figureInventory(scene).length ? { figures: figureInventory(scene) } : {}) } : null);
     {
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });

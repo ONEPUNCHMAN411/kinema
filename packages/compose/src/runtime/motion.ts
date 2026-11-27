@@ -182,6 +182,12 @@ export interface CoverageSample {
   objects: Array<{ asset: string; tier?: 'hero' | 'mid' | 'background'; damage?: 'intact' | 'damaged' | 'destroyed'; share: number }>;
   /** Tagged VFX layers per effect group (E6). */
   vfx?: Array<{ group: string; layers: string[] }>;
+  /** Simulated cloth, strands and inflates (drape.ts; SIM-STRAIN, SIM-POP, SIM-SCALE). */
+  sims?: unknown[];
+  /** Finishing-stage values the checks read (the glitch amount; GLITCH-OVERUSE). */
+  finish?: { glitch: number };
+  /** Rigged figures (figure.ts; FOOT-SLIDE, ROOT-DOUBLE, JOINT-LIMIT). */
+  figures?: unknown[];
 }
 
 let coverageNow: CoverageSample | null = null;
