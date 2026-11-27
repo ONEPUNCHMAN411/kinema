@@ -106,9 +106,12 @@ teardown folder is 2.7 GB, with 1.8 GB of video and a 508 MB ffmpeg copy):
 Six skills in `video-teardown-3.json` (form tiers, context first, reference blockout, radial array and boolean
 cutters, low-poly chamfer detail, glossy shading check). What `kin model` needs for an agent to follow them:
 
-- **P1 silhouette render**: flat black on white from given views (side and front orthographic, and the shot
-  camera), so proportions can be judged before detail.
-- **P1 render from the shot camera**: load the shot's camera into the model render ("test it in context").
+- **Done 2026-11-26: silhouette render.** `kin model --render dir --silhouette side,front,top,shot`: flat
+  black on white, orthographic per view (and from the shot camera), each with its pixel box, aspect, frame
+  coverage and whether it touches the edge.
+- **Done 2026-11-26: render from the shot camera.** `kin model --render dir --camera camera.json`: a bridge
+  camera (`location`, `look_at`, `focal_mm`) or a motion-manifest key or track (`eye`, `look`, `fov`; the
+  key closest to the model is used), with optional `place` (at, scale, yaw) and `resolution`.
 - **P2 glossy check material**: a `--look glossy` render option (saturated red, low roughness) next to grey clay.
 - **P2 array (fixed count, object or radial offset) and boolean (difference, exact) steps**.
 - **P2 reference planes**: images on planes in the model scene for side and front.

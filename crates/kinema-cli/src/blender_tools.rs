@@ -21,6 +21,7 @@ use super::{get, has, io_err, positionals, usage, R};
 
 const HERO_SHIP: &str = include_str!("../../../tools/blender/hero_ship.py");
 const SCAN_PREP: &str = include_str!("../../../tools/blender/scan_prep.py");
+const MODEL_OPS: &str = include_str!("../../../tools/blender/model_ops.py");
 
 /// Flags passed straight through to each script.
 const HERO_FLAGS: [&str; 8] = ["--seed", "--panel", "--greeble", "--tex", "--forward", "--samples", "--res", "--render"];
@@ -57,6 +58,51 @@ pub fn hero_ship(argv: &[String]) -> R {
     let input = pos.get(2).ok_or_else(|| usage("kin asset hero-ship <base.glb> --out hero.glb [--render dir] [--before] [--remote user@host]"))?;
     let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin asset hero-ship needs --out hero.glb"))?;
     run("hero_ship.py", HERO_SHIP, argv, input, out, true, &HERO_FLAGS)
+}
+
+const MODEL_USAGE: &str = "kin model [<mesh>] --ops ops.json --out out.glb [--render dir] [--silhouette side,front,top,shot] [--camera camera.json] [--remote user@host]";
+const SILHOUETTE_VIEWS: [&str; 7] = ["front", "back", "side", "right", "left", "top", "shot"];
+
+/// `kin model [<mesh>] --ops ops.json --out out.glb [--render <dir>]`: granular Blender modelling
+/// operations, one step at a time, each reported (tools/blender/model_ops.py lists the ops). Start
+/// from a mesh, or from a `primitive` op with no mesh. `--silhouette` adds flat black-on-white
+/// orthographic views (and "shot") with their measured box and aspect; `--camera` renders the model
+/// from the shot's camera (a bridge camera, a motion-manifest key, or a list of keys).
+pub fn model(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    // `--render` is not a value flag (verify uses it bare), so its folder shows up as a positional.
+    let render_dir = get(argv, "--render");
+    let input = pos.get(1).map(String::as_str).filter(|p| Some(*p) != render_dir).unwrap_or("");
+    let ops_path = get(argv, "--ops").ok_or_else(|| usage(MODEL_USAGE))?;
+    if let Some(views) = get(argv, "--silhouette") {
+        let bad: Vec<&str> = views.split(',').map(str::trim).filter(|v| !v.is_empty() && !SILHOUETTE_VIEWS.contains(v)).collect();
+        if !bad.is_empty() {
+            return Err(usage(&format!("unknown silhouette view {bad:?}; use {}", SILHOUETTE_VIEWS.join(", "))));
+        }
+        if views.split(',').any(|v| v.trim() == "shot") && get(argv, "--camera").is_none() {
+            return Err(usage("the shot silhouette needs --camera camera.json"));
+        }
+    }
+    if (has(argv, "--silhouette") || has(argv, "--camera")) && render_dir.is_none() {
+        return Err(usage("--silhouette and --camera need --render <dir> for the images"));
+    }
+    let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin model needs --out out.glb"))?;
+    let text = fs::read_to_string(ops_path).map_err(|e| io_err(Path::new(ops_path), &e))?;
+    let ops: Value = serde_json::from_str(&text).map_err(|e| usage(&format!("{ops_path} is not JSON: {e}")))?;
+    if !ops.is_array() {
+        return Err(usage("the ops file is a JSON list of steps"));
+    }
+    // Ship the op list inside the script, so remote runs need no extra file.
+    let mut script = MODEL_OPS.replacen("OPS_INLINE = None", &format!("OPS_INLINE = json.loads({:?})", ops.to_string()), 1);
+    if let Some(cam_path) = get(argv, "--camera") {
+        let text = fs::read_to_string(cam_path).map_err(|e| io_err(Path::new(cam_path), &e))?;
+        let cam: Value = serde_json::from_str(&text).map_err(|e| usage(&format!("{cam_path} is not JSON: {e}")))?;
+        if !(cam.is_object() || cam.is_array()) {
+            return Err(usage("the camera file is a camera object or a list of motion-manifest keys"));
+        }
+        script = script.replacen("CAMERA_INLINE = None", &format!("CAMERA_INLINE = json.loads({:?})", cam.to_string()), 1);
+    }
+    run("model_ops.py", &script, argv, input, out, true, &["--silhouette"])
 }
 
 pub fn scan_prep(argv: &[String]) -> R {
@@ -118,7 +164,9 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
     fs::write(&local_script, script).map_err(|e| io_err(&local_script, &e))?;
     check(scp(&[local_script.display().to_string(), format!("{host}:{dir}/{name}")])?, "copying the script")?;
     // The input: already on the server, or copied there (a .gltf with its folder).
-    let remote_input = if has(argv, "--remote-input") {
+    let remote_input = if input.is_empty() {
+        String::new()
+    } else if has(argv, "--remote-input") {
         super::remote_path(input)
     } else {
         let p = Path::new(input);
@@ -145,7 +193,7 @@ fn run(name: &str, script: &str, argv: &[String], input: &str, out: &str, out_is
         .into_iter()
         .map(|a| if a.contains('$') { format!("\"{a}\"") } else { format!("'{}'", a.replace('\'', "'\\''")) })
         .collect();
-    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep)|Error|Traceback' | tail -30", quoted.join(" "));
+    let cmd = format!("mkdir -p {remote_out_root} && cd {dir} && {exe} -b --factory-startup --python {name} -- {} 2>&1 | grep -E '^\\[(hero_ship|scan_prep|model_ops)|Error|Traceback' | tail -30", quoted.join(" "));
     let ran = ssh(&cmd)?;
     let log = String::from_utf8_lossy(&ran.stdout).to_string();
     if !log.contains("] done") {
@@ -205,7 +253,7 @@ fn run_local(name: &str, script: &str, argv: &[String], input: &str, out: &str, 
         .output()
         .map_err(|e| usage(&format!("could not start Blender: {e}")))?;
     let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
-    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.contains("Error") || l.contains("Traceback")).collect();
+    let log: Vec<&str> = text.lines().filter(|l| l.starts_with("[hero_ship") || l.starts_with("[scan_prep") || l.starts_with("[model_ops") || l.contains("Error") || l.contains("Traceback")).collect();
     let _ = fs::remove_dir_all(&work);
     if !text.contains("] done") {
         return Err(tool_err("blender-tool-failed", format!("{name} did not finish"), &log.join("\n")));

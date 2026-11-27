@@ -183,7 +183,7 @@
     "notes": [
       "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
       "Panel values (loop cut count, X 0.654) were read from 1 fps frames at 1080p; the exact scale is the source's and only matters as a ratio to its reference.",
-      "Kinema mapping: `kin model` has primitive, extrude, mirror and subdivide steps. It lacks reference planes, separate objects per step and an orthographic silhouette render; those are tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8)."
+      "Kinema mapping: `kin model` has primitive, extrude, mirror and subdivide steps, and `--silhouette side,front,top` renders black-on-white orthographic views with their measured aspect, to compare with the reference's. Reference planes and separate objects per step are still tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8)."
     ]
   },
   {
@@ -368,7 +368,7 @@
     "notes": [
       "Written 2026-11-26 from Claude's teardown; evidence in docs/teardowns/om3d-model-anything.md.",
       "The red colour, its roughness and the HDRI are not shown in any panel; a saturated mid red with low roughness reproduces the look.",
-      "Kinema mapping: `kin model --render` uses grey clay. A glossy check material and a render from the shot camera are tooling gaps (docs/SKILLS-VIDEO-TOOLING.md section 8)."
+      "Kinema mapping: `kin model --camera camera.json` renders the model from the shot's camera (a motion-manifest track uses its closest key), and `--silhouette shot` adds its silhouette. The renders are grey clay; a glossy check material is still a tooling gap (docs/SKILLS-VIDEO-TOOLING.md section 8)."
     ]
   }
 ]
