@@ -117,6 +117,11 @@ export interface FinishSettings {
   knee: number;
   /** Letterbox to this aspect ratio (2.39 for cinemascope); 0 = off. Bars are pure black. */
   letterbox: number;
+  /** Glitch (P22) 0-1: block displacement, RGB split and horizontal smears, re-seeded per frame. 0 = off.
+   * Taste rule: at most one glitch moment per minute (GLITCH-OVERUSE), used for tech beats only. */
+  glitch: number;
+  /** Glitch blocks across the frame (rows are wider than tall, like a corrupted stream). Default 24. */
+  glitchBlocks: number;
 }
 
 export const FINISH_DEFAULTS: FinishSettings = {
@@ -151,6 +156,8 @@ export const FINISH_DEFAULTS: FinishSettings = {
   vignetteRatio: 1,
   knee: 0,
   letterbox: 0,
+  glitch: 0,
+  glitchBlocks: 24,
   contrast: 1,
   liftRGB: [0, 0, 0],
   gammaRGB: [1, 1, 1],
@@ -230,6 +237,17 @@ export function letterboxRect(width: number, height: number, aspect: number): { 
   const bar = aspect > 0 ? Math.max(0, (height - width / aspect) / 2) : 0;
   const h = height - 2 * bar;
   return { x: 0, y: bar, w: width, h, safe: { x: width * 0.05, y: bar + h * 0.05, w: width * 0.9, h: h * 0.9 } };
+}
+
+/**
+ * A glitch burst for `post`: 0 before `at`, a hard on, a few flickering frames, off after `length`
+ * seconds (default 0.35). Keep it to one moment a minute (GLITCH-OVERUSE).
+ */
+export function glitchBurst(t: number, at: number, amount = 0.8, length = 0.35): number {
+  const dt = t - at;
+  if (dt < 0 || dt > length) return 0;
+  const flick = 0.55 + 0.45 * Math.sin(dt * 97.0) * Math.sin(dt * 41.0 + 1.3);
+  return amount * flick * (1 - (dt / length) ** 3);
 }
 
 export function kelvinToRgb(kelvin: number): [number, number, number] {
@@ -634,6 +652,8 @@ uniform float vSoft;
 uniform float vRatio;
 uniform float knee;
 uniform float letterbox;
+uniform float glitch;
+uniform float glitchBlocks;
 varying vec2 vUv;
 
 vec3 hdr(vec2 uv) {
@@ -740,11 +760,23 @@ void main() {
     q /= warpStretch;
     uv = q / asp + warpCenter;
   }
+  vec2 gSplit = vec2(0.0);
+  if (glitch > 0.0) {
+    // Blocks of rows (wider than tall) slide sideways; some stretch into smears; colour channels split.
+    vec2 cell = floor(uv * vec2(glitchBlocks * 0.25, glitchBlocks));
+    float r1 = hash(cell + vec2(frame * 3.1, frame * 1.7));
+    float r2 = hash(cell.yx + vec2(frame * 5.3, 11.0));
+    float hit = step(1.0 - glitch * 0.45, r1);
+    uv.x += hit * (r2 - 0.5) * 0.18 * glitch;
+    float smear = step(1.0 - glitch * 0.15, r2) * hit;
+    uv.x = mix(uv.x, floor(uv.x * 6.0) / 6.0 + 0.08, smear);
+    gSplit = vec2((hash(vec2(cell.y, frame)) - 0.5) * 0.02 * glitch + 0.004 * glitch, 0.0);
+  }
   vec2 d = uv - 0.5;
   vec3 c;
-  c.r = hdr(uv - d * aberration).r;
+  c.r = hdr(uv - d * aberration - gSplit).r;
   c.g = hdr(uv).g;
-  c.b = hdr(uv + d * aberration).b;
+  c.b = hdr(uv + d * aberration + gSplit).b;
   if (raysOn > 0.5) c += texture2D(rays, uv).rgb;
   if (lightWrap > 0.0) {
     // Light wrap: blurred background light, added where the subject meets it.
@@ -899,6 +931,7 @@ export class Finisher {
       warpK: { value: 0 }, warpStretch: { value: new THREE.Vector2(1, 1) }, warpCenter: { value: new THREE.Vector2(0.5, 0.5) },
       tileCount: { value: new THREE.Vector2(1, 1) }, tilePhase: { value: new THREE.Vector2(0, 0) }, tileMirror: { value: 1 },
       vStops: { value: 0 }, vMid: { value: 0.35 }, vSoft: { value: 0.65 }, vRatio: { value: 1 }, knee: { value: 0 }, letterbox: { value: 0 },
+      glitch: { value: 0 }, glitchBlocks: { value: 24 },
       grain: { value: 0 },
       grainSize: { value: 1 },
       aberration: { value: 0 },
@@ -1058,6 +1091,8 @@ export class Finisher {
     u.vRatio!.value = Math.max(0.1, s.vignetteRatio);
     u.knee!.value = s.knee;
     u.letterbox!.value = s.letterbox;
+    u.glitch!.value = Math.max(0, Math.min(1, s.glitch));
+    u.glitchBlocks!.value = Math.max(2, s.glitchBlocks);
     u.grain!.value = s.grain;
     u.grainSize!.value = Math.max(1, s.grainSize);
     u.aberration!.value = s.aberration;

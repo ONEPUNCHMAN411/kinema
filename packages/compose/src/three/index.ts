@@ -86,6 +86,7 @@ export {
   FINISH_PRESETS,
   resolveFinish,
   kelvinToRgb,
+  glitchBurst,
   tileUv,
   warpUv,
   vignetteStopsFactor,
@@ -138,3 +139,4 @@ export { recordedShake, applyShake, shakeNames, shakeEnvelope, type ShakeName, t
 export { applySculpture, rakingLight, rakingDirection, sculptureMasks, SCULPTURE_PRESETS, type SculptureLook, type SculpturePreset, type SculptureOptions, type RakingLight, type RakingLightOptions } from './sculpture.ts';
 export { bakeDrape, applyDrape, refineMesh, balloonGeometry, bakeStrands, strandMesh, applyStrands, weldGeometry, framePositions, simInventory, bakeHash, FABRICS, type Fabric, type FabricName, type Collider, type WindOptions, type SimOptions, type DrapeOptions, type StrandOptions, type SimBake, type SimRecord, type DrapeMesh } from './drape.ts';
 export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, EnergyPath, glyphOutlines, ringPath, type BoltOptions, type BoltChannel, type StrikeOptions, type LightningOptions, type EnergyOptions } from './energy.ts';
+export { Plexus, type PlexusOptions } from './plexus.ts';

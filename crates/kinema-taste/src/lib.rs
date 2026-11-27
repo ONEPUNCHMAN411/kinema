@@ -40,6 +40,7 @@ pub const DETECTORS: &[&str] = &[
     "SIM-STRAIN",
     "SIM-POP",
     "SIM-SCALE",
+    "GLITCH-OVERUSE",
     "LOOK-DRIFT",
     "MATTE-COVER",
     "EMPTY-COMP",

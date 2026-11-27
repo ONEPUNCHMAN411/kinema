@@ -28,6 +28,12 @@ import { isMotionSampleFrame } from '../render/motionManifest.ts';
 import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
+/** The glitch amount for the motion manifest (only when on), for GLITCH-OVERUSE. */
+function glitchRecord(post: Partial<CinePost> | undefined): { finish?: { glitch: number } } {
+  const g = (post as { glitch?: number } | undefined)?.glitch ?? 0;
+  return g > 0.02 ? { finish: { glitch: Math.round(g * 1000) / 1000 } } : {};
+}
+
 export interface CineContext {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -225,7 +231,7 @@ export function CineCanvas(props: CineCanvasProps) {
     // Bakes only: how much of each 3D letter this frame shows, for TYPE-INK-HIDDEN.
     reportInk3D(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { words: probeInk(renderer, scene, camera) } : null);
     // Bakes only: screen share of tier-tagged assets, for ASSET-TIER.
-    reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera), vfx: vfxInventory(scene), ...(simInventory(scene).length ? { sims: simInventory(scene) } : {}) } : null);
+    reportCoverage(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { objects: measureCoverage(scene, camera), vfx: vfxInventory(scene), ...(simInventory(scene).length ? { sims: simInventory(scene) } : {}), ...glitchRecord(props.post?.(frame)) } : null);
     {
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });

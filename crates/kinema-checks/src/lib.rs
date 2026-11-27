@@ -26,6 +26,7 @@ pub mod tier;
 pub mod damage;
 pub mod vfx;
 pub mod sim;
+pub mod glitch;
 pub mod cuts3d;
 
 #[derive(Debug, Clone)]
