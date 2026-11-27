@@ -158,6 +158,8 @@ makes so `kin check` can see it in the bake's motion manifest.
 | `showCurves({ name: track })` | Show tracks in `kin preview`'s graph panel (key V) | `showCurves({ height: heightTrack })` |
 | `sampleCurve`, `curveTable`, `curveGraphSvg` | Value, speed and acceleration of a track as data, a text table or an SVG (`kc curves keys.json`) | `curveTable(sampleCurve('x', track, 0, 2, 30))` |
 | `feelTrack(pairs, feel)` / `FEELS` | Named easing presets (`linear`, `easy-ease`, `ease-in`, `ease-out`, `snappy`, `heavy`, `floaty`, `mechanical`, `whip`) written as bezier handles; `feel` may be one per segment; a key file track may use `"feel"` with `"pairs"` instead of `"keys"` | `const x = feelTrack([[0, 0], [1, 10]], 'snappy')` |
+| `applySculpture(root, { look, cavityMap, curvatureMap })` | Statue materials from scan-prep's masks: `bronze` (verdigris in recesses, polished high points), `gold` (worn through to bronze), `sandstone`, `granite`; metals need `scene.environment` | `applySculpture(bust, { look: 'bronze', cavityMap: cav, curvatureMap: curv })` |
+| `rakingLight(scene, centre, { elevation, azimuth })` | Relief light: a low shadowed key (15-30 deg), a warm rim from behind, a faint cool fill | `rakingLight(scene, bustCentre, { elevation: 20, azimuth: 75 })` |
 
 ## The determinism contract
 
