@@ -24,7 +24,7 @@ pub fn glitch_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
     let mut moments: Vec<u32> = Vec::new();
     let mut last: Option<u32> = None;
     for f in frames {
-        if last.map_or(true, |l| f64::from(f - l) / fps > MERGE_GAP_S) {
+        if last.is_none_or(|l| f64::from(f - l) / fps > MERGE_GAP_S) {
             moments.push(f);
         }
         last = Some(f);
