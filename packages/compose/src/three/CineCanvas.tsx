@@ -35,6 +35,38 @@ function glitchRecord(post: Partial<CinePost> | undefined): { finish?: { glitch:
   return g > 0.02 ? { finish: { glitch: Math.round(g * 1000) / 1000 } } : {};
 }
 
+/**
+ * Make a light's shadows soft in CineCanvas: per sample, the light moves across a disc of `radius`
+ * (units) perpendicular to its direction, so the accumulated frame has area-light shadows (sharp where
+ * an object touches the ground, soft further away). More samples give smoother penumbras.
+ */
+export function softShadow<T extends THREE.Light>(light: T, radius: number): T {
+  light.userData.kinemaSoftRadius = radius;
+  return light;
+}
+
+function jitterSoftLights(scene: THREE.Scene, i: number, n: number): Array<[THREE.Light, THREE.Vector3]> {
+  const moved: Array<[THREE.Light, THREE.Vector3]> = [];
+  scene.traverse((o) => {
+    const light = o as THREE.Light;
+    const r0 = light.userData?.kinemaSoftRadius as number | undefined;
+    if (!light.isLight || !r0) return;
+    const base = light.position.clone();
+    const target = (light as THREE.DirectionalLight).target?.position ?? new THREE.Vector3();
+    const dir = target.clone().sub(base).normalize();
+    const helper = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = dir.clone().cross(helper).normalize();
+    const v = dir.clone().cross(u).normalize();
+    // Golden-angle disc, offset per light so two soft lights do not move in step.
+    const r = r0 * Math.sqrt((i + 0.5) / n);
+    const a = i * 2.399963229728653 + light.id * 0.7;
+    light.position.addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r);
+    light.updateMatrixWorld();
+    moved.push([light, base]);
+  });
+  return moved;
+}
+
 export interface CineContext {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -271,10 +303,17 @@ export function CineCanvas(props: CineCanvasProps) {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       props.onSample?.(camera, basePose);
+      // Soft shadows: lights tagged with softShadow() move across a disc per sample (an area light,
+      // averaged by the accumulation), then return.
+      const moved = jitterSoftLights(scene, i, n);
       renderer.setRenderTarget(p.sampleRT);
       renderer.setClearColor(new THREE.Color(props.background), 1);
       renderer.clear(true, true, true);
       renderer.render(scene, camera);
+      for (const [light, pos] of moved) {
+        light.position.copy(pos);
+        light.updateMatrixWorld();
+      }
       camera.clearViewOffset();
       // acc[1 - read] = acc[read] + sample
       p.accumMat.uniforms.accum.value = p.acc[read].texture;

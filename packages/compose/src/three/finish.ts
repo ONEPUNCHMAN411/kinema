@@ -59,7 +59,8 @@ export interface FinishSettings {
   saturation: number;
   split: number;
   /** 'aces' (default) or 'filmic' (Kinema's own log sigmoid: softer highlight roll-off). */
-  toneCurve: 'aces' | 'filmic';
+  /** 'aces', 'filmic', or 'agx' (Kinema's own AgX-like curve: saturated highlights roll to white). */
+  toneCurve: 'aces' | 'filmic' | 'agx';
   /** Contrast around mid grey after tone mapping. 1 = unchanged. */
   contrast: number;
   liftRGB: [number, number, number];
@@ -261,6 +262,20 @@ export function glitchBurst(t: number, at: number, amount = 0.8, length = 0.35):
   if (dt < 0 || dt > length) return 0;
   const flick = 0.55 + 0.45 * Math.sin(dt * 97.0) * Math.sin(dt * 41.0 + 1.3);
   return amount * flick * (1 - (dt / length) ** 3);
+}
+
+/** CPU twin of the 'agx' tone curve: scene-linear RGB in, display-linear RGB out. */
+export function agxTone(rgb: [number, number, number], exposure = 1): [number, number, number] {
+  const c = rgb.map((v) => Math.max(0, v * exposure)) as [number, number, number];
+  const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const inset = c.map((v) => L + (v - L) * 0.82);
+  const y = inset.map((v) => {
+    const t = Math.min(1, Math.max(0, (Math.log2(Math.max(v, 1e-9) / 0.18) + 12) / 16.5));
+    const p = t ** 2.6, q = (1 - t) ** 2;
+    return p / (p + 6.885 * q);
+  });
+  const m = 0.2126 * y[0]! + 0.7152 * y[1]! + 0.0722 * y[2]!;
+  return y.map((v) => Math.min(1, Math.max(0, Math.min(1, Math.max(0, m + (v - m) * 1.12)) ** 2.2))) as [number, number, number];
 }
 
 export function kelvinToRgb(kelvin: number): [number, number, number] {
@@ -706,6 +721,22 @@ vec3 filmic(vec3 color) {
   y = mix(y, vec3(m), smoothstep(0.7, 1.0, m) * 0.35);
   return clamp(pow(y, vec3(2.2)), 0.0, 1.0);
 }
+// Kinema's AgX-like curve (own implementation; the AgX config's licence is unverified): inset towards
+// luminance, log encoding around mid grey, a long-toe sigmoid calibrated so mid grey 0.18 stays 0.18
+// on the display, then a little saturation back in the mid tones. Saturated highlights go to white
+// instead of clipping to a pure hue.
+vec3 agxCurve(vec3 color) {
+  vec3 c = max(color * exposure, vec3(0.0));
+  float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(L), c, 0.82);
+  vec3 t = clamp((log2(max(c, vec3(1e-9)) / 0.18) + 12.0) / 16.5, 0.0, 1.0);
+  vec3 p = pow(t, vec3(2.6));
+  vec3 q = pow(1.0 - t, vec3(2.0));
+  vec3 y = p / (p + 6.885 * q);
+  float m = dot(y, vec3(0.2126, 0.7152, 0.0722));
+  y = clamp(mix(vec3(m), y, 1.12), 0.0, 1.0);
+  return clamp(pow(y, vec3(2.2)), 0.0, 1.0);
+}
 vec3 srgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
@@ -824,7 +855,7 @@ void main() {
     if (L > knee) c *= (knee + (L - knee) / (1.0 + (L - knee) / knee)) / L;
   }
   c += lift;
-  vec3 mapped = curve > 0.5 ? filmic(c) : aces(c);
+  vec3 mapped = curve > 1.5 ? agxCurve(c) : (curve > 0.5 ? filmic(c) : aces(c));
   float l0 = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   mapped = mix(vec3(l0), mapped, saturation);
   mapped += split * (vec3(-0.004, 0.002, 0.012) * (1.0 - smoothstep(0.0, 0.45, l0)) + vec3(0.022, 0.008, -0.014) * smoothstep(0.45, 1.0, l0));
@@ -1156,7 +1187,7 @@ export class Finisher {
     u.frame!.value = frame;
     (u.wb!.value as THREE.Vector3).set(...wb);
     u.localExposure!.value = s.localExposure;
-    u.curve!.value = s.toneCurve === 'filmic' ? 1 : 0;
+    u.curve!.value = s.toneCurve === 'agx' ? 2 : s.toneCurve === 'filmic' ? 1 : 0;
     const grade = s.contrast !== 1 || s.liftRGB.some((v) => v !== 0) || s.gammaRGB.some((v) => v !== 1) || s.gainRGB.some((v) => v !== 1);
     u.gradeOn!.value = grade ? 1 : 0;
     u.contrast!.value = s.contrast;

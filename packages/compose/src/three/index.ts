@@ -86,6 +86,7 @@ export {
   FINISH_PRESETS,
   resolveFinish,
   kelvinToRgb,
+  agxTone,
   glitchBurst,
   tileUv,
   warpUv,
@@ -143,3 +144,4 @@ export { Plexus, type PlexusOptions } from './plexus.ts';
 export { applyToon, addOutlines, toonGradient } from './toon.ts';
 export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';
 export { bakeCrowd, walkSpeedOf, CrowdView, type CrowdGraph, type CrowdOptions, type CrowdBake, type CrowdViewOptions } from './crowd.ts';
+export { softShadow } from './CineCanvas.tsx';

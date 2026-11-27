@@ -4,14 +4,14 @@
  */
 import * as THREE from 'three';
 import { Composition } from '../../src/index.ts';
-import { CineCanvas, addOutlines, applyToon } from '../../src/three/index.ts';
+import { CineCanvas, addOutlines, applyToon, softShadow } from '../../src/three/index.ts';
 
-type Mode = 'plain' | 'toon' | 'ink' | 'halftone';
+type Mode = 'plain' | 'toon' | 'ink' | 'halftone' | 'soft' | 'agx';
 
 function Still({ mode }: { mode: Mode }) {
   return (
     <CineCanvas
-      samples={8}
+      samples={mode === 'soft' ? 40 : 8}
       background="#20232a"
       setup={(scene, _r, camera) => {
         const g = new THREE.Group();
@@ -37,12 +37,13 @@ function Still({ mode }: { mode: Mode }) {
         key.position.set(3, 5, 3);
         key.castShadow = true;
         key.shadow.mapSize.set(2048, 2048);
+        if (mode === 'soft') softShadow(key, 0.6);
         scene.add(key, new THREE.HemisphereLight(0xb8c8e8, 0x3a3226, 0.6));
         camera.position.set(0.2, 2.1, 4.2);
         camera.lookAt(0, 0.6, 0);
       }}
       update={() => {}}
-      post={() => ({ bloomStrength: 0.02, vignette: 0.15, ...(mode === 'ink' ? { ink: 1, inkLevels: 4 } : {}), ...(mode === 'halftone' ? { halftone: 1, halftoneSize: 7 } : {}) })}
+      post={() => ({ bloomStrength: 0.02, vignette: 0.15, ...(mode === 'ink' ? { ink: 1, inkLevels: 4 } : {}), ...(mode === 'halftone' ? { halftone: 1, halftoneSize: 7 } : {}), ...(mode === 'agx' ? { toneCurve: 'agx' as const } : {}) })}
     />
   );
 }

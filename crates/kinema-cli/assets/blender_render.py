@@ -18,6 +18,7 @@ import os
 import sys
 
 import bpy
+import mathutils
 from mathutils import Vector
 
 
@@ -45,6 +46,48 @@ def demo_scene():
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.32, 0.31, 0.29, 1)
     floor.data.materials.append(mat)
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))
+    return True
+
+
+def glass_demo():
+    """A glass prism and a chrome ball on a dark floor under one narrow spot: a quick proof of
+    dispersion, caustics and light linking (the ball is linked out of the spot)."""
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+    floor = bpy.context.active_object
+    floor.name = "floor"
+    m = bpy.data.materials.new("floor")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
+    floor.data.materials.append(m)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=3, radius=0.8, depth=2.0, location=(0, 0, 0.75), rotation=(1.5708, 0, 0.3))
+    prism = bpy.context.active_object
+    prism.name = "prism"
+    g = bpy.data.materials.new("glass_prism")
+    g.use_nodes = True
+    p = g.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (1, 1, 1, 1)
+    p.inputs["Roughness"].default_value = 0.0
+    p.inputs["IOR"].default_value = 1.6
+    p.inputs["Transmission Weight"].default_value = 1.0
+    prism.data.materials.append(g)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(1.8, 0.6, 0.5))
+    ball = bpy.context.active_object
+    ball.name = "ball"
+    bpy.ops.object.shade_smooth()
+    c = bpy.data.materials.new("chrome")
+    c.use_nodes = True
+    q = c.node_tree.nodes["Principled BSDF"]
+    q.inputs["Metallic"].default_value = 1.0
+    q.inputs["Roughness"].default_value = 0.08
+    ball.data.materials.append(c)
+    bpy.ops.object.light_add(type="SPOT", location=(-4, -2, 4))
+    spot = bpy.context.active_object
+    spot.name = "spot"
+    spot.data.energy = 25000
+    spot.data.spot_size = 0.35
+    spot.data.shadow_soft_size = 0.02
+    d = mathutils.Vector((0, 0, 0.7)) - spot.location
+    spot.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     return True
 
 
@@ -382,6 +425,7 @@ def configure_render(spec, out_dir, frames, samples):
     scene.cycles.volume_max_steps = int(spec.get("volume_max_steps", 1024))
     scene.cycles.volume_bounces = int(spec.get("volume_bounces", 0))
     scene.cycles.use_denoising = bool(spec.get("denoise", True))
+    configure_quality(scene, spec)
     scene.render.resolution_percentage = int(spec.get("resolution_percent", 100))
     scene.render.resolution_x = int(spec.get("width", 1920))
     scene.render.resolution_y = int(spec.get("height", 1080))
@@ -413,6 +457,116 @@ def configure_render(spec, out_dir, frames, samples):
         pass
 
 
+def configure_quality(scene, spec):
+    """Workstream G and S: denoiser choice, firefly clamps, glossy filter, light tree, bounces.
+
+    denoiser: "oidn" (Open Image Denoise; runs on the CPU on Pascal cards) or "optix" (needs an
+    RTX-class OptiX device; falls back to OIDN when the device has none). The albedo and normal
+    guides keep texture detail. clamp_indirect (S8) caps indirect samples so one lucky caustic
+    path cannot leave a white speck; filter_glossy (S5) softens sharp highlights that sparkle
+    between frames. light_tree is Cycles' many-light sampling, for scenes with hundreds of
+    emitters (G2)."""
+    c = scene.cycles
+    want = str(spec.get("denoiser", "oidn")).lower()
+    try:
+        c.denoiser = "OPTIX" if want == "optix" else "OPENIMAGEDENOISE"
+    except Exception:
+        c.denoiser = "OPENIMAGEDENOISE"
+    for attr, value in (
+        ("denoising_input_passes", "RGB_ALBEDO_NORMAL"),
+        ("denoising_prefilter", str(spec.get("denoise_prefilter", "ACCURATE")).upper()),
+        ("denoising_quality", str(spec.get("denoise_quality", "HIGH")).upper()),
+        ("denoising_use_gpu", bool(spec.get("denoise_gpu", False))),
+    ):
+        try:
+            setattr(c, attr, value)
+        except Exception:
+            pass
+    c.sample_clamp_direct = float(spec.get("clamp_direct", 0.0))
+    c.sample_clamp_indirect = float(spec.get("clamp_indirect", 10.0))
+    c.blur_glossy = float(spec.get("filter_glossy", 1.0))
+    if spec.get("adaptive_threshold") is not None:
+        c.use_adaptive_sampling = True
+        c.adaptive_threshold = float(spec["adaptive_threshold"])
+    try:
+        c.use_light_tree = bool(spec.get("light_tree", True))
+    except Exception:
+        pass
+    b = spec.get("bounces")
+    if isinstance(b, dict):
+        for key in ("max", "diffuse", "glossy", "transmission", "transparent"):
+            if key in b:
+                setattr(c, "max_bounces" if key == "max" else key + "_bounces", int(b[key]))
+    c.caustics_reflective = bool(spec.get("caustics", True))
+    c.caustics_refractive = bool(spec.get("caustics", True))
+
+
+def find_objects(names):
+    """Objects by exact name, or by a trailing-* prefix ("lamp_*")."""
+    out = []
+    for n in names or []:
+        if n.endswith("*"):
+            out += [o for o in bpy.data.objects if o.name.startswith(n[:-1])]
+        elif n in bpy.data.objects:
+            out.append(bpy.data.objects[n])
+    return out
+
+
+def apply_light_links(links):
+    """G1 light linking: [{"light": "Key", "include": [...]} | {"light": ..., "exclude": [...]},
+    "shadow": true}]. include lights only those objects; exclude lights everything else. With
+    shadow, the same set also decides which objects cast this light's shadows."""
+    report = []
+    for link in links or []:
+        lights = find_objects([link.get("light", "")])
+        targets = find_objects(link.get("include") or link.get("exclude") or [])
+        if not lights or not targets:
+            report.append({"light": link.get("light"), "status": "not found"})
+            continue
+        coll = bpy.data.collections.new("kinema_link_" + lights[0].name)
+        for o in targets:
+            coll.objects.link(o)
+        state = "EXCLUDE" if link.get("exclude") else "INCLUDE"
+        for light in lights:
+            ll = light.light_linking
+            ll.receiver_collection = coll
+            if link.get("shadow"):
+                ll.blocker_collection = coll
+        # Blender 5 indexes collection_objects by position only (no name lookup).
+        for i in range(len(coll.objects)):
+            coll.collection_objects[i].light_linking.link_state = state
+        report.append({"light": link.get("light"), "targets": len(targets), "state": state})
+    if report:
+        print("kinema: light links " + json.dumps(report))
+
+
+def apply_dispersion(spec):
+    """G3 dispersion for glass and gems: Principled BSDF's Dispersion input (Blender 4.2+) is
+    20 / Abbe number. spec: {"abbe": 40} for every transmissive material, or
+    {"materials": {"Diamond": 55, "glass*": 60}}. Lower Abbe numbers split light more."""
+    if not spec:
+        return
+    by_name = spec.get("materials") or {}
+    default = spec.get("abbe")
+    done = []
+    for mat in bpy.data.materials:
+        if not mat.use_nodes:
+            continue
+        abbe = None
+        for pat, v in by_name.items():
+            if (pat.endswith("*") and mat.name.startswith(pat[:-1])) or pat == mat.name:
+                abbe = v
+        for node in mat.node_tree.nodes:
+            if node.type != "BSDF_PRINCIPLED" or "Dispersion" not in node.inputs:
+                continue
+            transmissive = node.inputs["Transmission Weight"].default_value > 0.5 if "Transmission Weight" in node.inputs else False
+            a = abbe if abbe is not None else (default if transmissive else None)
+            if a:
+                node.inputs["Dispersion"].default_value = 20.0 / max(float(a), 1.0)
+                done.append(mat.name)
+    print("kinema: dispersion on " + json.dumps(sorted(set(done))))
+
+
 def d_type_ok(device, backend):
     return device.type == backend
 
@@ -431,7 +585,7 @@ def main():
     volumes = build_volumes(spec.get("volumes"))
     liquids = build_alembics(spec.get("alembic"))
     if not imported and not volumes and not liquids:
-        demo_scene()
+        glass_demo() if spec.get("demo") == "glass" else demo_scene()
     if spec.get("world_color") is not None:
         build_world_color(spec["world_color"], spec.get("world_strength", 1.0))
     else:
@@ -443,6 +597,8 @@ def main():
         build_camera_track(spec["camera_track"], int(spec.get("frame_base", 1)))
     elif spec.get("camera"):
         build_camera(spec["camera"])
+    apply_light_links(spec.get("light_links"))
+    apply_dispersion(spec.get("dispersion"))
     frames = spec.get("frames", [1, 1])
     samples = spec.get("samples", 64)
     configure_render(spec, out_dir, (int(frames[0]), int(frames[1])), samples)
