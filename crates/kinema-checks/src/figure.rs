@@ -22,13 +22,16 @@ fn v3(v: &Value) -> Option<[f64; 3]> {
     Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
 }
 
+/// One foot's samples: (frame, world position).
+type FootTrack = Vec<(u32, [f64; 3])>;
+
 pub fn figure_defects(manifest: &Value, fps: f64, out: &mut Vec<Defect>) {
     let Some(entries) = manifest.get("coverage").and_then(Value::as_array) else {
         return;
     };
     let fps = if fps > 0.0 { fps } else { 30.0 };
     // name -> foot -> [(frame, pos)], plus the last record and worst fold.
-    let mut feet: BTreeMap<(String, String), Vec<(u32, [f64; 3])>> = BTreeMap::new();
+    let mut feet: BTreeMap<(String, String), FootTrack> = BTreeMap::new();
     let mut scale: BTreeMap<String, f64> = BTreeMap::new();
     let mut last: BTreeMap<String, (u32, Value)> = BTreeMap::new();
     let mut folds: BTreeMap<(String, String), (f64, u32)> = BTreeMap::new();
