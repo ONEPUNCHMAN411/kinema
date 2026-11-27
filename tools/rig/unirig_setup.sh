@@ -19,7 +19,7 @@ echo "== requirements without flash_attn"
 uv pip install -r req-noflash.txt
 uv pip install spconv-cu118
 uv pip install torch_scatter torch_cluster -f https://data.pyg.org/whl/torch-2.4.0+cu118.html
-uv pip install numpy==1.26.4
+uv pip install numpy==1.26.4 psutil pip  # pip: launch scripts call `pip install`
 echo "== check"
 python - <<'PY'
 import torch

@@ -38,7 +38,7 @@ run() {
   done
 }
 echo "== $(date) start"
-run tira examples/tira.glb
+# (UniRig's bundled examples are Git LFS pointers in a plain clone; the mannequin is the test.)
 run mannequin "$OUT/mannequin_mesh.glb"
 nvidia-smi --query-gpu=memory.used --format=csv,noheader
 ls -la "$OUT"
