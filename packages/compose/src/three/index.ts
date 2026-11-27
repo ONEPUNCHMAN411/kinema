@@ -136,3 +136,4 @@ export { lodReady, simplifyGeometry, buildLod, triangles, type LodOptions } from
 export { csg, cutHatches, type CsgOp, type HatchOptions } from './booleans.ts';
 export { recordedShake, applyShake, shakeNames, shakeEnvelope, type ShakeName, type ShakeOptions } from './cameraShake.ts';
 export { applySculpture, rakingLight, rakingDirection, sculptureMasks, SCULPTURE_PRESETS, type SculptureLook, type SculpturePreset, type SculptureOptions, type RakingLight, type RakingLightOptions } from './sculpture.ts';
+export { bakeDrape, applyDrape, refineMesh, balloonGeometry, bakeStrands, strandMesh, applyStrands, weldGeometry, framePositions, simInventory, bakeHash, FABRICS, type Fabric, type FabricName, type Collider, type WindOptions, type SimOptions, type DrapeOptions, type StrandOptions, type SimBake, type SimRecord, type DrapeMesh } from './drape.ts';

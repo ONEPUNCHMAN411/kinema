@@ -778,6 +778,24 @@
         "glossy-shading-check"
       ],
       "section": "stage"
+    },
+    {
+      "words": [
+        "cloth",
+        "sash",
+        "drape",
+        "fabric",
+        "hair",
+        "locks",
+        "balloon",
+        "inflate",
+        "inflating",
+        "flag"
+      ],
+      "skills": [
+        "cloth-that-reads-real"
+      ],
+      "section": "stage"
     }
   ]
 }

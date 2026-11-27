@@ -519,5 +519,85 @@
     "notes": [
       "The mixer is tested mostly in mono, refuses mismatched sample rates instead of resampling, and works 0.3 dB under its ceiling because two true-peak estimators disagreed by 0.11 dB on real material."
     ]
+  },
+  {
+    "id": "cloth-that-reads-real",
+    "title": "Cloth, hair and balloons that read as real: stiff fabric, real gravity, wind that varies",
+    "version": "1.0.0",
+    "licence": "MIT",
+    "phase": "P5",
+    "tags": [
+      "3d",
+      "simulation",
+      "cloth",
+      "hair",
+      "inflate"
+    ],
+    "summary": "Simulate sashes, capes, hair locks and inflated shapes with compose's drape tools so they never look rubbery, floaty or stiff: fabric presets, real scale, gusting wind, pins that ride the body, enough iterations, and the SIM checks clean.",
+    "trigger": "Read when a shot has cloth, a flag or sash, flying hair or locks, ropes, or inflating text or shapes. Not for rigid debris or fluids.",
+    "procedure": [
+      "Pick the fabric preset closest to the material (silk, chiffon, cotton, brocade, leather; hair or rope for strands) before touching numbers.",
+      "Set metresPerUnit to the scene's real scale so gravity times the motion correctly; leave gravity at 1 unless the shot declares stylisedTime (SIM-SCALE).",
+      "Pin cloth where it is attached and give the pins the body's transform (pinMatrix), so a sash moves with the dancer; tethers stop long cloth sagging out.",
+      "Always give wind gusts and turbulence: steady wind makes cloth fall flat or freeze. Wind along a sash still pulls it out by skin friction.",
+      "Start at 8 substeps and 4 iterations; for long cloth in strong wind use 8 or 12 iterations until SIM-STRAIN is clean (6% for cloth, 10% for balloons).",
+      "Strands (hair locks) fly out only when the head's turn beats gravity (omega squared times radius above g): drive the root transform at dance speed, not a slow sway.",
+      "Inflate only closed, evenly meshed shapes: balloonGeometry for text and logos, refineMesh for boxes; never raw extruded text (its sliver triangles tear). For text, pin the seam (points on the shell's middle plane, tethers off) so the faces pillow while the outline holds; unpinned, tension drags narrow notches shut and an M becomes a V. Keep the shell thin (about half the stroke width deep) and the target near 1.5-1.7.",
+      "Bake once in setup and pose per frame with applyDrape or applyStrands; fractional frames blend, so motion blur works."
+    ],
+    "anti_patterns": [
+      {
+        "tell": "The cloth stretches like rubber in the wind.",
+        "why": "Too few solver iterations for its length; real fabric barely stretches.",
+        "instead": "Raise iterations to 8 or 12 and check SIM-STRAIN."
+      },
+      {
+        "tell": "Cloth drifts down slowly, like underwater.",
+        "why": "Wrong scale or reduced gravity; floatiness is the first CG tell.",
+        "instead": "Set metresPerUnit to the real size and keep gravity 1, or declare stylisedTime on purpose."
+      },
+      {
+        "tell": "Hair hangs limp on a dancer who is spinning.",
+        "why": "The turn is too slow for the locks to lift.",
+        "instead": "Turn the root transform at dance speed and use matted-hair stiffness."
+      },
+      {
+        "tell": "Inflated letters lose their shape (an M turns into a V).",
+        "why": "Without a welded seam, membrane tension pulls sharp inner corners closed over time.",
+        "instead": "Pin the seam on the shell's middle plane, as real foil letters are welded."
+      }
+    ],
+    "example": {
+      "brief": "A silk sash tied to a pole streams in gusty wind for five seconds.",
+      "ops": [],
+      "expected": "Fluttering silk with twists, under 5% stretch, no SIM warnings."
+    },
+    "asserts": [
+      {
+        "check": "SIM-STRAIN",
+        "why": "stretchy cloth reads as rubber"
+      },
+      {
+        "check": "SIM-POP",
+        "why": "snaps and blow-ups read as glitches"
+      },
+      {
+        "check": "SIM-SCALE",
+        "why": "wrong gravity reads as floaty or toy-like"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Macklin, Mueller, Chentanez 2016: XPBD",
+        "url": "https://matthias-research.github.io/pages/publications/XPBD.pdf"
+      },
+      {
+        "title": "Kim, Chentanez, Mueller 2012: Long Range Attachments",
+        "url": "https://matthias-research.github.io/pages/publications/sca2012cloth.pdf"
+      }
+    ],
+    "notes": [
+      "Written 2026-11-27 with compose's drape.ts; thresholds measured on the drape lab (docs/UPGRADE-PLAN.md step 13)."
+    ]
   }
 ]
