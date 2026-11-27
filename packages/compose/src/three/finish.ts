@@ -122,6 +122,14 @@ export interface FinishSettings {
   glitch: number;
   /** Glitch blocks across the frame (rows are wider than tall, like a corrupted stream). Default 24. */
   glitchBlocks: number;
+  /** Ink mode (P20) 0-1: dark lines where brightness changes sharply, and tones posterised to `inkLevels`. */
+  ink: number;
+  inkLevels: number;
+  /** Edge strength (in log-luminance steps) where ink lines start. Default 0.35. */
+  inkThreshold: number;
+  /** Halftone mode (P20) 0-1: ink dots on paper, dot cells `halftoneSize` pixels at 45 degrees. */
+  halftone: number;
+  halftoneSize: number;
 }
 
 export const FINISH_DEFAULTS: FinishSettings = {
@@ -158,6 +166,11 @@ export const FINISH_DEFAULTS: FinishSettings = {
   letterbox: 0,
   glitch: 0,
   glitchBlocks: 24,
+  ink: 0,
+  inkLevels: 4,
+  inkThreshold: 0.35,
+  halftone: 0,
+  halftoneSize: 6,
   contrast: 1,
   liftRGB: [0, 0, 0],
   gammaRGB: [1, 1, 1],
@@ -654,6 +667,11 @@ uniform float knee;
 uniform float letterbox;
 uniform float glitch;
 uniform float glitchBlocks;
+uniform float ink;
+uniform float inkLevels;
+uniform float inkThreshold;
+uniform float halftone;
+uniform float halftoneSize;
 varying vec2 vUv;
 
 vec3 hdr(vec2 uv) {
@@ -820,6 +838,36 @@ void main() {
   mapped *= v;
   vec3 outc = srgb(mapped);
   if (lutStrength > 0.0) outc = mix(outc, applyLut(outc), lutStrength);
+  if (ink > 0.0) {
+    // Sobel on log luminance of the scene, one pixel apart: lines where brightness changes sharply.
+    vec2 px = 1.0 / resolution;
+    float tl = log2(1.0 + dot(hdr(uv + px * vec2(-1.0, 1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float tc = log2(1.0 + dot(hdr(uv + px * vec2(0.0, 1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float tr = log2(1.0 + dot(hdr(uv + px * vec2(1.0, 1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float ml = log2(1.0 + dot(hdr(uv + px * vec2(-1.0, 0.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float mr = log2(1.0 + dot(hdr(uv + px * vec2(1.0, 0.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float bl = log2(1.0 + dot(hdr(uv + px * vec2(-1.0, -1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float bc = log2(1.0 + dot(hdr(uv + px * vec2(0.0, -1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float br = log2(1.0 + dot(hdr(uv + px * vec2(1.0, -1.0)), vec3(0.2126, 0.7152, 0.0722)));
+    float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+    float gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+    float edge = smoothstep(inkThreshold, inkThreshold * 2.0, length(vec2(gx, gy)));
+    vec3 poster = inkLevels > 1.5 ? floor(outc * inkLevels + 0.5) / inkLevels : outc;
+    outc = mix(outc, poster, ink);
+    outc *= 1.0 - edge * ink * 0.9;
+  }
+  if (halftone > 0.0) {
+    // Ink dots on paper: a 45-degree cell grid, dot area following darkness.
+    vec2 p = vUv * resolution / max(2.0, halftoneSize);
+    p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p;
+    vec2 cellPos = fract(p) - 0.5;
+    float dark = 1.0 - dot(outc, vec3(0.299, 0.587, 0.114));
+    float r = sqrt(clamp(dark, 0.0, 1.0)) * 0.62;
+    float dotv = 1.0 - smoothstep(r - 0.06, r + 0.06, length(cellPos));
+    vec3 paper = vec3(0.95, 0.93, 0.88);
+    vec3 inkc = mix(vec3(0.07, 0.07, 0.09), outc * 0.55, 0.35);
+    outc = mix(outc, mix(paper, inkc, dotv), halftone);
+  }
   // Grain cells: per pixel at 35 mm (exactly the original pattern), larger blocks for smaller gauges.
   vec2 gp = grainSize > 1.0 ? floor(vUv * resolution / grainSize) : vUv * resolution;
   float n = hash(gp + vec2(frame * 17.0, frame * 31.0)) + hash(gp * 1.7 + vec2(frame * 7.0, 3.0)) - 1.0;
@@ -932,6 +980,7 @@ export class Finisher {
       tileCount: { value: new THREE.Vector2(1, 1) }, tilePhase: { value: new THREE.Vector2(0, 0) }, tileMirror: { value: 1 },
       vStops: { value: 0 }, vMid: { value: 0.35 }, vSoft: { value: 0.65 }, vRatio: { value: 1 }, knee: { value: 0 }, letterbox: { value: 0 },
       glitch: { value: 0 }, glitchBlocks: { value: 24 },
+      ink: { value: 0 }, inkLevels: { value: 4 }, inkThreshold: { value: 0.35 }, halftone: { value: 0 }, halftoneSize: { value: 6 },
       grain: { value: 0 },
       grainSize: { value: 1 },
       aberration: { value: 0 },
@@ -1093,6 +1142,11 @@ export class Finisher {
     u.letterbox!.value = s.letterbox;
     u.glitch!.value = Math.max(0, Math.min(1, s.glitch));
     u.glitchBlocks!.value = Math.max(2, s.glitchBlocks);
+    u.ink!.value = Math.max(0, Math.min(1, s.ink));
+    u.inkLevels!.value = s.inkLevels;
+    u.inkThreshold!.value = Math.max(0.01, s.inkThreshold);
+    u.halftone!.value = Math.max(0, Math.min(1, s.halftone));
+    u.halftoneSize!.value = s.halftoneSize;
     u.grain!.value = s.grain;
     u.grainSize!.value = Math.max(1, s.grainSize);
     u.aberration!.value = s.aberration;

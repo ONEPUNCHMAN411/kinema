@@ -140,3 +140,4 @@ export { applySculpture, rakingLight, rakingDirection, sculptureMasks, SCULPTURE
 export { bakeDrape, applyDrape, refineMesh, balloonGeometry, bakeStrands, strandMesh, applyStrands, weldGeometry, framePositions, simInventory, bakeHash, FABRICS, type Fabric, type FabricName, type Collider, type WindOptions, type SimOptions, type DrapeOptions, type StrandOptions, type SimBake, type SimRecord, type DrapeMesh } from './drape.ts';
 export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, EnergyPath, glyphOutlines, ringPath, type BoltOptions, type BoltChannel, type StrikeOptions, type LightningOptions, type EnergyOptions } from './energy.ts';
 export { Plexus, type PlexusOptions } from './plexus.ts';
+export { applyToon, addOutlines, toonGradient } from './toon.ts';
