@@ -17,8 +17,9 @@ maps, so the full scan is only drawn in close-up. Kinema's own code.
    (selected to active, cage extrusion from the mesh size), plus the colour when the scan has one,
    and its roughness and metallic (textured or constant) into one glTF metallic-roughness map
    (G roughness, B metallic). A plain constant is copied, not baked.
-4. Masks for the materials (sandstone, bronze patina, worn gold): curvature (pointiness) and cavity
-   (ambient occlusion) for every tier, written as PNGs beside the GLBs.
+4. Masks for the materials (sandstone, bronze patina, worn gold): curvature (pointiness, stretched
+   so the 2nd-98th percentiles span 0-1; the raw range is in the report) and cavity (ambient
+   occlusion) for every tier, written as PNGs beside the GLBs. Compose's `applySculpture` reads them.
 
 Writes <name>-hero.glb, <name>-mid.glb, <name>-far.glb, the mask PNGs and <name>-prep.json.
 """
@@ -235,6 +236,21 @@ def bake_masks(obj, tag):
     bake_target(obj, curv)
     bpy.context.scene.cycles.samples = 1
     bpy.ops.object.bake(type="EMIT")
+    # Pointiness sits in a narrow band around 0.5 that differs per scan (the bust: 0.47-0.55), so
+    # stretch the covered texels' 2nd-98th percentiles to 0-1; materials then share thresholds.
+    import numpy as np
+    px = np.empty(len(curv.pixels), dtype=np.float32)
+    curv.pixels.foreach_get(px)
+    v = px[0::4]
+    covered = v > 0.02
+    lo, hi = (np.percentile(v[covered], [2, 98]) if covered.any() else (0.0, 1.0))
+    span = max(float(hi - lo), 1e-4)
+    norm = np.where(covered, np.clip((v - lo) / span, 0.0, 1.0), 0.0)
+    for c in range(3):
+        px[c::4] = norm
+    curv.pixels.foreach_set(px)
+    curv.update()
+    REPORT.setdefault("curvature_range", {})[tag] = [round(float(lo), 4), round(float(hi), 4)]
     save(curv, os.path.join(A["out"], f"{tag}-curvature.png"))
     obj.data.materials.clear()
     for m in saved:

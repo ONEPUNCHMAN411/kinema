@@ -1,0 +1,15 @@
+{
+ "title": "Marble Bust 01 (photoscan)",
+ "author": "Poly Haven",
+ "spdx": "CC0-1.0",
+ "source_url": "https://polyhaven.com/a/marble_bust_01",
+ "tags": [
+  "scan",
+  "sculpture",
+  "marble",
+  "bust"
+ ],
+ "retrieved": "2026-11-26",
+ "derived_from": "marble_bust_01_2k.gltf",
+ "derived_by": "kin asset scan-prep (tiers, baked normal, colour and mask maps)"
+}

@@ -135,3 +135,4 @@ export { decals, decalAtlas, type DecalKind, type DecalOptions } from './decals.
 export { lodReady, simplifyGeometry, buildLod, triangles, type LodOptions } from './lod.ts';
 export { csg, cutHatches, type CsgOp, type HatchOptions } from './booleans.ts';
 export { recordedShake, applyShake, shakeNames, shakeEnvelope, type ShakeName, type ShakeOptions } from './cameraShake.ts';
+export { applySculpture, rakingLight, rakingDirection, sculptureMasks, SCULPTURE_PRESETS, type SculptureLook, type SculpturePreset, type SculptureOptions, type RakingLight, type RakingLightOptions } from './sculpture.ts';
