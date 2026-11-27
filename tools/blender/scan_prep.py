@@ -4,14 +4,19 @@ Turns a dense scan (museum photogrammetry, a CC0 sculpture) into level-of-detail
 maps, so the full scan is only drawn in close-up. Kinema's own code.
 
   blender -b --factory-startup --python scan_prep.py -- --in scan.glb --out <dir>
-      [--mid 0.25] [--far 0.05] [--tex 2048] [--floaters 0.002] [--name scan]
+      [--mid 0.25] [--far 0.05] [--far-iou 0.98] [--tex 2048] [--floaters 0.002] [--name scan]
 
 1. Clean: merge duplicate vertices, drop floating pieces smaller than --floaters of the total
    area, fill small holes (boundary loops up to 32 edges), recalculate normals.
 2. Tiers: hero (the cleaned full mesh), mid (--mid of the triangles) and far (--far), by collapse
-   decimation; each lower tier gets its own UV layout.
+   decimation; each lower tier gets its own UV layout. Every lower tier is scored against the hero by
+   silhouette: black-on-white orthographic masks from six sides, intersection over union, worst
+   side reported. With --far-iou the far ratio is raised (x1.6 per try, up to the mid ratio) until
+   the worst side reaches it, so a far tier never facets the outline more than asked.
 3. Bake: detail from the full mesh into a tangent-space normal map for the mid and far tiers
-   (selected to active, cage extrusion from the mesh size), plus the colour when the scan has one.
+   (selected to active, cage extrusion from the mesh size), plus the colour when the scan has one,
+   and its roughness and metallic (textured or constant) into one glTF metallic-roughness map
+   (G roughness, B metallic). A plain constant is copied, not baked.
 4. Masks for the materials (sandstone, bronze patina, worn gold): curvature (pointiness) and cavity
    (ambient occlusion) for every tier, written as PNGs beside the GLBs.
 
@@ -34,12 +39,12 @@ def log(msg):
 
 def args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    a = {"mid": 0.25, "far": 0.05, "tex": 2048, "floaters": 0.002, "name": None, "in": None, "out": None}
+    a = {"mid": 0.25, "far": 0.05, "far-iou": 0.0, "tex": 2048, "floaters": 0.002, "name": None, "in": None, "out": None}
     for i in range(0, len(argv) - 1, 2):
         a[argv[i].lstrip("-")] = argv[i + 1]
     if not a["in"] or not a["out"]:
         raise SystemExit("usage: -- --in scan.glb --out <dir>")
-    for k in ("mid", "far", "floaters"):
+    for k in ("mid", "far", "far-iou", "floaters"):
         a[k] = float(a[k])
     a["tex"] = int(a["tex"])
     a["name"] = a["name"] or os.path.splitext(os.path.basename(a["in"]))[0]
@@ -237,7 +242,179 @@ def bake_masks(obj, tag):
     return [f"{tag}-cavity.png", f"{tag}-curvature.png"]
 
 
-def baked_material(name, color_img, normal_img):
+SIL_RES = 256
+SIL_SIDES = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+
+
+def silhouettes(obj, frame_obj):
+    """Black-on-white orthographic masks of `obj` from six sides, framed on `frame_obj`'s bounds
+    (so two tiers are compared pixel for pixel). Returns {side: numpy bool array}."""
+    import mathutils
+    import numpy as np
+    sc = bpy.context.scene
+    engine = sc.render.engine
+    hidden = {o.name: o.hide_render for o in sc.objects}
+    for o in sc.objects:
+        o.hide_render = o is not obj
+    pts = [frame_obj.matrix_world @ mathutils.Vector(c) for c in frame_obj.bound_box]
+    lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
+    c = (lo + hi) / 2
+    size = max(hi - lo) or 1.0
+    cam = bpy.data.objects.new("sil-cam", bpy.data.cameras.new("sil-cam"))
+    sc.collection.objects.link(cam)
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = size * 1.1
+    cam.data.clip_start, cam.data.clip_end = size * 0.01, size * 10
+    sc.camera = cam
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sh = sc.display.shading
+    sh.light, sh.color_type, sh.single_color, sh.background_type = "FLAT", "SINGLE", (0.0, 0.0, 0.0), "WORLD"
+    w = bpy.data.worlds.get("sil-white") or bpy.data.worlds.new("sil-white")
+    w.color = (1.0, 1.0, 1.0)
+    world = sc.world
+    sc.world = w
+    view = (sc.view_settings.view_transform, sc.view_settings.look)
+    sc.view_settings.view_transform, sc.view_settings.look = "Standard", "None"
+    res = (sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage)
+    sc.render.resolution_x = sc.render.resolution_y = SIL_RES
+    sc.render.resolution_percentage = 100
+    path = os.path.join(A["out"], ".silhouette.png")
+    out = {}
+    try:
+        for side, d in SIL_SIDES.items():
+            dv = mathutils.Vector(d)
+            cam.location = c + dv * size * 3
+            up = "Y" if abs(d[2]) < 0.5 else "X"
+            cam.rotation_euler = dv.to_track_quat("Z", up).to_euler()
+            sc.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(path, check_existing=False)
+            px = np.empty(SIL_RES * SIL_RES * 4, dtype=np.float32)
+            img.pixels.foreach_get(px)
+            bpy.data.images.remove(img)
+            out[side] = px[0::4] < 0.5
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+        bpy.data.objects.remove(cam)
+        sc.world = world
+        sc.view_settings.view_transform, sc.view_settings.look = view
+        sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = res
+        sc.render.engine = engine
+        for o in sc.objects:
+            if o.name in hidden:
+                o.hide_render = hidden[o.name]
+    return out
+
+
+def silhouette_iou(ref, masks):
+    """Per side intersection over union against the reference masks, and the worst side."""
+    per = {}
+    for side, a in ref.items():
+        b = masks[side]
+        union = int((a | b).sum())
+        per[side] = round(float((a & b).sum()) / union, 4) if union else 1.0
+    worst = min(per, key=per.get)
+    return {"worst": per[worst], "worst_side": worst, "sides": per}
+
+
+def decimated(hero, name, ratio):
+    low = hero.copy()
+    low.data = hero.data.copy()
+    low.name = name
+    bpy.context.scene.collection.objects.link(low)
+    dec = low.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = ratio
+    bpy.context.view_layer.objects.active = low
+    bpy.ops.object.select_all(action="DESELECT")
+    low.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="decimate")
+    return low
+
+
+def principled_nodes(obj):
+    out = []
+    for m in obj.data.materials:
+        if m and m.use_nodes:
+            out += [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]
+    return out
+
+
+def channel_source(obj, socket):
+    """("texture", None) when any material drives `socket` from a node, else ("constant", mean value)."""
+    nodes = principled_nodes(obj)
+    if not nodes:
+        return ("constant", 0.5 if socket == "Roughness" else 0.0)
+    if any(n.inputs[socket].is_linked for n in nodes):
+        return ("texture", None)
+    return ("constant", sum(float(n.inputs[socket].default_value) for n in nodes) / len(nodes))
+
+
+def emission_copy(m, socket):
+    """A copy of material `m` that emits what its Principled `socket` receives (a grey value)."""
+    c = m.copy()
+    nt = c.node_tree
+    pb = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.0
+    if pb is not None and pb.inputs[socket].is_linked:
+        nt.links.new(pb.inputs[socket].links[0].from_socket, em.inputs["Color"])
+    else:
+        v = float(pb.inputs[socket].default_value) if pb is not None else 0.5
+        em.inputs["Color"].default_value = (v, v, v, 1.0)
+    out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None) or nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return c
+
+
+def bake_channel_from(hero, low, socket, img):
+    """Bake the hero's `socket` (Roughness or Metallic) onto the low tier through an emission swap."""
+    saved = list(hero.data.materials)
+    copies = [emission_copy(m, socket) if (m and m.use_nodes) else m for m in saved]
+    for i, c in enumerate(copies):
+        hero.data.materials[i] = c
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        hero.select_set(True)
+        low.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bake_target(low, img)
+        bpy.context.scene.cycles.samples = 1
+        bpy.ops.object.bake(type="EMIT", use_selected_to_active=True, cage_extrusion=max(low.dimensions) * 0.01, max_ray_distance=max(low.dimensions) * 0.03)
+    finally:
+        for i, m in enumerate(saved):
+            hero.data.materials[i] = m
+        for c in copies:
+            if c is not None and c not in saved:
+                bpy.data.materials.remove(c)
+
+
+def orm_image(name, rough, metal):
+    """One glTF metallic-roughness texture: R occlusion (1), G roughness, B metallic. `rough` and
+    `metal` are a baked image or a constant."""
+    import numpy as np
+    size = A["tex"]
+    n = size * size
+
+    def plane(src):
+        if isinstance(src, (int, float)):
+            return np.full(n, float(src), dtype=np.float32)
+        px = np.empty(n * 4, dtype=np.float32)
+        src.pixels.foreach_get(px)
+        return px[0::4].copy()
+
+    g, b = plane(rough), plane(metal)
+    out = np.ones(n * 4, dtype=np.float32)
+    out[1::4] = g
+    out[2::4] = b
+    img = image(name, True)
+    img.pixels.foreach_set(out)
+    img.update()
+    return img, float(g.mean()), float(b.mean())
+
+
+def baked_material(name, color_img, normal_img, orm_img=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -251,7 +428,16 @@ def baked_material(name, color_img, normal_img):
     nm = nt.nodes.new("ShaderNodeNormalMap")
     nt.links.new(t.outputs["Color"], nm.inputs["Color"])
     nt.links.new(nm.outputs["Normal"], pb.inputs["Normal"])
-    pb.inputs["Roughness"].default_value = 0.7
+    if orm_img is not None:
+        # The glTF exporter recognises this pattern and writes one metallicRoughness texture.
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = orm_img
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(t.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], pb.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], pb.inputs["Metallic"])
+    else:
+        pb.inputs["Roughness"].default_value = 0.7
     return m
 
 
@@ -276,18 +462,25 @@ def main():
     REPORT["tiers"]["hero"] = {"triangles": tris(hero)}
     log(f"cleaned: {REPORT['clean']}, {tris(hero)} triangles")
     coloured = has_color(hero)
+    rough_src = channel_source(hero, "Roughness")
+    metal_src = channel_source(hero, "Metallic")
+    REPORT["roughness_source"] = rough_src[0] if rough_src[1] is None else f"constant {rough_src[1]:.3f}"
+    REPORT["metallic_source"] = metal_src[0] if metal_src[1] is None else f"constant {metal_src[1]:.3f}"
     name = A["name"]
+    hero_sil = silhouettes(hero, hero)
     for tier, ratio in (("mid", A["mid"]), ("far", A["far"])):
-        low = hero.copy()
-        low.data = hero.data.copy()
-        low.name = f"{name}-{tier}"
-        bpy.context.scene.collection.objects.link(low)
-        dec = low.modifiers.new("decimate", "DECIMATE")
-        dec.ratio = ratio
-        bpy.context.view_layer.objects.active = low
-        bpy.ops.object.select_all(action="DESELECT")
-        low.select_set(True)
-        bpy.ops.object.modifier_apply(modifier="decimate")
+        low = decimated(hero, f"{name}-{tier}", ratio)
+        sil = silhouette_iou(hero_sil, silhouettes(low, hero))
+        attempts = [{"ratio": round(ratio, 4), "triangles": tris(low), "iou": sil["worst"]}]
+        if tier == "far" and A["far-iou"] > 0:
+            # Raise the ratio until the worst side's outline holds, never past the mid tier's.
+            while sil["worst"] < A["far-iou"] and ratio < A["mid"]:
+                bpy.data.objects.remove(low)
+                ratio = min(A["mid"], ratio * 1.6)
+                low = decimated(hero, f"{name}-{tier}", ratio)
+                sil = silhouette_iou(hero_sil, silhouettes(low, hero))
+                attempts.append({"ratio": round(ratio, 4), "triangles": tris(low), "iou": sil["worst"]})
+            log(f"far: silhouette {sil['worst']} at ratio {ratio:.4f} after {len(attempts)} tries")
         # A lower tier gets its own layout; the hero keeps the scan's own UVs and textures.
         for u in list(low.data.uv_layers):
             low.data.uv_layers.remove(u)
@@ -298,14 +491,27 @@ def main():
         if coloured:
             cimg = image(f"{name}-{tier}-color", False)
             bake_color_from(hero, low, cimg)
+        rimg = mimg = None
+        if rough_src[1] is None:
+            rimg = image(f"{name}-{tier}-rough", True)
+            bake_channel_from(hero, low, "Roughness", rimg)
+        if metal_src[1] is None:
+            mimg = image(f"{name}-{tier}-metal", True)
+            bake_channel_from(hero, low, "Metallic", mimg)
+        orm, rough_mean, metal_mean = orm_image(f"{name}-{tier}-orm", rimg if rimg is not None else rough_src[1], mimg if mimg is not None else metal_src[1])
+        for img in (rimg, mimg):
+            if img is not None:
+                bpy.data.images.remove(img)
         low.data.materials.clear()
-        low.data.materials.append(baked_material(f"{name}-{tier}", cimg, nimg))
-        for img in (nimg, cimg):
+        low.data.materials.append(baked_material(f"{name}-{tier}", cimg, nimg, orm))
+        for img in (nimg, cimg, orm):
             if img is not None:
                 img.pack()
         masks = bake_masks(low, f"{name}-{tier}")
         export(low, os.path.join(A["out"], f"{name}-{tier}.glb"))
-        REPORT["tiers"][tier] = {"triangles": tris(low), "ratio": ratio, "normal_map": A["tex"], "color_baked": coloured, "masks": masks}
+        REPORT["tiers"][tier] = {"triangles": tris(low), "ratio": ratio, "normal_map": A["tex"], "color_baked": coloured, "masks": masks,
+                                 "roughness_map_mean": round(rough_mean, 4), "metallic_map_mean": round(metal_mean, 4),  # whole map, empty texels included
+                                 "silhouette_iou": sil, "attempts": attempts}
         log(f"{tier}: {tris(low)} triangles")
         bpy.data.objects.remove(low)
     if not hero.data.uv_layers:

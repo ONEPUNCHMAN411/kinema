@@ -25,7 +25,7 @@ const MODEL_OPS: &str = include_str!("../../../tools/blender/model_ops.py");
 
 /// Flags passed straight through to each script.
 const HERO_FLAGS: [&str; 8] = ["--seed", "--panel", "--greeble", "--tex", "--forward", "--samples", "--res", "--render"];
-const SCAN_FLAGS: [&str; 5] = ["--mid", "--far", "--tex", "--floaters", "--name"];
+const SCAN_FLAGS: [&str; 6] = ["--mid", "--far", "--far-iou", "--tex", "--floaters", "--name"];
 
 fn tool_err(code: &'static str, message: String, hint: &str) -> Value {
     json!({ "ok": false, "error": { "code": code, "message": message, "hint": hint, "fix_op": null, "doc": "docs/PLAN-HERO-QUALITY.md" } })
@@ -107,7 +107,7 @@ pub fn model(argv: &[String]) -> R {
 
 pub fn scan_prep(argv: &[String]) -> R {
     let pos = positionals(argv);
-    let input = pos.get(2).ok_or_else(|| usage("kin asset scan-prep <scan> --out <dir> [--mid 0.25] [--far 0.05] [--remote user@host]"))?;
+    let input = pos.get(2).ok_or_else(|| usage("kin asset scan-prep <scan> --out <dir> [--mid 0.25] [--far 0.05] [--far-iou 0.98] [--remote user@host]"))?;
     let out = get(argv, "--out").or_else(|| get(argv, "-o")).ok_or_else(|| usage("kin asset scan-prep needs --out <dir>"))?;
     run("scan_prep.py", SCAN_PREP, argv, input, out, false, &SCAN_FLAGS)
 }

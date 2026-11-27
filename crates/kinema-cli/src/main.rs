@@ -4597,6 +4597,7 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--res",
         "--mid",
         "--far",
+        "--far-iou",
         "--floaters",
         "--name",
         "--kind",
