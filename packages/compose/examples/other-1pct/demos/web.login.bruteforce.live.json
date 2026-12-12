@@ -1,0 +1,14 @@
+{
+  "tool": "Login form brute force",
+  "tool_id": "web.login.bruteforce",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.login.bruteforce --opt url=http://127.0.0.1:8000/login --opt user=admin --opt \"fail_text=Not Found\"",
+  "ui_inputs": {
+    "Login URL": "http://127.0.0.1:8000/login",
+    "Username": "admin",
+    "Failure marker (text only on a miss)": "Not Found"
+  },
+  "stdout": "FOUND: admin / password\n\nstatus: 501\nattempts: 1\ntime: 0.0s\n\nReplay it with web.request to confirm and read any session cookie it sets.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  status = 501\n      HTTP status code: 200 OK, 301/302 redirect, 403 forbidden (exists, no access), 404 missing, 500 server error. 403 vs 404 is how you tell a hidden path from a missing one.\n\n-- same command --\n  ctfkit-cli.exe run web.login.bruteforce --opt fail_text=Not Found --opt url=http://127.0.0.1:8000/login --opt user=admin\n",
+  "ok": true,
+  "notes": "T2 login form brute vs live local server (static server, no real form)"
+}

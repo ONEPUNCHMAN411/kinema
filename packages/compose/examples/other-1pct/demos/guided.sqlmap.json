@@ -1,0 +1,10 @@
+{
+  "tool": "sqlmap",
+  "tool_id": "guided.sqlmap",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run guided.sqlmap",
+  "ui_inputs": {},
+  "stdout": "sqlmap is a guided tool in this build.\n\nsqlmap -u 'http://target/item?id=1' --batch --dbs\nsqlmap -u '...' --batch -D db -T users --dump\n--technique=T for time-based only, --tamper=space2comment for filters\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.sqlmap\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

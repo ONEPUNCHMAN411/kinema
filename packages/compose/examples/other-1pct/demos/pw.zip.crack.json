@@ -1,0 +1,13 @@
+{
+  "tool": "Zip password recovery",
+  "tool_id": "pw.zip.crack",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run pw.zip.crack --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\zip_wordlist.txt",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip",
+    "Wordlist": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\zip_wordlist.txt"
+  },
+  "stdout": "FOUND password: dragon\n\nattempts: 3\ntime: 0.0s\n\nNow run for.zip.extract with opt password=dragon\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run pw.zip.crack --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip\" --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\zip_wordlist.txt\n",
+  "ok": true,
+  "notes": "Zip password recovery, dictionary hit on dragon"
+}

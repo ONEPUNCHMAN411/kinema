@@ -1,0 +1,10 @@
+{
+  "tool": "hashcat on GPU",
+  "tool_id": "guided.hashcat.gpu",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run guided.hashcat.gpu",
+  "ui_inputs": {},
+  "stdout": "hashcat on GPU is a guided tool in this build.\n\nhashcat -m 0 -a 0 h.txt rockyou.txt\nhashcat -m 0 -a 3 h.txt ?l?l?l?l?d?d\nhashcat -m 0 h.txt --show\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.hashcat.gpu\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

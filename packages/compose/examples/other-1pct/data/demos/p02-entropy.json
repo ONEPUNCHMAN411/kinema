@@ -1,0 +1,18 @@
+{
+ "tool_id": "for.entropy",
+ "argv": [
+  "run",
+  "for.entropy",
+  "--file",
+  "C:\\ctf\\evidence.png"
+ ],
+ "exit": 0,
+ "stdout": "Whole file: 7.13 bits/byte over 7897 bytes\n\nPer 1 KB chunk:\n       0 KB   4.80  ############################\n       1 KB   4.63  ###########################\n       2 KB   4.68  ############################\n       3 KB   6.95  #########################################\n       4 KB   7.79  ##############################################\n       5 KB   7.81  ##############################################\n       6 KB   7.84  ###############################################\n       7 KB   7.26  ###########################################\n\nReading it: ~8.0 means compressed/encrypted, ~4-6 means code or mixed data, low means plain text or zeros.\nA 4 KB spike in an otherwise plain file is almost always an embedded archive or image.\n\n\n-- what this means --\n  * A near-8.0 band means compressed or encrypted content. Find the offset where it starts and carve from there.\n\n-- same command --\n  ctfkit-cli.exe run for.entropy --file \"C:\\ctf\\evidence.png\"\n",
+ "stderr": "",
+ "text": "Whole file: 7.13 bits/byte over 7897 bytes\n\nPer 1 KB chunk:\n       0 KB   4.80  ############################\n       1 KB   4.63  ###########################\n       2 KB   4.68  ############################\n       3 KB   6.95  #########################################\n       4 KB   7.79  ##############################################\n       5 KB   7.81  ##############################################\n       6 KB   7.84  ###############################################\n       7 KB   7.26  ###########################################\n\nReading it: ~8.0 means compressed/encrypted, ~4-6 means code or mixed data, low means plain text or zeros.\nA 4 KB spike in an otherwise plain file is almost always an embedded archive or image.",
+ "remarks": [
+  "A near-8.0 band means compressed or encrypted content. Find the offset where it starts and carve from there."
+ ],
+ "fields": [],
+ "cli": "ctfkit-cli.exe run for.entropy --file \"C:\\ctf\\evidence.png\""
+}

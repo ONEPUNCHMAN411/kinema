@@ -1,0 +1,12 @@
+{
+  "tool": "XOR repeating-key",
+  "tool_id": "crypto.xor.repeating",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.xor.repeating --text 1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c2624376b202f2e2b2d3865303f653b2e263626202a6b2b3c28202a38242b32653f243779242b3c6b353c2435352e652d24653d22362a24292f2e652d2320793b2a352231302824356b273825212a6b23352a222233752b14373c3b20383f38793c2d30282d7923242f2e653a242b372e262d2e21793f2d3c266b",
+  "ui_inputs": {
+    "Ciphertext": "1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c2624376b202f2e2b2d3865303f653b2e263626202a6b2b3c28202a38242b32653f243779242b3c6b353c2435352e652d24653d22362a24292f2e652d2320793b2a352231302824356b273825212a6b23352a222233752b14373c3b20383f38793c2d30282d7923242f2e653a242b372e262d2e21793f2d3c266b"
+  },
+  "stdout": "Repeating-key XOR candidates:\n\nkey length 12  key \"AEYKEYKEYKEY\"  (hex 4145594b45594b45594b4559)  score  516.2\n  ]hen in the iourse of hugan events i~ becomes neiessary for ene people te dissolve tbe political*bands flag{r0r_repeat} }hich have cennected theg.\n\nkey length 3  key \"KEY\"  (hex 4b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.\n\nkey length 6  key \"KEYKEY\"  (hex 4b45594b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.\n\nkey length 9  key \"KEYKEYKEY\"  (hex 4b45594b45594b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.\n\n\n-- what this means --\n  * Key length is inferred from repeated-block distance. If the recovered key looks wrong, the ciphertext may be hex vs raw, or compressed before encryption.\n\n-- same command --\n  ctfkit-cli.exe run crypto.xor.repeating --text \"1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c…\"\n",
+  "ok": true,
+  "notes": "XOR repeating-key KEY | stderr: >> flags found: flag{r0r_repeat} }, flag{x0r_repeat}"
+}

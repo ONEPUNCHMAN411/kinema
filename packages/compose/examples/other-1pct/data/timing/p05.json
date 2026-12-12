@@ -1,0 +1,1887 @@
+[
+ {
+  "text": "For",
+  "start": 0.0,
+  "end": 0.14
+ },
+ {
+  "text": "images",
+  "start": 0.14,
+  "end": 0.58
+ },
+ {
+  "text": "PNG",
+  "start": 0.58,
+  "end": 1.02
+ },
+ {
+  "text": "chunk",
+  "start": 1.02,
+  "end": 1.46
+ },
+ {
+  "text": "inspector",
+  "start": 1.46,
+  "end": 1.82
+ },
+ {
+  "text": "and",
+  "start": 1.82,
+  "end": 2.18
+ },
+ {
+  "text": "JPEG",
+  "start": 2.18,
+  "end": 2.56
+ },
+ {
+  "text": "segment",
+  "start": 2.56,
+  "end": 3.16
+ },
+ {
+  "text": "inspector",
+  "start": 3.16,
+  "end": 3.72
+ },
+ {
+  "text": "walk",
+  "start": 3.72,
+  "end": 4.26
+ },
+ {
+  "text": "the",
+  "start": 4.26,
+  "end": 4.48
+ },
+ {
+  "text": "file’s",
+  "start": 4.48,
+  "end": 4.86
+ },
+ {
+  "text": "actual",
+  "start": 4.86,
+  "end": 5.24
+ },
+ {
+  "text": "internal",
+  "start": 5.24,
+  "end": 5.66
+ },
+ {
+  "text": "structure",
+  "start": 5.66,
+  "end": 6.2
+ },
+ {
+  "text": "text",
+  "start": 6.74,
+  "end": 6.92
+ },
+ {
+  "text": "chunks",
+  "start": 6.92,
+  "end": 7.32
+ },
+ {
+  "text": "metadata",
+  "start": 7.62,
+  "end": 7.9
+ },
+ {
+  "text": "blocks",
+  "start": 7.9,
+  "end": 8.38
+ },
+ {
+  "text": "where",
+  "start": 8.66,
+  "end": 8.96
+ },
+ {
+  "text": "the",
+  "start": 8.96,
+  "end": 9.1
+ },
+ {
+  "text": "image",
+  "start": 9.1,
+  "end": 9.36
+ },
+ {
+  "text": "data",
+  "start": 9.36,
+  "end": 9.66
+ },
+ {
+  "text": "starts",
+  "start": 9.66,
+  "end": 10.0
+ },
+ {
+  "text": "and",
+  "start": 10.0,
+  "end": 10.24
+ },
+ {
+  "text": "ends",
+  "start": 10.24,
+  "end": 10.6
+ },
+ {
+  "text": "and",
+  "start": 10.6,
+  "end": 11.08
+ },
+ {
+  "text": "flag",
+  "start": 11.08,
+  "end": 11.32
+ },
+ {
+  "text": "anything",
+  "start": 11.32,
+  "end": 11.66
+ },
+ {
+  "text": "after",
+  "start": 11.66,
+  "end": 12.04
+ },
+ {
+  "text": "the",
+  "start": 12.04,
+  "end": 12.2
+ },
+ {
+  "text": "image’s",
+  "start": 12.2,
+  "end": 12.68
+ },
+ {
+  "text": "real",
+  "start": 12.68,
+  "end": 12.82
+ },
+ {
+  "text": "end",
+  "start": 12.82,
+  "end": 13.1
+ },
+ {
+  "text": "marker",
+  "start": 13.1,
+  "end": 13.48
+ },
+ {
+  "text": "which",
+  "start": 13.88,
+  "end": 14.08
+ },
+ {
+  "text": "is",
+  "start": 14.08,
+  "end": 14.26
+ },
+ {
+  "text": "the",
+  "start": 14.26,
+  "end": 14.42
+ },
+ {
+  "text": "single",
+  "start": 14.42,
+  "end": 14.68
+ },
+ {
+  "text": "most",
+  "start": 14.68,
+  "end": 14.9
+ },
+ {
+  "text": "common",
+  "start": 14.9,
+  "end": 15.3
+ },
+ {
+  "text": "hiding",
+  "start": 15.3,
+  "end": 15.56
+ },
+ {
+  "text": "spot",
+  "start": 15.56,
+  "end": 15.96
+ },
+ {
+  "text": "in",
+  "start": 15.96,
+  "end": 16.2
+ },
+ {
+  "text": "this",
+  "start": 16.2,
+  "end": 16.32
+ },
+ {
+  "text": "whole",
+  "start": 16.32,
+  "end": 16.6
+ },
+ {
+  "text": "category",
+  "start": 16.6,
+  "end": 17.12
+ },
+ {
+  "text": "EXIF",
+  "start": 17.12,
+  "end": 18.1
+ },
+ {
+  "text": "and",
+  "start": 18.1,
+  "end": 18.38
+ },
+ {
+  "text": "GPS",
+  "start": 18.38,
+  "end": 18.98
+ },
+ {
+  "text": "reader",
+  "start": 18.98,
+  "end": 19.32
+ },
+ {
+  "text": "dumps",
+  "start": 19.32,
+  "end": 19.74
+ },
+ {
+  "text": "every",
+  "start": 19.74,
+  "end": 20.14
+ },
+ {
+  "text": "metadata",
+  "start": 20.14,
+  "end": 20.56
+ },
+ {
+  "text": "field",
+  "start": 20.56,
+  "end": 20.98
+ },
+ {
+  "text": "a",
+  "start": 20.98,
+  "end": 21.18
+ },
+ {
+  "text": "camera",
+  "start": 21.18,
+  "end": 21.5
+ },
+ {
+  "text": "or",
+  "start": 21.5,
+  "end": 21.9
+ },
+ {
+  "text": "editor",
+  "start": 21.9,
+  "end": 22.22
+ },
+ {
+  "text": "left",
+  "start": 22.22,
+  "end": 22.52
+ },
+ {
+  "text": "behind",
+  "start": 22.52,
+  "end": 23.1
+ },
+ {
+  "text": "GPS",
+  "start": 23.1,
+  "end": 24.16
+ },
+ {
+  "text": "coordinates",
+  "start": 24.16,
+  "end": 24.8
+ },
+ {
+  "text": "included",
+  "start": 24.8,
+  "end": 25.48
+ },
+ {
+  "text": "For",
+  "start": 25.94,
+  "end": 26.16
+ },
+ {
+  "text": "hidden",
+  "start": 26.16,
+  "end": 26.32
+ },
+ {
+  "text": "pixel",
+  "start": 26.32,
+  "end": 26.68
+ },
+ {
+  "text": "data",
+  "start": 26.68,
+  "end": 27.14
+ },
+ {
+  "text": "LSB",
+  "start": 27.14,
+  "end": 28.1
+ },
+ {
+  "text": "auto-scan",
+  "start": 28.1,
+  "end": 28.72
+ },
+ {
+  "text": "is",
+  "start": 28.72,
+  "end": 29.24
+ },
+ {
+  "text": "the",
+  "start": 29.24,
+  "end": 29.38
+ },
+ {
+  "text": "one",
+  "start": 29.38,
+  "end": 29.6
+ },
+ {
+  "text": "tool",
+  "start": 29.6,
+  "end": 29.86
+ },
+ {
+  "text": "to",
+  "start": 29.86,
+  "end": 30.06
+ },
+ {
+  "text": "run",
+  "start": 30.06,
+  "end": 30.24
+ },
+ {
+  "text": "first",
+  "start": 30.24,
+  "end": 30.68
+ },
+ {
+  "text": "on",
+  "start": 30.68,
+  "end": 31.06
+ },
+ {
+  "text": "almost",
+  "start": 31.06,
+  "end": 31.36
+ },
+ {
+  "text": "every",
+  "start": 31.36,
+  "end": 31.8
+ },
+ {
+  "text": "stego",
+  "start": 31.8,
+  "end": 32.16
+ },
+ {
+  "text": "image",
+  "start": 32.16,
+  "end": 32.6
+ },
+ {
+  "text": "it",
+  "start": 33.18,
+  "end": 33.36
+ },
+ {
+  "text": "tries",
+  "start": 33.36,
+  "end": 33.64
+ },
+ {
+  "text": "every",
+  "start": 33.64,
+  "end": 34.04
+ },
+ {
+  "text": "color",
+  "start": 34.04,
+  "end": 34.24
+ },
+ {
+  "text": "channel",
+  "start": 34.24,
+  "end": 34.72
+ },
+ {
+  "text": "every",
+  "start": 35.22,
+  "end": 35.38
+ },
+ {
+  "text": "bit",
+  "start": 35.38,
+  "end": 35.6
+ },
+ {
+  "text": "position",
+  "start": 35.6,
+  "end": 36.04
+ },
+ {
+  "text": "and",
+  "start": 36.56,
+  "end": 36.7
+ },
+ {
+  "text": "every",
+  "start": 36.7,
+  "end": 37.02
+ },
+ {
+  "text": "bit",
+  "start": 37.02,
+  "end": 37.26
+ },
+ {
+  "text": "order",
+  "start": 37.26,
+  "end": 37.56
+ },
+ {
+  "text": "automatically",
+  "start": 37.56,
+  "end": 38.26
+ },
+ {
+  "text": "and",
+  "start": 38.8,
+  "end": 39.02
+ },
+ {
+  "text": "ranks",
+  "start": 39.02,
+  "end": 39.28
+ },
+ {
+  "text": "the",
+  "start": 39.28,
+  "end": 39.5
+ },
+ {
+  "text": "results",
+  "start": 39.5,
+  "end": 39.84
+ },
+ {
+  "text": "by",
+  "start": 39.84,
+  "end": 40.32
+ },
+ {
+  "text": "how",
+  "start": 40.32,
+  "end": 40.6
+ },
+ {
+  "text": "readable",
+  "start": 40.6,
+  "end": 40.94
+ },
+ {
+  "text": "the",
+  "start": 40.94,
+  "end": 41.26
+ },
+ {
+  "text": "extracted",
+  "start": 41.26,
+  "end": 41.74
+ },
+ {
+  "text": "bytes",
+  "start": 41.74,
+  "end": 42.1
+ },
+ {
+  "text": "are",
+  "start": 42.1,
+  "end": 42.56
+ },
+ {
+  "text": "a",
+  "start": 43.04,
+  "end": 43.24
+ },
+ {
+  "text": "real",
+  "start": 43.24,
+  "end": 43.52
+ },
+ {
+  "text": "hidden",
+  "start": 43.52,
+  "end": 43.8
+ },
+ {
+  "text": "message",
+  "start": 43.8,
+  "end": 44.36
+ },
+ {
+  "text": "usually",
+  "start": 44.36,
+  "end": 44.94
+ },
+ {
+  "text": "scores",
+  "start": 44.94,
+  "end": 45.52
+ },
+ {
+  "text": "far",
+  "start": 45.52,
+  "end": 45.94
+ },
+ {
+  "text": "above",
+  "start": 45.94,
+  "end": 46.24
+ },
+ {
+  "text": "normal",
+  "start": 46.24,
+  "end": 46.62
+ },
+ {
+  "text": "image",
+  "start": 46.62,
+  "end": 46.96
+ },
+ {
+  "text": "noise",
+  "start": 46.96,
+  "end": 47.34
+ },
+ {
+  "text": "and",
+  "start": 47.34,
+  "end": 47.94
+ },
+ {
+  "text": "announces",
+  "start": 47.94,
+  "end": 48.36
+ },
+ {
+  "text": "itself",
+  "start": 48.36,
+  "end": 48.86
+ },
+ {
+  "text": "clearly",
+  "start": 48.86,
+  "end": 49.38
+ },
+ {
+  "text": "If",
+  "start": 49.76,
+  "end": 49.92
+ },
+ {
+  "text": "the",
+  "start": 49.92,
+  "end": 50.04
+ },
+ {
+  "text": "scan",
+  "start": 50.04,
+  "end": 50.28
+ },
+ {
+  "text": "shows",
+  "start": 50.28,
+  "end": 50.6
+ },
+ {
+  "text": "a",
+  "start": 50.6,
+  "end": 50.78
+ },
+ {
+  "text": "near-miss",
+  "start": 50.78,
+  "end": 51.12
+ },
+ {
+  "text": "rather",
+  "start": 51.12,
+  "end": 51.44
+ },
+ {
+  "text": "than",
+  "start": 51.44,
+  "end": 51.72
+ },
+ {
+  "text": "a",
+  "start": 51.72,
+  "end": 51.82
+ },
+ {
+  "text": "clean",
+  "start": 51.82,
+  "end": 52.04
+ },
+ {
+  "text": "hit",
+  "start": 52.04,
+  "end": 52.34
+ },
+ {
+  "text": "follow",
+  "start": 52.7,
+  "end": 52.92
+ },
+ {
+  "text": "up",
+  "start": 52.92,
+  "end": 53.16
+ },
+ {
+  "text": "with",
+  "start": 53.16,
+  "end": 53.36
+ },
+ {
+  "text": "bitplane",
+  "start": 53.36,
+  "end": 53.74
+ },
+ {
+  "text": "images",
+  "start": 53.74,
+  "end": 54.2
+ },
+ {
+  "text": "which",
+  "start": 54.58,
+  "end": 54.88
+ },
+ {
+  "text": "renders",
+  "start": 54.88,
+  "end": 55.22
+ },
+ {
+  "text": "each",
+  "start": 55.22,
+  "end": 55.56
+ },
+ {
+  "text": "channel’s",
+  "start": 55.56,
+  "end": 56.08
+ },
+ {
+  "text": "bit",
+  "start": 56.08,
+  "end": 56.28
+ },
+ {
+  "text": "plane",
+  "start": 56.28,
+  "end": 56.48
+ },
+ {
+  "text": "as",
+  "start": 56.48,
+  "end": 56.8
+ },
+ {
+  "text": "its",
+  "start": 56.8,
+  "end": 56.94
+ },
+ {
+  "text": "own",
+  "start": 56.94,
+  "end": 57.16
+ },
+ {
+  "text": "black-and-white",
+  "start": 57.16,
+  "end": 57.84
+ },
+ {
+  "text": "picture",
+  "start": 57.84,
+  "end": 58.3
+ },
+ {
+  "text": "so",
+  "start": 58.74,
+  "end": 58.96
+ },
+ {
+  "text": "a",
+  "start": 58.96,
+  "end": 59.08
+ },
+ {
+  "text": "hidden",
+  "start": 59.08,
+  "end": 59.2
+ },
+ {
+  "text": "image",
+  "start": 59.2,
+  "end": 59.64
+ },
+ {
+  "text": "inside",
+  "start": 59.64,
+  "end": 60.06
+ },
+ {
+  "text": "the",
+  "start": 60.06,
+  "end": 60.26
+ },
+ {
+  "text": "noise",
+  "start": 60.26,
+  "end": 60.6
+ },
+ {
+  "text": "becomes",
+  "start": 60.6,
+  "end": 61.16
+ },
+ {
+  "text": "visible",
+  "start": 61.16,
+  "end": 61.56
+ },
+ {
+  "text": "by",
+  "start": 61.56,
+  "end": 61.86
+ },
+ {
+  "text": "eye",
+  "start": 61.86,
+  "end": 62.22
+ },
+ {
+  "text": "instead",
+  "start": 62.22,
+  "end": 62.64
+ },
+ {
+  "text": "of",
+  "start": 62.64,
+  "end": 62.78
+ },
+ {
+  "text": "by",
+  "start": 62.78,
+  "end": 62.96
+ },
+ {
+  "text": "number",
+  "start": 62.96,
+  "end": 63.24
+ },
+ {
+  "text": "For",
+  "start": 63.8,
+  "end": 63.98
+ },
+ {
+  "text": "audio",
+  "start": 63.98,
+  "end": 64.34
+ },
+ {
+  "text": "spectrogram",
+  "start": 64.68,
+  "end": 65.06
+ },
+ {
+  "text": "image",
+  "start": 65.06,
+  "end": 65.5
+ },
+ {
+  "text": "renders",
+  "start": 65.5,
+  "end": 65.96
+ },
+ {
+  "text": "the",
+  "start": 65.96,
+  "end": 66.18
+ },
+ {
+  "text": "waveform",
+  "start": 66.18,
+  "end": 66.64
+ },
+ {
+  "text": "as",
+  "start": 66.64,
+  "end": 67.04
+ },
+ {
+  "text": "a",
+  "start": 67.04,
+  "end": 67.2
+ },
+ {
+  "text": "time-versus-frequency",
+  "start": 67.2,
+  "end": 68.2
+ },
+ {
+  "text": "picture",
+  "start": 68.2,
+  "end": 68.78
+ },
+ {
+  "text": "flags",
+  "start": 69.72,
+  "end": 69.72
+ },
+ {
+  "text": "are",
+  "start": 69.72,
+  "end": 69.98
+ },
+ {
+  "text": "frequently",
+  "start": 69.98,
+  "end": 70.34
+ },
+ {
+  "text": "drawn",
+  "start": 70.34,
+  "end": 70.7
+ },
+ {
+  "text": "directly",
+  "start": 70.7,
+  "end": 71.22
+ },
+ {
+  "text": "into",
+  "start": 71.22,
+  "end": 71.56
+ },
+ {
+  "text": "the",
+  "start": 71.56,
+  "end": 71.7
+ },
+ {
+  "text": "spectrogram",
+  "start": 71.7,
+  "end": 72.3
+ },
+ {
+  "text": "above",
+  "start": 72.3,
+  "end": 72.88
+ },
+ {
+  "text": "the",
+  "start": 72.88,
+  "end": 73.08
+ },
+ {
+  "text": "range",
+  "start": 73.08,
+  "end": 73.34
+ },
+ {
+  "text": "of",
+  "start": 73.34,
+  "end": 73.54
+ },
+ {
+  "text": "human",
+  "start": 73.54,
+  "end": 73.82
+ },
+ {
+  "text": "hearing",
+  "start": 73.82,
+  "end": 74.28
+ },
+ {
+  "text": "completely",
+  "start": 74.84,
+  "end": 75.14
+ },
+ {
+  "text": "invisible",
+  "start": 75.14,
+  "end": 75.74
+ },
+ {
+  "text": "if",
+  "start": 75.74,
+  "end": 76.18
+ },
+ {
+  "text": "you",
+  "start": 76.18,
+  "end": 76.32
+ },
+ {
+  "text": "only",
+  "start": 76.32,
+  "end": 76.62
+ },
+ {
+  "text": "listen",
+  "start": 76.62,
+  "end": 77.0
+ },
+ {
+  "text": "Audio",
+  "start": 77.6,
+  "end": 77.84
+ },
+ {
+  "text": "LSB",
+  "start": 77.84,
+  "end": 78.6
+ },
+ {
+  "text": "extract",
+  "start": 78.6,
+  "end": 79.14
+ },
+ {
+  "text": "reads",
+  "start": 79.14,
+  "end": 79.8
+ },
+ {
+  "text": "the",
+  "start": 79.8,
+  "end": 80.08
+ },
+ {
+  "text": "lowest",
+  "start": 80.08,
+  "end": 80.36
+ },
+ {
+  "text": "bit",
+  "start": 80.36,
+  "end": 80.6
+ },
+ {
+  "text": "of",
+  "start": 80.6,
+  "end": 80.94
+ },
+ {
+  "text": "every",
+  "start": 80.94,
+  "end": 81.1
+ },
+ {
+  "text": "sample",
+  "start": 81.1,
+  "end": 81.48
+ },
+ {
+  "text": "for",
+  "start": 81.48,
+  "end": 81.88
+ },
+ {
+  "text": "a",
+  "start": 81.88,
+  "end": 82.04
+ },
+ {
+  "text": "hidden",
+  "start": 82.04,
+  "end": 82.24
+ },
+ {
+  "text": "byte",
+  "start": 82.24,
+  "end": 82.52
+ },
+ {
+  "text": "stream",
+  "start": 82.52,
+  "end": 82.96
+ },
+ {
+  "text": "the",
+  "start": 83.58,
+  "end": 83.68
+ },
+ {
+  "text": "audio",
+  "start": 83.68,
+  "end": 84.1
+ },
+ {
+  "text": "equivalent",
+  "start": 84.1,
+  "end": 84.6
+ },
+ {
+  "text": "of",
+  "start": 84.6,
+  "end": 84.96
+ },
+ {
+  "text": "image",
+  "start": 84.96,
+  "end": 85.4
+ },
+ {
+  "text": "LSB",
+  "start": 85.4,
+  "end": 86.44
+ },
+ {
+  "text": "stego",
+  "start": 86.44,
+  "end": 87.48
+ },
+ {
+  "text": "For",
+  "start": 87.48,
+  "end": 87.64
+ },
+ {
+  "text": "network",
+  "start": 87.64,
+  "end": 87.98
+ },
+ {
+  "text": "captures",
+  "start": 87.98,
+  "end": 88.56
+ },
+ {
+  "text": "PCAP",
+  "start": 88.56,
+  "end": 89.4
+ },
+ {
+  "text": "summary",
+  "start": 89.4,
+  "end": 89.76
+ },
+ {
+  "text": "gives",
+  "start": 89.76,
+  "end": 90.18
+ },
+ {
+  "text": "you",
+  "start": 90.18,
+  "end": 90.34
+ },
+ {
+  "text": "the",
+  "start": 90.34,
+  "end": 90.48
+ },
+ {
+  "text": "protocol",
+  "start": 90.48,
+  "end": 90.92
+ },
+ {
+  "text": "breakdown",
+  "start": 90.92,
+  "end": 91.3
+ },
+ {
+  "text": "and",
+  "start": 91.3,
+  "end": 91.64
+ },
+ {
+  "text": "conversation",
+  "start": 91.64,
+  "end": 92.08
+ },
+ {
+  "text": "list",
+  "start": 92.08,
+  "end": 92.46
+ },
+ {
+  "text": "first",
+  "start": 92.46,
+  "end": 92.92
+ },
+ {
+  "text": "so",
+  "start": 93.26,
+  "end": 93.56
+ },
+ {
+  "text": "you",
+  "start": 93.56,
+  "end": 93.66
+ },
+ {
+  "text": "know",
+  "start": 93.66,
+  "end": 93.84
+ },
+ {
+  "text": "whether",
+  "start": 93.84,
+  "end": 94.04
+ },
+ {
+  "text": "you’re",
+  "start": 94.04,
+  "end": 94.32
+ },
+ {
+  "text": "looking",
+  "start": 94.32,
+  "end": 94.54
+ },
+ {
+  "text": "at",
+  "start": 94.54,
+  "end": 94.7
+ },
+ {
+  "text": "a",
+  "start": 94.7,
+  "end": 94.84
+ },
+ {
+  "text": "two-minute",
+  "start": 94.84,
+  "end": 95.14
+ },
+ {
+  "text": "problem",
+  "start": 95.14,
+  "end": 95.6
+ },
+ {
+  "text": "or",
+  "start": 95.6,
+  "end": 96.08
+ },
+ {
+  "text": "a",
+  "start": 96.08,
+  "end": 96.22
+ },
+ {
+  "text": "genuine",
+  "start": 96.22,
+  "end": 96.6
+ },
+ {
+  "text": "deep-dive",
+  "start": 96.6,
+  "end": 97.387
+ },
+ {
+  "text": "PCAP",
+  "start": 97.387,
+  "end": 98.173
+ },
+ {
+  "text": "HTTP",
+  "start": 98.173,
+  "end": 98.96
+ },
+ {
+  "text": "extract",
+  "start": 98.96,
+  "end": 99.72
+ },
+ {
+  "text": "PCAP",
+  "start": 99.72,
+  "end": 100.44
+ },
+ {
+  "text": "DNS",
+  "start": 100.44,
+  "end": 101.16
+ },
+ {
+  "text": "extract",
+  "start": 101.16,
+  "end": 101.9
+ },
+ {
+  "text": "and",
+  "start": 102.36,
+  "end": 102.58
+ },
+ {
+  "text": "PCAP",
+  "start": 102.58,
+  "end": 103.14
+ },
+ {
+  "text": "credential",
+  "start": 103.14,
+  "end": 103.56
+ },
+ {
+  "text": "grep",
+  "start": 103.56,
+  "end": 103.96
+ },
+ {
+  "text": "pull",
+  "start": 103.96,
+  "end": 104.56
+ },
+ {
+  "text": "exactly",
+  "start": 104.56,
+  "end": 104.96
+ },
+ {
+  "text": "what",
+  "start": 104.96,
+  "end": 105.3
+ },
+ {
+  "text": "their",
+  "start": 105.3,
+  "end": 105.52
+ },
+ {
+  "text": "names",
+  "start": 105.52,
+  "end": 105.78
+ },
+ {
+  "text": "say",
+  "start": 105.78,
+  "end": 106.12
+ },
+ {
+  "text": "directly",
+  "start": 106.12,
+  "end": 106.56
+ },
+ {
+  "text": "out",
+  "start": 106.56,
+  "end": 106.88
+ },
+ {
+  "text": "of",
+  "start": 106.88,
+  "end": 106.98
+ },
+ {
+  "text": "the",
+  "start": 106.98,
+  "end": 107.08
+ },
+ {
+  "text": "capture",
+  "start": 107.08,
+  "end": 107.48
+ },
+ {
+  "text": "without",
+  "start": 107.48,
+  "end": 108.16
+ },
+ {
+  "text": "you",
+  "start": 108.16,
+  "end": 108.38
+ },
+ {
+  "text": "reconstructing",
+  "start": 108.38,
+  "end": 109.18
+ },
+ {
+  "text": "streams",
+  "start": 109.18,
+  "end": 109.56
+ },
+ {
+  "text": "by",
+  "start": 109.56,
+  "end": 109.9
+ },
+ {
+  "text": "hand",
+  "start": 109.9,
+  "end": 110.28
+ },
+ {
+  "text": "For",
+  "start": 110.28,
+  "end": 110.86
+ },
+ {
+  "text": "anything",
+  "start": 110.86,
+  "end": 111.12
+ },
+ {
+  "text": "heavier",
+  "start": 111.12,
+  "end": 111.68
+ },
+ {
+  "text": "full",
+  "start": 112.02,
+  "end": 112.38
+ },
+ {
+  "text": "packet",
+  "start": 112.38,
+  "end": 112.78
+ },
+ {
+  "text": "reassembly",
+  "start": 112.78,
+  "end": 113.44
+ },
+ {
+  "text": "following",
+  "start": 114.02,
+  "end": 114.32
+ },
+ {
+  "text": "an",
+  "start": 114.32,
+  "end": 114.64
+ },
+ {
+  "text": "individual",
+  "start": 114.64,
+  "end": 115.28
+ },
+ {
+  "text": "stream",
+  "start": 115.28,
+  "end": 115.72
+ },
+ {
+  "text": "byte",
+  "start": 115.72,
+  "end": 116.0
+ },
+ {
+  "text": "for",
+  "start": 116.0,
+  "end": 116.22
+ },
+ {
+  "text": "byte",
+  "start": 116.22,
+  "end": 116.54
+ },
+ {
+  "text": "hand",
+  "start": 117.04,
+  "end": 117.3
+ },
+ {
+  "text": "off",
+  "start": 117.3,
+  "end": 117.5
+ },
+ {
+  "text": "to",
+  "start": 117.5,
+  "end": 117.7
+ },
+ {
+  "text": "Wireshark",
+  "start": 117.7,
+  "end": 118.34
+ },
+ {
+  "text": "or",
+  "start": 118.34,
+  "end": 118.74
+ },
+ {
+  "text": "tshark",
+  "start": 118.74,
+  "end": 119.54
+ },
+ {
+  "text": "using",
+  "start": 119.54,
+  "end": 120.02
+ },
+ {
+  "text": "the",
+  "start": 120.02,
+  "end": 120.24
+ },
+ {
+  "text": "guided",
+  "start": 120.24,
+  "end": 120.66
+ },
+ {
+  "text": "command",
+  "start": 120.66,
+  "end": 121.18
+ },
+ {
+  "text": "the",
+  "start": 121.18,
+  "end": 121.42
+ },
+ {
+  "text": "toolkit",
+  "start": 121.42,
+  "end": 121.82
+ },
+ {
+  "text": "prints",
+  "start": 121.82,
+  "end": 122.18
+ },
+ {
+  "text": "for",
+  "start": 122.18,
+  "end": 122.42
+ },
+ {
+  "text": "you",
+  "start": 122.42,
+  "end": 122.74
+ },
+ {
+  "text": "For",
+  "start": 123.04,
+  "end": 123.2
+ },
+ {
+  "text": "archives",
+  "start": 123.2,
+  "end": 123.62
+ },
+ {
+  "text": "archive",
+  "start": 124.3,
+  "end": 124.3
+ },
+ {
+  "text": "listing",
+  "start": 124.3,
+  "end": 124.62
+ },
+ {
+  "text": "and",
+  "start": 124.62,
+  "end": 124.86
+ },
+ {
+  "text": "zip",
+  "start": 124.86,
+  "end": 125.04
+ },
+ {
+  "text": "extract",
+  "start": 125.04,
+  "end": 125.5
+ },
+ {
+  "text": "handle",
+  "start": 125.5,
+  "end": 125.9
+ },
+ {
+  "text": "the",
+  "start": 125.9,
+  "end": 126.06
+ },
+ {
+  "text": "basics",
+  "start": 126.06,
+  "end": 126.46
+ },
+ {
+  "text": "including",
+  "start": 127.0,
+  "end": 127.36
+ },
+ {
+  "text": "password-protected",
+  "start": 127.36,
+  "end": 128.22
+ },
+ {
+  "text": "zips",
+  "start": 128.22,
+  "end": 128.7
+ },
+ {
+  "text": "once",
+  "start": 128.7,
+  "end": 129.1
+ },
+ {
+  "text": "you",
+  "start": 129.1,
+  "end": 129.26
+ },
+ {
+  "text": "have",
+  "start": 129.26,
+  "end": 129.38
+ },
+ {
+  "text": "the",
+  "start": 129.38,
+  "end": 129.52
+ },
+ {
+  "text": "password",
+  "start": 129.52,
+  "end": 129.98
+ },
+ {
+  "text": "flag",
+  "start": 130.8,
+  "end": 130.8
+ },
+ {
+  "text": "grep",
+  "start": 130.8,
+  "end": 131.0
+ },
+ {
+  "text": "is",
+  "start": 131.0,
+  "end": 131.22
+ },
+ {
+  "text": "different",
+  "start": 131.22,
+  "end": 131.46
+ },
+ {
+  "text": "from",
+  "start": 131.46,
+  "end": 131.68
+ },
+ {
+  "text": "every",
+  "start": 131.68,
+  "end": 131.98
+ },
+ {
+  "text": "other",
+  "start": 131.98,
+  "end": 132.16
+ },
+ {
+  "text": "tool",
+  "start": 132.16,
+  "end": 132.42
+ },
+ {
+  "text": "here",
+  "start": 132.42,
+  "end": 132.76
+ },
+ {
+  "text": "point",
+  "start": 132.967,
+  "end": 133.173
+ },
+ {
+  "text": "it",
+  "start": 133.173,
+  "end": 133.38
+ },
+ {
+  "text": "at",
+  "start": 133.38,
+  "end": 133.54
+ },
+ {
+  "text": "any",
+  "start": 133.54,
+  "end": 133.7
+ },
+ {
+  "text": "one",
+  "start": 133.7,
+  "end": 133.96
+ },
+ {
+  "text": "file",
+  "start": 133.96,
+  "end": 134.24
+ },
+ {
+  "text": "in",
+  "start": 134.24,
+  "end": 134.38
+ },
+ {
+  "text": "a",
+  "start": 134.38,
+  "end": 134.5
+ },
+ {
+  "text": "folder",
+  "start": 134.5,
+  "end": 134.82
+ },
+ {
+  "text": "and",
+  "start": 135.2,
+  "end": 135.4
+ },
+ {
+  "text": "it",
+  "start": 135.4,
+  "end": 135.48
+ },
+ {
+  "text": "recursively",
+  "start": 135.48,
+  "end": 135.96
+ },
+ {
+  "text": "searches",
+  "start": 135.96,
+  "end": 136.42
+ },
+ {
+  "text": "every",
+  "start": 136.42,
+  "end": 136.74
+ },
+ {
+  "text": "file",
+  "start": 136.74,
+  "end": 137.08
+ },
+ {
+  "text": "in",
+  "start": 137.08,
+  "end": 137.32
+ },
+ {
+  "text": "that",
+  "start": 137.32,
+  "end": 137.44
+ },
+ {
+  "text": "entire",
+  "start": 137.44,
+  "end": 137.84
+ },
+ {
+  "text": "folder",
+  "start": 137.84,
+  "end": 138.28
+ },
+ {
+  "text": "for",
+  "start": 138.28,
+  "end": 138.48
+ },
+ {
+  "text": "flag-shaped",
+  "start": 138.48,
+  "end": 138.92
+ },
+ {
+  "text": "strings",
+  "start": 138.92,
+  "end": 139.58
+ },
+ {
+  "text": "reporting",
+  "start": 139.58,
+  "end": 140.34
+ },
+ {
+  "text": "the",
+  "start": 140.34,
+  "end": 140.58
+ },
+ {
+  "text": "exact",
+  "start": 140.58,
+  "end": 140.94
+ },
+ {
+  "text": "file",
+  "start": 140.94,
+  "end": 141.3
+ },
+ {
+  "text": "and",
+  "start": 141.3,
+  "end": 141.5
+ },
+ {
+  "text": "location",
+  "start": 141.5,
+  "end": 141.94
+ },
+ {
+  "text": "of",
+  "start": 141.94,
+  "end": 142.18
+ },
+ {
+  "text": "each",
+  "start": 142.18,
+  "end": 142.36
+ },
+ {
+  "text": "hit",
+  "start": 142.36,
+  "end": 142.66
+ },
+ {
+  "text": "which",
+  "start": 143.18,
+  "end": 143.28
+ },
+ {
+  "text": "makes",
+  "start": 143.28,
+  "end": 143.48
+ },
+ {
+  "text": "it",
+  "start": 143.48,
+  "end": 143.64
+ },
+ {
+  "text": "the",
+  "start": 143.64,
+  "end": 143.76
+ },
+ {
+  "text": "fastest",
+  "start": 143.76,
+  "end": 144.08
+ },
+ {
+  "text": "way",
+  "start": 144.08,
+  "end": 144.48
+ },
+ {
+  "text": "to",
+  "start": 144.48,
+  "end": 144.68
+ },
+ {
+  "text": "sweep",
+  "start": 144.68,
+  "end": 144.92
+ },
+ {
+  "text": "a",
+  "start": 144.92,
+  "end": 145.1
+ },
+ {
+  "text": "whole",
+  "start": 145.1,
+  "end": 145.36
+ },
+ {
+  "text": "extracted",
+  "start": 145.36,
+  "end": 145.92
+ },
+ {
+  "text": "archive",
+  "start": 145.92,
+  "end": 146.5
+ },
+ {
+  "text": "at",
+  "start": 146.5,
+  "end": 146.82
+ },
+ {
+  "text": "once",
+  "start": 146.82,
+  "end": 147.3
+ },
+ {
+  "text": "rather",
+  "start": 147.3,
+  "end": 147.82
+ },
+ {
+  "text": "than",
+  "start": 147.82,
+  "end": 148.12
+ },
+ {
+  "text": "checking",
+  "start": 148.12,
+  "end": 148.38
+ },
+ {
+  "text": "each",
+  "start": 148.38,
+  "end": 148.76
+ },
+ {
+  "text": "file",
+  "start": 148.76,
+  "end": 149.16
+ },
+ {
+  "text": "individually",
+  "start": 149.16,
+  "end": 149.68
+ }
+]

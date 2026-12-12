@@ -1,0 +1,12 @@
+{
+  "tool": "Email header analysis",
+  "tool_id": "osint.email.headers",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.email.headers --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\email.eml",
+  "ui_inputs": {
+    "Raw headers": "<pasted raw header block>"
+  },
+  "stdout": "Email header analysis\n\nReceived chain (top = newest):\n  Received: from relay3.example.net (relay3.example.net [203.0.113.9]) by mx.target.com with ESMTP id ABC123; Tue, 18 Nov 2026 10:03:21 +0000\n  Received: from relay2.spammer.ru (relay2.spammer.ru [198.51.100.7]) by relay3.example.net with ESMTP id DEF456; Tue, 18 Nov 2026 10:03:19 +0000\n  Received: from unknown (HELO evilbox) (45.67.89.10) by relay2.spammer.ru with SMTP id GHI789; Tue, 18 Nov 2026 10:03:15 +0000\n\nAuth results:\n  Authentication-Results: mx.target.com; spf=fail smtp.mailfrom=prize-claim.net; dkim=none; dmarc=fail\n\nOriginating IP: 203.0.113.9\nPivot: osint.ip.info with that value.\n\nCheck: spf=pass/fail, dkim=pass/fail, dmarc=pass/fail. A fail usually means spoofing.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run osint.email.headers --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\email.eml\"\n",
+  "ok": true,
+  "notes": "Email header analysis, 3 Received lines (fed via --file)"
+}

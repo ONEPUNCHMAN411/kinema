@@ -1,0 +1,12 @@
+{
+  "tool": "Build a hashcat command",
+  "tool_id": "pw.hashcat.command",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run pw.hashcat.command --text $2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W",
+  "ui_inputs": {
+    "Hash": "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  },
+  "stdout": "hash type: MD5 (use 1000 for NTLM)  -> hashcat -m 0\n\nDictionary:\n  echo '$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W' > h.txt\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt\n\nWith rules:\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt -r /usr/share/hashcat/rules/best64.rule\n\nMask (6 lowercase):\n  hashcat -m 0 -a 3 h.txt ?l?l?l?l?l?l\n\nShow the result:\n  hashcat -m 0 h.txt --show\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run pw.hashcat.command --text \"$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZ…\"\n",
+  "ok": true,
+  "notes": "hashcat command for bcrypt"
+}

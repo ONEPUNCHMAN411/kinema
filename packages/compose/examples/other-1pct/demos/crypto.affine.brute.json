@@ -1,0 +1,12 @@
+{
+  "tool": "Affine brute force",
+  "tool_id": "crypto.affine.brute",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.affine.brute --text IHHWVCSWFRCPXCQA",
+  "ui_inputs": {
+    "Input": "IHHWVCSWFRCPXCQA"
+  },
+  "stdout": "Top affine candidates:\n\na=5 b=8 score 10.1\n  AFFINECIPHERDEMO\n\na=21 b=22 score 8.4\n  IDDAVEGATBERFEWU\n\na=1 b=14 score 7.1\n  UTTIHOEIRDOBJOCM\n\na=17 b=17 score 6.7\n  BEELOTXLKATGITDZ\n\na=9 b=18 score 6.5\n  WTTMJEAMNXERPEUY\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.affine.brute --text \"IHHWVCSWFRCPXCQA\"\n",
+  "ok": true,
+  "notes": "Affine brute a=5 b=8"
+}

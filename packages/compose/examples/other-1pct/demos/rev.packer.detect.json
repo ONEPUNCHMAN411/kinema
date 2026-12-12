@@ -1,0 +1,12 @@
+{
+  "tool": "Packer / compiler detection",
+  "tool_id": "rev.packer.detect",
+  "category": "Reversing",
+  "cli_command": "ctfkit-cli.exe run rev.packer.detect --file C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe"
+  },
+  "stdout": "PE 64-bit, x86-64\nentry RVA: 0x4269cc  image base: 0x140000000\nsections: 6\nsize: 6026240 bytes\n\nSections:\n  name        vaddr(VA)   offset     size  perms entropy\n  .text      0x140001000  0x00000400 4533248 XR     6.38\n  .rdata     0x140454000  0x00453000 1405952 R      6.23\n  .data      0x1405ac000  0x005aa400    4096 WR     4.80\n  .pdata     0x1405ae000  0x005ab400   49664 R      6.15\n  .rsrc      0x1405bb000  0x005b7600    6656 R      6.93\n  .reloc     0x1405bd000  0x005b9000   25600 R      5.47\n\nDetections:\n  - UPX packed (unpack in Kali: upx -d)\n  - Go binary (use strings, or GoReSym for symbols)\n  - Rust binary (symbol names are mangled; look for panic strings)\n  - .NET assembly (use dnSpy/ILSpy, or strings for literals)\n  - NSIS installer (7z x can unpack it)\n  - PyInstaller bundle (pyinstxtractor.py then decompyle)\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  sections = 6\n      A region of the binary with its own name, address and permissions. .text is code, .data is writable data, .rodata holds constants.\n  size = 6026240 bytes\n      Length in bytes. Compare against what the format expects — extra bytes at the end are usually hidden data.\n\n-- same command --\n  ctfkit-cli.exe run rev.packer.detect --file \"C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe\"\n",
+  "ok": true,
+  "notes": "Packer / compiler detection on PE (no UPX binary available on this host; `where upx` empty)"
+}

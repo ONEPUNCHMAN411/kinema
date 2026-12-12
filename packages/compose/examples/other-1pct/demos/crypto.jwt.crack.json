@@ -1,0 +1,13 @@
+{
+  "tool": "JWT secret crack",
+  "tool_id": "crypto.jwt.crack",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.jwt.crack --text eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\jwt_wordlist.txt",
+  "ui_inputs": {
+    "JWT": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+    "Wordlist": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\jwt_wordlist.txt"
+  },
+  "stdout": "FOUND secret: secret123\n\nalg: HS256\nattempts: 4\ntime: 0.0s\n\nForge more tokens with crypto.jwt.forge, opt mode=hs256, opt secret=secret123\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.jwt.crack --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo…\" --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\jwt_wordlist.txt\n",
+  "ok": true,
+  "notes": "JWT secret crack vs wordlist with secret123"
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "File type identification",
+  "tool_id": "for.magic",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.magic --dir C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree --recursive",
+  "ui_inputs": {
+    "File": "(folder mode)",
+    "Run on a whole folder instead of one file (automation)": true,
+    "Paste the folder's full path": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree",
+    "Recursive": true
+  },
+  "stdout": "Running for.magic on 4 file(s) in C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree (recursive)\n\nOK   deep.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   note.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   log.txt                        No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   root.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\n\n4/4 succeeded, 0 file(s) had a flag-shaped string.\n",
+  "ok": true,
+  "notes": "Folder automation: for.magic once per file, recursive; one line per file"
+}

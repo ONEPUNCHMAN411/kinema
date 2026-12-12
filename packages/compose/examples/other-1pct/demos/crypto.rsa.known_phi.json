@@ -1,0 +1,12 @@
+{
+  "tool": "RSA known phi",
+  "tool_id": "crypto.rsa.known_phi",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.rsa.known_phi --text \"n=272870080093804702079265018941015959279 phi=272870080093804702046189980916571491520 e=65537 c=251178108782988639255970295084352931880\"",
+  "ui_inputs": {
+    "Input": "n=272870080093804702079265018941015959279 phi=272870080093804702046189980916571491520 e=65537 c=251178108782988639255970295084352931880"
+  },
+  "stdout": "p = 15750464385269855119\nq = 17324573639174612641\n\nd = 235268577227833567203595084634203407233\nn = 272870080093804702079265018941015959279\nplaintext m = 531812496965671899955309946337782141\n\nflag{known_phi}\n\n(hex: 666c61677b6b6e6f776e5f7068697d)\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.rsa.known_phi --text \"n=272870080093804702079265018941015959279 phi=27…\"\n",
+  "ok": true,
+  "notes": "RSA known phi | stderr: >> flags found: flag{known_phi}"
+}

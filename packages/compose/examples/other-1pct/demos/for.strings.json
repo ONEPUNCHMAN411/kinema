@@ -1,0 +1,13 @@
+{
+  "tool": "Strings (ASCII and UTF-16)",
+  "tool_id": "for.strings",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.strings --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png --opt filter=flag",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png",
+    "Only lines containing": "flag"
+  },
+  "stdout": "ASCII strings (min 4):\n  000000d7  flag.txtK\n  00000129  flag.txtPK\n\n\n-- what this means --\n  * 3 lines came back. Long lists are normal; filter on the flag prefix you were given rather than scrolling.\n  * Very little printable data. That points to compression or encryption; run for.entropy, and carve anything embedded.\n\n-- same command --\n  ctfkit-cli.exe run for.strings --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png\" --opt filter=flag\n",
+  "ok": true,
+  "notes": "Triage step 2: strings filtered to flag"
+}

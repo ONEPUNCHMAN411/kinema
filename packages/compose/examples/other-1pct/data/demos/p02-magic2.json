@@ -1,0 +1,50 @@
+{
+ "tool_id": "for.magic",
+ "argv": [
+  "run",
+  "for.magic",
+  "--file",
+  "C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip"
+ ],
+ "exit": 0,
+ "stdout": "Signature match: ZIP archive\nWhat to do: List entries; check for a password and nested archives.\n\nSize: 4135 bytes\nFirst 32 bytes: 504b03041400000000008e90745dac3160170010000000100000090000006e6f\nPrintable ratio: 39%\nEntropy: 7.95 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.\n\n\n-- what this means --\n  * Zip container: docx, xlsx, pptx, jar, apk and epub are all zips. List it with for.archive.list before assuming it is an archive challenge.\n  * If this disagrees with the extension, rename the file before opening it in any viewer \u2014 viewers trust the name, solvers trust the bytes.\n\n-- fields in this output --\n  Signature match = ZIP archive\n      The bytes the file starts with, matched against known formats. This is the real type, regardless of the name.\n  What to do = List entries; check for a password and nested archives.\n      The suggested next tool, chosen from the detected type. Follow it before improvising.\n  Size = 4135 bytes\n      Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data.\n  First 32 bytes = 504b03041400000000008e90745dac3160170010000000100000090000006e6f\n      The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE.\n  Printable ratio = 39%\n      Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%).\n  Entropy = 7.95 bits/byte (8.0 = encrypted or compressed)\n      0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data.\n\n-- same command --\n  ctfkit-cli.exe run for.magic --file \"C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\"\n",
+ "stderr": "",
+ "text": "Signature match: ZIP archive\nWhat to do: List entries; check for a password and nested archives.\n\nSize: 4135 bytes\nFirst 32 bytes: 504b03041400000000008e90745dac3160170010000000100000090000006e6f\nPrintable ratio: 39%\nEntropy: 7.95 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.",
+ "remarks": [
+  "Zip container: docx, xlsx, pptx, jar, apk and epub are all zips. List it with for.archive.list before assuming it is an archive challenge.",
+  "If this disagrees with the extension, rename the file before opening it in any viewer \u2014 viewers trust the name, solvers trust the bytes."
+ ],
+ "fields": [
+  {
+   "label": "Signature match",
+   "value": "ZIP archive",
+   "meaning": "The bytes the file starts with, matched against known formats. This is the real type, regardless of the name."
+  },
+  {
+   "label": "What to do",
+   "value": "List entries; check for a password and nested archives.",
+   "meaning": "The suggested next tool, chosen from the detected type. Follow it before improvising."
+  },
+  {
+   "label": "Size",
+   "value": "4135 bytes",
+   "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+  },
+  {
+   "label": "First 32 bytes",
+   "value": "504b03041400000000008e90745dac3160170010000000100000090000006e6f",
+   "meaning": "The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE."
+  },
+  {
+   "label": "Printable ratio",
+   "value": "39%",
+   "meaning": "Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%)."
+  },
+  {
+   "label": "Entropy",
+   "value": "7.95 bits/byte (8.0 = encrypted or compressed)",
+   "meaning": "0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data."
+  }
+ ],
+ "cli": "ctfkit-cli.exe run for.magic --file \"C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\""
+}

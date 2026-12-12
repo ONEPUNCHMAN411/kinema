@@ -1,0 +1,29 @@
+{
+  "description": "Decode chain: base64 -> enc.base64.decode -> crypto.hash.identify -> pw.crack.wordlist, each step fed the previous stdout (mirrors the UI 'Send to...' control).",
+  "ui_send_to": "The 'Send to...' <select> above the console (chainSend in app.js) pastes the current tool's console output into the target tool's text area, then you Run. Only non-T3 tools appear as targets.",
+  "seed_input": "NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk=",
+  "decoded_value": "5f4dcc3b5aa765d61d8327deb882cf99",
+  "steps": [
+    {
+      "tool": "Base64 decode",
+      "tool_id": "enc.base64.decode",
+      "cli_command": "ctfkit-cli.exe run enc.base64.decode --text NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk=",
+      "stdout_head": "5f4dcc3b5aa765d61d8327deb882cf99\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run enc.base64.decode --text \"NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk=\"",
+      "ok": true
+    },
+    {
+      "tool": "Hash identifier",
+      "tool_id": "crypto.hash.identify",
+      "cli_command": "ctfkit-cli.exe run crypto.hash.identify --text 5f4dcc3b5aa765d61d8327deb882cf99",
+      "stdout_head": "Input length: 32\n\n  MD5 (or NTLM)\n    32 hex characters\n    hashcat mode: 0 (MD5) / 1000 (NTLM)\n\nNext: run the Password Cracking tools (wordlist first, then mask).\n\n-- what this means --\n  * Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password — try the alternatives listed.\n\n-- same command --",
+      "ok": true
+    },
+    {
+      "tool": "Dictionary attack (with rules)",
+      "tool_id": "pw.crack.wordlist",
+      "cli_command": "ctfkit-cli.exe run pw.crack.wordlist --text 5f4dcc3b5aa765d61d8327deb882cf99",
+      "stdout_head": "FOUND: password\n\nhash: 5f4dcc3b5aa765d61d8327deb882cf99\ntype: Md5\nattempts: 13\ntime: 0.0s\n\n-- what this means --\n  * A hit means the candidate is in that list or rule set. Reuse it immediately: the same password usually unlocks the next stage of a chained challenge.\n\n-- fields in this output --\n  type = Md5",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "Cookie decoder",
+  "tool_id": "web.cookie.decode",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.cookie.decode --text \"eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0Mn0=\"",
+  "ui_inputs": {
+    "Cookie header": "eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0Mn0="
+  },
+  "stdout": "Cookie analysis\n  base64 payload: {\"user\":\"guest\",\"role\":\"user\",\"id\":42}\n\nFormats:\n  Flask  -> base64(json).timestamp.signature ; flask-unsign --decode --cookie X\n  Django -> base64(json):timestamp:signature\n  Express-> s:<value>.<hmac> signed with the app secret\n  Laravel-> base64(json) encrypted with APP_KEY\n\nTampering usually needs the secret. Look for it in source disclosure, .env, or a debug page.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.cookie.decode --text \"eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0â€¦\"\n",
+  "ok": true,
+  "notes": "base64 JSON cookie decoded. NOTE: UI placeholder is 'session=eyJ...; role=user' and help says it 'splits the header', but passing 'session=<b64>' is REJECTED with 'paste the raw value only (no cookie name)'. Only the bare value works."
+}

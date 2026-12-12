@@ -1,0 +1,12 @@
+{
+  "tool": "JPEG segment inspector",
+  "tool_id": "for.jpeg.segments",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.jpeg.segments --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg"
+  },
+  "stdout": "JPEG segments:\n  offset   marker  size    detail\n         2  0xe0 APP0/JFIF          16\n        20  0xdb DQT                67\n        89  0xdb DQT                67\n       158  0xc0 SOF0               17\n       177  0xc4 DHT                31\n       210  0xc4 DHT               181\n       393  0xc4 DHT                31\n       426  0xc4 DHT               181\n       609  0xda SOS                12\n  … scan data starts; remaining segments not parsed\n\n!! file does not end with FFD9 - there is appended data after the image.\n\nReadable strings inside segments:\n  0x14 DQT:  $.' \",#\n  0x14 DQT: (7),01444\n  0x14 DQT: '9=82<.342\n  0x59 DQT: !22222222222222222222222222222222222222222222222222\n  0xd2 DHT: %&'()*456789:CDEFGHIJSTUVWXYZcdefghijstuvwxyz\n  0x1aa DHT: &'()*56789:CDEFGHIJSTUVWXYZcdefghijstuvwxyz\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.jpeg.segments --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg\"\n",
+  "ok": true,
+  "notes": "JPEG segment inspector"
+}

@@ -1,0 +1,1032 @@
+[
+ {
+  "text": "Drop",
+  "start": 0.0,
+  "end": 0.22
+ },
+ {
+  "text": "the",
+  "start": 0.22,
+  "end": 0.42
+ },
+ {
+  "text": "file",
+  "start": 0.42,
+  "end": 0.74
+ },
+ {
+  "text": "First",
+  "start": 1.32,
+  "end": 1.34
+ },
+ {
+  "text": "tool",
+  "start": 1.34,
+  "end": 1.72
+ },
+ {
+  "text": "file",
+  "start": 2.04,
+  "end": 2.26
+ },
+ {
+  "text": "type",
+  "start": 2.26,
+  "end": 2.54
+ },
+ {
+  "text": "identification",
+  "start": 2.54,
+  "end": 3.28
+ },
+ {
+  "text": "It",
+  "start": 3.94,
+  "end": 4.12
+ },
+ {
+  "text": "reads",
+  "start": 4.12,
+  "end": 4.36
+ },
+ {
+  "text": "the",
+  "start": 4.36,
+  "end": 4.62
+ },
+ {
+  "text": "file’s",
+  "start": 4.62,
+  "end": 5.0
+ },
+ {
+  "text": "actual",
+  "start": 5.0,
+  "end": 5.38
+ },
+ {
+  "text": "first",
+  "start": 5.38,
+  "end": 5.7
+ },
+ {
+  "text": "bytes",
+  "start": 5.7,
+  "end": 6.06
+ },
+ {
+  "text": "its",
+  "start": 6.38,
+  "end": 6.5
+ },
+ {
+  "text": "magic",
+  "start": 6.5,
+  "end": 6.86
+ },
+ {
+  "text": "number",
+  "start": 6.86,
+  "end": 7.24
+ },
+ {
+  "text": "and",
+  "start": 7.4,
+  "end": 7.7
+ },
+ {
+  "text": "tells",
+  "start": 7.7,
+  "end": 7.9
+ },
+ {
+  "text": "you",
+  "start": 7.9,
+  "end": 8.06
+ },
+ {
+  "text": "the",
+  "start": 8.06,
+  "end": 8.18
+ },
+ {
+  "text": "true",
+  "start": 8.18,
+  "end": 8.38
+ },
+ {
+  "text": "format",
+  "start": 8.38,
+  "end": 8.88
+ },
+ {
+  "text": "regardless",
+  "start": 9.24,
+  "end": 9.62
+ },
+ {
+  "text": "of",
+  "start": 9.62,
+  "end": 9.9
+ },
+ {
+  "text": "what",
+  "start": 9.9,
+  "end": 10.02
+ },
+ {
+  "text": "the",
+  "start": 10.02,
+  "end": 10.16
+ },
+ {
+  "text": "extension",
+  "start": 10.16,
+  "end": 10.56
+ },
+ {
+  "text": "claims",
+  "start": 10.56,
+  "end": 11.08
+ },
+ {
+  "text": "It",
+  "start": 11.62,
+  "end": 11.78
+ },
+ {
+  "text": "also",
+  "start": 11.78,
+  "end": 12.04
+ },
+ {
+  "text": "prints",
+  "start": 12.04,
+  "end": 12.3
+ },
+ {
+  "text": "the",
+  "start": 12.3,
+  "end": 12.48
+ },
+ {
+  "text": "file’s",
+  "start": 12.48,
+  "end": 12.88
+ },
+ {
+  "text": "size",
+  "start": 12.88,
+  "end": 13.16
+ },
+ {
+  "text": "a",
+  "start": 13.54,
+  "end": 13.6
+ },
+ {
+  "text": "hex",
+  "start": 13.6,
+  "end": 13.74
+ },
+ {
+  "text": "preview",
+  "start": 13.74,
+  "end": 14.1
+ },
+ {
+  "text": "of",
+  "start": 14.1,
+  "end": 14.28
+ },
+ {
+  "text": "the",
+  "start": 14.28,
+  "end": 14.42
+ },
+ {
+  "text": "first",
+  "start": 14.42,
+  "end": 14.64
+ },
+ {
+  "text": "bytes",
+  "start": 14.64,
+  "end": 15.0
+ },
+ {
+  "text": "a",
+  "start": 15.28,
+  "end": 15.4
+ },
+ {
+  "text": "printable-character",
+  "start": 15.4,
+  "end": 16.16
+ },
+ {
+  "text": "ratio",
+  "start": 16.16,
+  "end": 16.7
+ },
+ {
+  "text": "and",
+  "start": 16.96,
+  "end": 17.14
+ },
+ {
+  "text": "an",
+  "start": 17.14,
+  "end": 17.24
+ },
+ {
+  "text": "overall",
+  "start": 17.24,
+  "end": 17.66
+ },
+ {
+  "text": "entropy",
+  "start": 17.66,
+  "end": 18.04
+ },
+ {
+  "text": "number",
+  "start": 18.04,
+  "end": 18.36
+ },
+ {
+  "text": "from",
+  "start": 18.36,
+  "end": 18.64
+ },
+ {
+  "text": "zero",
+  "start": 18.64,
+  "end": 18.9
+ },
+ {
+  "text": "to",
+  "start": 18.9,
+  "end": 19.2
+ },
+ {
+  "text": "eight",
+  "start": 19.2,
+  "end": 19.48
+ },
+ {
+  "text": "Near",
+  "start": 20.24,
+  "end": 20.24
+ },
+ {
+  "text": "eight",
+  "start": 20.24,
+  "end": 20.5
+ },
+ {
+  "text": "means",
+  "start": 20.5,
+  "end": 20.78
+ },
+ {
+  "text": "the",
+  "start": 20.78,
+  "end": 21.04
+ },
+ {
+  "text": "data",
+  "start": 21.04,
+  "end": 21.26
+ },
+ {
+  "text": "is",
+  "start": 21.26,
+  "end": 21.5
+ },
+ {
+  "text": "compressed",
+  "start": 21.5,
+  "end": 21.92
+ },
+ {
+  "text": "or",
+  "start": 21.92,
+  "end": 22.28
+ },
+ {
+  "text": "encrypted",
+  "start": 22.28,
+  "end": 22.74
+ },
+ {
+  "text": "no",
+  "start": 23.22,
+  "end": 23.4
+ },
+ {
+  "text": "exploitable",
+  "start": 23.4,
+  "end": 24.08
+ },
+ {
+  "text": "pattern",
+  "start": 24.08,
+  "end": 24.44
+ },
+ {
+  "text": "Near",
+  "start": 25.16,
+  "end": 25.18
+ },
+ {
+  "text": "four",
+  "start": 25.18,
+  "end": 25.54
+ },
+ {
+  "text": "is",
+  "start": 25.54,
+  "end": 25.74
+ },
+ {
+  "text": "ordinary",
+  "start": 25.74,
+  "end": 26.26
+ },
+ {
+  "text": "English",
+  "start": 26.26,
+  "end": 26.66
+ },
+ {
+  "text": "text",
+  "start": 26.66,
+  "end": 27.08
+ },
+ {
+  "text": "A",
+  "start": 27.68,
+  "end": 27.72
+ },
+ {
+  "text": "sudden",
+  "start": 27.72,
+  "end": 28.0
+ },
+ {
+  "text": "jump",
+  "start": 28.0,
+  "end": 28.36
+ },
+ {
+  "text": "partway",
+  "start": 28.36,
+  "end": 28.88
+ },
+ {
+  "text": "through",
+  "start": 28.88,
+  "end": 29.1
+ },
+ {
+  "text": "the",
+  "start": 29.1,
+  "end": 29.28
+ },
+ {
+  "text": "file",
+  "start": 29.28,
+  "end": 29.62
+ },
+ {
+  "text": "is",
+  "start": 29.62,
+  "end": 30.14
+ },
+ {
+  "text": "the",
+  "start": 30.14,
+  "end": 30.32
+ },
+ {
+  "text": "single",
+  "start": 30.32,
+  "end": 30.64
+ },
+ {
+  "text": "most",
+  "start": 30.64,
+  "end": 30.92
+ },
+ {
+  "text": "useful",
+  "start": 30.92,
+  "end": 31.34
+ },
+ {
+  "text": "number",
+  "start": 31.34,
+  "end": 31.64
+ },
+ {
+  "text": "in",
+  "start": 31.64,
+  "end": 31.9
+ },
+ {
+  "text": "this",
+  "start": 31.9,
+  "end": 32.06
+ },
+ {
+  "text": "whole",
+  "start": 32.06,
+  "end": 32.32
+ },
+ {
+  "text": "tool",
+  "start": 32.32,
+  "end": 32.74
+ },
+ {
+  "text": "it",
+  "start": 33.16,
+  "end": 33.3
+ },
+ {
+  "text": "marks",
+  "start": 33.3,
+  "end": 33.56
+ },
+ {
+  "text": "exactly",
+  "start": 33.56,
+  "end": 34.02
+ },
+ {
+  "text": "where",
+  "start": 34.02,
+  "end": 34.38
+ },
+ {
+  "text": "something",
+  "start": 34.38,
+  "end": 34.74
+ },
+ {
+  "text": "was",
+  "start": 34.74,
+  "end": 34.98
+ },
+ {
+  "text": "appended",
+  "start": 34.98,
+  "end": 35.44
+ },
+ {
+  "text": "or",
+  "start": 35.44,
+  "end": 35.88
+ },
+ {
+  "text": "hidden",
+  "start": 35.88,
+  "end": 36.22
+ },
+ {
+  "text": "Next",
+  "start": 37.4,
+  "end": 37.4
+ },
+ {
+  "text": "strings",
+  "start": 38.38,
+  "end": 38.38
+ },
+ {
+  "text": "pulling",
+  "start": 38.82,
+  "end": 39.08
+ },
+ {
+  "text": "every",
+  "start": 39.08,
+  "end": 39.48
+ },
+ {
+  "text": "readable",
+  "start": 39.48,
+  "end": 39.88
+ },
+ {
+  "text": "chunk",
+  "start": 39.88,
+  "end": 40.26
+ },
+ {
+  "text": "of",
+  "start": 40.26,
+  "end": 40.7
+ },
+ {
+  "text": "both",
+  "start": 40.7,
+  "end": 40.92
+ },
+ {
+  "text": "ordinary",
+  "start": 40.92,
+  "end": 41.44
+ },
+ {
+  "text": "and",
+  "start": 41.44,
+  "end": 41.94
+ },
+ {
+  "text": "double-byte",
+  "start": 41.94,
+  "end": 42.5
+ },
+ {
+  "text": "text",
+  "start": 42.5,
+  "end": 42.96
+ },
+ {
+  "text": "out",
+  "start": 42.96,
+  "end": 43.3
+ },
+ {
+  "text": "of",
+  "start": 43.3,
+  "end": 43.44
+ },
+ {
+  "text": "the",
+  "start": 43.44,
+  "end": 43.54
+ },
+ {
+  "text": "raw",
+  "start": 43.54,
+  "end": 43.74
+ },
+ {
+  "text": "bytes",
+  "start": 43.74,
+  "end": 44.16
+ },
+ {
+  "text": "this",
+  "start": 44.56,
+  "end": 44.9
+ },
+ {
+  "text": "alone",
+  "start": 44.9,
+  "end": 45.3
+ },
+ {
+  "text": "solves",
+  "start": 45.3,
+  "end": 45.9
+ },
+ {
+  "text": "a",
+  "start": 45.9,
+  "end": 46.18
+ },
+ {
+  "text": "surprising",
+  "start": 46.18,
+  "end": 46.62
+ },
+ {
+  "text": "number",
+  "start": 46.62,
+  "end": 47.04
+ },
+ {
+  "text": "of",
+  "start": 47.04,
+  "end": 47.3
+ },
+ {
+  "text": "easy",
+  "start": 47.3,
+  "end": 47.66
+ },
+ {
+  "text": "challenges",
+  "start": 47.66,
+  "end": 48.32
+ },
+ {
+  "text": "outright",
+  "start": 48.32,
+  "end": 49.14
+ },
+ {
+  "text": "Next",
+  "start": 49.62,
+  "end": 50.04
+ },
+ {
+  "text": "the",
+  "start": 50.2,
+  "end": 50.28
+ },
+ {
+  "text": "entropy",
+  "start": 50.28,
+  "end": 50.58
+ },
+ {
+  "text": "map",
+  "start": 50.58,
+  "end": 50.9
+ },
+ {
+  "text": "which",
+  "start": 51.14,
+  "end": 51.3
+ },
+ {
+  "text": "doesn’t",
+  "start": 51.3,
+  "end": 51.58
+ },
+ {
+  "text": "give",
+  "start": 51.58,
+  "end": 51.72
+ },
+ {
+  "text": "you",
+  "start": 51.72,
+  "end": 51.88
+ },
+ {
+  "text": "one",
+  "start": 51.88,
+  "end": 52.04
+ },
+ {
+  "text": "number",
+  "start": 52.04,
+  "end": 52.28
+ },
+ {
+  "text": "for",
+  "start": 52.28,
+  "end": 52.46
+ },
+ {
+  "text": "the",
+  "start": 52.46,
+  "end": 52.56
+ },
+ {
+  "text": "whole",
+  "start": 52.56,
+  "end": 52.78
+ },
+ {
+  "text": "file",
+  "start": 52.78,
+  "end": 53.22
+ },
+ {
+  "text": "it",
+  "start": 53.22,
+  "end": 53.7
+ },
+ {
+  "text": "graphs",
+  "start": 53.7,
+  "end": 54.04
+ },
+ {
+  "text": "entropy",
+  "start": 54.04,
+  "end": 54.42
+ },
+ {
+  "text": "across",
+  "start": 54.42,
+  "end": 54.74
+ },
+ {
+  "text": "the",
+  "start": 54.74,
+  "end": 54.96
+ },
+ {
+  "text": "file’s",
+  "start": 54.96,
+  "end": 55.34
+ },
+ {
+  "text": "length",
+  "start": 55.34,
+  "end": 55.6
+ },
+ {
+  "text": "so",
+  "start": 55.86,
+  "end": 56.14
+ },
+ {
+  "text": "you",
+  "start": 56.14,
+  "end": 56.24
+ },
+ {
+  "text": "can",
+  "start": 56.24,
+  "end": 56.4
+ },
+ {
+  "text": "literally",
+  "start": 56.4,
+  "end": 56.62
+ },
+ {
+  "text": "see",
+  "start": 56.62,
+  "end": 56.98
+ },
+ {
+  "text": "where",
+  "start": 56.98,
+  "end": 57.18
+ },
+ {
+  "text": "the",
+  "start": 57.18,
+  "end": 57.32
+ },
+ {
+  "text": "boring",
+  "start": 57.32,
+  "end": 57.7
+ },
+ {
+  "text": "low-entropy",
+  "start": 57.7,
+  "end": 58.36
+ },
+ {
+  "text": "header",
+  "start": 58.36,
+  "end": 58.62
+ },
+ {
+  "text": "ends",
+  "start": 58.62,
+  "end": 58.98
+ },
+ {
+  "text": "and",
+  "start": 58.98,
+  "end": 59.36
+ },
+ {
+  "text": "a",
+  "start": 59.36,
+  "end": 59.5
+ },
+ {
+  "text": "dense",
+  "start": 59.5,
+  "end": 59.82
+ },
+ {
+  "text": "hidden",
+  "start": 59.82,
+  "end": 60.12
+ },
+ {
+  "text": "blob",
+  "start": 60.12,
+  "end": 60.42
+ },
+ {
+  "text": "begins",
+  "start": 60.42,
+  "end": 60.88
+ },
+ {
+  "text": "Last",
+  "start": 61.72,
+  "end": 61.98
+ },
+ {
+  "text": "carve",
+  "start": 62.54,
+  "end": 62.7
+ },
+ {
+  "text": "which",
+  "start": 62.7,
+  "end": 62.9
+ },
+ {
+  "text": "automatically",
+  "start": 62.9,
+  "end": 63.34
+ },
+ {
+  "text": "pulls",
+  "start": 63.34,
+  "end": 63.82
+ },
+ {
+  "text": "out",
+  "start": 63.82,
+  "end": 64.0
+ },
+ {
+  "text": "anything",
+  "start": 64.0,
+  "end": 64.32
+ },
+ {
+  "text": "embedded",
+  "start": 64.32,
+  "end": 64.78
+ },
+ {
+  "text": "another",
+  "start": 65.24,
+  "end": 65.48
+ },
+ {
+  "text": "file",
+  "start": 65.48,
+  "end": 65.84
+ },
+ {
+  "text": "sitting",
+  "start": 65.84,
+  "end": 66.12
+ },
+ {
+  "text": "inside",
+  "start": 66.12,
+  "end": 66.58
+ },
+ {
+  "text": "this",
+  "start": 66.58,
+  "end": 66.82
+ },
+ {
+  "text": "one",
+  "start": 66.82,
+  "end": 67.04
+ },
+ {
+  "text": "and",
+  "start": 67.04,
+  "end": 67.34
+ },
+ {
+  "text": "hands",
+  "start": 67.34,
+  "end": 67.56
+ },
+ {
+  "text": "it",
+  "start": 67.56,
+  "end": 67.7
+ },
+ {
+  "text": "back",
+  "start": 67.7,
+  "end": 67.86
+ },
+ {
+  "text": "to",
+  "start": 67.86,
+  "end": 68.06
+ },
+ {
+  "text": "you",
+  "start": 68.06,
+  "end": 68.22
+ },
+ {
+  "text": "as",
+  "start": 68.22,
+  "end": 68.38
+ },
+ {
+  "text": "its",
+  "start": 68.38,
+  "end": 68.52
+ },
+ {
+  "text": "own",
+  "start": 68.52,
+  "end": 68.74
+ },
+ {
+  "text": "object",
+  "start": 68.74,
+  "end": 69.16
+ },
+ {
+  "text": "Whatever",
+  "start": 69.74,
+  "end": 70.04
+ },
+ {
+  "text": "carve",
+  "start": 70.04,
+  "end": 70.44
+ },
+ {
+  "text": "gives",
+  "start": 70.44,
+  "end": 70.6
+ },
+ {
+  "text": "you",
+  "start": 70.6,
+  "end": 70.88
+ },
+ {
+  "text": "send",
+  "start": 71.16,
+  "end": 71.4
+ },
+ {
+  "text": "it",
+  "start": 71.4,
+  "end": 71.56
+ },
+ {
+  "text": "straight",
+  "start": 71.56,
+  "end": 71.88
+ },
+ {
+  "text": "back",
+  "start": 71.88,
+  "end": 72.2
+ },
+ {
+  "text": "through",
+  "start": 72.2,
+  "end": 72.46
+ },
+ {
+  "text": "file",
+  "start": 72.46,
+  "end": 72.88
+ },
+ {
+  "text": "type",
+  "start": 72.88,
+  "end": 73.18
+ },
+ {
+  "text": "identification",
+  "start": 73.18,
+  "end": 73.94
+ },
+ {
+  "text": "Never",
+  "start": 74.8,
+  "end": 74.94
+ },
+ {
+  "text": "assume",
+  "start": 74.94,
+  "end": 75.34
+ },
+ {
+  "text": "one",
+  "start": 75.34,
+  "end": 75.6
+ },
+ {
+  "text": "pass",
+  "start": 75.6,
+  "end": 75.9
+ },
+ {
+  "text": "is",
+  "start": 75.9,
+  "end": 76.14
+ },
+ {
+  "text": "enough",
+  "start": 76.14,
+  "end": 76.42
+ }
+]

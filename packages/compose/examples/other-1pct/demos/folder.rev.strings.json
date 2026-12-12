@@ -1,0 +1,14 @@
+{
+  "tool": "Interesting strings",
+  "tool_id": "rev.strings.interesting",
+  "category": "Reversing",
+  "cli_command": "ctfkit-cli.exe run rev.strings.interesting --dir C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree --recursive",
+  "ui_inputs": {
+    "File": "(folder mode)",
+    "Recursive": true,
+    "folder path": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree"
+  },
+  "stdout": "Running rev.strings.interesting on 4 file(s) in C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree (recursive)\n\nOK   deep.txt                       FLAG: flag{nested_two}\nOK   note.txt                       FLAG: flag{nested_one}\nOK   log.txt                        FLAG: flag{nested_three}\nFAIL root.txt                       Nothing interesting in the strings. Next: run protections, check for packing, then disasse\n\n3/4 succeeded, 3 file(s) had a flag-shaped string.\n",
+  "ok": true,
+  "notes": "Folder automation: rev.strings.interesting recursive"
+}

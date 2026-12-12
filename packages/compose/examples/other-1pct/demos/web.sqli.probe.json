@@ -1,0 +1,12 @@
+{
+  "tool": "SQL injection probe",
+  "tool_id": "web.sqli.probe",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.sqli.probe --opt url=http://localhost:8000/item?id=1",
+  "ui_inputs": {
+    "Target URL": "http://localhost:8000/item?id=1"
+  },
+  "stdout": "SQL injection probe plan for http://localhost:8000/item?id=1\n\n  1. Send the URL unchanged, record status, length and timing.\n  2. Add a single quote to the parameter: if you get a 500 or a SQL error string, injection is likely.\n  3. Send ' AND 1=1-- - and ' AND 1=2-- - : different responses confirm boolean injection.\n  4. Send ' AND SLEEP(5)-- - : a 5 second delay confirms time-based blind.\n  5. Dump with sqlmap (Kali bridge): sqlmap -u \"URL\" --batch --dbs\n  6. For a flag table: sqlmap -u \"URL\" --batch --dump\n\nKeep the request identical apart from the payload, or the comparison means nothing.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.sqli.probe --opt url=http://localhost:8000/item?id=1\n",
+  "ok": true,
+  "notes": "SQLi probe plan (no live request needed)"
+}

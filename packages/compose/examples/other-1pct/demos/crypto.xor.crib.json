@@ -1,0 +1,13 @@
+{
+  "tool": "XOR crib drag",
+  "tool_id": "crypto.xor.crib",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.xor.crib --text 353f32342830213a310c372132340c243c2138202e73323d37733e3c213673233f323a3d27362b2773353c3f3f3c2420733b36213673353c2173303c3d27362b277d --opt crib=flag{",
+  "ui_inputs": {
+    "Ciphertext": "353f32342830213a310c372132340c243c2138202e73323d37733e3c213673233f323a3d27362b2773353c3f3f3c2420733b36213673353c2173303c3d27362b277d",
+    "Known plaintext": "flag{"
+  },
+  "stdout": "Crib drag with \"flag{\":\n  offset    0: key fragment \"SSSSS\"  hex 5353535353\n  offset    1: key fragment \"Y^UOK\"  hex 595e554f4b\n  offset    2: key fragment \"TXIWZ\"  hex 545849575a\n  offset    3: key fragment \"RDQFA\"  hex 5244514641\n  offset    4: key fragment \"N\\@]J\"  hex 4e5c405d4a\n  offset    5: key fragment \"VM[Vw\"  hex 564d5b5677\n  offset    6: key fragment \"GVPkL\"  hex 4756506b4c\n  offset    7: key fragment \"\\]mPZ\"  hex 5c5d6d505a\n  offset    8: key fragment \"W`VFI\"  hex 5760564649\n  offset    9: key fragment \"j[@UO\"  hex 6a5b40554f\n  offset   10: key fragment \"QMSSw\"  hex 514d535377\n  offset   11: key fragment \"G^Uk_\"  hex 475e556b5f\n  offset   12: key fragment \"TXmCG\"  hex 54586d4347\n  offset   13: key fragment \"R`E[Z\"  hex 5260455b5a\n  offset   14: key fragment \"jH]FC\"  hex 6a485d4643\n  offset   15: key fragment \"BP@_[\"  hex 4250405f5b\n  offset   16: key fragment \"ZMYGU\"  hex 5a4d594755\n  offset   31: key fragment \"ESS]F\"  hex 4553535d46\n  offset   32: key fragment \"Y^[Z\\\"  hex 595e5b5a5c\n  offset   33: key fragment \"TV\\@M\"  hex 54565c404d\n  offset   34: key fragment \"\\QFQP\"  hex 5c51465150\n  offset   35: key fragment \"[KWL\\\"  hex 5b4b574c5c\n  offset   41: key fragment \"SP^XG\"  hex 53505e5847\n  offset   42: key fragment \"ZS^[_\"  hex 5a535e5b5f\n  offset   43: key fragment \"YS]C[\"  hex 59535d435b\n  offset   58: key fragment \"VP\\@M\"  hex 56505c404d\n  offset   59: key fragment \"ZQFQP\"  hex 5a51465150\n  offset   60: key fragment \"[KWL\\\"  hex 5b4b574c5c\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.xor.crib --text \"353f32342830213a310c372132340c243c2138202e73323d…\" --opt crib=flag{\n",
+  "ok": true,
+  "notes": "XOR crib drag"
+}

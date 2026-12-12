@@ -1,0 +1,12 @@
+{
+  "tool": "Hidden parameter discovery",
+  "tool_id": "web.param.brute",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.param.brute --opt url=http://127.0.0.1:8000/page",
+  "ui_inputs": {
+    "Target URL": "http://127.0.0.1:8000/page"
+  },
+  "stdout": "Baseline (http://127.0.0.1:8000/page): status 404, 335 bytes\nTrying 39 parameter names\n  no parameter name changed the response - try values other than 1 (true/0/an id that exists), or this page genuinely ignores extra params.\n\nA hit means the server reads that parameter even though nothing told you it exists. Replay it with web.request to see what it actually does.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.param.brute --opt url=http://127.0.0.1:8000/page\n",
+  "ok": true,
+  "notes": "T2 hidden param discovery vs live local server"
+}

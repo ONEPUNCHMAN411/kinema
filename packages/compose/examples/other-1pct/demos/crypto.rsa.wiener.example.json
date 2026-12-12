@@ -1,0 +1,12 @@
+{
+  "tool": "RSA Wiener attack",
+  "tool_id": "crypto.rsa.wiener",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.rsa.wiener --text \"n=90581 e=17993 c=17611\"",
+  "ui_inputs": {
+    "Input": "n=90581 e=17993 c=17611"
+  },
+  "stdout": "\nthread 'main' (67888) panicked at C:\\Users\\user\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\num-bigint-0.4.8\\src\\biguint\\subtraction.rs:71:5:\nCannot subtract b from a because b is larger than a.\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+  "ok": false,
+  "notes": "Wiener on the tool's OWN documented example - also panics (confirms bug not input) | output came on stderr (tool reported not-ok)"
+}

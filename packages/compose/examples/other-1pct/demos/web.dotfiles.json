@@ -1,0 +1,12 @@
+{
+  "tool": "Dotfile and backup check",
+  "tool_id": "web.dotfiles",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.dotfiles --opt url=http://127.0.0.1:8000",
+  "ui_inputs": {
+    "Base URL": "http://127.0.0.1:8000"
+  },
+  "stdout": "Dotfile and backup probe on http://127.0.0.1:8000\n  [200] /.git/HEAD\n        ref: refs/heads/master\n \n  [404] /.git/config\n  [404] /.git/index\n  [404] /.svn/entries\n  [200] /.env\n        DB_PASSWORD=flag{env_leak}\n API_KEY=abc123\n \n  [404] /.DS_Store\n  [404] /.htaccess\n  [404] /web.config\n  [404] /backup.zip\n  [404] /site.tar.gz\n  [404] /db.sql\n  [404] /app.py\n  [404] /server.js\n  [404] /index.php~\n  [404] /index.php.bak\n  [404] /app.js.map\n  [404] /main.js.map\n\nIf .git/HEAD returns 200, dump the repo: git-dumper in Kali.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.dotfiles --opt url=http://127.0.0.1:8000\n",
+  "ok": true,
+  "notes": "Dotfile/backup check vs live local server | stderr: >> flags found: flag{env_leak}"
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "Archive listing",
+  "tool_id": "for.archive.list",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.archive.list --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip"
+  },
+  "stdout": "ZIP with 1 entries:\n  name  size  method  encrypted\n  flag.txt                                                  26  Stored   yes\n\nNext: for.zip.extract with a password, or the password cracker.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.archive.list --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip\"\n",
+  "ok": true,
+  "notes": "Archive listing (encrypted zip)"
+}

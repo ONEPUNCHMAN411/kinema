@@ -1,0 +1,1677 @@
+{
+ "p01-b64": {
+  "tool_id": "enc.base64.decode",
+  "inputs": {
+   "text": "ZmxhZ3t0cmlhZ2VfZmlyc3R9"
+  },
+  "argv": [
+   "run",
+   "enc.base64.decode",
+   "--text",
+   "ZmxhZ3t0cmlhZ2VfZmlyc3R9"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "flag{triage_first}",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run enc.base64.decode --text \"ZmxhZ3t0cmlhZ2VfZmlyc3R9\"",
+  "flags": [
+   "flag{triage_first}"
+  ],
+  "ok": true
+ },
+ "p02-magic": {
+  "tool_id": "for.magic",
+  "inputs": {
+   "file": "C:\\ctf\\evidence.png"
+  },
+  "argv": [
+   "run",
+   "for.magic",
+   "--file",
+   "C:\\ctf\\evidence.png"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "Signature match: PNG image\nWhat to do: Run the PNG chunk inspector and check for appended data after IEND.\n\nSize: 7897 bytes\nFirst 32 bytes: 89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6\nPrintable ratio: 64%\nEntropy: 7.13 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.",
+  "remarks": [
+   "PNG confirmed: 89 50 4E 47 0D 0A 1A 0A. Next: for.png.chunks for tEXt/zTXt text and anything after IEND.",
+   "If this disagrees with the extension, rename the file before opening it in any viewer \u2014 viewers trust the name, solvers trust the bytes."
+  ],
+  "fields": [
+   {
+    "label": "Signature match",
+    "value": "PNG image",
+    "meaning": "The bytes the file starts with, matched against known formats. This is the real type, regardless of the name."
+   },
+   {
+    "label": "What to do",
+    "value": "Run the PNG chunk inspector and check for appended data after IEND.",
+    "meaning": "The suggested next tool, chosen from the detected type. Follow it before improvising."
+   },
+   {
+    "label": "Size",
+    "value": "7897 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   },
+   {
+    "label": "First 32 bytes",
+    "value": "89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6",
+    "meaning": "The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE."
+   },
+   {
+    "label": "Printable ratio",
+    "value": "64%",
+    "meaning": "Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%)."
+   },
+   {
+    "label": "Entropy",
+    "value": "7.13 bits/byte (8.0 = encrypted or compressed)",
+    "meaning": "0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run for.magic --file \"C:\\ctf\\evidence.png\"",
+  "flags": [],
+  "ok": true
+ },
+ "p02-strings": {
+  "tool_id": "for.strings",
+  "inputs": {
+   "file": "C:\\ctf\\evidence.png"
+  },
+  "argv": [
+   "run",
+   "for.strings",
+   "--file",
+   "C:\\ctf\\evidence.png"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "ASCII strings (min 4):\n  0000000c  IHDR\n  00000025  tEXtNote00\n  00000030  Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet.\n  0000011a  tEXtNote01\n  00000125  Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4.\n  0000020f  tEXtNote02\n  0000021a  Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0.\n  00000304  tEXtNote03\n  0000030f  Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate.\n  000003f9  tEXtNote04\n  00000404  Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive.p\n  000004ee  tEXtNote05\n  000004f9  Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session.\n  000005e3  tEXtNote06\n  000005ee  Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet.:ej\n  000006d8  tEXtNote07\n  000006e3  Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4.\n  000007cd  tEXtNote08\n  000007d8  Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0.\n  000008c2  tEXtNote09\n  000008cd  Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate.a.\n  000009b7  tEXtNote10\n  000009c2  Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive.\n  00000aac  tEXtNote11\n  00000ab7  Frame count matches the log sheet. Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session.@\n  00000ba1  tEXtNote12\n  00000bac  Exported by the lab camera, unit 4. Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet.\n  00000c96  tEXtNote13\n  00000ca1  Calibration: white balance 5200K, gain 1.0. Operator notes: retake the third plate. Archive copy kept on the shared drive. Lens cleaned before the session. Frame count matches the log sheet. Exported by the lab camera, unit 4.\n  00000d8a  PIDATx\n  00000de7  IEND\n  00000e0d  notes.binR\n  00000e43  \"Jk$\n  00000e66  t\\L?\n  00000f06  defd\n  00000f36  wz{O\n  00000f80  GxB1\n  00000f94  :x2V4{\n  00001019  &,$y\n  0000108b  gVk2[Q\n  0000114c  u/(Dr\n  0000115e  O7[.\n  00001213  Ivww\n  00001256  $jX`P\n  000012b0   +xjWHLA\n  000012e1  Q=^B\n  000012f1  5`EV\n  0000135d  1cB9\n  000013a3  1;w8C\n  000013d3  *T0/\n  00001405  r1R]\n  00001422  V\\EU\n  00001484  r,;\"ju\n  0000149f  B2p?/><'H\n  00001551  +%YH)\n  000015ba  }w<r\n  000015ca   [n]\n  0000161f  2.g)\n  000016be  g/<(\n  000016cb  2$i3\n  00001794  4KQVlB\n  00001805  _4MCm\n  00001829  R+vp\n  00001831  ; Uv\n  0000184b  Y)<S\n  00001863  LoF2\n  000018a0  tnPB\n  000018f9  @Faf\n  00001916  dv6*!\n  00001952  MRz|m\n  000019c9  w_mk\n  000019fa  5HoWl@\n  00001b27  RCDl(\n  00001b79  3061\n  00001c17  xR_Ac\n  00001c1d  _{a+p=\n  00001c4f  ]$T8\n  00001c5d  &Dki?'\n  00001ca9  I/\\o\n  00001cc6  F,4#\n  00001d77  \\Vf=\n  00001e08  >U80\n  00001e14  Z)PK\n  00001e34  flag.txtflag{appended_data_found}\n  00001e84  notes.binPK\n  00001ebb  flag.txtPK",
+  "remarks": [
+   "87 lines came back. Long lists are normal; filter on the flag prefix you were given rather than scrolling.",
+   "87 lines of output \u2014 use Copy/Save and search it rather than reading top to bottom."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.strings --file \"C:\\ctf\\evidence.png\"",
+  "flags": [
+   "flag{appended_data_found}"
+  ],
+  "ok": true
+ },
+ "p02-entropy": {
+  "tool_id": "for.entropy",
+  "inputs": {
+   "file": "C:\\ctf\\evidence.png"
+  },
+  "argv": [
+   "run",
+   "for.entropy",
+   "--file",
+   "C:\\ctf\\evidence.png"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "Whole file: 7.13 bits/byte over 7897 bytes\n\nPer 1 KB chunk:\n       0 KB   4.80  ############################\n       1 KB   4.63  ###########################\n       2 KB   4.68  ############################\n       3 KB   6.95  #########################################\n       4 KB   7.79  ##############################################\n       5 KB   7.81  ##############################################\n       6 KB   7.84  ###############################################\n       7 KB   7.26  ###########################################\n\nReading it: ~8.0 means compressed/encrypted, ~4-6 means code or mixed data, low means plain text or zeros.\nA 4 KB spike in an otherwise plain file is almost always an embedded archive or image.",
+  "remarks": [
+   "A near-8.0 band means compressed or encrypted content. Find the offset where it starts and carve from there."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.entropy --file \"C:\\ctf\\evidence.png\"",
+  "flags": [],
+  "ok": true
+ },
+ "p02-carve": {
+  "tool_id": "for.carve",
+  "inputs": {
+   "file": "C:\\ctf\\evidence.png"
+  },
+  "argv": [
+   "run",
+   "for.carve",
+   "--file",
+   "C:\\ctf\\evidence.png"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "Carved files:\n  offset         0 (0x0)       3563 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_00_00000000.png\n  offset      3567 (0xdef)       4135 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\n  offset      7702 (0x1e16)        195 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_02_00001e16.zip\n  offset         0 (0x0)       3567 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_03_00000000.png2\n\nCheck each carved file with the file type tool, then strings.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.carve --file \"C:\\ctf\\evidence.png\"",
+  "flags": [],
+  "ok": true
+ },
+ "p02-magic2": {
+  "tool_id": "for.magic",
+  "inputs": {
+   "file": "C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip"
+  },
+  "argv": [
+   "run",
+   "for.magic",
+   "--file",
+   "C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "Signature match: ZIP archive\nWhat to do: List entries; check for a password and nested archives.\n\nSize: 4135 bytes\nFirst 32 bytes: 504b03041400000000008e90745dac3160170010000000100000090000006e6f\nPrintable ratio: 39%\nEntropy: 7.95 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.",
+  "remarks": [
+   "Zip container: docx, xlsx, pptx, jar, apk and epub are all zips. List it with for.archive.list before assuming it is an archive challenge.",
+   "If this disagrees with the extension, rename the file before opening it in any viewer \u2014 viewers trust the name, solvers trust the bytes."
+  ],
+  "fields": [
+   {
+    "label": "Signature match",
+    "value": "ZIP archive",
+    "meaning": "The bytes the file starts with, matched against known formats. This is the real type, regardless of the name."
+   },
+   {
+    "label": "What to do",
+    "value": "List entries; check for a password and nested archives.",
+    "meaning": "The suggested next tool, chosen from the detected type. Follow it before improvising."
+   },
+   {
+    "label": "Size",
+    "value": "4135 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   },
+   {
+    "label": "First 32 bytes",
+    "value": "504b03041400000000008e90745dac3160170010000000100000090000006e6f",
+    "meaning": "The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE."
+   },
+   {
+    "label": "Printable ratio",
+    "value": "39%",
+    "meaning": "Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%)."
+   },
+   {
+    "label": "Entropy",
+    "value": "7.95 bits/byte (8.0 = encrypted or compressed)",
+    "meaning": "0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run for.magic --file \"C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\"",
+  "flags": [],
+  "ok": true
+ },
+ "p03-cookie": {
+  "tool_id": "web.cookie.decode",
+  "inputs": {
+   "text": "eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0Mn0="
+  },
+  "argv": [
+   "run",
+   "web.cookie.decode",
+   "--text",
+   "eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0Mn0="
+  ],
+  "exit": 0,
+  "ms": 32,
+  "text": "Cookie analysis\n  base64 payload: {\"user\":\"guest\",\"role\":\"user\",\"id\":42}\n\nFormats:\n  Flask  -> base64(json).timestamp.signature ; flask-unsign --decode --cookie X\n  Django -> base64(json):timestamp:signature\n  Express-> s:<value>.<hmac> signed with the app secret\n  Laravel-> base64(json) encrypted with APP_KEY\n\nTampering usually needs the secret. Look for it in source disclosure, .env, or a debug page.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.cookie.decode --text \"eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciIsImlkIjo0\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p03-jwt-decode": {
+  "tool_id": "crypto.jwt.decode",
+  "inputs": {
+   "text": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc"
+  },
+  "argv": [
+   "run",
+   "crypto.jwt.decode",
+   "--text",
+   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "HEADER\n{\n  \"alg\": \"HS256\",\n  \"typ\": \"JWT\"\n}\n\nPAYLOAD\n{\n  \"role\": \"user\",\n  \"user\": \"guest\"\n}\n\nSIGNATURE\nbVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc\n\nThings to try:\n  1. alg:none - set header alg to none and drop the signature.\n  2. Weak HS256 secret - crack it with a wordlist (Kali: hashcat -m 16500 or john --format=HMAC-SHA256).\n  3. Algorithm confusion - if the server checks HS256 with the public key as secret, sign with the public key bytes.\n  4. Claim tampering - change sub/role/admin and resign or strip the signature.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.jwt.decode --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p03-jwt-crack": {
+  "tool_id": "crypto.jwt.crack",
+  "inputs": {
+   "text": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "wordlist": "C:\\ctf\\jwt_wordlist.txt"
+  },
+  "argv": [
+   "run",
+   "crypto.jwt.crack",
+   "--text",
+   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "--opt",
+   "wordlist=C:\\ctf\\jwt_wordlist.txt"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "FOUND secret: secret123\n\nalg: HS256\nattempts: 4\ntime: 0.0s\n\nForge more tokens with crypto.jwt.forge, opt mode=hs256, opt secret=secret123",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.jwt.crack --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo\u2026\" --opt wordlist=C:\\ctf\\jwt_wordlist.txt",
+  "flags": [],
+  "ok": true
+ },
+ "p03-jwt-forge-none": {
+  "tool_id": "crypto.jwt.forge",
+  "inputs": {
+   "text": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "mode": "none",
+   "payload": "{\"role\":\"admin\"}"
+  },
+  "argv": [
+   "run",
+   "crypto.jwt.forge",
+   "--text",
+   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "--opt",
+   "mode=none",
+   "--opt",
+   "payload={\"role\":\"admin\"}"
+  ],
+  "exit": 0,
+  "ms": 270,
+  "text": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJyb2xlIjoiYWRtaW4iLCJ1c2VyIjoiZ3Vlc3QifQ.\n\nalg:none forgery - header.alg is now \"none\" and the signature is empty.\nIf the server rejects it, also try opt header={\"alg\":\"None\"} or opt header={\"alg\":\"NONE\"} (some libraries only check case-insensitively, some do not).\n\nheader: {\"alg\":\"none\",\"typ\":\"JWT\"}\npayload: {\"role\":\"admin\",\"user\":\"guest\"}",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.jwt.forge --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo\u2026\" --opt mode=none --opt payload={\"role\":\"admin\"}",
+  "flags": [],
+  "ok": true
+ },
+ "p03-jwt-forge-hs": {
+  "tool_id": "crypto.jwt.forge",
+  "inputs": {
+   "text": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "mode": "hs256",
+   "secret": "secret123",
+   "payload": "{\"role\":\"admin\"}"
+  },
+  "argv": [
+   "run",
+   "crypto.jwt.forge",
+   "--text",
+   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+   "--opt",
+   "mode=hs256",
+   "--opt",
+   "secret=secret123",
+   "--opt",
+   "payload={\"role\":\"admin\"}"
+  ],
+  "exit": 0,
+  "ms": 32,
+  "text": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJ1c2VyIjoiZ3Vlc3QifQ.D0bgcLJI7LyeMsCa4TEWBmFKQrKFDE21wjRxUNPRzXU\n\nResigned with the given secret (HS256 alg).\nheader: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\npayload: {\"role\":\"admin\",\"user\":\"guest\"}",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.jwt.forge --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo\u2026\" --opt mode=hs256 --opt payload={\"role\":\"admin\"} --opt secret=secret123",
+  "flags": [],
+  "ok": true
+ },
+ "p03-sqli": {
+  "tool_id": "web.sqli.probe",
+  "inputs": {
+   "url": "http://localhost:8000/item?id=1"
+  },
+  "argv": [
+   "run",
+   "web.sqli.probe",
+   "--opt",
+   "url=http://localhost:8000/item?id=1"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "SQL injection probe plan for http://localhost:8000/item?id=1\n\n  1. Send the URL unchanged, record status, length and timing.\n  2. Add a single quote to the parameter: if you get a 500 or a SQL error string, injection is likely.\n  3. Send ' AND 1=1-- - and ' AND 1=2-- - : different responses confirm boolean injection.\n  4. Send ' AND SLEEP(5)-- - : a 5 second delay confirms time-based blind.\n  5. Dump with sqlmap (Kali bridge): sqlmap -u \"URL\" --batch --dbs\n  6. For a flag table: sqlmap -u \"URL\" --batch --dump\n\nKeep the request identical apart from the payload, or the comparison means nothing.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.sqli.probe --opt url=http://localhost:8000/item?id=1",
+  "flags": [],
+  "ok": true
+ },
+ "p04-xor1": {
+  "tool_id": "crypto.xor.single",
+  "inputs": {
+   "text": "0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b3d21226a28052933343d363f277a313f3f2a7a332e7a293b3c3f74"
+  },
+  "argv": [
+   "run",
+   "crypto.xor.single",
+   "--text",
+   "0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b3d21226a28052933343d363f277a313f3f2a7a332e7a293b3c3f74"
+  ],
+  "exit": 0,
+  "ms": 45,
+  "text": "Top single-byte XOR keys:\n\nkey 0x5a ( 90)  score  203.9\n  The secret phrase is flag{x0r_single} keep it safe.\n\nkey 0x5c ( 92)  score  156.2\n  Rnc&ucetcr&vntguc&ou&`jga}~6tYuohajc{&mccv&or&ug`c(\n\nkey 0x4f ( 79)  score  152.5\n  A}p5fpvgpa5e}gtfp5|f5sytrnm%gJf|{ryph5~ppe5|a5ftsp;\n\nkey 0x5b ( 91)  score  150.5\n  Uid!rdbsdu!qis`rd!hr!gm`fzy1s^rhofmd|!jddq!hu!r`gd/\n\nkey 0x53 ( 83)  score  149.2\n  ]al)zlj{l})ya{hzl)`z)oehnrq9{Vz`gnelt)blly)`})zhol'\n\nkey 0x47 ( 71)  score  147.6\n  Iux=nx~oxi=muo|nx=tn={q|zfe-oBntszqx`=vxxm=ti=n|{x3",
+  "remarks": [
+   "The top row is ranked by English-likeness, not by truth. Confirm by reading it: real plaintext has spaces and common letters.",
+   "XOR is its own inverse \u2014 if the result looks like base64, decode it and look again."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.xor.single --text \"0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b\u2026\"",
+  "flags": [
+   "flag{x0r_single}"
+  ],
+  "ok": true
+ },
+ "p04-xorrep": {
+  "tool_id": "crypto.xor.repeating",
+  "inputs": {
+   "text": "1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c2624376b202f2e2b2d3865303f653b2e263626202a6b2b3c28202a38242b32653f243779242b3c6b353c2435352e652d24653d22362a24292f2e652d2320793b2a352231302824356b273825212a6b23352a222233752b14373c3b20383f38793c2d30282d7923242f2e653a242b372e262d2e21793f2d3c266b"
+  },
+  "argv": [
+   "run",
+   "crypto.xor.repeating",
+   "--text",
+   "1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c2624376b202f2e2b2d3865303f653b2e263626202a6b2b3c28202a38242b32653f243779242b3c6b353c2435352e652d24653d22362a24292f2e652d2320793b2a352231302824356b273825212a6b23352a222233752b14373c3b20383f38793c2d30282d7923242f2e653a242b372e262d2e21793f2d3c266b"
+  ],
+  "exit": 0,
+  "ms": 41,
+  "text": "Repeating-key XOR candidates:\n\nkey length 12  key \"AEYKEYKEYKEY\"  (hex 4145594b45594b45594b4559)  score  516.2\n  ]hen in the iourse of hugan events i~ becomes neiessary for ene people te dissolve tbe political*bands flag{r0r_repeat} }hich have cennected theg.\n\nkey length 3  key \"KEY\"  (hex 4b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.\n\nkey length 6  key \"KEYKEY\"  (hex 4b45594b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.\n\nkey length 9  key \"KEYKEYKEY\"  (hex 4b45594b45594b4559)  score  514.7\n  When in the course of human events it becomes necessary for one people to dissolve the political bands flag{x0r_repeat} which have connected them.",
+  "remarks": [
+   "Key length is inferred from repeated-block distance. If the recovered key looks wrong, the ciphertext may be hex vs raw, or compressed before encryption."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.xor.repeating --text \"1c2d3c25653025652d232079282a2c39363c6b2a3f6b2d2c\u2026\"",
+  "flags": [
+   "flag{r0r_repeat}",
+   "flag{x0r_repeat}"
+  ],
+  "ok": true
+ },
+ "p04-crib": {
+  "tool_id": "crypto.xor.crib",
+  "inputs": {
+   "text": "353f32342830213a310c372132340c243c2138202e73323d37733e3c213673233f323a3d27362b2773353c3f3f3c2420733b36213673353c2173303c3d27362b277d",
+   "crib": "flag{"
+  },
+  "argv": [
+   "run",
+   "crypto.xor.crib",
+   "--text",
+   "353f32342830213a310c372132340c243c2138202e73323d37733e3c213673233f323a3d27362b2773353c3f3f3c2420733b36213673353c2173303c3d27362b277d",
+   "--opt",
+   "crib=flag{"
+  ],
+  "exit": 0,
+  "ms": 36,
+  "text": "Crib drag with \"flag{\":\n  offset    0: key fragment \"SSSSS\"  hex 5353535353\n  offset    1: key fragment \"Y^UOK\"  hex 595e554f4b\n  offset    2: key fragment \"TXIWZ\"  hex 545849575a\n  offset    3: key fragment \"RDQFA\"  hex 5244514641\n  offset    4: key fragment \"N\\@]J\"  hex 4e5c405d4a\n  offset    5: key fragment \"VM[Vw\"  hex 564d5b5677\n  offset    6: key fragment \"GVPkL\"  hex 4756506b4c\n  offset    7: key fragment \"\\]mPZ\"  hex 5c5d6d505a\n  offset    8: key fragment \"W`VFI\"  hex 5760564649\n  offset    9: key fragment \"j[@UO\"  hex 6a5b40554f\n  offset   10: key fragment \"QMSSw\"  hex 514d535377\n  offset   11: key fragment \"G^Uk_\"  hex 475e556b5f\n  offset   12: key fragment \"TXmCG\"  hex 54586d4347\n  offset   13: key fragment \"R`E[Z\"  hex 5260455b5a\n  offset   14: key fragment \"jH]FC\"  hex 6a485d4643\n  offset   15: key fragment \"BP@_[\"  hex 4250405f5b\n  offset   16: key fragment \"ZMYGU\"  hex 5a4d594755\n  offset   31: key fragment \"ESS]F\"  hex 4553535d46\n  offset   32: key fragment \"Y^[Z\\\"  hex 595e5b5a5c\n  offset   33: key fragment \"TV\\@M\"  hex 54565c404d\n  offset   34: key fragment \"\\QFQP\"  hex 5c51465150\n  offset   35: key fragment \"[KWL\\\"  hex 5b4b574c5c\n  offset   41: key fragment \"SP^XG\"  hex 53505e5847\n  offset   42: key fragment \"ZS^[_\"  hex 5a535e5b5f\n  offset   43: key fragment \"YS]C[\"  hex 59535d435b\n  offset   58: key fragment \"VP\\@M\"  hex 56505c404d\n  offset   59: key fragment \"ZQFQP\"  hex 5a51465150\n  offset   60: key fragment \"[KWL\\\"  hex 5b4b574c5c",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.xor.crib --text \"353f32342830213a310c372132340c243c2138202e73323d\u2026\" --opt crib=flag{",
+  "flags": [],
+  "ok": true
+ },
+ "p04-vig": {
+  "tool_id": "crypto.vigenere.crack",
+  "inputs": {
+   "text": "TX IOF ELQ PRDX AT GTQQG, VE AMG GSI ICEDX AT GTQQG, VE AMG GSI MUR ZJ IWFOSY, WG HEE HUP ESS BQ JACYTWTBRDW, UH JLW FVR PTAQU ZJ NSYTIR, WG HEE HUP IBCPS SR WANVQRHWMFM, VE AMG GSI ESNDSZ CS WMSVG, TX IOF ELQ GRLWAB BQ HMFXYIEG, VE AMG GSI EDETRS CS SSBS, VE AMG GSI IWAEID CS OIEDNTV."
+  },
+  "argv": [
+   "run",
+   "crypto.vigenere.crack",
+   "--text",
+   "TX IOF ELQ PRDX AT GTQQG, VE AMG GSI ICEDX AT GTQQG, VE AMG GSI MUR ZJ IWFOSY, WG HEE HUP ESS BQ JACYTWTBRDW, UH JLW FVR PTAQU ZJ NSYTIR, WG HEE HUP IBCPS SR WANVQRHWMFM, VE AMG GSI ESNDSZ CS WMSVG, TX IOF ELQ GRLWAB BQ HMFXYIEG, VE AMG GSI EDETRS CS SSBS, VE AMG GSI IWAEID CS OIEDNTV."
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "Likely key length: 15 (index of coincidence 0.097)\nLikely key: pwomnpwomnpwomn\n\nEB UCS PPC DEOB MH TEUCU, IP EYU TDM UQROB MH TEUCU, IP EYU TDM YIE KN UKSZWK, KT SIQ VHA IEG OB NMQLEAFPEOA, GV WWA RJE AXMEH KN ZGLEMD, KT SIQ VHA MNQCD WD KNYZCFUHQRA, IP EYU TDM QGAOWL QF HQEJT, EB UCS PPC UEWAMP OB LYTKJMQU, IP EYU TDM QRREVE QF DWNG, IP EYU TDM UKNPMP QF ZMQRAEZ.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.vigenere.crack --text \"TX IOF ELQ PRDX AT GTQQG, VE AMG GSI ICEDX AT GT\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-sub": {
+  "tool_id": "crypto.substitution.solve",
+  "inputs": {
+   "text": "RTH VCZWN FLAUQ YAM SCPGD ABHL RTH XJKE IAO UTZXH RTH DCQ DHRD DXAUXE FHTZQI RTH IZDRJQR PACQRJZQD JQI RTH LZBHL YXAUD OHQRXE RTLACOT RTH BJXXHE WJLLEZQO XHJBHD JQI DPJXX FLJQWTHD RAUJLI RTH DHJ UTHLH YZDTHLPHQ UJZR GJRZHQRXE YAL RTH HBHQZQO RZIH RA FLZQO RTHZL FAJRD FJWN TAPH DJYHXE FHYALH RTH DRALP JLLZBHD YLAP RTH AGHQ UJRHL RAQZOTR"
+  },
+  "argv": [
+   "run",
+   "crypto.substitution.solve",
+   "--text",
+   "RTH VCZWN FLAUQ YAM SCPGD ABHL RTH XJKE IAO UTZXH RTH DCQ DHRD DXAUXE FHTZQI RTH IZDRJQR PACQRJZQD JQI RTH LZBHL YXAUD OHQRXE RTLACOT RTH BJXXHE WJLLEZQO XHJBHD JQI DPJXX FLJQWTHD RAUJLI RTH DHJ UTHLH YZDTHLPHQ UJZR GJRZHQRXE YAL RTH HBHQZQO RZIH RA FLZQO RTHZL FAJRD FJWN TAPH DJYHXE FHYALH RTH DRALP JLLZBHD YLAP RTH AGHQ UJRHL RAQZOTR"
+  ],
+  "exit": 0,
+  "ms": 191,
+  "text": "Best substitution guess (score 1681):\n\nTHE ZYOPK CRALN MAQ XYWBS AVER THE DIJU GAF LHODE THE SYN SETS SDALDU CEHONG THE GOSTINT WAYNTIONS ING THE ROVER MDALS FENTDU THRAYFH THE VIDDEU PIRRUONF DEIVES ING SWIDD CRINPHES TALIRG THE SEI LHERE MOSHERWEN LIOT BITOENTDU MAR THE EVENONF TOGE TA CRONF THEOR CAITS CIPK HAWE SIMEDU CEMARE THE STARW IRROVES MRAW THE ABEN LITER TANOFHT\n\nThe mapping is a guess - swap letters by hand if one word is off.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.substitution.solve --text \"RTH VCZWN FLAUQ YAM SCPGD ABHL RTH XJKE IAO UTZX\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-affine": {
+  "tool_id": "crypto.affine.brute",
+  "inputs": {
+   "text": "IHHWVCSWFRCPXCQA"
+  },
+  "argv": [
+   "run",
+   "crypto.affine.brute",
+   "--text",
+   "IHHWVCSWFRCPXCQA"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "Top affine candidates:\n\na=5 b=8 score 10.1\n  AFFINECIPHERDEMO\n\na=21 b=22 score 8.4\n  IDDAVEGATBERFEWU\n\na=1 b=14 score 7.1\n  UTTIHOEIRDOBJOCM\n\na=17 b=17 score 6.7\n  BEELOTXLKATGITDZ\n\na=9 b=18 score 6.5\n  WTTMJEAMNXERPEUY",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.affine.brute --text \"IHHWVCSWFRCPXCQA\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-rail": {
+  "tool_id": "crypto.railfence.brute",
+  "inputs": {
+   "text": "WECRLTEERDSOEEFEAOCAIVDEN"
+  },
+  "argv": [
+   "run",
+   "crypto.railfence.brute",
+   "--text",
+   "WECRLTEERDSOEEFEAOCAIVDEN"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "Rail fence candidates:\n\n6 rails, score 46.7\n  WRRECEAFDLETSEINVAOECEEOD\n\n2 rails, score 46.7\n  WEEFCERALOTCEAEIRVDDSEONE\n\n3 rails, score 46.7\n  WEAREDISCOVEREDFLEEATONCE\n\n5 rails, score 46.7\n  WLSADOOTEEECEAEECRFINVEDR",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.railfence.brute --text \"WECRLTEERDSOEEFEAOCAIVDEN\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-rsa-factor": {
+  "tool_id": "crypto.rsa.factor",
+  "inputs": {
+   "text": "n=1022117 e=17 c=1006171"
+  },
+  "argv": [
+   "run",
+   "crypto.rsa.factor",
+   "--text",
+   "n=1022117 e=17 c=1006171"
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "p = 1009\nq = 1013\n\np*q matches n: true\n\nd = 180017\nn = 1022117\nplaintext m = 12345\n\n09\n\n(hex: 3039)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.rsa.factor --text \"n=1022117 e=17 c=1006171\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-rsa-small": {
+  "tool_id": "crypto.rsa.small_e",
+  "inputs": {
+   "text": "c=402009525806160901844265994069956691692474492922568257125 e=3"
+  },
+  "argv": [
+   "run",
+   "crypto.rsa.small_e",
+   "--text",
+   "c=402009525806160901844265994069956691692474492922568257125 e=3"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "integer 3-th root of c: 7380380986433155965\nexact root - the message was not wrapped by the modulus\n\nflag{e3}\n\n(hex: 666c61677b65337d)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.rsa.small_e --text \"c=4020095258061609018442659940699566916924744929\u2026\"",
+  "flags": [
+   "flag{e3}"
+  ],
+  "ok": true
+ },
+ "p04-rsa-phi": {
+  "tool_id": "crypto.rsa.known_phi",
+  "inputs": {
+   "text": "n=272870080093804702079265018941015959279 phi=272870080093804702046189980916571491520 e=65537 c=251178108782988639255970295084352931880"
+  },
+  "argv": [
+   "run",
+   "crypto.rsa.known_phi",
+   "--text",
+   "n=272870080093804702079265018941015959279 phi=272870080093804702046189980916571491520 e=65537 c=251178108782988639255970295084352931880"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "p = 15750464385269855119\nq = 17324573639174612641\n\nd = 235268577227833567203595084634203407233\nn = 272870080093804702079265018941015959279\nplaintext m = 531812496965671899955309946337782141\n\nflag{known_phi}\n\n(hex: 666c61677b6b6e6f776e5f7068697d)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.rsa.known_phi --text \"n=272870080093804702079265018941015959279 phi=27\u2026\"",
+  "flags": [
+   "flag{known_phi}"
+  ],
+  "ok": true
+ },
+ "p04-rsa-cm": {
+  "tool_id": "crypto.rsa.common_modulus",
+  "inputs": {
+   "text": "n=4035682191324771758282167342814973538208304829680700074529 e1=3 c1=1317102401658488979807416987609909082733514373794931073486 e2=65537 c2=351595456375870587167803586751000611934997704334858284812"
+  },
+  "argv": [
+   "run",
+   "crypto.rsa.common_modulus",
+   "--text",
+   "n=4035682191324771758282167342814973538208304829680700074529 e1=3 c1=1317102401658488979807416987609909082733514373794931073486 e2=65537 c2=351595456375870587167803586751000611934997704334858284812"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "m = 136143999223202339666755145905642366077\n\nflag{common_mod}\n\n(hex: 666c61677b636f6d6d6f6e5f6d6f647d)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.rsa.common_modulus --text \"n=4035682191324771758282167342814973538208304829\u2026\"",
+  "flags": [
+   "flag{common_mod}"
+  ],
+  "ok": true
+ },
+ "p04-hash-md5": {
+  "tool_id": "crypto.hash.identify",
+  "inputs": {
+   "text": "5f4dcc3b5aa765d61d8327deb882cf99"
+  },
+  "argv": [
+   "run",
+   "crypto.hash.identify",
+   "--text",
+   "5f4dcc3b5aa765d61d8327deb882cf99"
+  ],
+  "exit": 0,
+  "ms": 43,
+  "text": "Input length: 32\n\n  MD5 (or NTLM)\n    32 hex characters\n    hashcat mode: 0 (MD5) / 1000 (NTLM)\n\nNext: run the Password Cracking tools (wordlist first, then mask).",
+  "remarks": [
+   "Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password \u2014 try the alternatives listed."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.hash.identify --text \"5f4dcc3b5aa765d61d8327deb882cf99\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-hash-bcrypt": {
+  "tool_id": "crypto.hash.identify",
+  "inputs": {
+   "text": "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  },
+  "argv": [
+   "run",
+   "crypto.hash.identify",
+   "--text",
+   "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "Input length: 60\n\n  bcrypt\n    starts with $2a/$2b/$2y and is 60 chars\n    hashcat mode: 3200\n\nNext: run the Password Cracking tools (wordlist first, then mask).",
+  "remarks": [
+   "Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password \u2014 try the alternatives listed."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.hash.identify --text \"$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZ\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p04-ecb": {
+  "tool_id": "crypto.aes.ecb.detect",
+  "inputs": {
+   "text": "e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d86aa340b4c16c05ad3c7b3775a130dc6491b3972f67a17190"
+  },
+  "argv": [
+   "run",
+   "crypto.aes.ecb.detect",
+   "--text",
+   "e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d86aa340b4c16c05ad3c7b3775a130dc6491b3972f67a17190"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "3 blocks of 16 bytes\n1 distinct repeated blocks -> ECB is very likely.\n  e44085fa2bda33d86aa340b4c16c05ad x2\n\nECB means equal plaintext blocks give equal ciphertext: try byte-at-a-time block splicing.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.aes.ecb.detect --text \"e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d8\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-png": {
+  "tool_id": "for.png.chunks",
+  "inputs": {
+   "file": "C:\\ctf\\png_text.png"
+  },
+  "argv": [
+   "run",
+   "for.png.chunks",
+   "--file",
+   "C:\\ctf\\png_text.png"
+  ],
+  "exit": 0,
+  "ms": 32,
+  "text": "PNG chunks:\n  offset   length  type  crc   detail\n         8       13  IHDR    ok  64x64, 8-bit\n        33       22  tEXt    ok  Comment | look past IEND\n        67      128  IDAT    ok  \n       207        0  IEND    ok  \n\n!! 27 bytes after IEND - appended data starts at 0xdb:\nTRAILING-flag{png_trailer}\n\n\nText chunks:\n[tEXt @ 0x21] Comment = look past IEND\n\nNext: if tEXt/zTXt/iTXt is empty, run the stego LSB tools and the appended-data check.",
+  "remarks": [
+   "This PNG has text chunks. Run st.png.text \u2014 zTXt is zlib-compressed and will not show up in raw strings.",
+   "There is data after IEND. That is not part of the image: st.append.extract will pull it out with the right extension.",
+   "IDAT chunks are deflate-compressed pixels; edit them only after you have looked at LSB and text chunks first."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.png.chunks --file \"C:\\ctf\\png_text.png\"",
+  "flags": [
+   "flag{png_trailer}"
+  ],
+  "ok": true
+ },
+ "p05-jpeg": {
+  "tool_id": "for.jpeg.segments",
+  "inputs": {
+   "file": "C:\\ctf\\after_ffd9.jpg"
+  },
+  "argv": [
+   "run",
+   "for.jpeg.segments",
+   "--file",
+   "C:\\ctf\\after_ffd9.jpg"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "JPEG segments:\n  offset   marker  size    detail\n         2  0xe0 APP0/JFIF          16\n        20  0xdb DQT                67\n        89  0xdb DQT                67\n       158  0xc0 SOF0               17\n       177  0xc4 DHT                31\n       210  0xc4 DHT               181\n       393  0xc4 DHT                31\n       426  0xc4 DHT               181\n       609  0xda SOS                12\n  \u2026 scan data starts; remaining segments not parsed\n\n!! file does not end with FFD9 - there is appended data after the image.\n\nReadable strings inside segments:\n  0x14 DQT:  $.' \",#\n  0x14 DQT: (7),01444\n  0x14 DQT: '9=82<.342\n  0x59 DQT: !22222222222222222222222222222222222222222222222222\n  0xd2 DHT: %&'()*456789:CDEFGHIJSTUVWXYZcdefghijstuvwxyz\n  0x1aa DHT: &'()*56789:CDEFGHIJSTUVWXYZcdefghijstuvwxyz",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.jpeg.segments --file \"C:\\ctf\\after_ffd9.jpg\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-exif": {
+  "tool_id": "for.exif",
+  "inputs": {
+   "file": "C:\\ctf\\gps.jpg"
+  },
+  "argv": [
+   "run",
+   "for.exif",
+   "--file",
+   "C:\\ctf\\gps.jpg"
+  ],
+  "exit": 0,
+  "ms": 32,
+  "text": "EXIF tags:\n  Make               (0x010f) = CTFKitCam\n  Model              (0x0110) = DemoModel\n  GPSIFD             (0x8825) = 70\n  GPS latitude ref: N\n  GPS longitude ref: W\n  GPS: 37.800000, 122.416667\n  Map: https://www.openstreetmap.org/?mlat=37.800000&mlon=122.416667#map=17/37.800000/122.416667",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "GPS latitude ref",
+    "value": "N",
+    "meaning": "Geographic coordinates in the metadata: signed degrees; negative latitude is south."
+   },
+   {
+    "label": "GPS longitude ref",
+    "value": "W",
+    "meaning": "Geographic coordinates in the metadata: signed degrees; negative latitude is south."
+   },
+   {
+    "label": "GPS",
+    "value": "37.800000, 122.416667",
+    "meaning": "Coordinates embedded by the camera or phone. Signed degrees; negative latitude is south, negative longitude is west."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run for.exif --file \"C:\\ctf\\gps.jpg\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-lsb": {
+  "tool_id": "st.lsb.auto",
+  "inputs": {
+   "file": "C:\\ctf\\lsb.png"
+  },
+  "argv": [
+   "run",
+   "st.lsb.auto",
+   "--file",
+   "C:\\ctf\\lsb.png"
+  ],
+  "exit": 0,
+  "ms": 46,
+  "text": "Image 64x64, scanned 40 combinations.\n\nBest candidates:\n\n[1340] channel r, bit 0, lsb-first\n  flag{lsb_hidden_msg}..q|s...{f....4].5...D3!./8...ib..E7~!qp.N}..[.\\.....xm.........n..G3..-.ny.U.x....@...v..W.....~..!..dG.d._Yt.1..f..e>17...0.).+.S...c.ScH.\n...].3.u...@....s.U.C!..Q~N2\".......!..|...vG.,..].:.d......K*.9....h.I..$.v~K..K...w.e(}s...2#.h.....l..('.|..zi@d.....h.R....K..D.5.d)e..\n  \u2026 212 more bytes\n\n[ 941] channel r, bit 0, msb-first\n  sh!p...EP....OJ+S..]...a...+O#A..7T.n.ouE..bN.. ?O..a.@...F..X.x.1\n  ...e.`.\t...\t..j......[.T.S...hO.p.$....Zt../h..h...xW.{.{..EY...?3:....:.....\"0...]...t....%...Q;.#C..Vd..L.d$.~.o..Y'...eI..3.}7.8$..I(.:.F..s6...LS.u...z.t../.?uO..i....i.I.......PA.../.y..N..o.d.x\nP`.\n  3.g/...|.t{\t.8Y......a:.T,0.?\n  \u2026 212 more bytes\n\n[ 941] channel g, bit 1, msb-first\n  u}.$R=:.......42..x.+28....B.......7~.=.).T.#........;\"{....,.e{E.....z..7..R.#....R.;NlJoi.~ECGN5....8\\Qb.W.C`.....^.........@c...U....hq...........w*K.@ 7l+.}.C..8.z..o..k.|.....#. .gF..K...p..d\n  ..xxYi7.X.~.3..wd.c....{1/D...%......{....|d.....'....eK..P.....P...lHf.&`._R.V.C99....2L55R...H..7\\g..\n  \u2026 212 more bytes\n\n[ 940] channel rgb, bit 1, msb-first\n  ...+..........U....'<..HB..r3%eG.I....\n.\nU%:..0....Z...4,Z+X.M;. 9..L.s.l..l.O.^.*.q..P._.IVV..r.<H..S.u.'..?..hP..d._.z..'......r.....j....86`....{?..q.Un..Y..$;...=.2.M..?...q..\".F....-...n:....9.p|O[.\t...R.Q\t51N.'.S........<<...U.....rRJ..0G.>c.O......'&w....\\...]...\n.BQ......B..\n  ..X.......$J..m.\n  \u2026 1236 more bytes\n\n[ 939] channel r, bit 2, lsb-first\n  j..]~..\t].4....C..g.......;....0.rY.t.Y.....L...5l##.#x...yI.,}.^..R..<.b.u&..Q.x.&6,i.'..A..G.Y..d4.^.A\t9.....>.%..K...w...W.'.KD.W\"...q2......B..[qxV.....h...i...9..o.\\..!.....O@...=[E..d....b]...2...?..Bt.d..<..o.n....3I..i j.J.o]..r...3...=.z.o..'u..... L.p...TU.0...Pt dqA..C..:....;y....oo.8...\n  \u2026 212 more bytes\n\nTop hit looks readable. Re-run st.lsb.extract with those exact settings to get the whole payload.",
+  "remarks": [
+   "Read the score column first. Noise sits under ~0.2; a genuine payload usually scores above 0.8 and starts with readable words."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run st.lsb.auto --file \"C:\\ctf\\lsb.png\"",
+  "flags": [
+   "flag{lsb_hidden_msg}"
+  ],
+  "ok": true
+ },
+ "p05-bitplane": {
+  "tool_id": "st.bitplane.export",
+  "inputs": {
+   "file": "C:\\ctf\\lsb.png",
+   "channel": "r"
+  },
+  "argv": [
+   "run",
+   "st.bitplane.export",
+   "--file",
+   "C:\\ctf\\lsb.png",
+   "--opt",
+   "channel=r"
+  ],
+  "exit": 0,
+  "ms": 36,
+  "text": "Writing bitplanes to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\bitplanes\n32 images written. Open the folder and look for text-shaped noise in the lowest bits (bit0/bit1).",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run st.bitplane.export --file \"C:\\ctf\\lsb.png\" --opt channel=r",
+  "flags": [],
+  "ok": true
+ },
+ "p05-spectrum": {
+  "tool_id": "st.audio.spectrum",
+  "inputs": {
+   "file": "C:\\ctf\\signal.wav"
+  },
+  "argv": [
+   "run",
+   "st.audio.spectrum",
+   "--file",
+   "C:\\ctf\\signal.wav"
+  ],
+  "exit": 0,
+  "ms": 40,
+  "text": "Spectrogram written to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\spectrogram.png\n(frames 1030, fft 1024)\n\nOpen it and look for text drawn in the pattern. If the flag is not visible, try a different audio file or use Sonic Visualiser in Kali.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run st.audio.spectrum --file \"C:\\ctf\\signal.wav\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-audiolsb": {
+  "tool_id": "st.audio.lsb",
+  "inputs": {
+   "file": "C:\\ctf\\audiolsb.wav"
+  },
+  "argv": [
+   "run",
+   "st.audio.lsb",
+   "--file",
+   "C:\\ctf\\audiolsb.wav"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "Read 22050 samples -> 2756 bytes -> C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\audio_lsb.bin\n\nPreview:\nflag{audio_lsb_found}...dO....{<..C.#{.....<.2.t3.T,...71...V....Z.....d.b:.Q|..:.BE-......)......+.XKL...u..i..i........J.Bm...}1pdD.-a......$..:2.......J T\nG...bX..[~..l.,.Hk.R#F....Q\\.#~....\t.q...+}q.`.}....h^,w....b3..,<..g0.M1..N....{..\n.,.x6.<g...O\nX0O..u.xZ.....`..K.X{.W._- .,./.kC.....A.V.]#\"|..m....*.1...4..A.q.K....g.......:....B..0... ...........)m./..'QK.n..X.]z.Zf....o.OvcH..0.V.@.U..l......\"$.k....0..$D....5`6.X.Q..j8.hs..n.....e.fZC^...7.v....9..0..HM...'.[..........B.c.-\\e....ya..C9..i...t\n,p....T.g...a.>D..xj..x.[.[.....4...._.......i.\te\tx.Z..............<3l..4.P....q..r....]....<4.\n.F-1...4z......Y....._%.....Kha~..:._.u?b.J....4.6]k~.{..Fp....*.R...`5e.L\\..$.Xg..y..\t\"&...)...B.R...Q.cC..3w.....-K2.......+...W!......Bo\\}.>..\\FX&.G@eoZ....j.-...;..4*....Lt<..ic...`..K<.\n....&%..V.....z.....)..%...V......H0K(K.....v...`...H..1..`.y....F...,..x\\e..g0.Y...nb1i...q....L....4.u.../|u...[C..'\t.R.....\"W^....i..[.....3.....P\".F....(.b... Z.<...5.I.0te.MX\n..*.@.............t.jY.....F..].....F..-...z..I.V..2.4.:.+z..X..W.h.ga.Xy.P.at.c....K...#..:Y..m.x..1....`.6......=!M .->........ZA.YB^......6<...<.FD........T0b7..i`\\...,.C9.B.\n=.s..Luh;....j`./.A.#....{..d$R.._.8N....O..\n\u2026 1556 more bytes",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run st.audio.lsb --file \"C:\\ctf\\audiolsb.wav\"",
+  "flags": [
+   "flag{audio_lsb_found}"
+  ],
+  "ok": true
+ },
+ "p05-pcap": {
+  "tool_id": "for.pcap.summary",
+  "inputs": {
+   "file": "C:\\ctf\\capture.pcap"
+  },
+  "argv": [
+   "run",
+   "for.pcap.summary",
+   "--file",
+   "C:\\ctf\\capture.pcap"
+  ],
+  "exit": 0,
+  "ms": 31,
+  "text": "Packets: 4\n\nProtocol counts:\n  FTP      2\n  HTTP     1\n  DNS      1\n\nTop conversations:\n  10.0.0.5 -> 192.168.1.50  (2)\n  10.0.0.5 -> 93.184.216.34  (1)\n  10.0.0.5 -> 10.0.0.1  (1)\n\nNext: pcap http / dns / creds extraction, or open it in Wireshark via the Kali bridge.",
+  "remarks": [
+   "Start with the protocol mix, then the heaviest conversation. A single odd TCP stream on one port is usually the whole challenge."
+  ],
+  "fields": [
+   {
+    "label": "Packets",
+    "value": "4",
+    "meaning": "Packet count in the capture or conversation."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run for.pcap.summary --file \"C:\\ctf\\capture.pcap\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-http": {
+  "tool_id": "for.pcap.http",
+  "inputs": {
+   "file": "C:\\ctf\\capture.pcap"
+  },
+  "argv": [
+   "run",
+   "for.pcap.http",
+   "--file",
+   "C:\\ctf\\capture.pcap"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "HTTP traffic:\n  GET /secret HTTP/1.1 target.local\n    10.0.0.5:44000",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.pcap.http --file \"C:\\ctf\\capture.pcap\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-dns": {
+  "tool_id": "for.pcap.dns",
+  "inputs": {
+   "file": "C:\\ctf\\capture.pcap"
+  },
+  "argv": [
+   "run",
+   "for.pcap.dns",
+   "--file",
+   "C:\\ctf\\capture.pcap"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "DNS queries and answers:\n  10.0.0.5 -> flag.secret.example.com",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.pcap.dns --file \"C:\\ctf\\capture.pcap\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-creds": {
+  "tool_id": "for.pcap.creds",
+  "inputs": {
+   "file": "C:\\ctf\\capture.pcap"
+  },
+  "argv": [
+   "run",
+   "for.pcap.creds",
+   "--file",
+   "C:\\ctf\\capture.pcap"
+  ],
+  "exit": 0,
+  "ms": 182,
+  "text": "Credential-shaped strings in payloads:\n  10.0.0.5:50000 -> 10.0.0.1\n    \u001a+\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0004flag\u0006secret\u0007example\u0003com\u0000\u0000\u0001\u0000\u0001\n  10.0.0.5:44000 -> 93.184.216.34\n    GET /secret HTTP/1.1\n  10.0.0.5:44000 -> 93.184.216.34\n    Authorization: Basic YWRtaW46cGFzc3dvcmQxMjM=\n  10.0.0.5:44000 -> 93.184.216.34\n    User-Agent: curl\n  10.0.0.5:44002 -> 192.168.1.50\n    USER ctfuser\n  10.0.0.5:44002 -> 192.168.1.50\n    PASS s3cr3tpass",
+  "remarks": [
+   "Empty output is normal on TLS. Look for a key log file, an exported certificate, or plaintext protocols on unusual ports."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.pcap.creds --file \"C:\\ctf\\capture.pcap\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-archive": {
+  "tool_id": "for.archive.list",
+  "inputs": {
+   "file": "C:\\ctf\\secret.zip"
+  },
+  "argv": [
+   "run",
+   "for.archive.list",
+   "--file",
+   "C:\\ctf\\secret.zip"
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "ZIP with 1 entries:\n  name  size  method  encrypted\n  flag.txt                                                  26  Stored   yes\n\nNext: for.zip.extract with a password, or the password cracker.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.archive.list --file \"C:\\ctf\\secret.zip\"",
+  "flags": [],
+  "ok": true
+ },
+ "p05-unzip": {
+  "tool_id": "for.zip.extract",
+  "inputs": {
+   "file": "C:\\ctf\\secret.zip",
+   "password": "dragon"
+  },
+  "argv": [
+   "run",
+   "for.zip.extract",
+   "--file",
+   "C:\\ctf\\secret.zip",
+   "--opt",
+   "password=dragon"
+  ],
+  "exit": 0,
+  "ms": 36,
+  "text": "Extracting to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\n  flag.txt                                                  26 bytes -> C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\flag.txt",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.zip.extract --file \"C:\\ctf\\secret.zip\" --opt password=dragon",
+  "flags": [],
+  "ok": true
+ },
+ "p05-flaggrep": {
+  "tool_id": "for.flag.grep",
+  "inputs": {
+   "file": "C:\\ctf\\flagtree\\root.txt"
+  },
+  "argv": [
+   "run",
+   "for.flag.grep",
+   "--file",
+   "C:\\ctf\\flagtree\\root.txt"
+  ],
+  "exit": 0,
+  "ms": 36,
+  "text": "Searching 4 files under C:\\ctf\\flagtree\n  C:\\ctf\\flagtree\\c\\log.txt: flag{nested_three}\n  C:\\ctf\\flagtree\\a\\note.txt: flag{nested_one}\n  C:\\ctf\\flagtree\\a\\b\\deep.txt: flag{nested_two}",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run for.flag.grep --file \"C:\\ctf\\flagtree\\root.txt\"",
+  "flags": [
+   "flag{nested_three}",
+   "flag{nested_one}",
+   "flag{nested_two}"
+  ],
+  "ok": true
+ },
+ "p06-info": {
+  "tool_id": "rev.file.info",
+  "inputs": {
+   "file": "C:\\ctf\\vault.exe"
+  },
+  "argv": [
+   "run",
+   "rev.file.info",
+   "--file",
+   "C:\\ctf\\vault.exe"
+  ],
+  "exit": 0,
+  "ms": 38,
+  "text": "PE 64-bit, x86-64\nentry RVA: 0x16dd0  image base: 0x140000000\nsections: 5\nsize: 140800 bytes\n\nSections:\n  name        vaddr(VA)   offset     size  perms entropy\n  .text      0x140001000  0x00000400   96768 XR     6.38\n  .rdata     0x140019000  0x00017e00   36864 R      5.46\n  .data      0x140022000  0x00020e00     512 WR     1.85\n  .pdata     0x140023000  0x00021000    4608 R      4.98\n  .reloc     0x140025000  0x00022200    1024 R      4.69",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "sections",
+    "value": "5",
+    "meaning": "A region of the binary with its own name, address and permissions. .text is code, .data is writable data, .rodata holds constants."
+   },
+   {
+    "label": "size",
+    "value": "140800 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run rev.file.info --file \"C:\\ctf\\vault.exe\"",
+  "flags": [],
+  "ok": true
+ },
+ "p06-prot": {
+  "tool_id": "rev.protections",
+  "inputs": {
+   "file": "C:\\ctf\\vault.exe"
+  },
+  "argv": [
+   "run",
+   "rev.protections",
+   "--file",
+   "C:\\ctf\\vault.exe"
+  ],
+  "exit": 0,
+  "ms": 60,
+  "text": "PE 64-bit, x86-64\nentry RVA: 0x16dd0  image base: 0x140000000\nsections: 5\nsize: 140800 bytes\n\nSections:\n  name        vaddr(VA)   offset     size  perms entropy\n  .text      0x140001000  0x00000400   96768 XR     6.38\n  .rdata     0x140019000  0x00017e00   36864 R      5.46\n  .data      0x140022000  0x00020e00     512 WR     1.85\n  .pdata     0x140023000  0x00021000    4608 R      4.98\n  .reloc     0x140025000  0x00022200    1024 R      4.69\n\nProtections:\n  ASLR (DYNAMICBASE): true\n  DEP/NX (NX_COMPAT): true\n  CFG (GUARD_CF):     false\n  High entropy VA:    true\n  W^X:                yes\n  DllCharacteristics: 0x8160",
+  "remarks": [
+   "No canary and no PIE makes a stack overflow straightforward; full RELRO and canary push you toward a logic bug instead of memory corruption."
+  ],
+  "fields": [
+   {
+    "label": "sections",
+    "value": "5",
+    "meaning": "A region of the binary with its own name, address and permissions. .text is code, .data is writable data, .rodata holds constants."
+   },
+   {
+    "label": "size",
+    "value": "140800 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run rev.protections --file \"C:\\ctf\\vault.exe\"",
+  "flags": [],
+  "ok": true
+ },
+ "p06-strings": {
+  "tool_id": "rev.strings.interesting",
+  "inputs": {
+   "file": "C:\\ctf\\vault.exe"
+  },
+  "argv": [
+   "run",
+   "rev.strings.interesting",
+   "--file",
+   "C:\\ctf\\vault.exe"
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "[emails] @.data\n[emails] @.reloc\n[emails] support@vault-labs.example\n[URLs] https://updates.vault-labs.example/check@\n[flag-like] flag{x0r_checks_are_reversible}\n[base64-ish] SymFromInlineContextW\n[base64-ish] EnumerateLoadedModulesW64\n[base64-ish] SymAddrIncludeInlineTrace\n[base64-ish] SymGetLineFromInlineContextW\n[keys / tokens] strings passed to WinAPI cannot contain NULs\n[keys / tokens] fatal runtime error: out of FLS keys, aborting\n[base64-ish] EmptyInvalidDigitPosOverflowNegOverflowZeroNotAPowerOfTwo\n[flag-like] {invalid syntax}{recursion limit reached}?`fmt::Error`s should be impossible without a `fmt::Formatter`/rust/deps\\rustc-demangle-0.1.28\\src\\v0.rs\n[flag-like] Cunsafe extern \"\" -fn() ->  + : punycode{}.llvm./rust/deps\\rustc-demangle-0.1.28\\src\\lib.rs\n[flag-like] []::::{closureshim:#< as >#[splat] & mut *const ; (,dyn  is _falsetrue{ {  } = 0x\n[flag-like] {size limit reached}`fmt::Error` from `SizeLimitedFmtAdapter` was discarded\n[base64-ish] SizeLimitExhaustedErrorParseIntErrorkindEmptyInvalidDigitPosOverflowNegOverflowZeroNotAPowerOfTwo\n[flag-like] } { , :  {\n[base64-ish] 0xCustomerror0123456789ABCDEF\n[base64-ish] QueryPerformanceCounter\n[base64-ish] RtlLookupFunctionEntry\n[base64-ish] AddVectoredExceptionHandler\n[base64-ish] SetThreadStackGuarantee\n[base64-ish] WaitForSingleObjectEx\n[base64-ish] GetEnvironmentVariableW\n[base64-ish] RtlNtStatusToDosError\n[base64-ish] GetSystemTimeAsFileTime\n[base64-ish] SetUnhandledExceptionFilter\n[emails] .?AVtype_info@@",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run rev.strings.interesting --file \"C:\\ctf\\vault.exe\"",
+  "flags": [
+   "flag{x0r_checks_are_reversible}"
+  ],
+  "ok": true
+ },
+ "p06-packer": {
+  "tool_id": "rev.packer.detect",
+  "inputs": {
+   "file": "C:\\ctf\\vault.exe"
+  },
+  "argv": [
+   "run",
+   "rev.packer.detect",
+   "--file",
+   "C:\\ctf\\vault.exe"
+  ],
+  "exit": 0,
+  "ms": 38,
+  "text": "PE 64-bit, x86-64\nentry RVA: 0x16dd0  image base: 0x140000000\nsections: 5\nsize: 140800 bytes\n\nSections:\n  name        vaddr(VA)   offset     size  perms entropy\n  .text      0x140001000  0x00000400   96768 XR     6.38\n  .rdata     0x140019000  0x00017e00   36864 R      5.46\n  .data      0x140022000  0x00020e00     512 WR     1.85\n  .pdata     0x140023000  0x00021000    4608 R      4.98\n  .reloc     0x140025000  0x00022200    1024 R      4.69\n\nDetections:\n  - Rust binary (symbol names are mangled; look for panic strings)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "sections",
+    "value": "5",
+    "meaning": "A region of the binary with its own name, address and permissions. .text is code, .data is writable data, .rodata holds constants."
+   },
+   {
+    "label": "size",
+    "value": "140800 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run rev.packer.detect --file \"C:\\ctf\\vault.exe\"",
+  "flags": [],
+  "ok": true
+ },
+ "p07-hash": {
+  "tool_id": "crypto.hash.identify",
+  "inputs": {
+   "text": "e90664c0af74160644d29e4d6147969b"
+  },
+  "argv": [
+   "run",
+   "crypto.hash.identify",
+   "--text",
+   "e90664c0af74160644d29e4d6147969b"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "Input length: 32\n\n  MD5 (or NTLM)\n    32 hex characters\n    hashcat mode: 0 (MD5) / 1000 (NTLM)\n\nNext: run the Password Cracking tools (wordlist first, then mask).",
+  "remarks": [
+   "Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password \u2014 try the alternatives listed."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.hash.identify --text \"e90664c0af74160644d29e4d6147969b\"",
+  "flags": [],
+  "ok": true
+ },
+ "p07-dict": {
+  "tool_id": "pw.crack.wordlist",
+  "inputs": {
+   "text": "e90664c0af74160644d29e4d6147969b"
+  },
+  "argv": [
+   "run",
+   "pw.crack.wordlist",
+   "--text",
+   "e90664c0af74160644d29e4d6147969b"
+  ],
+  "exit": 0,
+  "ms": 39,
+  "text": "FOUND: Summer2024\n\nhash: e90664c0af74160644d29e4d6147969b\ntype: Md5\nattempts: 841\ntime: 0.0s",
+  "remarks": [
+   "A hit means the candidate is in that list or rule set. Reuse it immediately: the same password usually unlocks the next stage of a chained challenge."
+  ],
+  "fields": [
+   {
+    "label": "type",
+    "value": "Md5",
+    "meaning": "Category of this element as reported by the parser."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run pw.crack.wordlist --text \"e90664c0af74160644d29e4d6147969b\"",
+  "flags": [],
+  "ok": true
+ },
+ "p07-mask": {
+  "tool_id": "pw.crack.mask",
+  "inputs": {
+   "text": "6e07a982f1735f707835bd5d7de7cac4",
+   "mask": "?l?l?l?l?d?d"
+  },
+  "argv": [
+   "run",
+   "pw.crack.mask",
+   "--text",
+   "6e07a982f1735f707835bd5d7de7cac4",
+   "--opt",
+   "mask=?l?l?l?l?d?d"
+  ],
+  "exit": 0,
+  "ms": 50,
+  "text": "FOUND: abcd42\n\nhash: 6e07a982f1735f707835bd5d7de7cac4\ntype: Md5\nattempts: 73143 of 45697600\ntime: 0.0s",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "type",
+    "value": "Md5",
+    "meaning": "Category of this element as reported by the parser."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run pw.crack.mask --text \"6e07a982f1735f707835bd5d7de7cac4\" --opt mask=?l?l?l?l?d?d",
+  "flags": [],
+  "ok": true
+ },
+ "p07-zip": {
+  "tool_id": "pw.zip.crack",
+  "inputs": {
+   "file": "C:\\ctf\\secret.zip",
+   "wordlist": "C:\\ctf\\zip_wordlist.txt"
+  },
+  "argv": [
+   "run",
+   "pw.zip.crack",
+   "--file",
+   "C:\\ctf\\secret.zip",
+   "--opt",
+   "wordlist=C:\\ctf\\zip_wordlist.txt"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "FOUND password: dragon\n\nattempts: 3\ntime: 0.0s\n\nNow run for.zip.extract with opt password=dragon",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run pw.zip.crack --file \"C:\\ctf\\secret.zip\" --opt wordlist=C:\\ctf\\zip_wordlist.txt",
+  "flags": [],
+  "ok": true
+ },
+ "p07-hashcat": {
+  "tool_id": "pw.hashcat.command",
+  "inputs": {
+   "text": "e90664c0af74160644d29e4d6147969b"
+  },
+  "argv": [
+   "run",
+   "pw.hashcat.command",
+   "--text",
+   "e90664c0af74160644d29e4d6147969b"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "hash type: MD5 (use 1000 for NTLM)  -> hashcat -m 0\n\nDictionary:\n  echo 'e90664c0af74160644d29e4d6147969b' > h.txt\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt\n\nWith rules:\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt -r /usr/share/hashcat/rules/best64.rule\n\nMask (6 lowercase):\n  hashcat -m 0 -a 3 h.txt ?l?l?l?l?l?l\n\nShow the result:\n  hashcat -m 0 h.txt --show",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run pw.hashcat.command --text \"e90664c0af74160644d29e4d6147969b\"",
+  "flags": [],
+  "ok": true
+ },
+ "p07-hashcat-bcrypt": {
+  "tool_id": "pw.hashcat.command",
+  "inputs": {
+   "text": "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  },
+  "argv": [
+   "run",
+   "pw.hashcat.command",
+   "--text",
+   "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  ],
+  "exit": 0,
+  "ms": 37,
+  "text": "hash type: MD5 (use 1000 for NTLM)  -> hashcat -m 0\n\nDictionary:\n  echo '$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W' > h.txt\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt\n\nWith rules:\n  hashcat -m 0 -a 0 h.txt /usr/share/wordlists/rockyou.txt -r /usr/share/hashcat/rules/best64.rule\n\nMask (6 lowercase):\n  hashcat -m 0 -a 3 h.txt ?l?l?l?l?l?l\n\nShow the result:\n  hashcat -m 0 h.txt --show",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run pw.hashcat.command --text \"$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZ\u2026\"",
+  "flags": [],
+  "ok": true
+ },
+ "p07-john": {
+  "tool_id": "pw.john.command",
+  "inputs": {
+   "text": "e90664c0af74160644d29e4d6147969b"
+  },
+  "argv": [
+   "run",
+   "pw.john.command",
+   "--text",
+   "e90664c0af74160644d29e4d6147969b"
+  ],
+  "exit": 0,
+  "ms": 64,
+  "text": "john --format=raw-md5 --wordlist=/usr/share/wordlists/rockyou.txt h.txt\njohn --format=raw-md5 --show h.txt\n\nWrite the hash first:\n  echo 'e90664c0af74160644d29e4d6147969b' > h.txt",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run pw.john.command --text \"e90664c0af74160644d29e4d6147969b\"",
+  "flags": [],
+  "ok": true
+ },
+ "p08-email": {
+  "tool_id": "osint.email.headers",
+  "inputs": {
+   "file": "C:\\ctf\\email.eml"
+  },
+  "argv": [
+   "run",
+   "osint.email.headers",
+   "--file",
+   "C:\\ctf\\email.eml"
+  ],
+  "exit": 0,
+  "ms": 35,
+  "text": "Email header analysis\n\nReceived chain (top = newest):\n  Received: from relay3.example.net (relay3.example.net [203.0.113.9]) by mx.target.com with ESMTP id ABC123; Tue, 18 Nov 2026 10:03:21 +0000\n  Received: from relay2.spammer.ru (relay2.spammer.ru [198.51.100.7]) by relay3.example.net with ESMTP id DEF456; Tue, 18 Nov 2026 10:03:19 +0000\n  Received: from unknown (HELO evilbox) (45.67.89.10) by relay2.spammer.ru with SMTP id GHI789; Tue, 18 Nov 2026 10:03:15 +0000\n\nAuth results:\n  Authentication-Results: mx.target.com; spf=fail smtp.mailfrom=prize-claim.net; dkim=none; dmarc=fail\n\nOriginating IP: 203.0.113.9\nPivot: osint.ip.info with that value.\n\nCheck: spf=pass/fail, dkim=pass/fail, dmarc=pass/fail. A fail usually means spoofing.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run osint.email.headers --file \"C:\\ctf\\email.eml\"",
+  "flags": [],
+  "ok": true
+ },
+ "p09-b64": {
+  "tool_id": "enc.base64.decode",
+  "inputs": {
+   "text": "NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk="
+  },
+  "argv": [
+   "run",
+   "enc.base64.decode",
+   "--text",
+   "NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk="
+  ],
+  "exit": 0,
+  "ms": 39,
+  "text": "5f4dcc3b5aa765d61d8327deb882cf99",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run enc.base64.decode --text \"NWY0ZGNjM2I1YWE3NjVkNjFkODMyN2RlYjg4MmNmOTk=\"",
+  "flags": [],
+  "ok": true
+ },
+ "p09-hash": {
+  "tool_id": "crypto.hash.identify",
+  "inputs": {
+   "text": "5f4dcc3b5aa765d61d8327deb882cf99"
+  },
+  "argv": [
+   "run",
+   "crypto.hash.identify",
+   "--text",
+   "5f4dcc3b5aa765d61d8327deb882cf99"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "Input length: 32\n\n  MD5 (or NTLM)\n    32 hex characters\n    hashcat mode: 0 (MD5) / 1000 (NTLM)\n\nNext: run the Password Cracking tools (wordlist first, then mask).",
+  "remarks": [
+   "Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password \u2014 try the alternatives listed."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run crypto.hash.identify --text \"5f4dcc3b5aa765d61d8327deb882cf99\"",
+  "flags": [],
+  "ok": true
+ },
+ "p09-crack": {
+  "tool_id": "pw.crack.wordlist",
+  "inputs": {
+   "text": "5f4dcc3b5aa765d61d8327deb882cf99"
+  },
+  "argv": [
+   "run",
+   "pw.crack.wordlist",
+   "--text",
+   "5f4dcc3b5aa765d61d8327deb882cf99"
+  ],
+  "exit": 0,
+  "ms": 34,
+  "text": "FOUND: password\n\nhash: 5f4dcc3b5aa765d61d8327deb882cf99\ntype: Md5\nattempts: 13\ntime: 0.0s",
+  "remarks": [
+   "A hit means the candidate is in that list or rule set. Reuse it immediately: the same password usually unlocks the next stage of a chained challenge."
+  ],
+  "fields": [
+   {
+    "label": "type",
+    "value": "Md5",
+    "meaning": "Category of this element as reported by the parser."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run pw.crack.wordlist --text \"5f4dcc3b5aa765d61d8327deb882cf99\"",
+  "flags": [],
+  "ok": true
+ },
+ "p09-folder": {
+  "tool_id": "for.magic",
+  "inputs": {
+   "__dir": "C:\\ctf\\flagtree",
+   "__recursive": "1"
+  },
+  "argv": [
+   "run",
+   "for.magic",
+   "--dir",
+   "C:\\ctf\\flagtree",
+   "--recursive"
+  ],
+  "exit": 0,
+  "ms": 38,
+  "text": "Running for.magic on 4 file(s) in C:\\ctf\\flagtree (recursive)\n\nOK   deep.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   note.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   log.txt                        No known signature at offset 0. Either the header is stripped, or it is plain text.\nOK   root.txt                       No known signature at offset 0. Either the header is stripped, or it is plain text.\n\n4/4 succeeded, 0 file(s) had a flag-shaped string.",
+  "remarks": [],
+  "fields": [],
+  "cli": "",
+  "flags": [],
+  "ok": true
+ },
+ "p01-magic": {
+  "tool_id": "for.magic",
+  "inputs": {
+   "file": "C:\\ctf\\evidence.png"
+  },
+  "argv": [
+   "run",
+   "for.magic",
+   "--file",
+   "C:\\ctf\\evidence.png"
+  ],
+  "exit": 0,
+  "ms": 33,
+  "text": "Signature match: PNG image\nWhat to do: Run the PNG chunk inspector and check for appended data after IEND.\n\nSize: 7897 bytes\nFirst 32 bytes: 89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6\nPrintable ratio: 64%\nEntropy: 7.13 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.",
+  "remarks": [
+   "PNG confirmed: 89 50 4E 47 0D 0A 1A 0A. Next: for.png.chunks for tEXt/zTXt text and anything after IEND.",
+   "If this disagrees with the extension, rename the file before opening it in any viewer \u2014 viewers trust the name, solvers trust the bytes."
+  ],
+  "fields": [
+   {
+    "label": "Signature match",
+    "value": "PNG image",
+    "meaning": "The bytes the file starts with, matched against known formats. This is the real type, regardless of the name."
+   },
+   {
+    "label": "What to do",
+    "value": "Run the PNG chunk inspector and check for appended data after IEND.",
+    "meaning": "The suggested next tool, chosen from the detected type. Follow it before improvising."
+   },
+   {
+    "label": "Size",
+    "value": "7897 bytes",
+    "meaning": "Length in bytes. Compare against what the format expects \u2014 extra bytes at the end are usually hidden data."
+   },
+   {
+    "label": "First 32 bytes",
+    "value": "89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6",
+    "meaning": "The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE."
+   },
+   {
+    "label": "Printable ratio",
+    "value": "64%",
+    "meaning": "Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%)."
+   },
+   {
+    "label": "Entropy",
+    "value": "7.13 bits/byte (8.0 = encrypted or compressed)",
+    "meaning": "0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run for.magic --file \"C:\\ctf\\evidence.png\"",
+  "flags": [],
+  "ok": true
+ },
+ "p03-dotfiles": {
+  "tool_id": "web.dotfiles",
+  "inputs": {
+   "url": "http://127.0.0.1:8000"
+  },
+  "argv": "ctfkit-cli.exe run web.dotfiles --opt url=http://127.0.0.1:8000",
+  "ms": null,
+  "text": "Dotfile and backup probe on http://127.0.0.1:8000\n  [200] /.git/HEAD\n        ref: refs/heads/master\n \n  [404] /.git/config\n  [404] /.git/index\n  [404] /.svn/entries\n  [200] /.env\n        DB_PASSWORD=flag{env_leak}\n API_KEY=abc123\n \n  [404] /.DS_Store\n  [404] /.htaccess\n  [404] /web.config\n  [404] /backup.zip\n  [404] /site.tar.gz\n  [404] /db.sql\n  [404] /app.py\n  [404] /server.js\n  [404] /index.php~\n  [404] /index.php.bak\n  [404] /app.js.map\n  [404] /main.js.map\n\nIf .git/HEAD returns 200, dump the repo: git-dumper in Kali.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.dotfiles --opt url=http://127.0.0.1:8000",
+  "flags": [
+   "flag{env_leak}"
+  ],
+  "source": "demos/web.dotfiles.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p03-robots": {
+  "tool_id": "web.robots",
+  "inputs": {
+   "url": "http://127.0.0.1:8000"
+  },
+  "argv": "ctfkit-cli.exe run web.robots --opt url=http://127.0.0.1:8000",
+  "ms": null,
+  "text": "\n== http://127.0.0.1:8000/robots.txt -> 200\nUser-agent: *\nDisallow: /admin\nDisallow: /secret-backup\n\n\n== http://127.0.0.1:8000/sitemap.xml -> 200\n<?xml version=\"1.0\"?><urlset><url><loc>http://localhost/secret-backup</loc></url></urlset>\n\n\nTry every Disallow path next, plus /admin, /flag, /.git/config.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.robots --opt url=http://127.0.0.1:8000",
+  "flags": [],
+  "source": "demos/web.robots.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p03-dirbrute": {
+  "tool_id": "web.dir.brute",
+  "inputs": {
+   "url": "http://127.0.0.1:8000",
+   "ext": "php,txt,bak"
+  },
+  "argv": "ctfkit-cli.exe run web.dir.brute --opt url=http://127.0.0.1:8000 --opt ext=php,txt,bak",
+  "ms": null,
+  "text": "Probing 232 candidates under http://127.0.0.1:8000 (extensions: php,txt,bak)\n  200       59 bytes  robots.txt                               text/plain\n  200       92 bytes  sitemap.xml                              text/xml\n  200       44 bytes  .env                                     application/octet-stream\n  200       24 bytes  .git/HEAD                                application/octet-stream\n\nNext: web.dotfiles, web.vhost.brute, web.param.brute, or ffuf/gobuster in Kali with a real wordlist.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.dir.brute --opt ext=php,txt,bak --opt url=http://127.0.0.1:8000",
+  "flags": [],
+  "source": "demos/web.dir.brute.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p03-vhost": {
+  "tool_id": "web.vhost.brute",
+  "inputs": {
+   "url": "http://127.0.0.1:8000",
+   "domain": "target.htb"
+  },
+  "argv": "ctfkit-cli.exe run web.vhost.brute --opt url=http://127.0.0.1:8000 --opt domain=target.htb",
+  "ms": null,
+  "text": "Baseline (http://127.0.0.1:8000): status 200, 32 bytes\nTrying 40 vhosts\n  every Host value produced the same response as the baseline - likely no other vhost on this server, or it ignores Host entirely.\n\nA real hit usually means an entirely different app behind the same IP. Replay it with web.request, opt header=Host: <hit>, to explore.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.vhost.brute --opt domain=target.htb --opt url=http://127.0.0.1:8000",
+  "flags": [],
+  "source": "demos/web.vhost.brute.live.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p03-param": {
+  "tool_id": "web.param.brute",
+  "inputs": {
+   "url": "http://127.0.0.1:8000/page"
+  },
+  "argv": "ctfkit-cli.exe run web.param.brute --opt url=http://127.0.0.1:8000/page",
+  "ms": null,
+  "text": "Baseline (http://127.0.0.1:8000/page): status 404, 335 bytes\nTrying 39 parameter names\n  no parameter name changed the response - try values other than 1 (true/0/an id that exists), or this page genuinely ignores extra params.\n\nA hit means the server reads that parameter even though nothing told you it exists. Replay it with web.request to see what it actually does.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run web.param.brute --opt url=http://127.0.0.1:8000/page",
+  "flags": [],
+  "source": "demos/web.param.brute.live.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p03-login": {
+  "tool_id": "web.login.bruteforce",
+  "inputs": {
+   "url": "http://127.0.0.1:8000/login",
+   "user": "admin",
+   "fail_text": "Not Found"
+  },
+  "argv": "ctfkit-cli.exe run web.login.bruteforce --opt url=http://127.0.0.1:8000/login --opt user=admin --opt \"fail_text=Not Found\"",
+  "ms": null,
+  "text": "FOUND: admin / password\n\nstatus: 501\nattempts: 1\ntime: 0.0s\n\nReplay it with web.request to confirm and read any session cookie it sets.",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "status",
+    "value": "501",
+    "meaning": "HTTP status code: 200 OK, 301/302 redirect, 403 forbidden (exists, no access), 404 missing, 500 server error. 403 vs 404 is how you tell a hidden path from a missing one."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run web.login.bruteforce --opt fail_text=Not Found --opt url=http://127.0.0.1:8000/login --opt user=admin",
+  "flags": [],
+  "source": "demos/web.login.bruteforce.live.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p08-crtsh": {
+  "tool_id": "osint.crtsh",
+  "inputs": {
+   "text": "example.com"
+  },
+  "argv": "ctfkit-cli.exe run osint.crtsh --text example.com",
+  "ms": null,
+  "text": "10 unique names for example.com:\n  as207960 test intermediate - example.com\n  dev.example.com\n  example.com\n  m.example.com\n  m.testexample.com\n  products.example.com\n  subjectname@example.com\n  support.example.com\n  user@example.com\n  www.example.com",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run osint.crtsh --text \"example.com\"",
+  "flags": [],
+  "source": "demos/osint.crtsh.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p08-wayback": {
+  "tool_id": "osint.wayback",
+  "inputs": {
+   "text": "example.com"
+  },
+  "argv": "ctfkit-cli.exe run osint.wayback --text example.com",
+  "ms": null,
+  "text": "Archived copy found:\n  url:       http://web.archive.org/web/20261120225617/http://www.example.com/\n  timestamp: 20261120225617\n  status:    200",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [
+   {
+    "label": "status",
+    "value": "200",
+    "meaning": "HTTP status code: 200 OK, 301/302 redirect, 403 forbidden (exists, no access), 404 missing, 500 server error. 403 vs 404 is how you tell a hidden path from a missing one."
+   }
+  ],
+  "cli": "ctfkit-cli.exe run osint.wayback --text \"example.com\"",
+  "flags": [],
+  "source": "demos/osint.wayback.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p08-user": {
+  "tool_id": "osint.username",
+  "inputs": {
+   "text": "octocat"
+  },
+  "argv": "ctfkit-cli.exe run osint.username --text octocat",
+  "ms": null,
+  "text": "Username sweep: octocat\n\nHits:\n  [hit ] GitHub       https://github.com/octocat\n  [ ?  ] Reddit       status 403\n  [hit ] Hacker News  https://hacker-news.firebaseio.com/v0/user/octocat.json\n  [hit ] Keybase      https://keybase.io/_/api/1.0/user/lookup.json?username=octocat\n  [hit ] PyPI         https://pypi.org/user/octocat/\n  [none] Docker Hub   404\n  [ ?  ] GitLab       status 403\n  [none] Bitbucket    404\n  [hit ] Replit       https://replit.com/@octocat\n  [hit ] Twitch       https://www.twitch.tv/octocat\n  [ ?  ] Steam        status 429\n  [hit ] SoundCloud   https://soundcloud.com/octocat\n\n7 hit(s). For a full sweep use Maigret in Kali (maigret <username>) - it has 3000+ sites.",
+  "remarks": [
+   "Verify every hit by opening it. Sites that return 200 for unknown users produce false positives, and a single hit is not an identity match."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run osint.username --text \"octocat\"",
+  "flags": [],
+  "source": "demos/osint.username.json (live run by the demo agent)",
+  "ok": true
+ },
+ "p08-dns": {
+  "tool_id": "osint.dns",
+  "inputs": {
+   "text": "example.com"
+  },
+  "argv": "ctfkit-cli.exe run osint.dns --text example.com",
+  "ms": null,
+  "text": "DNS for example.com\n\nA: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=A: status code 400)\n\nAAAA: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=AAAA: status code 400)\n\nMX: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=MX: status code 400)\n\nTXT: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=TXT: status code 400)\n\nNS: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=NS: status code 400)\n\nCNAME: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=CNAME: status code 400)",
+  "remarks": [
+   "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+  ],
+  "fields": [],
+  "cli": "ctfkit-cli.exe run osint.dns --text \"example.com\"",
+  "flags": [],
+  "source": "demos/osint.dns.json (live run by the demo agent)",
+  "ok": true
+ }
+}

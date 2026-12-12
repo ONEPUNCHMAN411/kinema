@@ -1,0 +1,12 @@
+{
+  "tool": "Wayback Machine check",
+  "tool_id": "osint.wayback",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.wayback --text example.com",
+  "ui_inputs": {
+    "Input": "example.com"
+  },
+  "stdout": "Archived copy found:\n  url:       http://web.archive.org/web/20261120225617/http://www.example.com/\n  timestamp: 20261120225617\n  status:    200\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  status = 200\n      HTTP status code: 200 OK, 301/302 redirect, 403 forbidden (exists, no access), 404 missing, 500 server error. 403 vs 404 is how you tell a hidden path from a missing one.\n\n-- same command --\n  ctfkit-cli.exe run osint.wayback --text \"example.com\"\n",
+  "ok": true,
+  "notes": "Wayback check (needs network)"
+}

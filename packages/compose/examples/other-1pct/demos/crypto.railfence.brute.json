@@ -1,0 +1,12 @@
+{
+  "tool": "Rail fence brute",
+  "tool_id": "crypto.railfence.brute",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.railfence.brute --text WECRLTEERDSOEEFEAOCAIVDEN",
+  "ui_inputs": {
+    "Input": "WECRLTEERDSOEEFEAOCAIVDEN"
+  },
+  "stdout": "Rail fence candidates:\n\n6 rails, score 46.7\n  WRRECEAFDLETSEINVAOECEEOD\n\n2 rails, score 46.7\n  WEEFCERALOTCEAEIRVDDSEONE\n\n3 rails, score 46.7\n  WEAREDISCOVEREDFLEEATONCE\n\n5 rails, score 46.7\n  WLSADOOTEEECEAEECRFINVEDR\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.railfence.brute --text \"WECRLTEERDSOEEFEAOCAIVDEN\"\n",
+  "ok": true,
+  "notes": "Rail fence brute, 3 rails"
+}

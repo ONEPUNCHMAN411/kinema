@@ -1,0 +1,13 @@
+{
+  "tool": "Flag grep",
+  "tool_id": "for.flag.grep",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.flag.grep --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree/root.txt --opt dir=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree/root.txt",
+    "Folder to search": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree"
+  },
+  "stdout": "Searching 4 files under C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree\n  C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree\\c\\log.txt: flag{nested_three}\n  C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree\\a\\note.txt: flag{nested_one}\n  C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree\\a\\b\\deep.txt: flag{nested_two}\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.flag.grep --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree/root.txt\" --opt dir=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\flagtree\n",
+  "ok": true,
+  "notes": "Flag grep across nested folders | stderr: >> flags found: flag{nested_three}, flag{nested_one}, flag{nested_two}"
+}

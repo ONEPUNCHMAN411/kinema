@@ -1,0 +1,12 @@
+{
+  "tool": "PCAP credential grep",
+  "tool_id": "for.pcap.creds",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.pcap.creds --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\capture.pcap",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\capture.pcap"
+  },
+  "stdout": "Credential-shaped strings in payloads:\n  10.0.0.5:50000 -> 10.0.0.1\n    \u001a+\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0004flag\u0006secret\u0007example\u0003com\u0000\u0000\u0001\u0000\u0001\n  10.0.0.5:44000 -> 93.184.216.34\n    GET /secret HTTP/1.1\n  10.0.0.5:44000 -> 93.184.216.34\n    Authorization: Basic YWRtaW46cGFzc3dvcmQxMjM=\n  10.0.0.5:44000 -> 93.184.216.34\n    User-Agent: curl\n  10.0.0.5:44002 -> 192.168.1.50\n    USER ctfuser\n  10.0.0.5:44002 -> 192.168.1.50\n    PASS s3cr3tpass\n\n\n-- what this means --\n  * Empty output is normal on TLS. Look for a key log file, an exported certificate, or plaintext protocols on unusual ports.\n\n-- same command --\n  ctfkit-cli.exe run for.pcap.creds --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\capture.pcap\"\n",
+  "ok": true,
+  "notes": "PCAP credential grep"
+}

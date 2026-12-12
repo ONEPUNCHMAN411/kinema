@@ -1,0 +1,10 @@
+Received: from relay3.example.net (relay3.example.net [203.0.113.9]) by mx.target.com with ESMTP id ABC123; Tue, 18 Nov 2026 10:03:21 +0000
+Received: from relay2.spammer.ru (relay2.spammer.ru [198.51.100.7]) by relay3.example.net with ESMTP id DEF456; Tue, 18 Nov 2026 10:03:19 +0000
+Received: from unknown (HELO evilbox) (45.67.89.10) by relay2.spammer.ru with SMTP id GHI789; Tue, 18 Nov 2026 10:03:15 +0000
+From: "Prize Dept" <winner@prize-claim.net>
+To: victim@target.com
+Subject: You won flag{email_header_trace}
+Authentication-Results: mx.target.com; spf=fail smtp.mailfrom=prize-claim.net; dkim=none; dmarc=fail
+Message-ID: <abc@evilbox>
+
+Click here to claim.

@@ -1,0 +1,18 @@
+{
+ "tool_id": "for.carve",
+ "argv": [
+  "run",
+  "for.carve",
+  "--file",
+  "C:\\ctf\\evidence.png"
+ ],
+ "exit": 0,
+ "stdout": "Carved files:\n  offset         0 (0x0)       3563 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_00_00000000.png\n  offset      3567 (0xdef)       4135 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\n  offset      7702 (0x1e16)        195 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_02_00001e16.zip\n  offset         0 (0x0)       3567 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_03_00000000.png2\n\nCheck each carved file with the file type tool, then strings.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.carve --file \"C:\\ctf\\evidence.png\"\n",
+ "stderr": "",
+ "text": "Carved files:\n  offset         0 (0x0)       3563 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_00_00000000.png\n  offset      3567 (0xdef)       4135 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_00000def.zip\n  offset      7702 (0x1e16)        195 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_02_00001e16.zip\n  offset         0 (0x0)       3567 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_03_00000000.png2\n\nCheck each carved file with the file type tool, then strings.",
+ "remarks": [
+  "Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect."
+ ],
+ "fields": [],
+ "cli": "ctfkit-cli.exe run for.carve --file \"C:\\ctf\\evidence.png\""
+}

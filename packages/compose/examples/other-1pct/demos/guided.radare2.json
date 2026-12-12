@@ -1,0 +1,10 @@
+{
+  "tool": "radare2 / rizin",
+  "tool_id": "guided.radare2",
+  "category": "Reversing",
+  "cli_command": "ctfkit-cli.exe run guided.radare2",
+  "ui_inputs": {},
+  "stdout": "radare2 / rizin is a guided tool in this build.\n\nr2 -A ./chall\nafl ; pdf @ main ; izz~flag ; axt @ str.flag\nPatch: wx 90 90 @ 0x1234 ; then wa nop\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.radare2\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

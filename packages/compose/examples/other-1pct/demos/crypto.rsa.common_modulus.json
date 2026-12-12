@@ -1,0 +1,12 @@
+{
+  "tool": "RSA common modulus",
+  "tool_id": "crypto.rsa.common_modulus",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.rsa.common_modulus --text \"n=4035682191324771758282167342814973538208304829680700074529 e1=3 c1=1317102401658488979807416987609909082733514373794931073486 e2=65537 c2=351595456375870587167803586751000611934997704334858284812\"",
+  "ui_inputs": {
+    "Input": "n=4035682191324771758282167342814973538208304829680700074529 e1=3 c1=1317102401658488979807416987609909082733514373794931073486 e2=65537 c2=351595456375870587167803586751000611934997704334858284812"
+  },
+  "stdout": "m = 136143999223202339666755145905642366077\n\nflag{common_mod}\n\n(hex: 666c61677b636f6d6d6f6e5f6d6f647d)\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.rsa.common_modulus --text \"n=4035682191324771758282167342814973538208304829…\"\n",
+  "ok": true,
+  "notes": "RSA common modulus | stderr: >> flags found: flag{common_mod}"
+}

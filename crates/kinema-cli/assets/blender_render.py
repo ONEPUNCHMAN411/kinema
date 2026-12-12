@@ -91,6 +91,35 @@ def glass_demo():
     return True
 
 
+def prism_demo():
+    """Dispersion proof: an upright glass prism in front of thin white emissive bars. Seen through
+    the prism, each bar splits into a spectrum when dispersion is on. Camera: three.js position
+    [0, 0.75, 5] looking at [0, 0.75, 0]."""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=3, radius=0.9, depth=2.4, location=(0, 0, 0.75))
+    prism = bpy.context.active_object
+    prism.name = "prism"
+    g = bpy.data.materials.new("glass_prism")
+    g.use_nodes = True
+    p = g.node_tree.nodes["Principled BSDF"]
+    p.inputs["Roughness"].default_value = 0.0
+    p.inputs["IOR"].default_value = 1.6
+    p.inputs["Transmission Weight"].default_value = 1.0
+    prism.data.materials.append(g)
+    e = bpy.data.materials.new("bar")
+    e.use_nodes = True
+    nt = e.node_tree
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 6.0
+    nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+    # Bars span about +-70 degrees: a 60-degree prism bends the view through it by ~45 degrees.
+    for i in range(-20, 21):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(i * 0.45, 3.0, 0.75))
+        bar = bpy.context.active_object
+        bar.scale = (0.03, 0.03, 3.0)
+        bar.data.materials.append(e)
+    return True
+
+
 def build_sky(sky):
     world = bpy.data.worlds.new("kinema-sky")
     bpy.context.scene.world = world
@@ -541,9 +570,11 @@ def apply_light_links(links):
 
 
 def apply_dispersion(spec):
-    """G3 dispersion for glass and gems: Principled BSDF's Dispersion input (Blender 4.2+) is
-    20 / Abbe number. spec: {"abbe": 40} for every transmissive material, or
-    {"materials": {"Diamond": 55, "glass*": 60}}. Lower Abbe numbers split light more."""
+    """G3 dispersion for glass and gems. spec: {"abbe": 40} for every transmissive material, or
+    {"materials": {"Diamond": 55, "glass*": 60}}; lower Abbe numbers split light more (crown glass
+    ~60, flint ~35, diamond ~55 with a high IOR). Blender 5's Principled BSDF has no dispersion
+    input, so a transmissive material's surface becomes three Glass BSDFs, one per primary, with
+    IORs spread by (IOR - 1) / Abbe (the F-C line spread) and summed."""
     if not spec:
         return
     by_name = spec.get("materials") or {}
@@ -556,14 +587,36 @@ def apply_dispersion(spec):
         for pat, v in by_name.items():
             if (pat.endswith("*") and mat.name.startswith(pat[:-1])) or pat == mat.name:
                 abbe = v
-        for node in mat.node_tree.nodes:
-            if node.type != "BSDF_PRINCIPLED" or "Dispersion" not in node.inputs:
+        nt = mat.node_tree
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None)
+        for node in list(nt.nodes):
+            if node.type != "BSDF_PRINCIPLED" or out is None:
                 continue
-            transmissive = node.inputs["Transmission Weight"].default_value > 0.5 if "Transmission Weight" in node.inputs else False
+            tw = node.inputs.get("Transmission Weight")
+            transmissive = tw is not None and tw.default_value > 0.5
             a = abbe if abbe is not None else (default if transmissive else None)
-            if a:
-                node.inputs["Dispersion"].default_value = 20.0 / max(float(a), 1.0)
-                done.append(mat.name)
+            if not a:
+                continue
+            ior = node.inputs["IOR"].default_value
+            spread = (ior - 1.0) / max(float(a), 1.0)
+            rough = node.inputs["Roughness"].default_value
+            tint = node.inputs["Base Color"].default_value
+            total = None
+            for k, (col, off) in enumerate((((1, 0, 0), -0.5), ((0, 1, 0), 0.0), ((0, 0, 1), 0.5))):
+                g = nt.nodes.new("ShaderNodeBsdfGlass")
+                g.location = (node.location.x + 300, node.location.y - 160 * k)
+                g.inputs["Color"].default_value = (col[0] * tint[0], col[1] * tint[1], col[2] * tint[2], 1)
+                g.inputs["IOR"].default_value = ior + off * spread
+                g.inputs["Roughness"].default_value = rough
+                if total is None:
+                    total = g
+                else:
+                    add = nt.nodes.new("ShaderNodeAddShader")
+                    nt.links.new(total.outputs[0], add.inputs[0])
+                    nt.links.new(g.outputs[0], add.inputs[1])
+                    total = add
+            nt.links.new(total.outputs[0], out.inputs["Surface"])
+            done.append(mat.name)
     print("kinema: dispersion on " + json.dumps(sorted(set(done))))
 
 
@@ -585,7 +638,7 @@ def main():
     volumes = build_volumes(spec.get("volumes"))
     liquids = build_alembics(spec.get("alembic"))
     if not imported and not volumes and not liquids:
-        glass_demo() if spec.get("demo") == "glass" else demo_scene()
+        {"glass": glass_demo, "prism": prism_demo}.get(spec.get("demo"), demo_scene)()
     if spec.get("world_color") is not None:
         build_world_color(spec["world_color"], spec.get("world_strength", 1.0))
     else:

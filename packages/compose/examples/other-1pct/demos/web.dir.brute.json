@@ -1,0 +1,13 @@
+{
+  "tool": "Content discovery",
+  "tool_id": "web.dir.brute",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.dir.brute --opt url=http://127.0.0.1:8000 --opt ext=php,txt,bak",
+  "ui_inputs": {
+    "Base URL": "http://127.0.0.1:8000",
+    "Extensions (gobuster -x)": "php,txt,bak"
+  },
+  "stdout": "Probing 232 candidates under http://127.0.0.1:8000 (extensions: php,txt,bak)\n  200       59 bytes  robots.txt                               text/plain\n  200       92 bytes  sitemap.xml                              text/xml\n  200       44 bytes  .env                                     application/octet-stream\n  200       24 bytes  .git/HEAD                                application/octet-stream\n\nNext: web.dotfiles, web.vhost.brute, web.param.brute, or ffuf/gobuster in Kali with a real wordlist.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.dir.brute --opt ext=php,txt,bak --opt url=http://127.0.0.1:8000\n",
+  "ok": true,
+  "notes": "Content discovery with extensions php,txt,bak"
+}

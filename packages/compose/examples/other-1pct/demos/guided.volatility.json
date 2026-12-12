@@ -1,0 +1,10 @@
+{
+  "tool": "Memory dump analysis (Volatility 3)",
+  "tool_id": "guided.volatility",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run guided.volatility",
+  "ui_inputs": {},
+  "stdout": "Memory dump analysis (Volatility 3) is a guided tool in this build.\n\nvol.py -f mem.dmp windows.info\nvol.py -f mem.dmp windows.pslist\nvol.py -f mem.dmp windows.netscan\nvol.py -f mem.dmp windows.pstree\nvol.py -f mem.dmp windows.cmdline\nFlag hunt: strings mem.dmp | grep -i flag\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.volatility\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

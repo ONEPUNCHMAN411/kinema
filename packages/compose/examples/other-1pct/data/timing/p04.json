@@ -1,0 +1,1902 @@
+[
+ {
+  "text": "For",
+  "start": 0.0,
+  "end": 0.14
+ },
+ {
+  "text": "anything",
+  "start": 0.14,
+  "end": 0.38
+ },
+ {
+  "text": "that",
+  "start": 0.38,
+  "end": 0.66
+ },
+ {
+  "text": "looks",
+  "start": 0.66,
+  "end": 0.88
+ },
+ {
+  "text": "like",
+  "start": 0.88,
+  "end": 1.22
+ },
+ {
+  "text": "scrambled",
+  "start": 1.22,
+  "end": 1.64
+ },
+ {
+  "text": "letters",
+  "start": 1.64,
+  "end": 2.08
+ },
+ {
+  "text": "or",
+  "start": 2.08,
+  "end": 2.46
+ },
+ {
+  "text": "hex",
+  "start": 2.46,
+  "end": 2.78
+ },
+ {
+  "text": "run",
+  "start": 3.44,
+  "end": 3.58
+ },
+ {
+  "text": "XOR",
+  "start": 4.0,
+  "end": 4.44
+ },
+ {
+  "text": "single-byte",
+  "start": 4.44,
+  "end": 5.14
+ },
+ {
+  "text": "brute",
+  "start": 5.14,
+  "end": 5.4
+ },
+ {
+  "text": "force",
+  "start": 5.4,
+  "end": 5.8
+ },
+ {
+  "text": "first",
+  "start": 5.8,
+  "end": 6.28
+ },
+ {
+  "text": "it",
+  "start": 6.76,
+  "end": 6.96
+ },
+ {
+  "text": "tries",
+  "start": 6.96,
+  "end": 7.24
+ },
+ {
+  "text": "all",
+  "start": 7.24,
+  "end": 7.6
+ },
+ {
+  "text": "256",
+  "start": 7.6,
+  "end": 8.52
+ },
+ {
+  "text": "possible",
+  "start": 8.52,
+  "end": 9.36
+ },
+ {
+  "text": "keys",
+  "start": 9.36,
+  "end": 9.86
+ },
+ {
+  "text": "and",
+  "start": 9.86,
+  "end": 10.58
+ },
+ {
+  "text": "ranks",
+  "start": 10.58,
+  "end": 10.88
+ },
+ {
+  "text": "every",
+  "start": 10.88,
+  "end": 11.24
+ },
+ {
+  "text": "result",
+  "start": 11.24,
+  "end": 11.7
+ },
+ {
+  "text": "by",
+  "start": 11.7,
+  "end": 12.16
+ },
+ {
+  "text": "how",
+  "start": 12.16,
+  "end": 12.36
+ },
+ {
+  "text": "closely",
+  "start": 12.36,
+  "end": 12.8
+ },
+ {
+  "text": "it",
+  "start": 12.8,
+  "end": 12.98
+ },
+ {
+  "text": "reads",
+  "start": 12.98,
+  "end": 13.4
+ },
+ {
+  "text": "like",
+  "start": 13.4,
+  "end": 13.66
+ },
+ {
+  "text": "English",
+  "start": 13.66,
+  "end": 14.16
+ },
+ {
+  "text": "surfacing",
+  "start": 14.74,
+  "end": 15.2
+ },
+ {
+  "text": "the",
+  "start": 15.2,
+  "end": 15.42
+ },
+ {
+  "text": "real",
+  "start": 15.42,
+  "end": 15.7
+ },
+ {
+  "text": "plaintext",
+  "start": 15.7,
+  "end": 16.34
+ },
+ {
+  "text": "at",
+  "start": 16.34,
+  "end": 16.62
+ },
+ {
+  "text": "the",
+  "start": 16.62,
+  "end": 16.78
+ },
+ {
+  "text": "top",
+  "start": 16.78,
+  "end": 17.04
+ },
+ {
+  "text": "almost",
+  "start": 17.04,
+  "end": 17.62
+ },
+ {
+  "text": "every",
+  "start": 17.62,
+  "end": 18.08
+ },
+ {
+  "text": "time",
+  "start": 18.08,
+  "end": 18.5
+ },
+ {
+  "text": "If",
+  "start": 18.94,
+  "end": 19.08
+ },
+ {
+  "text": "that",
+  "start": 19.08,
+  "end": 19.28
+ },
+ {
+  "text": "fails",
+  "start": 19.28,
+  "end": 19.72
+ },
+ {
+  "text": "but",
+  "start": 19.92,
+  "end": 20.08
+ },
+ {
+  "text": "the",
+  "start": 20.08,
+  "end": 20.2
+ },
+ {
+  "text": "data",
+  "start": 20.2,
+  "end": 20.4
+ },
+ {
+  "text": "still",
+  "start": 20.4,
+  "end": 20.7
+ },
+ {
+  "text": "looks",
+  "start": 20.7,
+  "end": 20.96
+ },
+ {
+  "text": "XOR-shaped",
+  "start": 20.96,
+  "end": 21.22
+ },
+ {
+  "text": "XOR",
+  "start": 21.22,
+  "end": 21.42
+ },
+ {
+  "text": "repeating-key",
+  "start": 21.42,
+  "end": 23.48
+ },
+ {
+  "text": "tests",
+  "start": 23.48,
+  "end": 23.82
+ },
+ {
+  "text": "key",
+  "start": 23.82,
+  "end": 24.22
+ },
+ {
+  "text": "lengths",
+  "start": 24.22,
+  "end": 24.5
+ },
+ {
+  "text": "and",
+  "start": 24.5,
+  "end": 24.8
+ },
+ {
+  "text": "solves",
+  "start": 24.8,
+  "end": 25.22
+ },
+ {
+  "text": "each",
+  "start": 25.22,
+  "end": 25.66
+ },
+ {
+  "text": "resulting",
+  "start": 25.66,
+  "end": 26.14
+ },
+ {
+  "text": "column",
+  "start": 26.14,
+  "end": 26.54
+ },
+ {
+  "text": "by",
+  "start": 26.54,
+  "end": 26.82
+ },
+ {
+  "text": "letter",
+  "start": 26.82,
+  "end": 27.04
+ },
+ {
+  "text": "frequency",
+  "start": 27.04,
+  "end": 27.54
+ },
+ {
+  "text": "if",
+  "start": 27.54,
+  "end": 28.34
+ },
+ {
+  "text": "you",
+  "start": 28.34,
+  "end": 28.48
+ },
+ {
+  "text": "already",
+  "start": 28.48,
+  "end": 28.72
+ },
+ {
+  "text": "have",
+  "start": 28.72,
+  "end": 28.94
+ },
+ {
+  "text": "a",
+  "start": 28.94,
+  "end": 29.06
+ },
+ {
+  "text": "guessed",
+  "start": 29.06,
+  "end": 29.28
+ },
+ {
+  "text": "fragment",
+  "start": 29.28,
+  "end": 29.64
+ },
+ {
+  "text": "of",
+  "start": 29.64,
+  "end": 29.8
+ },
+ {
+  "text": "the",
+  "start": 29.8,
+  "end": 29.92
+ },
+ {
+  "text": "plaintext",
+  "start": 29.92,
+  "end": 31.26
+ },
+ {
+  "text": "XOR",
+  "start": 31.26,
+  "end": 31.48
+ },
+ {
+  "text": "crib",
+  "start": 31.48,
+  "end": 31.72
+ },
+ {
+  "text": "drag",
+  "start": 31.72,
+  "end": 32.1
+ },
+ {
+  "text": "slides",
+  "start": 32.1,
+  "end": 32.54
+ },
+ {
+  "text": "it",
+  "start": 32.54,
+  "end": 32.78
+ },
+ {
+  "text": "across",
+  "start": 32.78,
+  "end": 32.98
+ },
+ {
+  "text": "the",
+  "start": 32.98,
+  "end": 33.22
+ },
+ {
+  "text": "ciphertext",
+  "start": 33.22,
+  "end": 33.9
+ },
+ {
+  "text": "and",
+  "start": 33.9,
+  "end": 34.46
+ },
+ {
+  "text": "shows",
+  "start": 34.46,
+  "end": 34.7
+ },
+ {
+  "text": "you",
+  "start": 34.7,
+  "end": 34.9
+ },
+ {
+  "text": "the",
+  "start": 34.9,
+  "end": 35.04
+ },
+ {
+  "text": "key",
+  "start": 35.04,
+  "end": 35.26
+ },
+ {
+  "text": "that",
+  "start": 35.26,
+  "end": 35.44
+ },
+ {
+  "text": "would",
+  "start": 35.44,
+  "end": 35.56
+ },
+ {
+  "text": "make",
+  "start": 35.56,
+  "end": 35.76
+ },
+ {
+  "text": "it",
+  "start": 35.76,
+  "end": 35.9
+ },
+ {
+  "text": "fit",
+  "start": 35.9,
+  "end": 36.22
+ },
+ {
+  "text": "this",
+  "start": 36.64,
+  "end": 36.84
+ },
+ {
+  "text": "cracks",
+  "start": 36.84,
+  "end": 37.1
+ },
+ {
+  "text": "repeating-key",
+  "start": 37.1,
+  "end": 38.22
+ },
+ {
+  "text": "XOR",
+  "start": 38.22,
+  "end": 38.68
+ },
+ {
+  "text": "almost",
+  "start": 38.68,
+  "end": 39.06
+ },
+ {
+  "text": "instantly",
+  "start": 39.06,
+  "end": 39.64
+ },
+ {
+  "text": "when",
+  "start": 39.64,
+  "end": 39.96
+ },
+ {
+  "text": "it",
+  "start": 39.96,
+  "end": 40.08
+ },
+ {
+  "text": "works",
+  "start": 40.08,
+  "end": 40.48
+ },
+ {
+  "text": "For",
+  "start": 40.96,
+  "end": 41.2
+ },
+ {
+  "text": "classical",
+  "start": 41.2,
+  "end": 41.58
+ },
+ {
+  "text": "ciphers",
+  "start": 41.58,
+  "end": 42.1
+ },
+ {
+  "text": "on",
+  "start": 42.1,
+  "end": 42.4
+ },
+ {
+  "text": "pure",
+  "start": 42.4,
+  "end": 42.68
+ },
+ {
+  "text": "letters",
+  "start": 42.68,
+  "end": 43.14
+ },
+ {
+  "text": "Vigenère",
+  "start": 43.14,
+  "end": 43.92
+ },
+ {
+  "text": "crack",
+  "start": 43.92,
+  "end": 44.22
+ },
+ {
+  "text": "finds",
+  "start": 44.22,
+  "end": 44.9
+ },
+ {
+  "text": "the",
+  "start": 44.9,
+  "end": 45.12
+ },
+ {
+  "text": "key",
+  "start": 45.12,
+  "end": 45.34
+ },
+ {
+  "text": "length",
+  "start": 45.34,
+  "end": 45.62
+ },
+ {
+  "text": "through",
+  "start": 45.62,
+  "end": 45.98
+ },
+ {
+  "text": "statistical",
+  "start": 45.98,
+  "end": 46.5
+ },
+ {
+  "text": "analysis",
+  "start": 46.5,
+  "end": 47.2
+ },
+ {
+  "text": "and",
+  "start": 47.2,
+  "end": 47.9
+ },
+ {
+  "text": "solves",
+  "start": 47.9,
+  "end": 48.28
+ },
+ {
+  "text": "each",
+  "start": 48.28,
+  "end": 48.66
+ },
+ {
+  "text": "column",
+  "start": 48.66,
+  "end": 49.06
+ },
+ {
+  "text": "as",
+  "start": 49.06,
+  "end": 49.62
+ },
+ {
+  "text": "its",
+  "start": 49.62,
+  "end": 49.76
+ },
+ {
+  "text": "own",
+  "start": 49.76,
+  "end": 50.06
+ },
+ {
+  "text": "small",
+  "start": 50.06,
+  "end": 50.44
+ },
+ {
+  "text": "shift",
+  "start": 50.44,
+  "end": 50.74
+ },
+ {
+  "text": "cipher",
+  "start": 50.74,
+  "end": 51.3
+ },
+ {
+  "text": "substitution",
+  "start": 52.1,
+  "end": 52.74
+ },
+ {
+  "text": "solver",
+  "start": 52.74,
+  "end": 53.38
+ },
+ {
+  "text": "hill-climbs",
+  "start": 53.38,
+  "end": 53.98
+ },
+ {
+  "text": "a",
+  "start": 53.98,
+  "end": 54.3
+ },
+ {
+  "text": "full",
+  "start": 54.3,
+  "end": 54.64
+ },
+ {
+  "text": "monoalphabetic",
+  "start": 54.64,
+  "end": 55.56
+ },
+ {
+  "text": "substitution",
+  "start": 55.56,
+  "end": 56.3
+ },
+ {
+  "text": "using",
+  "start": 56.3,
+  "end": 57.14
+ },
+ {
+  "text": "common",
+  "start": 57.14,
+  "end": 57.66
+ },
+ {
+  "text": "English",
+  "start": 57.66,
+  "end": 58.16
+ },
+ {
+  "text": "letter-triplet",
+  "start": 58.16,
+  "end": 58.92
+ },
+ {
+  "text": "statistics",
+  "start": 58.92,
+  "end": 59.52
+ },
+ {
+  "text": "and",
+  "start": 59.96,
+  "end": 60.26
+ },
+ {
+  "text": "needs",
+  "start": 60.26,
+  "end": 60.5
+ },
+ {
+  "text": "a",
+  "start": 60.5,
+  "end": 60.72
+ },
+ {
+  "text": "decent",
+  "start": 60.72,
+  "end": 61.08
+ },
+ {
+  "text": "amount",
+  "start": 61.08,
+  "end": 61.48
+ },
+ {
+  "text": "of",
+  "start": 61.48,
+  "end": 61.88
+ },
+ {
+  "text": "ciphertext",
+  "start": 61.88,
+  "end": 62.42
+ },
+ {
+  "text": "to",
+  "start": 62.42,
+  "end": 62.9
+ },
+ {
+  "text": "lock",
+  "start": 62.9,
+  "end": 63.12
+ },
+ {
+  "text": "on",
+  "start": 63.12,
+  "end": 63.6
+ },
+ {
+  "text": "affine",
+  "start": 63.6,
+  "end": 64.14
+ },
+ {
+  "text": "brute",
+  "start": 64.14,
+  "end": 64.36
+ },
+ {
+  "text": "force",
+  "start": 64.36,
+  "end": 64.74
+ },
+ {
+  "text": "and",
+  "start": 64.74,
+  "end": 64.98
+ },
+ {
+  "text": "rail",
+  "start": 64.98,
+  "end": 65.18
+ },
+ {
+  "text": "fence",
+  "start": 65.18,
+  "end": 65.5
+ },
+ {
+  "text": "brute",
+  "start": 65.5,
+  "end": 65.8
+ },
+ {
+  "text": "force",
+  "start": 65.8,
+  "end": 66.2
+ },
+ {
+  "text": "simply",
+  "start": 66.2,
+  "end": 66.76
+ },
+ {
+  "text": "try",
+  "start": 66.76,
+  "end": 67.1
+ },
+ {
+  "text": "every",
+  "start": 67.1,
+  "end": 67.46
+ },
+ {
+  "text": "valid",
+  "start": 67.46,
+  "end": 67.76
+ },
+ {
+  "text": "combination",
+  "start": 67.76,
+  "end": 68.28
+ },
+ {
+  "text": "and",
+  "start": 68.28,
+  "end": 69.02
+ },
+ {
+  "text": "rank",
+  "start": 69.02,
+  "end": 69.24
+ },
+ {
+  "text": "the",
+  "start": 69.24,
+  "end": 69.44
+ },
+ {
+  "text": "results",
+  "start": 69.44,
+  "end": 69.86
+ },
+ {
+  "text": "note",
+  "start": 70.38,
+  "end": 70.58
+ },
+ {
+  "text": "that",
+  "start": 70.58,
+  "end": 70.8
+ },
+ {
+  "text": "the",
+  "start": 70.8,
+  "end": 70.94
+ },
+ {
+  "text": "true",
+  "start": 70.94,
+  "end": 71.12
+ },
+ {
+  "text": "answer",
+  "start": 71.12,
+  "end": 71.42
+ },
+ {
+  "text": "doesn’t",
+  "start": 71.42,
+  "end": 71.76
+ },
+ {
+  "text": "always",
+  "start": 71.76,
+  "end": 72.06
+ },
+ {
+  "text": "land",
+  "start": 72.06,
+  "end": 72.36
+ },
+ {
+  "text": "in",
+  "start": 72.36,
+  "end": 72.58
+ },
+ {
+  "text": "first",
+  "start": 72.58,
+  "end": 72.82
+ },
+ {
+  "text": "place",
+  "start": 72.82,
+  "end": 73.12
+ },
+ {
+  "text": "on",
+  "start": 73.12,
+  "end": 73.36
+ },
+ {
+  "text": "short",
+  "start": 73.36,
+  "end": 73.64
+ },
+ {
+  "text": "ciphertext",
+  "start": 73.64,
+  "end": 74.36
+ },
+ {
+  "text": "so",
+  "start": 74.72,
+  "end": 74.96
+ },
+ {
+  "text": "check",
+  "start": 74.96,
+  "end": 75.2
+ },
+ {
+  "text": "all",
+  "start": 75.2,
+  "end": 75.48
+ },
+ {
+  "text": "five",
+  "start": 75.48,
+  "end": 75.76
+ },
+ {
+  "text": "candidates",
+  "start": 75.76,
+  "end": 76.28
+ },
+ {
+  "text": "shown",
+  "start": 76.28,
+  "end": 76.72
+ },
+ {
+  "text": "not",
+  "start": 76.92,
+  "end": 77.12
+ },
+ {
+  "text": "just",
+  "start": 77.12,
+  "end": 77.3
+ },
+ {
+  "text": "the",
+  "start": 77.3,
+  "end": 77.48
+ },
+ {
+  "text": "top",
+  "start": 77.48,
+  "end": 77.66
+ },
+ {
+  "text": "line",
+  "start": 77.66,
+  "end": 78.08
+ },
+ {
+  "text": "For",
+  "start": 78.58,
+  "end": 78.74
+ },
+ {
+  "text": "RSA",
+  "start": 78.74,
+  "end": 79.82
+ },
+ {
+  "text": "the",
+  "start": 79.82,
+  "end": 80.02
+ },
+ {
+  "text": "toolkit",
+  "start": 80.02,
+  "end": 80.4
+ },
+ {
+  "text": "runs",
+  "start": 80.4,
+  "end": 80.68
+ },
+ {
+  "text": "the",
+  "start": 80.68,
+  "end": 80.86
+ },
+ {
+  "text": "actual",
+  "start": 80.86,
+  "end": 81.24
+ },
+ {
+  "text": "attack",
+  "start": 81.24,
+  "end": 81.58
+ },
+ {
+  "text": "family",
+  "start": 81.58,
+  "end": 82.06
+ },
+ {
+  "text": "not",
+  "start": 82.36,
+  "end": 82.62
+ },
+ {
+  "text": "a",
+  "start": 82.62,
+  "end": 82.76
+ },
+ {
+  "text": "single",
+  "start": 82.76,
+  "end": 83.1
+ },
+ {
+  "text": "trick",
+  "start": 83.1,
+  "end": 83.44
+ },
+ {
+  "text": "RSA",
+  "start": 84.42,
+  "end": 84.62
+ },
+ {
+  "text": "factor",
+  "start": 84.62,
+  "end": 84.9
+ },
+ {
+  "text": "and",
+  "start": 84.9,
+  "end": 85.28
+ },
+ {
+  "text": "decrypt",
+  "start": 85.28,
+  "end": 85.54
+ },
+ {
+  "text": "handles",
+  "start": 85.54,
+  "end": 86.16
+ },
+ {
+  "text": "a",
+  "start": 86.16,
+  "end": 86.34
+ },
+ {
+  "text": "weak",
+  "start": 86.34,
+  "end": 86.6
+ },
+ {
+  "text": "or",
+  "start": 86.6,
+  "end": 87.02
+ },
+ {
+  "text": "small",
+  "start": 87.02,
+  "end": 87.42
+ },
+ {
+  "text": "modulus",
+  "start": 87.42,
+  "end": 87.94
+ },
+ {
+  "text": "using",
+  "start": 87.94,
+  "end": 88.32
+ },
+ {
+  "text": "trial",
+  "start": 88.32,
+  "end": 88.76
+ },
+ {
+  "text": "division",
+  "start": 88.76,
+  "end": 89.28
+ },
+ {
+  "text": "Fermat’s",
+  "start": 89.56,
+  "end": 90.12
+ },
+ {
+  "text": "method",
+  "start": 90.12,
+  "end": 90.38
+ },
+ {
+  "text": "and",
+  "start": 90.38,
+  "end": 90.9
+ },
+ {
+  "text": "Pollard’s",
+  "start": 90.9,
+  "end": 91.38
+ },
+ {
+  "text": "rho",
+  "start": 91.38,
+  "end": 92.64
+ },
+ {
+  "text": "RSA",
+  "start": 92.64,
+  "end": 92.98
+ },
+ {
+  "text": "small",
+  "start": 92.98,
+  "end": 93.26
+ },
+ {
+  "text": "exponent",
+  "start": 93.26,
+  "end": 93.78
+ },
+ {
+  "text": "takes",
+  "start": 93.78,
+  "end": 94.14
+ },
+ {
+  "text": "an",
+  "start": 94.14,
+  "end": 94.32
+ },
+ {
+  "text": "exact",
+  "start": 94.32,
+  "end": 94.72
+ },
+ {
+  "text": "integer",
+  "start": 94.72,
+  "end": 95.1
+ },
+ {
+  "text": "root",
+  "start": 95.1,
+  "end": 95.38
+ },
+ {
+  "text": "when",
+  "start": 95.38,
+  "end": 95.76
+ },
+ {
+  "text": "the",
+  "start": 95.76,
+  "end": 95.88
+ },
+ {
+  "text": "exponent",
+  "start": 95.88,
+  "end": 96.34
+ },
+ {
+  "text": "is",
+  "start": 96.34,
+  "end": 96.6
+ },
+ {
+  "text": "tiny",
+  "start": 96.6,
+  "end": 96.94
+ },
+ {
+  "text": "and",
+  "start": 96.94,
+  "end": 97.58
+ },
+ {
+  "text": "the",
+  "start": 97.58,
+  "end": 97.68
+ },
+ {
+  "text": "message",
+  "start": 97.68,
+  "end": 98.0
+ },
+ {
+  "text": "was",
+  "start": 98.0,
+  "end": 98.26
+ },
+ {
+  "text": "short",
+  "start": 98.26,
+  "end": 98.52
+ },
+ {
+  "text": "enough",
+  "start": 98.52,
+  "end": 98.78
+ },
+ {
+  "text": "not",
+  "start": 98.78,
+  "end": 99.04
+ },
+ {
+  "text": "to",
+  "start": 99.04,
+  "end": 99.22
+ },
+ {
+  "text": "wrap",
+  "start": 99.22,
+  "end": 99.44
+ },
+ {
+  "text": "around",
+  "start": 99.44,
+  "end": 99.74
+ },
+ {
+  "text": "the",
+  "start": 99.74,
+  "end": 99.92
+ },
+ {
+  "text": "modulus",
+  "start": 99.92,
+  "end": 100.52
+ },
+ {
+  "text": "RSA",
+  "start": 101.46,
+  "end": 101.86
+ },
+ {
+  "text": "known",
+  "start": 101.86,
+  "end": 102.14
+ },
+ {
+  "text": "phi",
+  "start": 102.14,
+  "end": 102.52
+ },
+ {
+  "text": "recovers",
+  "start": 102.52,
+  "end": 102.94
+ },
+ {
+  "text": "the",
+  "start": 102.94,
+  "end": 103.22
+ },
+ {
+  "text": "private",
+  "start": 103.22,
+  "end": 103.54
+ },
+ {
+  "text": "key",
+  "start": 103.54,
+  "end": 103.86
+ },
+ {
+  "text": "directly",
+  "start": 103.86,
+  "end": 104.42
+ },
+ {
+  "text": "when",
+  "start": 104.42,
+  "end": 104.96
+ },
+ {
+  "text": "phi",
+  "start": 104.96,
+  "end": 105.36
+ },
+ {
+  "text": "has",
+  "start": 105.36,
+  "end": 105.5
+ },
+ {
+  "text": "leaked",
+  "start": 105.5,
+  "end": 105.84
+ },
+ {
+  "text": "RSA",
+  "start": 106.9,
+  "end": 107.24
+ },
+ {
+  "text": "Wiener",
+  "start": 107.24,
+  "end": 107.52
+ },
+ {
+  "text": "attack",
+  "start": 107.52,
+  "end": 107.98
+ },
+ {
+  "text": "recovers",
+  "start": 107.98,
+  "end": 108.72
+ },
+ {
+  "text": "a",
+  "start": 108.72,
+  "end": 108.98
+ },
+ {
+  "text": "dangerously",
+  "start": 108.98,
+  "end": 109.46
+ },
+ {
+  "text": "small",
+  "start": 109.46,
+  "end": 110.08
+ },
+ {
+  "text": "private",
+  "start": 110.08,
+  "end": 110.52
+ },
+ {
+  "text": "exponent",
+  "start": 110.52,
+  "end": 111.08
+ },
+ {
+  "text": "through",
+  "start": 111.08,
+  "end": 111.68
+ },
+ {
+  "text": "continued",
+  "start": 111.68,
+  "end": 112.22
+ },
+ {
+  "text": "fractions",
+  "start": 112.22,
+  "end": 112.76
+ },
+ {
+  "text": "RSA",
+  "start": 113.76,
+  "end": 113.76
+ },
+ {
+  "text": "common",
+  "start": 113.76,
+  "end": 114.06
+ },
+ {
+  "text": "modulus",
+  "start": 114.06,
+  "end": 114.54
+ },
+ {
+  "text": "combines",
+  "start": 114.6,
+  "end": 114.92
+ },
+ {
+  "text": "two",
+  "start": 114.92,
+  "end": 115.32
+ },
+ {
+  "text": "ciphertexts",
+  "start": 115.32,
+  "end": 116.12
+ },
+ {
+  "text": "of",
+  "start": 116.12,
+  "end": 116.16
+ },
+ {
+  "text": "the",
+  "start": 116.16,
+  "end": 116.32
+ },
+ {
+  "text": "same",
+  "start": 116.32,
+  "end": 116.56
+ },
+ {
+  "text": "message",
+  "start": 116.56,
+  "end": 117.06
+ },
+ {
+  "text": "encrypted",
+  "start": 117.42,
+  "end": 117.78
+ },
+ {
+  "text": "under",
+  "start": 117.78,
+  "end": 118.04
+ },
+ {
+  "text": "the",
+  "start": 118.04,
+  "end": 118.24
+ },
+ {
+  "text": "same",
+  "start": 118.24,
+  "end": 118.48
+ },
+ {
+  "text": "modulus",
+  "start": 118.48,
+  "end": 119.0
+ },
+ {
+  "text": "with",
+  "start": 119.2,
+  "end": 119.48
+ },
+ {
+  "text": "two",
+  "start": 119.48,
+  "end": 119.72
+ },
+ {
+  "text": "different",
+  "start": 119.72,
+  "end": 120.04
+ },
+ {
+  "text": "public",
+  "start": 120.04,
+  "end": 120.32
+ },
+ {
+  "text": "exponents",
+  "start": 120.32,
+  "end": 120.92
+ },
+ {
+  "text": "Each",
+  "start": 121.66,
+  "end": 121.84
+ },
+ {
+  "text": "one",
+  "start": 121.84,
+  "end": 122.04
+ },
+ {
+  "text": "asks",
+  "start": 122.04,
+  "end": 122.3
+ },
+ {
+  "text": "for",
+  "start": 122.3,
+  "end": 122.54
+ },
+ {
+  "text": "exactly",
+  "start": 122.54,
+  "end": 122.9
+ },
+ {
+  "text": "the",
+  "start": 122.9,
+  "end": 123.22
+ },
+ {
+  "text": "values",
+  "start": 123.22,
+  "end": 123.54
+ },
+ {
+  "text": "it",
+  "start": 123.54,
+  "end": 123.72
+ },
+ {
+  "text": "needs",
+  "start": 123.72,
+  "end": 124.08
+ },
+ {
+  "text": "n",
+  "start": 124.8,
+  "end": 124.8
+ },
+ {
+  "text": "e",
+  "start": 125.14,
+  "end": 125.34
+ },
+ {
+  "text": "c",
+  "start": 125.44,
+  "end": 125.76
+ },
+ {
+  "text": "and",
+  "start": 126.12,
+  "end": 126.28
+ },
+ {
+  "text": "whichever",
+  "start": 126.28,
+  "end": 126.6
+ },
+ {
+  "text": "extra",
+  "start": 126.6,
+  "end": 127.12
+ },
+ {
+  "text": "value",
+  "start": 127.12,
+  "end": 127.54
+ },
+ {
+  "text": "that",
+  "start": 127.54,
+  "end": 127.76
+ },
+ {
+  "text": "specific",
+  "start": 127.76,
+  "end": 128.18
+ },
+ {
+  "text": "attack",
+  "start": 128.18,
+  "end": 128.56
+ },
+ {
+  "text": "requires",
+  "start": 128.56,
+  "end": 129.22
+ },
+ {
+  "text": "typed",
+  "start": 129.48,
+  "end": 129.88
+ },
+ {
+  "text": "as",
+  "start": 129.88,
+  "end": 130.1
+ },
+ {
+  "text": "simple",
+  "start": 130.1,
+  "end": 130.4
+ },
+ {
+  "text": "key-value",
+  "start": 130.4,
+  "end": 130.98
+ },
+ {
+  "text": "pairs",
+  "start": 130.98,
+  "end": 131.3
+ },
+ {
+  "text": "Finally",
+  "start": 132.04,
+  "end": 132.5
+ },
+ {
+  "text": "hash",
+  "start": 132.86,
+  "end": 132.92
+ },
+ {
+  "text": "identifier",
+  "start": 132.92,
+  "end": 133.52
+ },
+ {
+  "text": "reads",
+  "start": 133.52,
+  "end": 134.02
+ },
+ {
+  "text": "a",
+  "start": 134.02,
+  "end": 134.18
+ },
+ {
+  "text": "hash’s",
+  "start": 134.18,
+  "end": 134.52
+ },
+ {
+  "text": "length",
+  "start": 134.52,
+  "end": 134.78
+ },
+ {
+  "text": "and",
+  "start": 134.78,
+  "end": 135.02
+ },
+ {
+  "text": "character",
+  "start": 135.02,
+  "end": 135.34
+ },
+ {
+  "text": "set",
+  "start": 135.34,
+  "end": 135.74
+ },
+ {
+  "text": "and",
+  "start": 136.1,
+  "end": 136.32
+ },
+ {
+  "text": "tells",
+  "start": 136.32,
+  "end": 136.52
+ },
+ {
+  "text": "you",
+  "start": 136.52,
+  "end": 136.74
+ },
+ {
+  "text": "immediately",
+  "start": 136.74,
+  "end": 137.14
+ },
+ {
+  "text": "whether",
+  "start": 137.14,
+  "end": 137.52
+ },
+ {
+  "text": "you’re",
+  "start": 137.52,
+  "end": 137.84
+ },
+ {
+  "text": "looking",
+  "start": 137.84,
+  "end": 138.06
+ },
+ {
+  "text": "at",
+  "start": 138.06,
+  "end": 138.28
+ },
+ {
+  "text": "MD5",
+  "start": 138.28,
+  "end": 139.52
+ },
+ {
+  "text": "SHA-1",
+  "start": 139.52,
+  "end": 140.76
+ },
+ {
+  "text": "SHA-256",
+  "start": 140.76,
+  "end": 142.0
+ },
+ {
+  "text": "SHA-512",
+  "start": 142.0,
+  "end": 143.24
+ },
+ {
+  "text": "or",
+  "start": 143.24,
+  "end": 143.28
+ },
+ {
+  "text": "a",
+  "start": 143.28,
+  "end": 143.38
+ },
+ {
+  "text": "salted",
+  "start": 143.38,
+  "end": 143.76
+ },
+ {
+  "text": "format",
+  "start": 143.76,
+  "end": 144.12
+ },
+ {
+  "text": "like",
+  "start": 144.12,
+  "end": 144.42
+ },
+ {
+  "text": "bcrypt",
+  "start": 144.42,
+  "end": 144.86
+ },
+ {
+  "text": "and",
+  "start": 145.5,
+  "end": 145.6
+ },
+ {
+  "text": "AES",
+  "start": 145.6,
+  "end": 145.72
+ },
+ {
+  "text": "ECB",
+  "start": 145.72,
+  "end": 146.88
+ },
+ {
+  "text": "detection",
+  "start": 146.88,
+  "end": 147.28
+ },
+ {
+  "text": "counts",
+  "start": 147.28,
+  "end": 147.92
+ },
+ {
+  "text": "repeated",
+  "start": 147.92,
+  "end": 148.4
+ },
+ {
+  "text": "sixteen-byte",
+  "start": 148.4,
+  "end": 149.12
+ },
+ {
+  "text": "blocks",
+  "start": 149.12,
+  "end": 149.52
+ },
+ {
+  "text": "in",
+  "start": 149.52,
+  "end": 149.74
+ },
+ {
+  "text": "a",
+  "start": 149.74,
+  "end": 149.94
+ },
+ {
+  "text": "ciphertext",
+  "start": 149.94,
+  "end": 150.48
+ },
+ {
+  "text": "if",
+  "start": 151.1,
+  "end": 151.28
+ },
+ {
+  "text": "it",
+  "start": 151.28,
+  "end": 151.4
+ },
+ {
+  "text": "finds",
+  "start": 151.4,
+  "end": 151.74
+ },
+ {
+  "text": "repeats",
+  "start": 151.74,
+  "end": 152.16
+ },
+ {
+  "text": "the",
+  "start": 152.78,
+  "end": 152.86
+ },
+ {
+  "text": "server",
+  "start": 152.86,
+  "end": 153.16
+ },
+ {
+  "text": "is",
+  "start": 153.16,
+  "end": 153.42
+ },
+ {
+  "text": "using",
+  "start": 153.42,
+  "end": 153.74
+ },
+ {
+  "text": "ECB",
+  "start": 153.74,
+  "end": 154.48
+ },
+ {
+  "text": "mode",
+  "start": 154.48,
+  "end": 154.98
+ },
+ {
+  "text": "and",
+  "start": 155.5,
+  "end": 155.64
+ },
+ {
+  "text": "identical",
+  "start": 155.64,
+  "end": 156.14
+ },
+ {
+  "text": "plaintext",
+  "start": 156.14,
+  "end": 156.74
+ },
+ {
+  "text": "blocks",
+  "start": 156.74,
+  "end": 157.16
+ },
+ {
+  "text": "are",
+  "start": 157.16,
+  "end": 157.6
+ },
+ {
+  "text": "producing",
+  "start": 157.6,
+  "end": 158.02
+ },
+ {
+  "text": "identical",
+  "start": 158.02,
+  "end": 158.74
+ },
+ {
+  "text": "ciphertext",
+  "start": 158.74,
+  "end": 159.36
+ },
+ {
+  "text": "blocks",
+  "start": 159.36,
+  "end": 159.82
+ },
+ {
+  "text": "which",
+  "start": 160.24,
+  "end": 160.46
+ },
+ {
+  "text": "means",
+  "start": 160.46,
+  "end": 160.8
+ },
+ {
+  "text": "byte-at-a-time",
+  "start": 160.8,
+  "end": 161.64
+ },
+ {
+  "text": "block",
+  "start": 161.64,
+  "end": 161.9
+ },
+ {
+  "text": "manipulation",
+  "start": 161.9,
+  "end": 162.46
+ },
+ {
+  "text": "is",
+  "start": 162.46,
+  "end": 163.14
+ },
+ {
+  "text": "possible",
+  "start": 163.14,
+  "end": 163.5
+ }
+]

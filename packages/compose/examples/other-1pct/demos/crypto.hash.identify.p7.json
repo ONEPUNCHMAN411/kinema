@@ -1,0 +1,12 @@
+{
+  "tool": "Hash identifier",
+  "tool_id": "crypto.hash.identify",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.hash.identify --text e90664c0af74160644d29e4d6147969b",
+  "ui_inputs": {
+    "Hash": "e90664c0af74160644d29e4d6147969b"
+  },
+  "stdout": "Input length: 32\n\n  MD5 (or NTLM)\n    32 hex characters\n    hashcat mode: 0 (MD5) / 1000 (NTLM)\n\nNext: run the Password Cracking tools (wordlist first, then mask).\n\n-- what this means --\n  * Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password — try the alternatives listed.\n\n-- same command --\n  ctfkit-cli.exe run crypto.hash.identify --text \"e90664c0af74160644d29e4d6147969b\"\n",
+  "ok": true,
+  "notes": "Hash identifier (md5 of Summer2024)"
+}

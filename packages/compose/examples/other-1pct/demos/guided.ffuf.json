@@ -1,0 +1,10 @@
+{
+  "tool": "ffuf (advanced)",
+  "tool_id": "guided.ffuf",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run guided.ffuf",
+  "ui_inputs": {},
+  "stdout": "ffuf (advanced) is a guided tool in this build.\n\nffuf -u http://target/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc 200,301,302,403\nffuf -u 'http://target/?FUZZ=1' -w params.txt -fs 0\nVhost: ffuf -u http://ip/ -H 'Host: FUZZ.target' -w subs.txt\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.ffuf\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

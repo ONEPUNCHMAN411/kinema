@@ -1,0 +1,12 @@
+{
+  "tool": "JWT decode",
+  "tool_id": "crypto.jwt.decode",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.jwt.decode --text eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+  "ui_inputs": {
+    "JWT": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc"
+  },
+  "stdout": "HEADER\n{\n  \"alg\": \"HS256\",\n  \"typ\": \"JWT\"\n}\n\nPAYLOAD\n{\n  \"role\": \"user\",\n  \"user\": \"guest\"\n}\n\nSIGNATURE\nbVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc\n\nThings to try:\n  1. alg:none - set header alg to none and drop the signature.\n  2. Weak HS256 secret - crack it with a wordlist (Kali: hashcat -m 16500 or john --format=HMAC-SHA256).\n  3. Algorithm confusion - if the server checks HS256 with the public key as secret, sign with the public key bytes.\n  4. Claim tampering - change sub/role/admin and resign or strip the signature.\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.jwt.decode --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo…\"\n",
+  "ok": true,
+  "notes": "JWT decode HS256"
+}

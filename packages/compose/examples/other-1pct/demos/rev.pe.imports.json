@@ -1,0 +1,12 @@
+{
+  "tool": "PE imports",
+  "tool_id": "rev.pe.imports",
+  "category": "Reversing",
+  "cli_command": "ctfkit-cli.exe run rev.pe.imports --file C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe"
+  },
+  "stdout": "Suspicious API names present (string scan of the import area):\n  re-send\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run rev.pe.imports --file \"C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-cli.exe\"\n",
+  "ok": true,
+  "notes": "PE import table"
+}

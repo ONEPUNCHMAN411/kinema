@@ -1,0 +1,10 @@
+{
+  "tool": "stegseek",
+  "tool_id": "guided.stegseek",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run guided.stegseek",
+  "ui_inputs": {},
+  "stdout": "stegseek is a guided tool in this build.\n\nstegseek image.jpg /usr/share/wordlists/rockyou.txt\nstegseek --crack image.jpg rockyou.txt out.txt\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.stegseek\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

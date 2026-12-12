@@ -1,0 +1,12 @@
+{
+  "tool": "RSA small exponent",
+  "tool_id": "crypto.rsa.small_e",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.rsa.small_e --text \"c=402009525806160901844265994069956691692474492922568257125 e=3\"",
+  "ui_inputs": {
+    "Input": "c=402009525806160901844265994069956691692474492922568257125 e=3"
+  },
+  "stdout": "integer 3-th root of c: 7380380986433155965\nexact root - the message was not wrapped by the modulus\n\nflag{e3}\n\n(hex: 666c61677b65337d)\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.rsa.small_e --text \"c=4020095258061609018442659940699566916924744929…\"\n",
+  "ok": true,
+  "notes": "RSA small exponent e=3 | stderr: >> flags found: flag{e3}"
+}

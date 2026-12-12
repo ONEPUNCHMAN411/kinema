@@ -1,0 +1,13 @@
+{
+  "tool": "Dictionary attack (with rules)",
+  "tool_id": "pw.crack.wordlist",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run pw.crack.wordlist --text e90664c0af74160644d29e4d6147969b --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\pw_wordlist.txt",
+  "ui_inputs": {
+    "Hash to crack": "e90664c0af74160644d29e4d6147969b",
+    "Wordlist": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\pw_wordlist.txt"
+  },
+  "stdout": "FOUND: Summer2024\n\nhash: e90664c0af74160644d29e4d6147969b\ntype: Md5\nattempts: 32\ntime: 0.0s\n\n-- what this means --\n  * A hit means the candidate is in that list or rule set. Reuse it immediately: the same password usually unlocks the next stage of a chained challenge.\n\n-- fields in this output --\n  type = Md5\n      Category of this element as reported by the parser.\n\n-- same command --\n  ctfkit-cli.exe run pw.crack.wordlist --text \"e90664c0af74160644d29e4d6147969b\" --opt wordlist=C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\pw_wordlist.txt\n",
+  "ok": true,
+  "notes": "Dictionary attack with rules/mutations (summer -> Summer2024)"
+}

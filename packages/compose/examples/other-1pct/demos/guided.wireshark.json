@@ -1,0 +1,10 @@
+{
+  "tool": "Wireshark GUI workflow",
+  "tool_id": "guided.wireshark",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run guided.wireshark",
+  "ui_inputs": {},
+  "stdout": "Wireshark GUI workflow is a guided tool in this build.\n\nOpen the capture, then: Statistics > Protocol Hierarchy, then Statistics > Conversations.\nRight click a stream > Follow > TCP Stream.\nFile > Export Objects > HTTP.\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.wireshark\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

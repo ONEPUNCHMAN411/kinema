@@ -1,0 +1,12 @@
+{
+  "tool": "robots.txt and sitemap",
+  "tool_id": "web.robots",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.robots --opt url=http://127.0.0.1:8000",
+  "ui_inputs": {
+    "Base URL": "http://127.0.0.1:8000"
+  },
+  "stdout": "\n== http://127.0.0.1:8000/robots.txt -> 200\nUser-agent: *\nDisallow: /admin\nDisallow: /secret-backup\n\n\n== http://127.0.0.1:8000/sitemap.xml -> 200\n<?xml version=\"1.0\"?><urlset><url><loc>http://localhost/secret-backup</loc></url></urlset>\n\n\nTry every Disallow path next, plus /admin, /flag, /.git/config.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.robots --opt url=http://127.0.0.1:8000\n",
+  "ok": true,
+  "notes": "robots.txt and sitemap vs live local server"
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "Hash identifier",
+  "tool_id": "crypto.hash.identify",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.hash.identify --text $2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W",
+  "ui_inputs": {
+    "Hash": "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  },
+  "stdout": "Input length: 60\n\n  bcrypt\n    starts with $2a/$2b/$2y and is 60 chars\n    hashcat mode: 3200\n\nNext: run the Password Cracking tools (wordlist first, then mask).\n\n-- what this means --\n  * Length alone cannot separate MD5, NTLM and MD4. If one crack fails, the digest may be a different algorithm over the same password — try the alternatives listed.\n\n-- same command --\n  ctfkit-cli.exe run crypto.hash.identify --text \"$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZ…\"\n",
+  "ok": true,
+  "notes": "Hash identifier on bcrypt"
+}

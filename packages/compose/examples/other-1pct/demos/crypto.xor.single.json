@@ -1,0 +1,12 @@
+{
+  "tool": "XOR single-byte brute force",
+  "tool_id": "crypto.xor.single",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.xor.single --text 0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b3d21226a28052933343d363f277a313f3f2a7a332e7a293b3c3f74",
+  "ui_inputs": {
+    "Ciphertext": "0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b3d21226a28052933343d363f277a313f3f2a7a332e7a293b3c3f74"
+  },
+  "stdout": "Top single-byte XOR keys:\n\nkey 0x5a ( 90)  score  203.9\n  The secret phrase is flag{x0r_single} keep it safe.\n\nkey 0x5c ( 92)  score  156.2\n  Rnc&ucetcr&vntguc&ou&`jga}~6tYuohajc{&mccv&or&ug`c(\n\nkey 0x4f ( 79)  score  152.5\n  A}p5fpvgpa5e}gtfp5|f5sytrnm%gJf|{ryph5~ppe5|a5ftsp;\n\nkey 0x5b ( 91)  score  150.5\n  Uid!rdbsdu!qis`rd!hr!gm`fzy1s^rhofmd|!jddq!hu!r`gd/\n\nkey 0x53 ( 83)  score  149.2\n  ]al)zlj{l})ya{hzl)`z)oehnrq9{Vz`gnelt)blly)`})zhol'\n\nkey 0x47 ( 71)  score  147.6\n  Iux=nx~oxi=muo|nx=tn={q|zfe-oBntszqx`=vxxm=ti=n|{x3\n\n\n-- what this means --\n  * The top row is ranked by English-likeness, not by truth. Confirm by reading it: real plaintext has spaces and common letters.\n  * XOR is its own inverse — if the result looks like base64, decode it and look again.\n\n-- same command --\n  ctfkit-cli.exe run crypto.xor.single --text \"0e323f7a293f39283f2e7a2a32283b293f7a33297a3c363b…\"\n",
+  "ok": true,
+  "notes": "XOR single-byte brute, key 0x5a | stderr: >> flags found: flag{x0r_single}, zlj{l})ya{hzl)`z)oehnrq9{Vz`gnelt)blly)`}"
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "Vigenere crack",
+  "tool_id": "crypto.vigenere.crack",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.vigenere.crack --text \"HI TCYO XTSFP XDIGSW FC OP WQZS PZURRYX FVNE EXZ ZPR MFR NVQOGPH QEHLP FVNE XTSL LVQ SAOSISQ MC FVRTV OFRLXAF JTXT QRCXMWA FRMZVPRMPYP VUUUEW FVNE EYCAR XTSFP EDS YTJQ ZVMIDHL LRP HUP TGFFFMF CS SEBDVYIEG GSEF HB DIOIEP XTSFP VUUUEW SCIPVZARYXE OEP MZGGTXGHRO EYCAR QQB\"",
+  "ui_inputs": {
+    "Ciphertext": "HI TCYO XTSFP XDIGSW FC OP WQZS PZURRYX FVNE EXZ ZPR MFR NVQOGPH QEHLP FVNE XTSL LVQ SAOSISQ MC FVRTV OFRLXAF JTXT QRCXMWA FRMZVPRMPYP VUUUEW FVNE EYCAR XTSFP EDS YTJQ ZVMIDHL LRP HUP TGFFFMF CS SEBDVYIEG GSEF HB DIOIEP XTSFP VUUUEW SCIPVZARYXE OEP MZGGTXGHRO EYCAR QQB"
+  },
+  "stdout": "Likely key length: 20 (index of coincidence 0.085)\nLikely key: pwomwpwomnpwoknpwofn\n\nSM FQCZ BFGSA BPYTDA RX BA ACNW ADGFEJB RLAP IJU MAV YTV YZCCTAL CUUWT RQAP BFGP WZC GNZWUID XG RQEEZ ATVWBMT WEBF GENBYRN QVYNZAVYDLA ZGKHPA RQAP IKQEC BFGSA IPI LENC UIXMPVP WVB VHA XSVSQQR XF DINRZJMQU TDIR XO OMADRA BFGJA ZGIHPA ESVAZLVEJBQ CIA QLUTEBSXEZ IKXNC UCP\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.vigenere.crack --text \"HI TCYO XTSFP XDIGSW FC OP WQZS PZURRYX FVNE EXZ…\"\n",
+  "ok": true,
+  "notes": "Vigenere crack, key LEMON"
+}

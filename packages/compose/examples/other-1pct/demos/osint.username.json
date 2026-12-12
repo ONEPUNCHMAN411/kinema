@@ -1,0 +1,12 @@
+{
+  "tool": "Username sweep",
+  "tool_id": "osint.username",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.username --text octocat",
+  "ui_inputs": {
+    "Username": "octocat"
+  },
+  "stdout": "Username sweep: octocat\n\nHits:\n  [hit ] GitHub       https://github.com/octocat\n  [ ?  ] Reddit       status 403\n  [hit ] Hacker News  https://hacker-news.firebaseio.com/v0/user/octocat.json\n  [hit ] Keybase      https://keybase.io/_/api/1.0/user/lookup.json?username=octocat\n  [hit ] PyPI         https://pypi.org/user/octocat/\n  [none] Docker Hub   404\n  [ ?  ] GitLab       status 403\n  [none] Bitbucket    404\n  [hit ] Replit       https://replit.com/@octocat\n  [hit ] Twitch       https://www.twitch.tv/octocat\n  [ ?  ] Steam        status 429\n  [hit ] SoundCloud   https://soundcloud.com/octocat\n\n7 hit(s). For a full sweep use Maigret in Kali (maigret <username>) - it has 3000+ sites.\n\n-- what this means --\n  * Verify every hit by opening it. Sites that return 200 for unknown users produce false positives, and a single hit is not an identity match.\n\n-- same command --\n  ctfkit-cli.exe run osint.username --text \"octocat\"\n",
+  "ok": true,
+  "notes": "Username sweep (needs network)"
+}

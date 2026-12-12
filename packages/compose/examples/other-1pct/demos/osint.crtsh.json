@@ -1,0 +1,12 @@
+{
+  "tool": "Certificate transparency (crt.sh)",
+  "tool_id": "osint.crtsh",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.crtsh --text example.com",
+  "ui_inputs": {
+    "Domain": "example.com"
+  },
+  "stdout": "10 unique names for example.com:\n  as207960 test intermediate - example.com\n  dev.example.com\n  example.com\n  m.example.com\n  m.testexample.com\n  products.example.com\n  subjectname@example.com\n  support.example.com\n  user@example.com\n  www.example.com\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run osint.crtsh --text \"example.com\"\n",
+  "ok": true,
+  "notes": "Certificate transparency (needs network)"
+}

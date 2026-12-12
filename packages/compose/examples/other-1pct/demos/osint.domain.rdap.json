@@ -1,0 +1,12 @@
+{
+  "tool": "Domain RDAP / whois",
+  "tool_id": "osint.domain.rdap",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.domain.rdap --text example.com",
+  "ui_inputs": {
+    "Domain or IP": "example.com"
+  },
+  "stdout": "RDAP for example.com\nname: EXAMPLE.COM\nstatus: client delete prohibited, client transfer prohibited, client update prohibited\n\nevents:\n  registration       1995-08-14T04:00:00Z\n  expiration         2027-08-13T04:00:00Z\n  last changed       2026-08-14T08:01:43Z\n  last update of RDAP database 2026-11-20T23:07:12Z\n\nentities:\n  RESERVED-Internet Assigned Numbers Authority\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  status = client delete prohibited, client transfer prohibited, client update prohibited\n      HTTP status code: 200 OK, 301/302 redirect, 403 forbidden (exists, no access), 404 missing, 500 server error. 403 vs 404 is how you tell a hidden path from a missing one.\n\n-- same command --\n  ctfkit-cli.exe run osint.domain.rdap --text \"example.com\"\n",
+  "ok": true,
+  "notes": "RDAP/whois (needs network)"
+}

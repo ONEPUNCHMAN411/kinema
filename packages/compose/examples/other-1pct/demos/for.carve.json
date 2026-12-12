@@ -1,0 +1,12 @@
+{
+  "tool": "Carve embedded files",
+  "tool_id": "for.carve",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.carve --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png"
+  },
+  "stdout": "Carved files:\n  offset         0 (0x0)        181 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_00_00000000.png\n  offset       185 (0xb9)        142 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_01_000000b9.zip\n  offset         0 (0x0)        185 bytes  C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\carved_02_00000000.png2\n\nCheck each carved file with the file type tool, then strings.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.carve --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png\"\n",
+  "ok": true,
+  "notes": "Triage step 4: carve embedded zip"
+}

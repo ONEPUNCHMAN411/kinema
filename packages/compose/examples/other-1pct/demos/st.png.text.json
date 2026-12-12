@@ -1,0 +1,12 @@
+{
+  "tool": "PNG text chunks",
+  "tool_id": "st.png.text",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.png.text --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png"
+  },
+  "stdout": "PNG text metadata:\n  tEXt: Comment = look past IEND\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run st.png.text --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png\"\n",
+  "ok": true,
+  "notes": "PNG text chunks"
+}

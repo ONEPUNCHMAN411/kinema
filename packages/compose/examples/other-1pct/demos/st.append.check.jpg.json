@@ -1,0 +1,12 @@
+{
+  "tool": "Appended data check",
+  "tool_id": "st.append.check",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.append.check --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg"
+  },
+  "stdout": "Format: JPEG, size 716 bytes\n!! 24 bytes after the end marker (offset 0x2b4)\nFirst bytes: 48494444454e2d666c61677b61667465725f666664397d0a\n\nPreview:\nHIDDEN-flag{after_ffd9}\n\n\nSaved to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\appended.bin\nIf it starts with PK, run for.zip.extract on it. If 89 50 4E 47, it is a second PNG.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  Format = JPEG, size 716 bytes\n      Container or file format as identified from structure, not from the file name.\n\n-- same command --\n  ctfkit-cli.exe run st.append.check --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\after_ffd9.jpg\"\n",
+  "ok": true,
+  "notes": "Appended data after FFD9 | stderr: >> flags found: flag{after_ffd9}"
+}

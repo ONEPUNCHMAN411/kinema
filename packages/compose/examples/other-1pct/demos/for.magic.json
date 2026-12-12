@@ -1,0 +1,12 @@
+{
+  "tool": "File type identification",
+  "tool_id": "for.magic",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.magic --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png"
+  },
+  "stdout": "Signature match: PNG image\nWhat to do: Run the PNG chunk inspector and check for appended data after IEND.\n\nSize: 327 bytes\nFirst 32 bytes: 89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6\nPrintable ratio: 46%\nEntropy: 4.98 bits/byte (8.0 = encrypted or compressed)\n\nNext steps: strings -> png/jpeg inspector (images) -> carve -> archive listing.\n\n\n-- what this means --\n  * PNG confirmed: 89 50 4E 47 0D 0A 1A 0A. Next: for.png.chunks for tEXt/zTXt text and anything after IEND.\n  * If this disagrees with the extension, rename the file before opening it in any viewer — viewers trust the name, solvers trust the bytes.\n\n-- fields in this output --\n  Signature match = PNG image\n      The bytes the file starts with, matched against known formats. This is the real type, regardless of the name.\n  What to do = Run the PNG chunk inspector and check for appended data after IEND.\n      The suggested next tool, chosen from the detected type. Follow it before improvising.\n  Size = 327 bytes\n      Length in bytes. Compare against what the format expects — extra bytes at the end are usually hidden data.\n  First 32 bytes = 89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6\n      The literal leading bytes in hex. ff d8 ff = JPEG, 89 50 4e 47 = PNG, 50 4b = zip, 4d 5a = Windows PE.\n  Printable ratio = 46%\n      Fraction of bytes that are readable ASCII. Text sits high; compressed or encrypted data sits low (~30%).\n  Entropy = 4.98 bits/byte (8.0 = encrypted or compressed)\n      0-8. Near 8.0 means the bytes are compressed or encrypted (no pattern to exploit); ~4.0 means text; a jump mid-file marks embedded data.\n\n-- same command --\n  ctfkit-cli.exe run for.magic --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png\"\n",
+  "ok": true,
+  "notes": "Triage step 1: identify PNG even with appended zip"
+}

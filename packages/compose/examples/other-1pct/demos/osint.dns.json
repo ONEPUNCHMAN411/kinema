@@ -1,0 +1,12 @@
+{
+  "tool": "DNS records",
+  "tool_id": "osint.dns",
+  "category": "OSINT",
+  "cli_command": "ctfkit-cli.exe run osint.dns --text example.com",
+  "ui_inputs": {
+    "Domain": "example.com"
+  },
+  "stdout": "DNS for example.com\n\nA: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=A: status code 400)\n\nAAAA: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=AAAA: status code 400)\n\nMX: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=MX: status code 400)\n\nTXT: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=TXT: status code 400)\n\nNS: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=NS: status code 400)\n\nCNAME: lookup failed (Request failed: https://cloudflare-dns.com/dns-query?name=example.com&type=CNAME: status code 400)\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run osint.dns --text \"example.com\"\n",
+  "ok": true,
+  "notes": "DNS records over DoH (needs network)"
+}

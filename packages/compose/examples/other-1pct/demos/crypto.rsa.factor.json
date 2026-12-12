@@ -1,0 +1,12 @@
+{
+  "tool": "RSA factor and decrypt",
+  "tool_id": "crypto.rsa.factor",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.rsa.factor --text \"n=1022117 e=17 c=1006171\"",
+  "ui_inputs": {
+    "Modulus": "n=1022117 e=17 c=1006171"
+  },
+  "stdout": "p = 1009\nq = 1013\n\np*q matches n: true\n\nd = 180017\nn = 1022117\nplaintext m = 12345\n\n09\n\n(hex: 3039)\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.rsa.factor --text \"n=1022117 e=17 c=1006171\"\n",
+  "ok": true,
+  "notes": "RSA factor and decrypt, small n"
+}

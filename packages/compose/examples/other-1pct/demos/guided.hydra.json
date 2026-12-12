@@ -1,0 +1,10 @@
+{
+  "tool": "hydra (SSH/FTP online guessing)",
+  "tool_id": "guided.hydra",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run guided.hydra",
+  "ui_inputs": {},
+  "stdout": "hydra (SSH/FTP online guessing) is a guided tool in this build.\n\nhydra -L users.txt -P rockyou.txt ssh://10.10.10.5\nhydra -L users.txt -P rockyou.txt ftp://10.10.10.5\nKeep threads low (-t 4) so you do not melt the box.\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.hydra\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

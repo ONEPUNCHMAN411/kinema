@@ -1,0 +1,13 @@
+{
+  "tool": "Bitplane images",
+  "tool_id": "st.bitplane.export",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.bitplane.export --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\lsb.png --opt channel=r",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\lsb.png",
+    "Channel": "r"
+  },
+  "stdout": "Writing bitplanes to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\bitplanes\n32 images written. Open the folder and look for text-shaped noise in the lowest bits (bit0/bit1).\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run st.bitplane.export --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\lsb.png\" --opt channel=r\n",
+  "ok": true,
+  "notes": "Bitplane export - writes PNG(s)"
+}

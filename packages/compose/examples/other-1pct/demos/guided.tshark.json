@@ -1,0 +1,10 @@
+{
+  "tool": "tshark deep packet work",
+  "tool_id": "guided.tshark",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run guided.tshark",
+  "ui_inputs": {},
+  "stdout": "tshark deep packet work is a guided tool in this build.\n\ntshark -r cap.pcap -q -z io,phs\ntshark -r cap.pcap -Y http.request -T fields -e http.host -e http.request.uri\ntshark -r cap.pcap -q -z follow,tcp,ascii,0\ntshark -r cap.pcap --export-objects http,outdir\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.tshark\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

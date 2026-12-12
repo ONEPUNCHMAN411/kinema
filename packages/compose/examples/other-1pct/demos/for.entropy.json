@@ -1,0 +1,12 @@
+{
+  "tool": "Entropy map",
+  "tool_id": "for.entropy",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.entropy --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png"
+  },
+  "stdout": "Whole file: 4.98 bits/byte over 327 bytes\n\nPer 1 KB chunk:\n       0 KB   4.98  #############################\n\nReading it: ~8.0 means compressed/encrypted, ~4-6 means code or mixed data, low means plain text or zeros.\nA 4 KB spike in an otherwise plain file is almost always an embedded archive or image.\n\n\n-- what this means --\n  * A near-8.0 band means compressed or encrypted content. Find the offset where it starts and carve from there.\n\n-- same command --\n  ctfkit-cli.exe run for.entropy --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\triage.png\"\n",
+  "ok": true,
+  "notes": "Triage step 3: entropy map"
+}

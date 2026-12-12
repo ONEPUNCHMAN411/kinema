@@ -1,0 +1,10 @@
+{
+  "tool": "binwalk extraction",
+  "tool_id": "guided.binwalk",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run guided.binwalk",
+  "ui_inputs": {},
+  "stdout": "binwalk extraction is a guided tool in this build.\n\nbinwalk -e firmware.bin\nbinwalk -Me firmware.bin\nbinwalk --dd='.*' file.bin\nCheck _file.bin.extracted/ afterwards.\n\n\n-- what this means --\n  * Guided entry: run the commands in Kali, then paste the output back here if you want it explained.\n\n-- same command --\n  ctfkit-cli.exe run guided.binwalk\n",
+  "ok": false,
+  "notes": "T3 guided: `run` prints the playbook/commands (nothing executes natively) | tool reported not-ok; main output is on stderr (shown here)"
+}

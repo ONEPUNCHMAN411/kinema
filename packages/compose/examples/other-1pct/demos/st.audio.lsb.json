@@ -1,0 +1,12 @@
+{
+  "tool": "Audio LSB extract",
+  "tool_id": "st.audio.lsb",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.audio.lsb --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\audiolsb.wav",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\audiolsb.wav"
+  },
+  "stdout": "Read 22050 samples -> 2756 bytes -> C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\audio_lsb.bin\n\nPreview:\nflag{audio_lsb_found}...dO....{<..C.#{.....<.2.t3.T,...71...V....Z.....d.b:.Q|..:.BE-......)......+.XKL...u..i..i........J.Bm...}1pdD.-a......$..:2.......J T\nG...bX..[~..l.,.Hk.R#F....Q\\.#~....\t.q...+}q.`.}....h^,w....b3..,<..g0.M1..N....{..\n.,.x6.<g...O\nX0O..u.xZ.....`..K.X{.W._- .,./.kC.....A.V.]#\"|..m....*.1...4..A.q.K....g.......:....B..0... ...........)m./..'QK.n..X.]z.Zf....o.OvcH..0.V.@.U..l......\"$.k....0..$D....5`6.X.Q..j8.hs..n.....e.fZC^...7.v....9..0..HM...'.[..........B.c.-\\e....ya..C9..i...t\n,p....T.g...a.>D..xj..x.[.[.....4...._.......i.\te\tx.Z..............<3l..4.P....q..r....]....<4.\n.F-1...4z......Y....._%.....Kha~..:._.u?b.J....4.6]k~.{..Fp....*.R...`5e.L\\..$.Xg..y..\t\"&...)...B.R...Q.cC..3w.....-K2.......+...W!......Bo\\}.>..\\FX&.G@eoZ....j.-...;..4*....Lt<..ic...`..K<.\n....&%..V.....z.....)..%...V......H0K(K.....v...`...H..1..`.y....F...,..x\\e..g0.Y...nb1i...q....L....4.u.../|u...[C..'\t.R.....\"W^....i..[.....3.....P\".F....(.b... Z.<...5.I.0te.MX\n..*.@.............t.jY.....F..].....F..-...z..I.V..2.4.:.+z..X..W.h.ga.Xy.P.at.c....K...#..:Y..m.x..1....`.6......=!M .->........ZA.YB^......6<...<.FD........T0b7..i`\\...,.C9.B.\n=.s..Luh;....j`./.A.#....{..d$R.._.8N....O..\n… 1556 more bytes\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run st.audio.lsb --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\audiolsb.wav\"\n",
+  "ok": true,
+  "notes": "Audio LSB extract | stderr: >> flags found: flag{audio_lsb_found}"
+}

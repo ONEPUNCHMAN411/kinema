@@ -1,0 +1,12 @@
+{
+  "tool": "Spectrogram image",
+  "tool_id": "st.audio.spectrum",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.audio.spectrum --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\spectrum.wav",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\spectrum.wav"
+  },
+  "stdout": "Spectrogram written to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\spectrogram.png\n(frames 169, fft 1024)\n\nOpen it and look for text drawn in the pattern. If the flag is not visible, try a different audio file or use Sonic Visualiser in Kali.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run st.audio.spectrum --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\spectrum.wav\"\n",
+  "ok": true,
+  "notes": "Spectrogram image - writes PNG"
+}

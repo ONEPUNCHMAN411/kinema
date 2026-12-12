@@ -1,0 +1,13 @@
+{
+  "tool": "Mask / brute force",
+  "tool_id": "pw.crack.mask",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run pw.crack.mask --text 6e07a982f1735f707835bd5d7de7cac4 --opt mask=?l?l?l?l?d?d",
+  "ui_inputs": {
+    "Hash": "6e07a982f1735f707835bd5d7de7cac4",
+    "Mask": "?l?l?l?l?d?d"
+  },
+  "stdout": "FOUND: abcd42\n\nhash: 6e07a982f1735f707835bd5d7de7cac4\ntype: Md5\nattempts: 73143 of 45697600\ntime: 0.0s\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  type = Md5\n      Category of this element as reported by the parser.\n\n-- same command --\n  ctfkit-cli.exe run pw.crack.mask --text \"6e07a982f1735f707835bd5d7de7cac4\" --opt mask=?l?l?l?l?d?d\n",
+  "ok": true,
+  "notes": "Mask attack md5 of abcd42"
+}

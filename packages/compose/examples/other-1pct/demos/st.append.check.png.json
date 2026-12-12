@@ -1,0 +1,12 @@
+{
+  "tool": "Appended data check",
+  "tool_id": "st.append.check",
+  "category": "Stego",
+  "cli_command": "ctfkit-cli.exe run st.append.check --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png"
+  },
+  "stdout": "Format: PNG, size 246 bytes\n!! 27 bytes after the end marker (offset 0xdb)\nFirst bytes: 545241494c494e472d666c61677b706e675f747261696c65727d0a\n\nPreview:\nTRAILING-flag{png_trailer}\n\n\nSaved to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\appended.bin\nIf it starts with PK, run for.zip.extract on it. If 89 50 4E 47, it is a second PNG.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  Format = PNG, size 246 bytes\n      Container or file format as identified from structure, not from the file name.\n\n-- same command --\n  ctfkit-cli.exe run st.append.check --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png\"\n",
+  "ok": true,
+  "notes": "Appended data after IEND | stderr: >> flags found: flag{png_trailer}"
+}

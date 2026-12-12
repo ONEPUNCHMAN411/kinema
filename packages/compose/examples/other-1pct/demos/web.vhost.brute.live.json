@@ -1,0 +1,13 @@
+{
+  "tool": "Virtual host brute force",
+  "tool_id": "web.vhost.brute",
+  "category": "Web",
+  "cli_command": "ctfkit-cli.exe run web.vhost.brute --opt url=http://127.0.0.1:8000 --opt domain=target.htb",
+  "ui_inputs": {
+    "Base URL (the IP/port to connect to)": "http://127.0.0.1:8000",
+    "Domain to prefix each word with": "target.htb"
+  },
+  "stdout": "Baseline (http://127.0.0.1:8000): status 200, 32 bytes\nTrying 40 vhosts\n  every Host value produced the same response as the baseline - likely no other vhost on this server, or it ignores Host entirely.\n\nA real hit usually means an entirely different app behind the same IP. Replay it with web.request, opt header=Host: <hit>, to explore.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run web.vhost.brute --opt domain=target.htb --opt url=http://127.0.0.1:8000\n",
+  "ok": true,
+  "notes": "T2 vhost brute vs live local server"
+}

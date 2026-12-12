@@ -1,0 +1,12 @@
+{
+  "tool": "Build a john command",
+  "tool_id": "pw.john.command",
+  "category": "Passwords",
+  "cli_command": "ctfkit-cli.exe run pw.john.command --text $2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W",
+  "ui_inputs": {
+    "Hash": "$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W"
+  },
+  "stdout": "john --format=raw-md5 --wordlist=/usr/share/wordlists/rockyou.txt h.txt\njohn --format=raw-md5 --show h.txt\n\nWrite the hash first:\n  echo '$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZTwwUFyABie8W' > h.txt\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run pw.john.command --text \"$2b$08$7y63hxXe9mwZM4YK17pD0eFNa51Y2HhAX.ORIcLrZ…\"\n",
+  "ok": true,
+  "notes": "john command for bcrypt"
+}

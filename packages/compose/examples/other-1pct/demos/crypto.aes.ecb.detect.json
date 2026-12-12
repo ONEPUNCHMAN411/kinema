@@ -1,0 +1,12 @@
+{
+  "tool": "AES ECB detection",
+  "tool_id": "crypto.aes.ecb.detect",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.aes.ecb.detect --text e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d86aa340b4c16c05ad3c7b3775a130dc6491b3972f67a17190",
+  "ui_inputs": {
+    "Ciphertext": "e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d86aa340b4c16c05ad3c7b3775a130dc6491b3972f67a17190"
+  },
+  "stdout": "3 blocks of 16 bytes\n1 distinct repeated blocks -> ECB is very likely.\n  e44085fa2bda33d86aa340b4c16c05ad x2\n\nECB means equal plaintext blocks give equal ciphertext: try byte-at-a-time block splicing.\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.aes.ecb.detect --text \"e44085fa2bda33d86aa340b4c16c05ade44085fa2bda33d8…\"\n",
+  "ok": true,
+  "notes": "AES ECB detection, repeated blocks"
+}

@@ -1,0 +1,13 @@
+{
+  "tool": "Zip extract (with password)",
+  "tool_id": "for.zip.extract",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.zip.extract --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip --opt password=dragon",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip",
+    "Password": "dragon"
+  },
+  "stdout": "Extracting to C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\n  flag.txt                                                  26 bytes -> C:\\Users\\user\\Downloads\\ctfkit\\dist\\CTFKit-portable\\ctfkit-exports\\flag.txt\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run for.zip.extract --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\secret.zip\" --opt password=dragon\n",
+  "ok": true,
+  "notes": "Zip extract with password dragon"
+}

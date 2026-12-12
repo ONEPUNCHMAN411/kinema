@@ -1,0 +1,4636 @@
+{
+  "source_note": "Authoritative source: CTFKit CLI `show <id>` (which calls the same ui_for() as the GUI, src/spec_ui.rs) for inputs; `list` for ids/tiers/display-names/order; tier colours, dot style, and UI chrome from ui/style.css, ui/index.html, ui/app.js. select-field choices transcribed from src/spec_ui.rs (the CLI `show` does not print them).",
+  "total_tools": 263,
+  "rail_order": [
+    "Encoding",
+    "Crypto",
+    "Forensics",
+    "Passwords",
+    "Stego",
+    "Reversing",
+    "Web",
+    "Network",
+    "OSINT",
+    "Misc",
+    "Guided"
+  ],
+  "tier_system": {
+    "tier_keys": {
+      "1": "native",
+      "2": "working-unverified",
+      "3": "guided"
+    },
+    "tier_labels_in_ui": {
+      "1": "T1 native",
+      "2": "T2 working",
+      "3": "T3 guided"
+    },
+    "dot_style": {
+      "t1": "background: var(--accent) (#4EC9A0 green), filled 7px dot",
+      "t2": "background: var(--warn) (#D9A441 amber), filled 7px dot",
+      "t3": "border: 1px solid var(--muted) (#98A1AC grey), hollow 7px dot"
+    },
+    "tier_badge_colors": {
+      "t1": "color #4EC9A0 (--accent), border #245A49",
+      "t2": "color #D9A441 (--warn), border #5A4724",
+      "t3": "color #98A1AC (--muted), no special border"
+    }
+  },
+  "ui_chrome": {
+    "search_placeholder": "Search every tool…  (Ctrl+K)",
+    "topbar_buttons": [
+      "Guide",
+      "Case log",
+      "Self-test"
+    ],
+    "tool_head_buttons": [
+      "Try example",
+      "Help"
+    ],
+    "run_button": "Run (Ctrl ↵)",
+    "console_header": "Console — raw output",
+    "send_to_control": {
+      "type": "<select> dropdown above the console",
+      "default_option": "Send to…",
+      "note": "options are every non-T3 tool grouped by category (optgroup), per populateChainSelect() in app.js"
+    },
+    "console_buttons": [
+      "Copy",
+      "Save…"
+    ],
+    "cli_strip_label": "Same result from the CLI",
+    "cli_strip_copy": "copy",
+    "folder_mode": {
+      "checkbox_label": "Run on a whole folder instead of one file (automation)",
+      "recursive_label": "Recursive",
+      "folder_path_placeholder": "Paste the folder's full path, e.g. C:\\path\\to\\folder",
+      "shown_when": "only for tools with a file input AND tier != 3 (setupFolderMode in app.js)"
+    },
+    "notes_field": {
+      "label": "Your notes for this tool",
+      "placeholder": "One line: what you tried and what worked. This is what you will re-read at hour 6."
+    },
+    "flag_wallet": {
+      "label": "Flag wallet",
+      "empty_text": "no flags yet — any output containing flag{…} lands here automatically",
+      "clear_button": "clear"
+    },
+    "help_drawer": {
+      "title": "Help",
+      "close_button": "close"
+    },
+    "keyboard": {
+      "Ctrl+K": "jump to tool search",
+      "Ctrl+Enter": "run current tool",
+      "Esc": "close help drawer"
+    },
+    "quick_tiles": [
+      [
+        "for.magic",
+        "What is this file?",
+        "first move on anything unknown"
+      ],
+      [
+        "enc.autodecode",
+        "Decode a blob",
+        "base64 / hex / layers"
+      ],
+      [
+        "st.lsb.auto",
+        "Hidden in an image?",
+        "all LSB combinations"
+      ],
+      [
+        "pw.crack.wordlist",
+        "Crack a hash",
+        "dictionary + rules"
+      ],
+      [
+        "for.pcap.summary",
+        "Capture file",
+        "pcap triage"
+      ],
+      [
+        "crypto.xor.single",
+        "XOR-looking bytes",
+        "rank 256 keys"
+      ]
+    ]
+  },
+  "guide_symptom_to_tool_map": [
+    {
+      "h": "Any unknown file, first move",
+      "rows": [
+        [
+          "Always run this first, in order",
+          [
+            "for.magic",
+            "for.strings",
+            "for.entropy",
+            "for.carve"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Multi-step challenges — think in keys and locks",
+      "rows": [
+        [
+          "Every find is a key: a credential, token, path, or decoded string. Ask what lock it opens — the next tool. Write each one down in the Case log, or the chain breaks.",
+          []
+        ],
+        [
+          "Guessing / brute-forcing with no clue? You probably missed a key upstream — re-read the description and recheck earlier finds before reaching for a wordlist.",
+          []
+        ]
+      ]
+    },
+    {
+      "h": "Images (PNG/JPEG/GIF/BMP)",
+      "rows": [
+        [
+          "PNG: chunks, then text chunks, then appended data, then LSB",
+          [
+            "for.png.chunks",
+            "st.png.text",
+            "st.append.check",
+            "st.lsb.auto"
+          ]
+        ],
+        [
+          "JPEG: segments, then EXIF, then appended data after FFD9",
+          [
+            "for.jpeg.segments",
+            "for.exif",
+            "st.append.check"
+          ]
+        ],
+        [
+          "QR code visible, even partial/rotated",
+          [
+            "st.qr.decode"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Audio",
+      "rows": [
+        [
+          "Spectrogram first — flags are often drawn above 8kHz",
+          [
+            "st.audio.spectrum"
+          ]
+        ],
+        [
+          "Then the lowest bit of each sample",
+          [
+            "st.audio.lsb"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Text blob / cipher",
+      "rows": [
+        [
+          "Don't know what it is: auto-decode chain, then letter frequency",
+          [
+            "enc.autodecode",
+            "crypto.frequency"
+          ]
+        ],
+        [
+          "Looks XORed (hex, no pattern)",
+          [
+            "crypto.xor.single",
+            "crypto.xor.repeating",
+            "crypto.xor.crib"
+          ]
+        ],
+        [
+          "Looks like a classical cipher (letters only)",
+          [
+            "crypto.vigenere.crack",
+            "crypto.substitution.solve",
+            "crypto.affine.brute",
+            "crypto.railfence.brute"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "RSA / crypto math",
+      "rows": [
+        [
+          "Small or weak n",
+          [
+            "crypto.rsa.factor"
+          ]
+        ],
+        [
+          "Tiny e and short message",
+          [
+            "crypto.rsa.small_e"
+          ]
+        ],
+        [
+          "phi leaked",
+          [
+            "crypto.rsa.known_phi"
+          ]
+        ],
+        [
+          "Private exponent d looks small",
+          [
+            "crypto.rsa.wiener"
+          ]
+        ],
+        [
+          "Two ciphertexts, same n, different e",
+          [
+            "crypto.rsa.common_modulus"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "JWT",
+      "rows": [
+        [
+          "Always start here",
+          [
+            "crypto.jwt.decode"
+          ]
+        ],
+        [
+          "Crack the HS256/384/512 secret, then forge an admin token",
+          [
+            "crypto.jwt.crack",
+            "crypto.jwt.forge"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Web",
+      "rows": [
+        [
+          "Source disclosure first — the single most common web solve",
+          [
+            "web.dotfiles",
+            "web.robots",
+            "web.dir.brute"
+          ]
+        ],
+        [
+          "Have a parameter in the URL?",
+          [
+            "web.sqli.probe",
+            "web.payloads"
+          ]
+        ],
+        [
+          "Have a cookie or JWT?",
+          [
+            "web.cookie.decode"
+          ]
+        ],
+        [
+          "Have a login form?",
+          [
+            "web.login.bruteforce"
+          ]
+        ],
+        [
+          "General request tinkering / the PWN machine",
+          [
+            "web.request",
+            "web.headers.audit"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Forensics",
+      "rows": [
+        [
+          "Packet capture",
+          [
+            "for.pcap.summary",
+            "for.pcap.http",
+            "for.pcap.dns",
+            "for.pcap.creds"
+          ]
+        ],
+        [
+          "Archive / zip",
+          [
+            "for.archive.list",
+            "for.zip.extract",
+            "pw.zip.crack"
+          ]
+        ],
+        [
+          "Lost in a huge output? Just grep for the flag shape",
+          [
+            "for.flag.grep",
+            "misc.flag.regex"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Reversing",
+      "rows": [
+        [
+          "Always start here, in order",
+          [
+            "rev.file.info",
+            "rev.protections",
+            "rev.strings.interesting",
+            "rev.packer.detect"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "Passwords",
+      "rows": [
+        [
+          "Have a hash?",
+          [
+            "crypto.hash.identify",
+            "pw.crack.wordlist",
+            "pw.crack.mask"
+          ]
+        ],
+        [
+          "Have an encrypted zip?",
+          [
+            "pw.zip.crack"
+          ]
+        ],
+        [
+          "Need a hashcat/john command for Kali?",
+          [
+            "pw.hashcat.command"
+          ]
+        ]
+      ]
+    },
+    {
+      "h": "OSINT",
+      "rows": [
+        [
+          "Domain → subdomains",
+          [
+            "osint.crtsh",
+            "osint.dns"
+          ]
+        ],
+        [
+          "Username → where else it appears",
+          [
+            "osint.username"
+          ]
+        ],
+        [
+          "Deleted/changed page",
+          [
+            "osint.wayback"
+          ]
+        ],
+        [
+          "Suspicious email",
+          [
+            "osint.email.headers"
+          ]
+        ]
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "display_name": "Encoding",
+      "tool_count": 41,
+      "tools": [
+        {
+          "id": "enc.base64.decode",
+          "title": "Base64 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "SGVsbG8sIENURiE=",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Base64",
+              "kind": "area",
+              "help": "Alphabet is A-Z a-z 0-9 + / with = padding. Whitespace is stripped automatically."
+            }
+          ]
+        },
+        {
+          "id": "enc.base64.encode",
+          "title": "Base64 encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base64.url",
+          "title": "Base64 URL-safe decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "ZmxhZ3t0ZXN0fQ",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base32.decode",
+          "title": "Base32 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "JBSWY3DPEBLW64TMMQ",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base32.encode",
+          "title": "Base32 encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base58.decode",
+          "title": "Base58 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "Cn8eVZg",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base58.encode",
+          "title": "Base58 encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base85.decode",
+          "title": "Base85 / Ascii85 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "<~87cURD]i,\"Ebo80~>",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base91.decode",
+          "title": "Base91 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "QzYh",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base62.decode",
+          "title": "Base62 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1A2B3C",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.base36.decode",
+          "title": "Base36 decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "kf12oi",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.hex.decode",
+          "title": "Hex decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "666c61677b746573747d",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hex",
+              "kind": "area",
+              "help": "Two characters per byte. Output shows both the text and any non-printable bytes as escapes."
+            }
+          ]
+        },
+        {
+          "id": "enc.hex.encode",
+          "title": "Hex encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.bin.decode",
+          "title": "Binary decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "01100110011011000110000101100111",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Bit string",
+              "kind": "area",
+              "help": "Groups of 8 bits become one byte. Separators and spaces are ignored."
+            }
+          ]
+        },
+        {
+          "id": "enc.bin.encode",
+          "title": "Binary encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.dec.decode",
+          "title": "Decimal bytes decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "102 108 97 103",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.oct.decode",
+          "title": "Octal decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "146 154 141 147",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.url.decode",
+          "title": "URL / percent decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag%7Btest%7D",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.url.encode",
+          "title": "URL encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.html.decode",
+          "title": "HTML entity decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag&#123;test&#125;",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.qp.decode",
+          "title": "Quoted-printable decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag=7Btest=7D",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.morse.decode",
+          "title": "Morse decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "..-. .-.. .- --. / - . ... -",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Morse",
+              "kind": "area",
+              "help": "Dot and dash per letter, single space between letters, slash or triple space between words."
+            }
+          ]
+        },
+        {
+          "id": "enc.morse.encode",
+          "title": "Morse encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag test",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.bacon.decode",
+          "title": "Bacon cipher decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "AAAAB AABAA",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.rot13",
+          "title": "ROT13",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "synt{grfg}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.caesar.brute",
+          "title": "Caesar brute force",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "iodj{whvw}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.atbash",
+          "title": "Atbash",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "uozt{gvhg}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.dna.decode",
+          "title": "DNA codon decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "AATGCGATCGATAA",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.zerowidth.decode",
+          "title": "Zero-width decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "visible text",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.zerowidth.encode",
+          "title": "Zero-width encode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{test}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.brainfuck",
+          "title": "Brainfuck interpreter",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "++++++++[>++++++++<-]>+.",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Brainfuck source",
+              "kind": "area",
+              "help": "Eight instructions only. Output is the program's printed characters; a trailing newline is stripped."
+            }
+          ]
+        },
+        {
+          "id": "enc.ook",
+          "title": "Ook! interpreter",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "Ook. Ook? Ook. Ook.",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.whitespace",
+          "title": "Whitespace interpreter",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Whitespace source",
+              "kind": "area",
+              "help": "Space, tab and line feed are the only legal characters. Anything else in the source means it is not Whitespace."
+            }
+          ]
+        },
+        {
+          "id": "enc.leet",
+          "title": "Leetspeak decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "fl4g{t3st}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.keyboard",
+          "title": "Keyboard shift",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "g;sh{yrdy}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.uu.decode",
+          "title": "uuencode decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "begin 644 x",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.xx.decode",
+          "title": "xxencode decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "begin 644 x",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.gzip",
+          "title": "Gzip / zlib / deflate decode",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1f8b0800",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.autodecode",
+          "title": "Auto-decode chain",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "ZmxhZ3tiYXNlNjRfdGhlbl9oZXh9",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Blob to decode",
+              "kind": "area",
+              "help": "Runs every decoder in sequence and prints each successful layer. It stops when nothing decodes further, so you see the chain rather than one guess."
+            }
+          ]
+        },
+        {
+          "id": "enc.rev",
+          "title": "Reverse text",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "}tset{galf",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "enc.upper.lower",
+          "title": "Case from bits",
+          "category": "Encoding",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "fLaG TeSt",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "display_name": "Crypto",
+      "tool_count": 38,
+      "tools": [
+        {
+          "id": "crypto.xor.single",
+          "title": "XOR single-byte brute force",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1b37373331363f78151b7f2b783431333d",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Tries all 256 one-byte keys and ranks by how much of the result is printable text and how common the letters are. The top row is usually the plaintext."
+            }
+          ]
+        },
+        {
+          "id": "crypto.xor.repeating",
+          "title": "XOR repeating-key",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1c313a2a2a2a1d",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Repeating-key XOR. Keys are found from the key-length that produces the lowest Hamming distance between blocks."
+            },
+            {
+              "key": "key",
+              "label": "Known key (optional)",
+              "kind": "text",
+              "help": "If you already know the key, skip the search and decrypt directly. Use hex: prefix for raw bytes."
+            }
+          ]
+        },
+        {
+          "id": "crypto.xor.known",
+          "title": "XOR with known key",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "0f0e0d",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "XOR with a key you supply."
+            },
+            {
+              "key": "key",
+              "label": "Key",
+              "kind": "text",
+              "help": "Repeats over the ciphertext. hex: prefix means raw bytes rather than a text key."
+            }
+          ]
+        },
+        {
+          "id": "crypto.xor.crib",
+          "title": "XOR crib drag",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1c313a2a2a2a",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Known-plaintext attack: slide a guess like CTF{ along the ciphertext, recover the key fragment, and extend it."
+            },
+            {
+              "key": "crib",
+              "label": "Known plaintext",
+              "kind": "text",
+              "help": "The phrase you expect to appear. Longer cribs give more reliable key recovery."
+            }
+          ]
+        },
+        {
+          "id": "crypto.vigenere.decrypt",
+          "title": "Vigenere decrypt",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "LXFOPVEFRNHR",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Letters only. Non-letters are copied through untouched."
+            },
+            {
+              "key": "key",
+              "label": "Key",
+              "kind": "text",
+              "help": "The repeating key word. Case does not matter."
+            }
+          ]
+        },
+        {
+          "id": "crypto.vigenere.crack",
+          "title": "Vigenere crack",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "LXFOPVEFRNHR",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Finds key length by index of coincidence, then solves each Caesar column by frequency. Works on 100+ letters; short texts are guesswork."
+            }
+          ]
+        },
+        {
+          "id": "crypto.substitution.solve",
+          "title": "Substitution solver",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "wkh txlfn eurzq ira",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.affine.brute",
+          "title": "Affine brute force",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "ihhwvc swfrcp",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.playfair.decrypt",
+          "title": "Playfair decrypt",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "IKEWCQ",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.railfence.brute",
+          "title": "Rail fence brute",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "HOLELWRDLO",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.frequency",
+          "title": "Letter frequency analysis",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "wkh txlfn",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.factor",
+          "title": "RSA factor and decrypt",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "n=3233 e=17 c=855",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Modulus",
+              "kind": "area",
+              "help": "Give n= and the tool tries small factors, Fermat, and common-factor checks. Large semiprimes need yafu or FactorDB."
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.small_e",
+          "title": "RSA small exponent",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "c=2197 e=3",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.known_phi",
+          "title": "RSA known phi",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "n=3233 phi=3120 e=17 c=855",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.wiener",
+          "title": "RSA Wiener attack",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "n=90581 e=17993 c=17611",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.common_modulus",
+          "title": "RSA common modulus",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "n=... e1=3 e2=5",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rsa.decrypt",
+          "title": "RSA decrypt with p q",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "p=61 q=53 e=17 c=855",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "RSA values",
+              "kind": "area",
+              "help": "One key per line as k=v. Accepted: p q n e d c phi. Missing values are derived when possible."
+            }
+          ]
+        },
+        {
+          "id": "crypto.hash.identify",
+          "title": "Hash identifier",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "5f4dcc3b5aa765d61d8327deb882cf99",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hash",
+              "kind": "area",
+              "help": "Identifies by length and character set: 32 hex = MD5/NTLM/MD4, 40 = SHA-1, 64 = SHA-256, 96 = SHA-384, 128 = SHA-512, 60 with $2 = bcrypt."
+            }
+          ]
+        },
+        {
+          "id": "crypto.aes.ecb.detect",
+          "title": "AES ECB detection",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "0011223344556677",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Ciphertext",
+              "kind": "area",
+              "help": "Repeated 16-byte blocks mean ECB mode: identical plaintext blocks encrypt identically, which leaks structure."
+            }
+          ]
+        },
+        {
+          "id": "crypto.jwt.decode",
+          "title": "JWT decode",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiYWRtaW4ifQ.sig",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "JWT",
+              "kind": "area",
+              "help": "Decodes header, payload and signature separately. alg tells you the signing scheme; none means unsigned."
+            }
+          ]
+        },
+        {
+          "id": "crypto.jwt.crack",
+          "title": "JWT secret crack",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiYWRtaW4ifQ.sig",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "JWT",
+              "kind": "area",
+              "help": "Needs all three parts. Only HS256/HS384/HS512 (HMAC) tokens can be cracked this way - RS/ES/PS need the signer's private key instead."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "A wordlist is one candidate secret per line. Blank uses a small built-in list that already covers common JWT secrets like your-256-bit-secret."
+            }
+          ]
+        },
+        {
+          "id": "crypto.jwt.forge",
+          "title": "JWT forge (alg:none / resign)",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiYWRtaW4ifQ.sig",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Original JWT",
+              "kind": "area",
+              "help": "Paste a real token to copy its shape from. The header and payload are decoded, then rebuilt with your changes."
+            },
+            {
+              "key": "mode",
+              "label": "New signing mode",
+              "kind": "select",
+              "help": "none strips the signature (alg:none attack). hs256/hs384/hs512 resigns with a secret you supply - use this once crypto.jwt.crack finds it.",
+              "choices": [
+                "none",
+                "hs256",
+                "hs384",
+                "hs512"
+              ]
+            },
+            {
+              "key": "secret",
+              "label": "Secret (for hsXXX modes)",
+              "kind": "text",
+              "help": "The HMAC key to sign with. Leave blank for mode=none."
+            },
+            {
+              "key": "payload",
+              "label": "Tamper claims (JSON, optional)",
+              "kind": "text",
+              "help": "Keys here are merged into the decoded payload, overwriting any that already exist. Leave blank to keep the payload unchanged."
+            }
+          ]
+        },
+        {
+          "id": "crypto.mt19937.clone",
+          "title": "MT19937 clone and predict",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1234567890 2345678901",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.lcg.recover",
+          "title": "LCG parameter recovery",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1 2 3",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.rot47",
+          "title": "ROT47",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "7=28E_aE6C7",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "crypto.bytes.xor.hex",
+          "title": "XOR two hex blobs",
+          "category": "Crypto",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "0f0d 0507",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "guided.rsactftool",
+          "title": "RsaCtfTool (attack sweep)",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.yafu",
+          "title": "yafu / msieve factoring",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sage",
+          "title": "SageMath (lattices, Coppersmith)",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.factordb",
+          "title": "FactorDB lookup",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.enigma",
+          "title": "Enigma simulator",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.chaocipher",
+          "title": "Chaocipher",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.solitaire",
+          "title": "Solitaire / Pontifex",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.adfgx",
+          "title": "ADFGX / ADFGVX",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.hill",
+          "title": "Hill cipher",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.rsa-toolkit",
+          "title": "RSA toolkit (generation + conversion)",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ecdsa",
+          "title": "ECDSA nonce reuse",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.hashcat.gpu",
+          "title": "hashcat on GPU",
+          "category": "Crypto",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Forensics",
+      "tool_count": 39,
+      "tools": [
+        {
+          "id": "for.magic",
+          "title": "File type identification",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "89504e470d0a1a0a",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Point this at anything unknown. Output is the signature match, three way: format name, magic bytes, and the extension you should rename it to."
+            }
+          ]
+        },
+        {
+          "id": "for.strings",
+          "title": "Strings (ASCII and UTF-16)",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The tool reads the file as raw bytes. The extension is ignored, so a renamed file still works — which is the point."
+            },
+            {
+              "key": "min",
+              "label": "Minimum length",
+              "kind": "number",
+              "help": "Shortest string to print. 4 catches most flags; raise to 6-8 on a huge binary to cut noise. Bytes below 0x20 and above 0x7E are not printable, so they break a string."
+            },
+            {
+              "key": "filter",
+              "label": "Only lines containing",
+              "kind": "text",
+              "help": "Case-insensitive substring filter applied after extraction. Leave blank to see everything."
+            }
+          ]
+        },
+        {
+          "id": "for.hexdump",
+          "title": "Hex dump",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The tool reads the file as raw bytes. The extension is ignored, so a renamed file still works — which is the point."
+            },
+            {
+              "key": "offset",
+              "label": "Start offset",
+              "kind": "number",
+              "help": "Byte position to start at, decimal or 0x-prefixed hex. Offsets are how you jump straight to a suspicious byte instead of scrolling."
+            },
+            {
+              "key": "length",
+              "label": "Bytes to show",
+              "kind": "number",
+              "help": "How many bytes to dump from the offset. Each row shows 16 bytes as hex and as text; a dot means that byte is not printable."
+            }
+          ]
+        },
+        {
+          "id": "for.entropy",
+          "title": "Entropy map",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Prints entropy per block from 0.0 to 8.0. 8.0 means every bit value is equally likely — compressed or encrypted. A jump from ~4 to ~7.9 mid-file almost always marks an embedded archive or image."
+            }
+          ]
+        },
+        {
+          "id": "for.carve",
+          "title": "Carve embedded files",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The tool reads the file as raw bytes. The extension is ignored, so a renamed file still works — which is the point."
+            },
+            {
+              "key": "out",
+              "label": "Output folder",
+              "kind": "text",
+              "help": "Where carved files are written. Each hit is saved with the offset in the name so you can re-triage it."
+            }
+          ]
+        },
+        {
+          "id": "for.png.chunks",
+          "title": "PNG chunk inspector",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Lists every PNG chunk in order with its length and CRC. IHDR first, IDAT is the pixels, IEND last. Anything after IEND is smuggled data; tEXt/zTXt/iTXt carry readable text."
+            }
+          ]
+        },
+        {
+          "id": "for.jpeg.segments",
+          "title": "JPEG segment inspector",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Walks JPEG markers (FFD8 start, FFE1 EXIF, FFDA image data, FFD9 end). Data appended after FFD9 is invisible to image viewers."
+            }
+          ]
+        },
+        {
+          "id": "for.exif",
+          "title": "EXIF and GPS reader",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Dumps EXIF tags with their meaning: camera make/model, software, timestamps, GPS as signed degrees/minutes/seconds, and thumbnails."
+            }
+          ]
+        },
+        {
+          "id": "for.archive.list",
+          "title": "Archive listing",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Lists entries without extracting: names, sizes, compression method, and whether an entry is encrypted (the flag byte in the local header)."
+            },
+            {
+              "key": "password",
+              "label": "Password (if known)",
+              "kind": "text",
+              "help": "Only needed to decrypt. Leave blank to just list — listing often works even when extraction needs a password."
+            }
+          ]
+        },
+        {
+          "id": "for.zip.extract",
+          "title": "Zip extract (with password)",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Extracts to a folder. Nested zips are common: re-run the listing on each extracted file."
+            },
+            {
+              "key": "password",
+              "label": "Password",
+              "kind": "text",
+              "help": "Password for the archive. If you do not have it, run pw.zip.crack first."
+            },
+            {
+              "key": "out",
+              "label": "Output folder",
+              "kind": "text",
+              "help": "Where files land."
+            }
+          ]
+        },
+        {
+          "id": "for.pcap.summary",
+          "title": "PCAP summary",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Reads the capture header and every packet: protocol mix, conversation pairs, and the first HTTP hosts. This is the 10-second answer to 'what is in this pcap'."
+            }
+          ]
+        },
+        {
+          "id": "for.pcap.http",
+          "title": "PCAP HTTP extract",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Reassembles HTTP requests from the capture: method, host, path, and any body. Flags hide in URLs, cookies and POST bodies."
+            }
+          ]
+        },
+        {
+          "id": "for.pcap.dns",
+          "title": "PCAP DNS extract",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Every DNS question and answer. Exfil over DNS looks like hundreds of long random subdomains."
+            }
+          ]
+        },
+        {
+          "id": "for.pcap.creds",
+          "title": "PCAP credential grep",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Looks for cleartext credentials: HTTP Basic, FTP USER/PASS, POP3/IMAP/SMTP auth. Encrypted traffic gives nothing here — that is expected."
+            }
+          ]
+        },
+        {
+          "id": "for.pdf.info",
+          "title": "PDF inspector",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Lists PDF objects and streams, decompressing FlateDecode streams so you can read text the viewer hides."
+            }
+          ]
+        },
+        {
+          "id": "for.git.scan",
+          "title": "Git repo forensics",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Drop any file inside the repo (or its .git folder). Shows branch, commit count and reflog — deleted commits are often still in the object store."
+            }
+          ]
+        },
+        {
+          "id": "for.diff.bytes",
+          "title": "Byte diff",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "First file. Output lists every differing offset, so a payload appended to one copy stands out instantly."
+            },
+            {
+              "key": "other",
+              "label": "Second file",
+              "kind": "text",
+              "help": "The copy to compare against."
+            }
+          ]
+        },
+        {
+          "id": "for.file.hash",
+          "title": "Hash a file",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "MD5, SHA-1 and SHA-256 of the file. Hashes are for comparing two copies, not for finding the flag."
+            }
+          ]
+        },
+        {
+          "id": "for.flag.grep",
+          "title": "Flag grep",
+          "category": "Forensics",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Searches text files for flag-shaped strings. Start on the folder you extracted to."
+            },
+            {
+              "key": "dir",
+              "label": "Folder to search",
+              "kind": "text",
+              "help": "Recursive search root."
+            }
+          ]
+        },
+        {
+          "id": "guided.volatility",
+          "title": "Memory dump analysis (Volatility 3)",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.registry",
+          "title": "Registry hive analysis",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.evtx",
+          "title": "Windows event log analysis",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.prefetch",
+          "title": "Prefetch and Amcache",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.mft",
+          "title": "NTFS $MFT and deleted files",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sleuthkit",
+          "title": "Disk image walk (sleuthkit)",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ext4",
+          "title": "ext4 / Linux image recovery",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.tshark",
+          "title": "tshark deep packet work",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.wireshark",
+          "title": "Wireshark GUI workflow",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.binwalk",
+          "title": "binwalk extraction",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.foremost",
+          "title": "foremost / scalpel carving",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.exiftool",
+          "title": "exiftool metadata",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pdfcrack",
+          "title": "PDF password recovery",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.officecrack",
+          "title": "Office document password",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.archivecrack",
+          "title": "7z / rar / tar handling",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sqlite",
+          "title": "SQLite database browsing",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.browser",
+          "title": "Browser artefacts",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.dpapi",
+          "title": "DPAPI secrets",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.lnk",
+          "title": "LNK and Jump List analysis",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.usb",
+          "title": "USB device history",
+          "category": "Forensics",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Passwords",
+      "tool_count": 15,
+      "tools": [
+        {
+          "id": "pw.crack.wordlist",
+          "title": "Dictionary attack (with rules)",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "5f4dcc3b5aa765d61d8327deb882cf99",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hash to crack",
+              "kind": "area",
+              "help": "One hash per run. The type is auto-detected from the length unless you override it."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "A wordlist is just a text file, one candidate per line. rockyou.txt is 14M lines; the built-in list is ~200 words for a quick first pass."
+            },
+            {
+              "key": "type",
+              "label": "Hash type",
+              "kind": "select",
+              "help": "Override only when auto-detection is ambiguous: 32 hex could be MD5, NTLM or MD4, and NTLM of the same password is a different digest.",
+              "choices": [
+                "auto",
+                "md5",
+                "sha1",
+                "sha256",
+                "sha512",
+                "ntlm"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pw.crack.mask",
+          "title": "Mask / brute force",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "5f4dcc3b5aa765d61d8327deb882cf99",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hash",
+              "kind": "area",
+              "help": "Mask attack: brute force only the shapes you know the password has."
+            },
+            {
+              "key": "mask",
+              "label": "Mask",
+              "kind": "text",
+              "help": "Placeholders: ?l lowercase, ?u uppercase, ?d digit, ?s symbol, ?a any printable. Literal characters are fixed — flag?d?d?d is four guesses."
+            }
+          ]
+        },
+        {
+          "id": "pw.hash.compute",
+          "title": "Hash a candidate word",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "password",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "pw.hash.ntlm",
+          "title": "NTLM hash",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "Password123",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "pw.hashcat.command",
+          "title": "Build a hashcat command",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "5f4dcc3b5aa765d61d8327deb882cf99",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hash",
+              "kind": "area",
+              "help": "Prints a ready-to-run hashcat command with the right -m mode for this hash type."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist path",
+              "kind": "text",
+              "help": "Path on the machine that will run hashcat (usually Kali), not Windows."
+            }
+          ]
+        },
+        {
+          "id": "pw.john.command",
+          "title": "Build a john command",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "5f4dcc3b5aa765d61d8327deb882cf99",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Hash",
+              "kind": "area",
+              "help": "Prints the matching John the Ripper command, including --format when the type needs forcing."
+            }
+          ]
+        },
+        {
+          "id": "pw.zip.crack",
+          "title": "Zip password recovery",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The encrypted zip. Small candidate space plus the archive itself is enough — no external cracker needed."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "Dictionary first, mask second."
+            },
+            {
+              "key": "mask",
+              "label": "Mask (optional)",
+              "kind": "text",
+              "help": "Use when you suspect a short numeric or lowercase password."
+            }
+          ]
+        },
+        {
+          "id": "pw.wordlist.builtin",
+          "title": "Built-in password list",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "pw.ssh.audit",
+          "title": "SSH key passphrase check",
+          "category": "Passwords",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "guided.rockyou",
+          "title": "Get rockyou.txt",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.john",
+          "title": "John the Ripper",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ssh2john",
+          "title": "SSH key passphrase",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.keepass",
+          "title": "KeePass database",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.hydra",
+          "title": "hydra (SSH/FTP online guessing)",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.kerberoast",
+          "title": "Kerberoasting",
+          "category": "Passwords",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Stego",
+      "tool_count": 27,
+      "tools": [
+        {
+          "id": "st.lsb.auto",
+          "title": "LSB auto-scan (start here)",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Tries every channel and bit, in both bit orders, and scores the result on printable-ASCII ratio. One row per attempt, best first. A sudden jump in printable score is your payload."
+            }
+          ]
+        },
+        {
+          "id": "st.lsb.extract",
+          "title": "LSB extract (manual)",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Manual LSB extraction when the automatic scan is ambiguous."
+            },
+            {
+              "key": "channel",
+              "label": "Colour channel",
+              "kind": "select",
+              "help": "Which subpixels hold the bits: r, g, b, a, or rgb (interleaved, the most common scheme).",
+              "choices": [
+                "rgb",
+                "r",
+                "g",
+                "b",
+                "a"
+              ]
+            },
+            {
+              "key": "bit",
+              "label": "Bit position",
+              "kind": "number",
+              "help": "0 is the least significant bit — the usual hiding place. 1-7 are progressively noisier and rarer."
+            },
+            {
+              "key": "order",
+              "label": "Bit order within each byte",
+              "kind": "select",
+              "help": "Whether the first bit read becomes the most significant or least significant bit of the output byte. Getting this wrong gives scrambled text.",
+              "choices": [
+                "lsb",
+                "msb"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "st.bitplane.export",
+          "title": "Bitplane images",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Writes one channel's bit-plane as a black-and-white PNG. Hidden images and text are usually visible by eye."
+            },
+            {
+              "key": "channel",
+              "label": "Channel",
+              "kind": "select",
+              "help": "Which subpixel's bit-plane to render.",
+              "choices": [
+                "r",
+                "g",
+                "b",
+                "a"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "st.append.check",
+          "title": "Appended data check",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Finds data after the format's end marker (after IEND for PNG, after FFD9 for JPEG, after %%EOF for PDF) and shows it."
+            }
+          ]
+        },
+        {
+          "id": "st.png.text",
+          "title": "PNG text chunks",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Reads tEXt, zTXt and iTXt chunks. zTXt is zlib-compressed, so a plain strings run shows nothing — this decompresses it."
+            }
+          ]
+        },
+        {
+          "id": "st.qr.decode",
+          "title": "QR / barcode decode",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Decodes QR codes anywhere in the image, including small or rotated ones. Crop the region first if the code is one part of a larger picture."
+            }
+          ]
+        },
+        {
+          "id": "st.qr.make",
+          "title": "QR generate",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{qr_test}",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The tool reads the file as raw bytes. The extension is ignored, so a renamed file still works — which is the point."
+            },
+            {
+              "key": "text",
+              "label": "Text (optional)",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            }
+          ]
+        },
+        {
+          "id": "st.audio.lsb",
+          "title": "Audio LSB extract",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Reads the least significant bits of PCM samples. Works on WAV; convert MP3/FLAC to WAV first."
+            }
+          ]
+        },
+        {
+          "id": "st.audio.spectrum",
+          "title": "Spectrogram image",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Renders the audio as a spectrogram PNG in ctfkit-exports. Flags are often drawn above 8 kHz, invisible in the waveform."
+            }
+          ]
+        },
+        {
+          "id": "st.whitespace.detect",
+          "title": "Whitespace / acrostic analysis",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Whitespace text",
+              "kind": "area",
+              "help": "Trailing spaces and tabs encode binary: space=0, tab=1. Also reads the first letter of each line for acrostics."
+            }
+          ]
+        },
+        {
+          "id": "st.exif.hidden",
+          "title": "Metadata quick scan",
+          "category": "Stego",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Sweeps every metadata string the file carries (EXIF, PNG text, ID3) and flags anything that looks encoded rather than descriptive."
+            }
+          ]
+        },
+        {
+          "id": "guided.steghide",
+          "title": "steghide extract / crack",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.stegseek",
+          "title": "stegseek",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.zsteg",
+          "title": "zsteg",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.f5",
+          "title": "F5 / JPEG coefficient stego",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.snow",
+          "title": "snow (whitespace stego)",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.silenteye",
+          "title": "SilentEye / OpenStego",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sstv",
+          "title": "SSTV image from audio",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.dtmf",
+          "title": "DTMF tone decoding",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.spectro-gui",
+          "title": "Sonic Visualiser",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.audio-morse",
+          "title": "Morse in audio",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.emoji",
+          "title": "Emoji / symbol ciphers",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.base65536",
+          "title": "base65536 / exotic encodings",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.piet",
+          "title": "Piet interpreter",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.malbolge",
+          "title": "Malbolge / esoteric languages",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.jsfuck",
+          "title": "JSFuck / jjencode decode",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.befunge",
+          "title": "Befunge and friends",
+          "category": "Stego",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Reversing",
+      "tool_count": 25,
+      "tools": [
+        {
+          "id": "rev.file.info",
+          "title": "Binary info (PE / ELF)",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Format, architecture, entry point, section layout and the compiler/packer fingerprint. First thing to run on any binary."
+            }
+          ]
+        },
+        {
+          "id": "rev.protections",
+          "title": "Protections (checksec-lite)",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "NX, PIE/ASLR, stack canary, RELRO and fortify for ELF; DLL characteristics and ASLR flags for PE. These decide which exploitation path is even possible."
+            }
+          ]
+        },
+        {
+          "id": "rev.strings.interesting",
+          "title": "Interesting strings",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Filters strings (min length 5) into buckets: flag-like, URLs, paths/files, base64-ish, emails, keys/tokens. Solves most beginner reversing challenges by itself."
+            }
+          ]
+        },
+        {
+          "id": "rev.packer.detect",
+          "title": "Packer / compiler detection",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "The tool reads the file as raw bytes. The extension is ignored, so a renamed file still works — which is the point."
+            },
+            {
+              "key": "text",
+              "label": "Text (optional)",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            }
+          ]
+        },
+        {
+          "id": "rev.elf.symbols",
+          "title": "ELF symbols",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "Imported and exported symbols with addresses. Imports name the library functions the binary relies on — gets, strcmp and system are all tells."
+            }
+          ]
+        },
+        {
+          "id": "rev.pe.imports",
+          "title": "PE imports",
+          "category": "Reversing",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "PE import table per DLL. A binary importing both recv and VirtualAlloc is doing something network-and-memory shaped."
+            }
+          ]
+        },
+        {
+          "id": "guided.ghidra",
+          "title": "Ghidra decompiler",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.radare2",
+          "title": "radare2 / rizin",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.objdump",
+          "title": "objdump / readelf",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.dnspy",
+          "title": "dnSpy / ILSpy (.NET)",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.jadx",
+          "title": "jadx (Java / APK)",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.apktool",
+          "title": "apktool",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pyinstaller",
+          "title": "PyInstaller unpack",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pycdc",
+          "title": "Python bytecode decompile",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.upx",
+          "title": "UPX unpack",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pwndbg",
+          "title": "GDB + pwndbg",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.checksec",
+          "title": "checksec",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.angr",
+          "title": "angr (symbolic execution)",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.strace",
+          "title": "strace / ltrace",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pwntools",
+          "title": "pwntools",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ropgadget",
+          "title": "ROPgadget / ropper",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.one-gadget",
+          "title": "one_gadget",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.libc-database",
+          "title": "libc identification",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.seccomp",
+          "title": "seccomp-tools",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.heap",
+          "title": "Heap exploitation workflow",
+          "category": "Reversing",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Web",
+      "tool_count": 24,
+      "tools": [
+        {
+          "id": "web.request",
+          "title": "HTTP request builder",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "url=https://example.com",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "URL",
+              "kind": "text",
+              "help": "Full URL including scheme. Keep the query string: parameters are where most web bugs are."
+            },
+            {
+              "key": "method",
+              "label": "Method",
+              "kind": "select",
+              "help": "GET to read, POST to submit. PUT/DELETE only on targets you are allowed to modify.",
+              "choices": [
+                "GET",
+                "POST",
+                "HEAD"
+              ]
+            },
+            {
+              "key": "body",
+              "label": "Request body",
+              "kind": "text",
+              "help": "For POST. Content-Type defaults to form encoding."
+            },
+            {
+              "key": "header",
+              "label": "Extra header",
+              "kind": "text",
+              "help": "One header per line, Name: value. Used for auth bypass and vhost tricks."
+            }
+          ]
+        },
+        {
+          "id": "web.headers.audit",
+          "title": "Security header audit",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "URL",
+              "kind": "text",
+              "help": "Prints every response header with an explanation of what it does and what a missing or permissive value means."
+            }
+          ]
+        },
+        {
+          "id": "web.robots",
+          "title": "robots.txt and sitemap",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Base URL",
+              "kind": "text",
+              "help": "Fetches robots.txt and sitemap.xml. Disallowed paths are the author's own list of interesting directories."
+            }
+          ]
+        },
+        {
+          "id": "web.dir.brute",
+          "title": "Content discovery",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Base URL",
+              "kind": "text",
+              "help": "Directory and file discovery."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist path",
+              "kind": "text",
+              "help": "Built-in list is small and safe; a SecLists directory list is better when you have one."
+            },
+            {
+              "key": "ext",
+              "label": "Extensions (gobuster -x)",
+              "kind": "text",
+              "help": "Comma-separated. Every word without a dot also gets tried with each extension appended - e.g. index and index.php both."
+            }
+          ]
+        },
+        {
+          "id": "web.dotfiles",
+          "title": "Dotfile and backup check",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Base URL",
+              "kind": "text",
+              "help": "Probes .git/, .env, .DS_Store, backup and editor files. A hit here is usually the whole challenge."
+            }
+          ]
+        },
+        {
+          "id": "web.cookie.decode",
+          "title": "Cookie decoder",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "eyJ1c2VyIjoiYWRtaW4ifQ",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Cookie header",
+              "kind": "area",
+              "help": "Splits the header, then decodes base64/JWT-shaped values and flags anything that is only encoded, not signed."
+            }
+          ]
+        },
+        {
+          "id": "web.payloads",
+          "title": "Payload library",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "kind",
+              "label": "Payload family",
+              "kind": "select",
+              "help": "Filters the library to one bug class, with a one-line explanation of when each payload applies.",
+              "choices": [
+                "xss",
+                "sqli",
+                "ssti",
+                "lfi",
+                "ssrf",
+                "xxe",
+                "cmdi",
+                "redirect"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web.sqli.probe",
+          "title": "SQL injection probe",
+          "category": "Web",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "https://target/item?id=1",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Target URL",
+              "kind": "text",
+              "help": "Builds a testing plan: which parameters to probe, in what order, and what a true vs false response should look like."
+            }
+          ]
+        },
+        {
+          "id": "web.login.bruteforce",
+          "title": "Login form brute force",
+          "category": "Web",
+          "tier": 2,
+          "tier_key": "working-unverified",
+          "example": "url=http://target/login success_text=Welcome",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Login URL",
+              "kind": "text",
+              "help": "The form's action URL - where the browser actually POSTs, not necessarily the page you see it on."
+            },
+            {
+              "key": "user",
+              "label": "Username",
+              "kind": "text",
+              "help": "A single username to try against every password. For a username list too, run this once per username."
+            },
+            {
+              "key": "field_user",
+              "label": "Username field name",
+              "kind": "text",
+              "help": "The name= attribute of the username input - view page source or the form_input tool to find it."
+            },
+            {
+              "key": "field_pass",
+              "label": "Password field name",
+              "kind": "text",
+              "help": "The name= attribute of the password input."
+            },
+            {
+              "key": "success_text",
+              "label": "Success marker (text only on a hit)",
+              "kind": "text",
+              "help": "A string that appears only when the login works, e.g. a dashboard heading. Leave blank if you are using a failure marker instead."
+            },
+            {
+              "key": "fail_text",
+              "label": "Failure marker (text only on a miss)",
+              "kind": "text",
+              "help": "A string that appears only on a wrong guess, e.g. an error message. Only needed if you did not give a success marker."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "One password per line. Blank uses the built-in ~130-word list for a quick first pass."
+            }
+          ]
+        },
+        {
+          "id": "web.vhost.brute",
+          "title": "Virtual host brute force",
+          "category": "Web",
+          "tier": 2,
+          "tier_key": "working-unverified",
+          "example": "url=http://10.10.10.5 domain=target.htb",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Base URL (the IP/port to connect to)",
+              "kind": "text",
+              "help": "The actual address you connect to - the Host header is what changes, not this."
+            },
+            {
+              "key": "domain",
+              "label": "Domain to prefix each word with",
+              "kind": "text",
+              "help": "Candidates become word.domain, e.g. admin.target.htb. Leave blank only if your wordlist already has full hostnames."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "One subdomain word per line, e.g. admin, dev, internal."
+            }
+          ]
+        },
+        {
+          "id": "web.param.brute",
+          "title": "Hidden parameter discovery",
+          "category": "Web",
+          "tier": 2,
+          "tier_key": "working-unverified",
+          "example": "url=http://target/page",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "Target URL",
+              "kind": "text",
+              "help": "The page to fuzz. Existing query params are kept; new ones are appended."
+            },
+            {
+              "key": "wordlist",
+              "label": "Wordlist",
+              "kind": "text",
+              "help": "One parameter name per line, e.g. debug, admin, redirect."
+            }
+          ]
+        },
+        {
+          "id": "guided.burp",
+          "title": "Burp Suite",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.zap",
+          "title": "OWASP ZAP",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.mitmproxy",
+          "title": "mitmproxy",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sqlmap",
+          "title": "sqlmap",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ffuf",
+          "title": "ffuf (advanced)",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.gobuster",
+          "title": "gobuster (advanced)",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.nuclei",
+          "title": "nuclei",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.wpscan",
+          "title": "wpscan",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.gitdumper",
+          "title": "git-dumper",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.jwt-tool",
+          "title": "JWT tooling (advanced)",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.flask-unsign",
+          "title": "flask-unsign",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.phpggc",
+          "title": "Deserialization payloads",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.ssrf-listener",
+          "title": "Out-of-band listener",
+          "category": "Web",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Network",
+      "tool_count": 10,
+      "tools": [
+        {
+          "id": "net.cidr",
+          "title": "Subnet / CIDR calculator",
+          "category": "Network",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "10.0.0.0/24",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "CIDR",
+              "kind": "area",
+              "help": "Address plus prefix length. The prefix is the number of leading 1 bits in the mask: /24 = 255.255.255.0."
+            }
+          ]
+        },
+        {
+          "id": "net.port.scan",
+          "title": "TCP port scan",
+          "category": "Network",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "host=127.0.0.1 ports=22,80,443",
+          "inputs": [
+            {
+              "key": "host",
+              "label": "Host",
+              "kind": "text",
+              "help": "Hostname or IP. Only scan ranges you are authorised to test."
+            },
+            {
+              "key": "ports",
+              "label": "Ports",
+              "kind": "text",
+              "help": "Comma list and ranges. 1-1024 is capped at 5000 ports per run to stay quick."
+            },
+            {
+              "key": "timeout",
+              "label": "Timeout (seconds)",
+              "kind": "number",
+              "help": "Per-connection wait. Raise to 3 on a slow link; lower on a local network."
+            }
+          ]
+        },
+        {
+          "id": "net.banner",
+          "title": "Banner grab",
+          "category": "Network",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "host=127.0.0.1 port=22",
+          "inputs": [
+            {
+              "key": "host",
+              "label": "Host",
+              "kind": "text",
+              "help": "Target host."
+            },
+            {
+              "key": "port",
+              "label": "Port",
+              "kind": "number",
+              "help": "A port that answered the scan."
+            }
+          ]
+        },
+        {
+          "id": "net.http.probe",
+          "title": "HTTP probe",
+          "category": "Network",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "url",
+              "label": "URL",
+              "kind": "text",
+              "help": "Status line, Server header, page title and the links found in the HTML."
+            }
+          ]
+        },
+        {
+          "id": "net.dns.resolve",
+          "title": "Resolve and reverse lookup",
+          "category": "Network",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Host or IP",
+              "kind": "area",
+              "help": "A hostname gets forward records; an IP gets a PTR lookup over DNS-over-HTTPS."
+            }
+          ]
+        },
+        {
+          "id": "guided.nmap",
+          "title": "nmap",
+          "category": "Network",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.netcat",
+          "title": "netcat / socat",
+          "category": "Network",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.smb",
+          "title": "SMB enumeration",
+          "category": "Network",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.tcpdump",
+          "title": "tcpdump capture",
+          "category": "Network",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.subdomains",
+          "title": "Subdomain enumeration",
+          "category": "Network",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "OSINT",
+      "tool_count": 15,
+      "tools": [
+        {
+          "id": "osint.username",
+          "title": "Username sweep",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "johndoe",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Username",
+              "kind": "area",
+              "help": "Checks profile URLs for existence. A 200 with profile content is a hit; 404 or a generic error page is not. Always confirm by opening the hit."
+            }
+          ]
+        },
+        {
+          "id": "osint.domain.rdap",
+          "title": "Domain RDAP / whois",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Domain or IP",
+              "kind": "area",
+              "help": "Registration data straight from the registry: registrar, creation and expiry dates, nameservers, registrant org where published."
+            }
+          ]
+        },
+        {
+          "id": "osint.crtsh",
+          "title": "Certificate transparency (crt.sh)",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Domain",
+              "kind": "area",
+              "help": "Certificate Transparency logs every certificate issued. Subdomains appear here before they appear anywhere else."
+            }
+          ]
+        },
+        {
+          "id": "osint.dns",
+          "title": "DNS records",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Domain",
+              "kind": "area",
+              "help": "A, AAAA, MX, TXT, NS records over DNS-over-HTTPS. TXT often holds verification strings and SPF policy."
+            }
+          ]
+        },
+        {
+          "id": "osint.email.headers",
+          "title": "Email header analysis",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Raw headers",
+              "kind": "area",
+              "help": "Traces the Received chain, checks SPF/DKIM/DMARC results, and pulls out the originating IP and mail client."
+            }
+          ]
+        },
+        {
+          "id": "osint.ip.info",
+          "title": "IP address info",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1.1.1.1",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "osint.wayback",
+          "title": "Wayback Machine check",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "osint.gravatar",
+          "title": "Gravatar lookup",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "user@example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "osint.dorks",
+          "title": "Dork builder",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "example.com",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "osint.search.links",
+          "title": "Search pivot links",
+          "category": "OSINT",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "johndoe",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "guided.maigret",
+          "title": "Maigret",
+          "category": "OSINT",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.sherlock",
+          "title": "Sherlock",
+          "category": "OSINT",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.holehe",
+          "title": "Holehe",
+          "category": "OSINT",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.theharvester",
+          "title": "theHarvester",
+          "category": "OSINT",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.shodan",
+          "title": "Shodan / Censys",
+          "category": "OSINT",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Misc",
+      "tool_count": 27,
+      "tools": [
+        {
+          "id": "misc.factor",
+          "title": "Integer factorization",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "3233",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Number",
+              "kind": "area",
+              "help": "Trial division then Pollard rho. Primes are reported as prime — that is a valid answer for RSA challenges."
+            }
+          ]
+        },
+        {
+          "id": "misc.prime.check",
+          "title": "Primality check",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "104729",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.mod.inverse",
+          "title": "Modular inverse",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "17 3120",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.base.convert",
+          "title": "Big number base convert",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "255",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Number",
+              "kind": "area",
+              "help": "Digits in the source base; case-insensitive for bases above 10."
+            },
+            {
+              "key": "from",
+              "label": "From base",
+              "kind": "number",
+              "help": "2 to 36."
+            },
+            {
+              "key": "to",
+              "label": "To base",
+              "kind": "number",
+              "help": "2 to 36. 16 gives lowercase hex."
+            }
+          ]
+        },
+        {
+          "id": "misc.flag.regex",
+          "title": "Flag detector",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "flag{example}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Text",
+              "kind": "area",
+              "help": "Finds flag-shaped strings and shows the surrounding context."
+            },
+            {
+              "key": "pattern",
+              "label": "Custom regex",
+              "kind": "text",
+              "help": "Override the default pattern when the event uses a different wrapper."
+            }
+          ]
+        },
+        {
+          "id": "misc.timestamp",
+          "title": "Timestamp converter",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1700000000",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Timestamp",
+              "kind": "area",
+              "help": "Converts between Unix seconds, milliseconds, Windows FILETIME and ISO-8601. Shows UTC and local, which matters for challenge windows."
+            }
+          ]
+        },
+        {
+          "id": "misc.text.entropy",
+          "title": "Text entropy",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "SGVsbG8=",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Text",
+              "kind": "area",
+              "help": "Shannon entropy of the text: ~4.0 is English, 6+ suggests encoded or encrypted data in this channel."
+            }
+          ]
+        },
+        {
+          "id": "misc.crc32",
+          "title": "CRC32",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "hello",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.bits.bytes",
+          "title": "Bit and byte conversions",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "1024",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.json.pretty",
+          "title": "JSON pretty print",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "{\"a\":1}",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.diff.text",
+          "title": "Text diff",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.mask.generate",
+          "title": "Generate wordlist from mask",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "mask",
+              "label": "Mask",
+              "kind": "text",
+              "help": "Expands to every candidate. Useful for spot-checking a mask before running hashcat on 100 million of them."
+            }
+          ]
+        },
+        {
+          "id": "misc.ascii.table",
+          "title": "ASCII table",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Input",
+              "kind": "area",
+              "help": "Everything you paste is treated as the challenge data. Trailing newlines are ignored, so pasting from a terminal is safe."
+            },
+            {
+              "key": "file",
+              "label": "File",
+              "kind": "file",
+              "help": "File (optional) — used when no text is given"
+            }
+          ]
+        },
+        {
+          "id": "misc.rot13.brute",
+          "title": "Common transforms sweep",
+          "category": "Misc",
+          "tier": 1,
+          "tier_key": "native",
+          "example": "",
+          "inputs": [
+            {
+              "key": "text",
+              "label": "Text",
+              "kind": "area",
+              "help": "Applies reverse, ROT13, ROT47, base64, hex and URL decode and shows which results look readable."
+            }
+          ]
+        },
+        {
+          "id": "guided.docker",
+          "title": "Docker image forensics",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.s3",
+          "title": "S3 bucket enumeration",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.k8s",
+          "title": "Kubernetes basics",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.pickle",
+          "title": "Malicious pickle analysis",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.model-formats",
+          "title": "Model file formats (GGUF / safetensors / ONNX)",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.prompt-injection",
+          "title": "Prompt injection playbook",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.proxmark3",
+          "title": "Proxmark3 (RFID/NFC)",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.uart",
+          "title": "UART / serial console",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.jtag",
+          "title": "JTAG / SWD",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.can",
+          "title": "CAN bus",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.logic",
+          "title": "Logic analyser",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.firmware",
+          "title": "Firmware extraction",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.blockchain",
+          "title": "Smart contract challenges",
+          "category": "Misc",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    },
+    {
+      "display_name": "Guided",
+      "tool_count": 2,
+      "tools": [
+        {
+          "id": "guided.kali-bridge",
+          "title": "Kali bridge setup",
+          "category": "Guided",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        },
+        {
+          "id": "guided.netlab",
+          "title": "Event platform notes (UNG Fledgling CTF)",
+          "category": "Guided",
+          "tier": 3,
+          "tier_key": "guided",
+          "example": "",
+          "inputs": []
+        }
+      ]
+    }
+  ]
+}

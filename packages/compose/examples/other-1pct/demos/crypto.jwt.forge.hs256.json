@@ -1,0 +1,15 @@
+{
+  "tool": "JWT forge (alg:none / resign)",
+  "tool_id": "crypto.jwt.forge",
+  "category": "Crypto",
+  "cli_command": "ctfkit-cli.exe run crypto.jwt.forge --text eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc --opt mode=hs256 --opt secret=secret123 --opt payload={\"role\":\"admin\"}",
+  "ui_inputs": {
+    "Original JWT": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjoiZ3Vlc3QiLCJyb2xlIjoidXNlciJ9.bVaFZOeMJOMU17kew-Lva1OzV8GmDp_QZpjbM0gjvdc",
+    "New signing mode": "hs256",
+    "Secret (for hsXXX modes)": "secret123",
+    "Tamper claims (JSON, optional)": "{\"role\":\"admin\"}"
+  },
+  "stdout": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJ1c2VyIjoiZ3Vlc3QifQ.D0bgcLJI7LyeMsCa4TEWBmFKQrKFDE21wjRxUNPRzXU\n\nResigned with the given secret (HS256 alg).\nheader: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\npayload: {\"role\":\"admin\",\"user\":\"guest\"}\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- same command --\n  ctfkit-cli.exe run crypto.jwt.forge --text \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjo…\" --opt mode=hs256 --opt payload={\"role\":\"admin\"} --opt secret=secret123\n",
+  "ok": true,
+  "notes": "JWT re-sign HS256 role admin"
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "EXIF and GPS reader",
+  "tool_id": "for.exif",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.exif --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\gps.jpg",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\gps.jpg"
+  },
+  "stdout": "EXIF tags:\n  Make               (0x010f) = CTFKitCam\n  Model              (0x0110) = DemoModel\n  GPSIFD             (0x8825) = 70\n  GPS latitude ref: N\n  GPS longitude ref: W\n  GPS: 37.800000, 122.416667\n  Map: https://www.openstreetmap.org/?mlat=37.800000&mlon=122.416667#map=17/37.800000/122.416667\n\n\n-- what this means --\n  * Read the first line as the answer and the rest as the working. If it contradicts what you expected, the input shape is the usual suspect.\n\n-- fields in this output --\n  GPS latitude ref = N\n      Geographic coordinates in the metadata: signed degrees; negative latitude is south.\n  GPS longitude ref = W\n      Geographic coordinates in the metadata: signed degrees; negative latitude is south.\n  GPS = 37.800000, 122.416667\n      Coordinates embedded by the camera or phone. Signed degrees; negative latitude is south, negative longitude is west.\n\n-- same command --\n  ctfkit-cli.exe run for.exif --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\gps.jpg\"\n",
+  "ok": true,
+  "notes": "EXIF and GPS reader"
+}

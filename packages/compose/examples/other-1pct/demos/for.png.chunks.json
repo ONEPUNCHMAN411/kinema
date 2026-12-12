@@ -1,0 +1,12 @@
+{
+  "tool": "PNG chunk inspector",
+  "tool_id": "for.png.chunks",
+  "category": "Forensics",
+  "cli_command": "ctfkit-cli.exe run for.png.chunks --file C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png",
+  "ui_inputs": {
+    "File": "C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png"
+  },
+  "stdout": "PNG chunks:\n  offset   length  type  crc   detail\n         8       13  IHDR    ok  64x64, 8-bit\n        33       22  tEXt    ok  Comment | look past IEND\n        67      128  IDAT    ok  \n       207        0  IEND    ok  \n\n!! 27 bytes after IEND - appended data starts at 0xdb:\nTRAILING-flag{png_trailer}\n\n\nText chunks:\n[tEXt @ 0x21] Comment = look past IEND\n\nNext: if tEXt/zTXt/iTXt is empty, run the stego LSB tools and the appended-data check.\n\n-- what this means --\n  * This PNG has text chunks. Run st.png.text — zTXt is zlib-compressed and will not show up in raw strings.\n  * There is data after IEND. That is not part of the image: st.append.extract will pull it out with the right extension.\n  * IDAT chunks are deflate-compressed pixels; edit them only after you have looked at LSB and text chunks first.\n\n-- same command --\n  ctfkit-cli.exe run for.png.chunks --file \"C:\\Users\\user\\Downloads\\projects\\kinema\\packages\\compose\\examples\\other-1pct\\demos\\samples\\png_text.png\"\n",
+  "ok": true,
+  "notes": "PNG chunk inspector, tEXt + trailing | stderr: >> flags found: flag{png_trailer}"
+}
