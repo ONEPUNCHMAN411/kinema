@@ -233,9 +233,18 @@ def add_part(bm, kind, mat4, s, r):
     if kind == "box":
         w, d, h = s * (0.6 + r.random()), s * (0.4 + r.random() * 0.8), s * (0.08 + r.random() * 0.25)
         geo = bmesh.ops.create_cube(bm, size=1.0)
+        verts = geo["verts"]
+        edges = list({e for v in verts for e in v.link_edges})
+        bev = bmesh.ops.bevel(bm, geom=edges, offset=0.1, segments=1, affect="EDGES", clamp_overlap=True)
+        all_verts = list(set(verts) | set(bev.get("verts", [])))
         sc = Matrix.Diagonal((w, d, h, 1.0))
         tr = Matrix.Translation((0, 0, h / 2))
-        bmesh.ops.transform(bm, matrix=mat4 @ tr @ sc, verts=geo["verts"])
+        bmesh.ops.transform(bm, matrix=mat4 @ tr @ sc, verts=all_verts)
+        # Small top hatch plate so level-1 parts never read as plain slabs (T2 A1)
+        cap = bmesh.ops.create_cube(bm, size=1.0)
+        csc = Matrix.Diagonal((w * 0.65, d * 0.65, h * 0.18, 1.0))
+        ctr = Matrix.Translation((0, 0, h + h * 0.09))
+        bmesh.ops.transform(bm, matrix=mat4 @ ctr @ csc, verts=cap["verts"])
     elif kind == "pipe":
         L, rad = s * (1.5 + r.random() * 2.5), s * (0.06 + r.random() * 0.08)
         geo = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=rad, radius2=rad, depth=L)
@@ -402,9 +411,32 @@ def lights(hull, size, cx):
     holes = 0
     seen = KDTree(20000)
     placed = []
+    def _is_canopy_or_glass(mat_idx):
+        if mat_idx < 0 or mat_idx >= len(me.materials):
+            return False
+        m = me.materials[mat_idx]
+        if not m:
+            return False
+        nm = m.name.lower()
+        if any(k in nm for k in ("glass", "canopy", "cockpit", "window", "visor")):
+            return True
+        if m.use_nodes and m.node_tree:
+            for nd in m.node_tree.nodes:
+                if nd.type == "BSDF_PRINCIPLED":
+                    bc = nd.inputs.get("Base Color")
+                    rg = nd.inputs.get("Roughness")
+                    if bc and rg and not bc.is_linked and not rg.is_linked:
+                        c = bc.default_value
+                        lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+                        if lum < 0.12 and float(rg.default_value) < 0.35:
+                            return True
+        return False
+
     for p in me.polygons:
         n = p.normal
         if abs(n.x) < 0.92 or abs(n.z) > 0.25 or abs(p.center.z - zmid) > band or p.area < (spacing * 3) ** 2:
+            continue
+        if _is_canopy_or_glass(p.material_index):
             continue
         basis = frame_from_normal(n)
         for k in range(-2, 3):

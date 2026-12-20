@@ -259,3 +259,76 @@ export function applyDamage(object: THREE.Object3D, state: DamageState, options:
   }
   return { object, debris, deepest };
 }
+
+/**
+ * Procedural radial scorch decal texture for blast marks on large faces (T2 A10).
+ * Dark charred core fading smoothly through soot-brown to transparent edges.
+ */
+export function scorchDecalTexture(size = 128, seed = 1): THREE.DataTexture {
+  const r = createRandom(seed);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x / (size - 1)) * 2 - 1;
+      const dy = (y / (size - 1)) * 2 - 1;
+      const rad = Math.hypot(dx, dy);
+      const jitter = (r() - 0.5) * 0.14;
+      const d0 = Math.max(0, 1 - (rad + jitter));
+      const alpha = Math.pow(d0, 1.8);
+      const i = (y * size + x) * 4;
+      data[i] = Math.round(18 + 26 * (1 - d0));
+      data[i + 1] = Math.round(14 + 18 * (1 - d0));
+      data[i + 2] = Math.round(12 + 14 * (1 - d0));
+      data[i + 3] = Math.round(Math.max(0, Math.min(1, alpha)) * 235);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Multi-shape debris group (T2 A10): scatters three distinct geometries (angular chunks, thin
+ * armour plates, sharp shards) around each impact so wreckage never reads as one repeated rock.
+ */
+export function makeDebrisGroup(
+  impacts: Impact[],
+  count: number,
+  groundY: number,
+  seed: number | string = 'debris-group',
+): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'kinema-debris-group';
+  const r = createRandom(seed);
+  const geoms: [string, THREE.BufferGeometry, [number, number, number]][] = [
+    ['rock', new THREE.IcosahedronGeometry(1, 0), [1.0, 0.7, 1.0]],
+    ['plate', new THREE.BoxGeometry(1.6, 0.14, 1.1), [1.2, 0.8, 1.2]],
+    ['shard', new THREE.ConeGeometry(0.55, 1.8, 4), [0.9, 1.1, 0.9]],
+  ];
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.9, metalness: 0.25 });
+  const perKind = Math.max(1, Math.ceil((count * Math.max(1, impacts.length)) / geoms.length));
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  for (const [label, geom, scaleBias] of geoms) {
+    const mesh = new THREE.InstancedMesh(geom, mat, perKind);
+    mesh.name = `kinema-debris-${label}`;
+    for (let k = 0; k < perKind; k++) {
+      const hit = impacts[k % Math.max(1, impacts.length)] ?? { at: [0, 0, 0] as [number, number, number], radius: 1 };
+      const ang = r() * Math.PI * 2;
+      const dist = hit.radius * (0.4 + r() * 2.2);
+      const sz = hit.radius * (0.04 + r() * 0.14);
+      e.set(r() * 6.3, r() * 6.3, r() * 6.3);
+      q.setFromEuler(e);
+      m.compose(
+        new THREE.Vector3(hit.at[0] + Math.cos(ang) * dist, groundY + sz * 0.4, hit.at[2] + Math.sin(ang) * dist),
+        q,
+        new THREE.Vector3(sz * scaleBias[0], sz * scaleBias[1], sz * scaleBias[2]),
+      );
+      mesh.setMatrixAt(k, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  }
+  return group;
+}

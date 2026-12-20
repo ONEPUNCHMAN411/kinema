@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
-import { applyDamage, damageAt, type DamageLedger } from '../src/three/damage.ts';
+import { applyDamage, damageAt, makeDebrisGroup, scorchDecalTexture, type DamageLedger } from '../src/three/damage.ts';
 import { measureCoverage, setTier } from '../src/three/tier.ts';
 
 function hull(): THREE.Group {
@@ -84,5 +84,16 @@ describe('damage states (S18)', () => {
     scene.updateMatrixWorld(true);
     const cov = measureCoverage(scene, cam);
     expect(cov[0]).toMatchObject({ asset: 'tower', tier: 'mid', damage: 'damaged' });
+  });
+
+  test('T2 A10: scorchDecalTexture fades from dark core to clear edge, and makeDebrisGroup has 3 shapes', () => {
+    const tex = scorchDecalTexture(64, 7);
+    const data = tex.image.data as Uint8Array;
+    const cornerA = data[3]!;
+    const centerA = data[(32 * 64 + 32) * 4 + 3]!;
+    expect(cornerA).toBeLessThan(10);
+    expect(centerA).toBeGreaterThan(150);
+    const grp = makeDebrisGroup([{ at: [0, 0, 0], radius: 2 }], 9, 0, 'test');
+    expect(grp.children.length).toBe(3);
   });
 });

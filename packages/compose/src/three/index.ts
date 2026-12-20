@@ -121,7 +121,7 @@ export {
 } from './physicalCamera.ts';
 export { applyWear, bakeSurfaceMasks, edgeMask, aoMask, creaseEdges, hemisphereDirections, type WearOptions } from './surface.ts';
 export { setTier, measureCoverage, countTriangles, tierBudgetProblems, TIER_BUDGETS, BACKGROUND_MAX_SHARE, type AssetTier, type CoverageObject } from './tier.ts';
-export { applyDamage, damageAt, makeDebris, DAMAGE_RANK, type DamageState, type DamageOptions, type DamageLedger, type LedgerEntry, type Impact } from './damage.ts';
+export { applyDamage, damageAt, makeDebris, makeDebrisGroup, scorchDecalTexture, DAMAGE_RANK, type DamageState, type DamageOptions, type DamageLedger, type LedgerEntry, type Impact } from './damage.ts';
 export { motionTrail, trailPoints, ghosts, removeGuides, type TrailOptions, type GhostOptions } from './trail.ts';
 export { ParticleSystem, particlePoints, softSprite, volumeLight, curlNoise, noise3, pointsFromImage, formGrid, type ParticleSpec, type ParticleState, type EmitterShape, type PointsLook, type VolumeLightOptions } from './particles.ts';
 export { vatFromBuffer, loadVat, type Vat, type VatMeta } from './vat.ts';
