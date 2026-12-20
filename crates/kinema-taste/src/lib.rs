@@ -63,6 +63,7 @@ pub const DETECTORS: &[&str] = &[
     "TYPE-INK-HIDDEN",
     "HARD-CUT",
     "AUDIO-JOIN",
+    "SFX-MASKED",
     "SFX-LOUD",
     "SFX-HARSH",
     "SFX-CHOP",
