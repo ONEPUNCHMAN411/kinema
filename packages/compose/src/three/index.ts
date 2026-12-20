@@ -193,3 +193,20 @@ export {
   type FieldBlend,
   type FieldSpec,
 } from './mograph.ts';
+export {
+  valueNoise2,
+  fbm2,
+  ridged2,
+  generateTerrain,
+  thermalErode,
+  addMoonCraters,
+  slopeMask,
+  scatterRocks,
+  terrainMesh,
+  gerstnerSample,
+  catenaryPoints,
+  solarPosition,
+  sharedWind,
+  type Heightfield,
+  type GerstnerWave,
+} from './world.ts';
