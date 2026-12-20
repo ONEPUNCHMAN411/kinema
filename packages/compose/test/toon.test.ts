@@ -9,7 +9,7 @@ test('toon keeps colour and textures, outlines add one back-face shell per mesh'
   const m = new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.MeshStandardMaterial({ color: 0xff8800, map: tex }));
   g.add(m);
   applyToon(g, { bands: 4 });
-  const t = m.material as THREE.MeshToonMaterial;
+  const t = m.material as unknown as THREE.MeshToonMaterial;
   expect(t.isMeshToonMaterial).toBe(true);
   expect(t.color.getHex()).toBe(0xff8800);
   expect(t.map).toBe(tex);

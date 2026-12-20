@@ -145,3 +145,32 @@ export { applyToon, addOutlines, toonGradient } from './toon.ts';
 export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';
 export { bakeCrowd, walkSpeedOf, CrowdView, type CrowdGraph, type CrowdOptions, type CrowdBake, type CrowdViewOptions } from './crowd.ts';
 export { softShadow } from './CineCanvas.tsx';
+export {
+  candelaFromLumens,
+  spotCandelaFromLumens,
+  lightColorFromKelvin,
+  physicalPointLight,
+  physicalSpotLight,
+  physicalDirectionalLight,
+  emissiveNits,
+  blenderLight,
+  type PhysicalLightOptions,
+  type PhysicalSpotOptions,
+  type BlenderLightSpec,
+} from './lights.ts';
+export {
+  transmissionGlass,
+  applySpecularAA,
+  reflectiveFloor,
+  causticSample,
+  causticsTexture,
+  contactShadowPlane,
+  countFireflies,
+  applyLookSuggestion,
+  type TransmissionGlassOptions,
+  type SpecularAAOptions,
+  type ReflectiveFloorOptions,
+  type ReflectiveFloor,
+  type FireflyReport,
+  type LookMatchSuggestion,
+} from './realism.ts';

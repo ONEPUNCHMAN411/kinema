@@ -70,7 +70,7 @@ describe('energy paths', () => {
   });
 
   test('glyph outlines are closed loops laid out left to right', () => {
-    const font: TypefaceData = { glyphs: { I: { ha: 300, o: 'm 0 0 l 100 0 l 100 700 l 0 700' } } } as TypefaceData;
+    const font: TypefaceData = { glyphs: { I: { ha: 300, o: 'm 0 0 l 100 0 l 100 700 l 0 700' } } } as unknown as TypefaceData;
     const loops = glyphOutlines(font, 'II', 0.001);
     expect(loops.length).toBe(2);
     for (const l of loops) expect(l[0]!.distanceTo(l[l.length - 1]!)).toBeLessThan(1e-9);

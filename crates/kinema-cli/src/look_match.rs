@@ -54,6 +54,45 @@ fn lab(r: u8, g: u8, b: u8) -> [f64; 3] {
     [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
 }
 
+
+/// Count isolated bright firefly spikes (UPGRADE-PLAN S8): interior pixels with luma >= 0.45
+/// whose luminance exceeds 3.0x the median luminance of their 8 immediate neighbours.
+pub fn count_fireflies(lumas: &[f64], w: usize, h: usize) -> (u64, f64) {
+    if w < 3 || h < 3 || lumas.len() < w * h {
+        return (0, 0.0);
+    }
+    let at = |x: usize, y: usize| lumas[y * w + x];
+    let mut count = 0u64;
+    let mut max_spike = 0.0f64;
+    let mut ring = [0.0f64; 8];
+    for y in 1..(h - 1) {
+        for x in 1..(w - 1) {
+            let c = at(x, y);
+            if c < 0.45 {
+                continue;
+            }
+            ring[0] = at(x - 1, y - 1);
+            ring[1] = at(x, y - 1);
+            ring[2] = at(x + 1, y - 1);
+            ring[3] = at(x - 1, y);
+            ring[4] = at(x + 1, y);
+            ring[5] = at(x - 1, y + 1);
+            ring[6] = at(x, y + 1);
+            ring[7] = at(x + 1, y + 1);
+            ring.sort_by(|a, b| a.total_cmp(b));
+            let med = 0.5 * (ring[3] + ring[4]);
+            let ratio = c / med.max(0.02);
+            if ratio >= 3.0 {
+                count += 1;
+                if ratio > max_spike {
+                    max_spike = ratio;
+                }
+            }
+        }
+    }
+    (count, max_spike)
+}
+
 /// Nearest-rank percentile of a sorted slice.
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
@@ -73,6 +112,7 @@ struct Measures {
     mean_b: f64,
     grain: f64,
     sharpness: f64,
+    fireflies: u64,
 }
 
 fn measures(img: &kinema_media::Image) -> Measures {
@@ -148,6 +188,7 @@ fn measures(img: &kinema_media::Image) -> Measures {
         mean_b: b_sum / n,
         grain,
         sharpness,
+        fireflies: count_fireflies(&lumas, w, h).0,
     }
 }
 
@@ -165,6 +206,7 @@ fn json_of(m: &Measures) -> Value {
         "mean_b": round(m.mean_b),
         "grain": round(m.grain),
         "sharpness": round(m.sharpness),
+        "fireflies": m.fireflies,
     })
 }
 
@@ -180,6 +222,7 @@ fn from_json(v: &Value) -> Option<Measures> {
         mean_b: f("mean_b")?,
         grain: f("grain").unwrap_or(0.0),
         sharpness: f("sharpness").unwrap_or(0.0),
+        fireflies: m.get("fireflies").and_then(Value::as_u64).unwrap_or(0),
     })
 }
 
@@ -505,5 +548,16 @@ mod tests {
         let measures: Vec<&str> = out["findings"].as_array().unwrap().iter().map(|f| f["measure"].as_str().unwrap()).collect();
         assert!(measures.contains(&"grain"), "{out}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fireflies_detects_isolated_spikes() {
+        let mut lumas = vec![0.12; 16 * 16];
+        assert_eq!(count_fireflies(&lumas, 16, 16).0, 0);
+        lumas[5 * 16 + 5] = 1.0;
+        lumas[8 * 16 + 11] = 0.98;
+        let (n, spike) = count_fireflies(&lumas, 16, 16);
+        assert_eq!(n, 2);
+        assert!(spike > 5.0);
     }
 }
