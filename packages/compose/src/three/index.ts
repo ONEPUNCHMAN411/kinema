@@ -174,3 +174,22 @@ export {
   type FireflyReport,
   type LookMatchSuggestion,
 } from './realism.ts';
+export {
+  mographRng,
+  cloneLayout,
+  buildInstancedClones,
+  checkCloneBudget,
+  evalField,
+  applyField,
+  plainEffector,
+  randomEffector,
+  pushApartEffector,
+  inheritanceEffector,
+  deformGeometry,
+  signals,
+  motionPreset,
+  type CloneTransform,
+  type ClonerSpec,
+  type FieldBlend,
+  type FieldSpec,
+} from './mograph.ts';
