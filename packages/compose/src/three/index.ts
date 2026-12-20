@@ -242,3 +242,16 @@ export {
   type StyleKit,
   type StyleCoverageFinding,
 } from './styleKit.ts';
+export {
+  SPLAT_EXTENSIONS,
+  isSplatPath,
+  checkSplatLicence,
+  createSplatMesh,
+  attachSparkRenderer,
+  SparkRenderer,
+  SplatMesh,
+  getSplatFileType,
+  type SplatScope,
+  type SplatAssetRecord,
+  type SplatPlacementOptions,
+} from './splats.ts';

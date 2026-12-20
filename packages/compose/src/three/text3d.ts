@@ -267,7 +267,7 @@ export function glyphShapes(font: TypefaceData, char: string, scale: number): TH
     }
   }
   // TrueType outers run clockwise in a y-up system, which is what toShapes(false) expects.
-  return path.toShapes(false);
+  return path.toShapes();
 }
 
 export interface ExtrudedTextOptions extends TextLayoutOptions {
