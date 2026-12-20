@@ -210,3 +210,35 @@ export {
   type Heightfield,
   type GerstnerWave,
 } from './world.ts';
+export {
+  focusPull,
+  checkScreenDirection,
+  checkColorScript,
+  computeScopes,
+  type FocusPullSpec,
+  type ScreenDirectionShot,
+  type ScreenDirectionFinding,
+  type ColorScriptShot,
+  type ColorScriptFinding,
+  type ScopeReport,
+} from './cinema.ts';
+export {
+  SHIP_HANDLING,
+  bakeFlightPath,
+  formationMember,
+  checkFlightToy,
+  type ShipClass,
+  type ShipHandling,
+  type FlightPose,
+  type FlightPathOptions,
+  type FlightFinding,
+} from './flight.ts';
+export {
+  checkStyleCoverage,
+  dHash64,
+  hamming64,
+  checkStyleCopy,
+  type StyleElementRule,
+  type StyleKit,
+  type StyleCoverageFinding,
+} from './styleKit.ts';
