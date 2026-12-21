@@ -875,7 +875,7 @@ void main() {
     if (L > knee) c *= (knee + (L - knee) / (1.0 + (L - knee) / knee)) / L;
   }
   c += lift;
-  vec3 mapped = curve > 2.5 ? aces2View(SRGB_TO_ACESCG * c) : curve > 1.5 ? agxCurve(c) : (curve > 0.5 ? filmic(c) : aces(c));
+  vec3 mapped = curve > 2.5 ? aces2View(SRGB_TO_ACESCG * (c * exposure)) : curve > 1.5 ? agxCurve(c) : (curve > 0.5 ? filmic(c) : aces(c));
   float l0 = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   mapped = mix(vec3(l0), mapped, saturation);
   mapped += split * (vec3(-0.004, 0.002, 0.012) * (1.0 - smoothstep(0.0, 0.45, l0)) + vec3(0.022, 0.008, -0.014) * smoothstep(0.45, 1.0, l0));

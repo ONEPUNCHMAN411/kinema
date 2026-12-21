@@ -102,5 +102,196 @@
     "url": "https://arxiv.org/abs/1502.03808"
    }
   ]
+ },
+ {
+  "id": "trees-and-grass",
+  "title": "Trees, plants and grass that move in the wind",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "plants",
+   "trees",
+   "grass",
+   "forest",
+   "wind",
+   "nature",
+   "3d",
+   "season"
+  ],
+  "summary": "Grow trees of nine species, shrubs, ferns, flowers and grass from a seed, in four seasons, with one wind for all of them, and thin them with distance so a forest renders on an 8 GB card.",
+  "trigger": "Read before any outdoor 3D shot with vegetation. Use this before looking for a tree model: every tree here is a new individual, moves in the wind, and costs no download.",
+  "procedure": [
+   "Hero tree: `tree({ species, seed, season })`. Try four or five seeds and pick the silhouette that suits the frame; the seed decides the whole shape.",
+   "Many trees: `forest(spots, { species, focus })`, where `focus` holds the camera positions of the whole shot, not of one frame. Detail is then fixed for the shot and nothing pops.",
+   "Grass: `grassField({ size, ground, focus, density })`. Give the same `ground` function to the soil mesh, the grass and `scatter`.",
+   "Pass the same `wind` to every call. 2 m/s is still air with life in it, 4 a breeze, 8 swings branches, 16 is a storm. Match clouds, cloth, smoke and dust to it.",
+   "Light from the side or from behind. Leaves and blades glow when the sun is within about 60 degrees of the lens axis; front light makes them flat.",
+   "With `toneCurve: 'aces2'`, multiply `skyLight().exposure` by about 2: that number was tuned for AgX, which shows mid greys brighter.",
+   "Call every `update(t)` with the frame time of the sample, not of the whole frame, so moving leaves blur."
+  ],
+  "tables": [
+   {
+    "title": "Cost at full detail",
+    "columns": [
+     "plant",
+     "triangles",
+     "leaves"
+    ],
+    "rows": [
+     [
+      "oak",
+      "300k",
+      "70k"
+     ],
+     [
+      "maple, birch",
+      "150k to 250k",
+      "40k to 60k"
+     ],
+     [
+      "willow",
+      "370k",
+      "78k"
+     ],
+     [
+      "pine, spruce",
+      "50k to 100k",
+      "5k to 11k sprays"
+     ],
+     [
+      "palm",
+      "25k",
+      "3k leaflets"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:trees-and-grass",
+    "why": "Silhouette, light through leaves and wind are judged on stills and a short clip"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Every tree in the shot has the same outline",
+    "why": "One tree was copied",
+    "instead": "Use `forest` with 5 or more `variants`, and rotate and scale each"
+   },
+   {
+    "tell": "A wall of trees with black insides",
+    "why": "Only direct sun, or a hemisphere light that is too weak",
+    "instead": "Light with `skyLight()`; bounce between leaves is already in the material"
+   },
+   {
+    "tell": "Grass looks like a carpet",
+    "why": "One height, one colour, no gaps",
+    "instead": "Keep `vary` at 0.5 or more, 3 or more `colors`, and some `dry` blades"
+   },
+   {
+    "tell": "Leaves freeze while the camera moves",
+    "why": "`update` was not called, or the wind speed is 0",
+    "instead": "Even indoors-still air moves leaves: use 1 to 2 m/s"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Modeling Trees with a Space Colonization Algorithm (Runions, Lane, Prusinkiewicz 2007)",
+    "url": "https://doi.org/10.2312/NPH/NPH07/063-070"
+   }
+  ]
+ },
+ {
+  "id": "scatter-by-rules",
+  "title": "Decide where things grow: scattering by rules",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "scatter",
+   "biome",
+   "environment",
+   "layout",
+   "forest",
+   "nature",
+   "3d"
+  ],
+  "summary": "Place trees, shrubs, ferns, flowers and rocks by the rules nature uses: slope, height, wetness, groves, shade and room to grow, with clear space for roads and the camera.",
+  "trigger": "Read when more than about ten natural objects have to be placed. Not for a hand-composed foreground: place those first and pass them in `avoid`.",
+  "procedure": [
+   "Start from a biome: `BIOMES.temperate`, `boreal`, `meadow`, `savanna` or `coast`, and change single numbers.",
+   "Order rules by size, largest first. Each rule only gets the ground the earlier ones left.",
+   "Always set `clump`. Even spacing is the clearest sign of a computer: 0.6 to 0.9 strength at 15 to 70 metres looks natural.",
+   "Tie small plants to big ones: `near` for shade lovers (ferns under oaks), `apart` for sun lovers (flowers in clearings).",
+   "Put the camera path and roads in `avoid` with 2 to 5 metres of room.",
+   "Then compose: hide or move the two or three plants that block the subject. Rules fill a world; they do not frame a shot."
+  ],
+  "tables": [
+   {
+    "title": "Plants per 100 square metres",
+    "columns": [
+     "place",
+     "trees",
+     "shrubs",
+     "ground plants"
+    ],
+    "rows": [
+     [
+      "dense spruce",
+      "2 to 4",
+      "1 to 2",
+      "10 to 20"
+     ],
+     [
+      "mixed forest",
+      "1 to 2",
+      "2 to 3",
+      "30 to 60"
+     ],
+     [
+      "meadow",
+      "under 0.1",
+      "0.3",
+      "50 to 150 flowers"
+     ],
+     [
+      "savanna",
+      "0.1 to 0.2",
+      "0.5",
+      "grass only"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:scatter-by-rules",
+    "why": "Natural groups, clear path and a readable subject are judged on stills"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Trees stand in rows or at equal distances",
+    "why": "No clumps",
+    "instead": "Set `clump`"
+   },
+   {
+    "tell": "Trees grow on cliffs or in the road",
+    "why": "No `slope` or `avoid`",
+    "instead": "Set both"
+   },
+   {
+    "tell": "The forest hides the subject",
+    "why": "Rules placed a tree in front",
+    "instead": "Add the line from camera to subject to `avoid`"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Realistic modeling and rendering of plant ecosystems (Deussen et al. 1998)",
+    "url": "https://dl.acm.org/doi/10.1145/280814.280898"
+   }
+  ]
  }
 ]

@@ -258,3 +258,4 @@ export {
 
 export { airTransmittance, skyLight, sunDirection, type CloudState, type SkyLight, type SkyQuality, type SkyState } from './sky.ts';
 export { asteroidField, asteroidGeometry, blackHole, gasGiant, GIANT_PALETTES, nebula, ringSystem, starSky, type AsteroidOptions, type BlackHoleOptions, type GiantOptions, type NebulaOptions, type RingOptions3D, type Rings, type StarOptions } from './space.ts';
+export { BIOMES, forest, grassField, groundPlant, scatter, tree, undergrowth, type ForestOptions, type GrassOptions, type Plant, type ScatterOptions, type ScatterRule, type Season, type Species, type Spot, type TreeOptions, type PlantWind } from './plants.ts';

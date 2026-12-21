@@ -124,5 +124,41 @@
   "props": {
    "shot": "asteroids"
   }
+ },
+ {
+  "name": "plants-savanna",
+  "entry": "plants-lab/index.tsx",
+  "comp": "plants-lab",
+  "frame": 30,
+  "props": {
+   "shot": "savanna"
+  }
+ },
+ {
+  "name": "plants-maple",
+  "entry": "plants-lab/index.tsx",
+  "comp": "plants-lab",
+  "frame": 30,
+  "props": {
+   "shot": "maple"
+  }
+ },
+ {
+  "name": "plants-forest",
+  "entry": "plants-lab/index.tsx",
+  "comp": "plants-lab",
+  "frame": 30,
+  "props": {
+   "shot": "forest"
+  }
+ },
+ {
+  "name": "plants-grass",
+  "entry": "plants-lab/index.tsx",
+  "comp": "plants-lab",
+  "frame": 30,
+  "props": {
+   "shot": "grass"
+  }
  }
 ]
