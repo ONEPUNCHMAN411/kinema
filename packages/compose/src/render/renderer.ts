@@ -8,6 +8,8 @@
  * bytes, and the manifest records which renderer that was (KINEMA_GL; unset means auto).
  */
 
+import { AP1_CHROMATICITIES, encodeExr } from './exr.ts';
+import type { FloatFrame } from '../three/passes.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
@@ -96,6 +98,8 @@ export interface RenderOptions {
   handles?: number;
   /** Render passes to write next to the frames (`aov-<name>/frame-N.png`): depth, normal, id, albedo. */
   aovs?: string[];
+  /** Float passes for one `exr/frame-N.exr` per frame, scene-linear ACEScg (see three/passes.ts). */
+  exr?: string[];
 }
 
 /**
@@ -105,6 +109,9 @@ export interface RenderOptions {
 export function compositionFrameFor(file: number, handles: number, durationInFrames: number): number {
   return Math.min(durationInFrames - 1, Math.max(0, file - handles));
 }
+
+/** Passes `--exr` takes (the list in three/passes.ts, repeated so the CLI does not load three). */
+export const EXR_PASS_NAMES = ['beauty', 'diffuse', 'specular', 'emission', 'groups', 'crypto', 'depth', 'normal', 'position', 'albedo', 'motion'] as const;
 
 export interface StillOptions {
   transparent?: boolean;
@@ -459,6 +466,11 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       if (bad.length > 0) throw new KinemaComposeError('BAD_ARGS', `unknown render pass ${bad.join(', ')}`, { hint: 'use --aovs depth,normal,id,albedo' });
       await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
     }
+    if (options.exr !== undefined && options.exr.length > 0) {
+      const bad = options.exr.filter((a) => !(EXR_PASS_NAMES as readonly string[]).includes(a));
+      if (bad.length > 0) throw new KinemaComposeError('BAD_ARGS', `unknown EXR pass ${bad.join(', ')}`, { hint: `use ${EXR_PASS_NAMES.join(', ')} or all` });
+      await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ exr }), options.exr);
+    }
     const audio = await collectAudio(session);
     const entryDir = path.dirname(session.entryAbsolute);
     for (const placement of audio) {
@@ -511,6 +523,21 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
           await mkdir(dir, { recursive: true });
           await writeFile(path.join(dir, file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
         }
+      }
+      if (options.exr !== undefined && options.exr.length > 0) {
+        const f = (await session.page.evaluate(() => window.__kinema!.readExr?.() ?? null)) as FloatFrame | null;
+        if (f === null) {
+          throw new KinemaComposeError('NO_FLOAT_FRAME', `frame ${frame} has no 3D canvas to take float pixels from`, {
+            hint: '--exr reads CineCanvas shots; flat graphics are 8-bit, so render those without --exr',
+          });
+        }
+        const exr = await encodeExr({
+          width: f.width, height: f.height, fps: session.config.fps, chromaticities: AP1_CHROMATICITIES!,
+          layers: f.layers.map((l) => ({ channels: l.channels, type: l.type, data: Buffer.from(l.data, 'base64') })),
+          strings: { ...f.strings, colorSpace: 'acescg', software: `${TOOL_NAME} ${VERSION}` },
+        });
+        await mkdir(path.join(options.outDir, 'exr'), { recursive: true });
+        await writeFile(path.join(options.outDir, 'exr', file.replace(/\.png$/, '.exr')), exr);
       }
       frames.push({ frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
     }

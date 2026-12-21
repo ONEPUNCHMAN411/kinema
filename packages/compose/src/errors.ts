@@ -27,6 +27,7 @@ export type KinemaComposeErrorCode =
   | 'RENDER_FAILED'
   /** Bad CLI arguments or bad library arguments. */
   | 'BAD_ARGS'
+  | 'NO_FLOAT_FRAME'
   /** A `<Video>` was used without a frame extractor installed. */
   | 'VIDEO_EXTRACTOR_MISSING'
   /** An audio/image source could not be read. */
@@ -97,6 +98,8 @@ function defaultHint(code: KinemaComposeErrorCode): string {
       return 'check that the Chrome binary path is executable, then retry; set KINEMA_CHROME to override the probe';
     case 'RENDER_FAILED':
       return 're-run with --verbose to see the page console; a failing frame usually means a thrown error inside a component';
+    case 'NO_FLOAT_FRAME':
+      return 'float passes come from CineCanvas shots; render flat graphics without --exr';
     case 'BAD_ARGS':
       return 'run `kc --help` for the accepted arguments';
     case 'VIDEO_EXTRACTOR_MISSING':

@@ -1,0 +1,7 @@
+[package]
+name = "kinema-color"
+description = "Colour spaces, camera logs, HDR transfer functions, CDL and LUTs in scene-linear float"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true

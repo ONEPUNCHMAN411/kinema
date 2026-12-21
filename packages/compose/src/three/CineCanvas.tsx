@@ -19,6 +19,10 @@ import * as THREE from 'three';
 import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { useSpeed } from '../components/TimeRemap.tsx';
 import { aovTarget, isAovName, renderAov, renderSubjectMask, targetToPng } from './aov.ts';
+import {
+  Cryptomatte, enterLightPass, floatTarget, lightGroups, LIGHT_PASSES, poseOf, readTopDown, renderDataPass, RESOLVE_FS, SRGB_TO_ACESCG, toBase64,
+  type DataPass, type FloatFrame, type LightPass,
+} from './passes.ts';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera, reportCoverage, reportInk3D } from '../runtime/motion.ts';
 import { measureCoverage } from './tier.ts';
@@ -270,6 +274,8 @@ export function CineCanvas(props: CineCanvasProps) {
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
     }
 
+    // Every pass that must line up with the picture is drawn with these same samples.
+    const accumulate = (light: LightPass | null, crypto: { matte: Cryptomatte; target: THREE.WebGLRenderTarget } | null): THREE.WebGLRenderTarget => {
     // Clear the accumulator.
     renderer.setRenderTarget(p.acc[0]);
     renderer.setClearColor(0x000000, 0);
@@ -306,22 +312,36 @@ export function CineCanvas(props: CineCanvasProps) {
       // Soft shadows: lights tagged with softShadow() move across a disc per sample (an area light,
       // averaged by the accumulation), then return.
       const moved = jitterSoftLights(scene, i, n);
-      renderer.setRenderTarget(p.sampleRT);
-      renderer.setClearColor(new THREE.Color(props.background), 1);
-      renderer.clear(true, true, true);
-      renderer.render(scene, camera);
+      if (crypto !== null) {
+        renderDataPass(renderer, scene, camera, crypto.target, 'id', { idOf: crypto.matte.idOf });
+        const px = new Float32Array(width * height * 4);
+        renderer.readRenderTargetPixels(crypto.target, 0, 0, width, height, px);
+        crypto.matte.add(px);
+      } else {
+        const leave = light === null ? null : enterLightPass(scene, light);
+        const lit = light !== null && !('kind' in light && light.kind === 'emission');
+        renderer.setRenderTarget(p.sampleRT);
+        renderer.setClearColor(new THREE.Color(lit ? 0x000000 : props.background), 1);
+        renderer.clear(true, true, true);
+        renderer.render(scene, camera);
+        leave?.();
+      }
       for (const [light, pos] of moved) {
         light.position.copy(pos);
         light.updateMatrixWorld();
       }
       camera.clearViewOffset();
+      if (crypto !== null) continue;
       // acc[1 - read] = acc[read] + sample
       p.accumMat.uniforms.accum.value = p.acc[read].texture;
       p.accumMat.uniforms.sampleTex.value = p.sampleRT.texture;
       pass(p, p.accumMat, p.acc[1 - read]);
       read = 1 - read;
     }
+    return p.acc[read]!;
+    };
 
+    const beauty = accumulate(null, null);
     const post = resolveFinish(props.post?.(frame));
     let mask: THREE.Texture | null = null;
     if (post.lightWrap > 0) {
@@ -333,7 +353,7 @@ export function CineCanvas(props: CineCanvasProps) {
       p.mask ??= new THREE.WebGLRenderTarget(p.sampleRT.width, p.sampleRT.height, { type: THREE.UnsignedByteType, depthBuffer: true });
       if (renderSubjectMask(renderer, scene, camera, p.mask)) mask = p.mask.texture;
     }
-    p.finisher.render(p.acc[read].texture, n, post, frame, null, mask);
+    p.finisher.render(beauty.texture, n, post, frame, null, mask);
 
     // Render passes for compositing (bakes with --aovs only): drawn at the shutter centre, no jitter.
     if (store.preview === null && store.aovs.length > 0) {
@@ -348,6 +368,58 @@ export function CineCanvas(props: CineCanvasProps) {
         store.aovFrame[name] = targetToPng(renderer, target);
         target.dispose();
       }
+    }
+
+    // Float passes (bakes with --exr only), before any finishing: scene-linear ACEScg.
+    if (store.preview === null && store.exr.length > 0) {
+      const want = new Set(store.exr);
+      const out: FloatFrame = { width, height, layers: [], strings: {} };
+      const half = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
+      const working = new THREE.Matrix3().fromArray(SRGB_TO_ACESCG).transpose();
+      const resolve = material(RESOLVE_FS, { tex: { value: null }, scale: { value: 1 }, toWorking: { value: working } });
+      const keep = (source: THREE.WebGLRenderTarget, scale: number, prefix: string) => {
+        resolve.uniforms.tex.value = source.texture;
+        resolve.uniforms.scale.value = scale;
+        pass(p, resolve, half);
+        const alpha = prefix === '';
+        const channels = (alpha ? ['R', 'G', 'B', 'A'] : ['R', 'G', 'B']).map((c) => prefix + c);
+        out.layers.push({ channels, type: 'half', data: toBase64(readTopDown(renderer, half, channels.length, (k) => new Uint16Array(k))) });
+      };
+      if (want.has('beauty')) keep(accumulate(null, null), 1 / n, '');
+      for (const kind of LIGHT_PASSES) if (want.has(kind)) keep(accumulate({ kind }, null), 1 / n, `${kind}.`);
+      if (want.has('groups')) for (const group of lightGroups(scene)) keep(accumulate({ group }, null), 1 / n, `light_${group}.`);
+      if (want.has('crypto')) {
+        const matte = new Cryptomatte(width, height);
+        const target = floatTarget(width, height);
+        accumulate(null, { matte, target });
+        target.dispose();
+        const c = matte.layers();
+        out.layers.push(...c.layers);
+        Object.assign(out.strings, c.strings);
+      }
+      const data = (['depth', 'normal', 'position', 'albedo', 'motion'] as DataPass[]).filter((d) => want.has(d));
+      if (data.length > 0) {
+        const at = (f: number) => {
+          camera.clearViewOffset();
+          props.update({ scene, camera, renderer, frame: f, baseFrame: frame, sample: -1, fps, width, height });
+          camera.updateProjectionMatrix();
+          return poseOf(scene, camera);
+        };
+        const next = want.has('motion') ? at(frame + speed) : undefined;
+        at(frame);
+        const target = floatTarget(width, height);
+        for (const name of data) {
+          renderDataPass(renderer, scene, camera, target, name, next === undefined ? {} : { next });
+          if (name === 'albedo') { keep(target, 1, 'albedo.'); continue; }
+          const channels = name === 'depth' ? ['Z'] : name === 'normal' ? ['N.X', 'N.Y', 'N.Z'] : name === 'position' ? ['P.X', 'P.Y', 'P.Z'] : ['motion.X', 'motion.Y'];
+          out.layers.push({ channels, type: 'float', data: toBase64(readTopDown(renderer, target, channels.length, (k) => new Float32Array(k))) });
+        }
+        target.dispose();
+      }
+      half.dispose();
+      resolve.dispose();
+      renderer.setRenderTarget(null);
+      store.exrFrame = out;
     }
   });
 

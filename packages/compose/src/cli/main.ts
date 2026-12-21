@@ -5,7 +5,7 @@
 
 import { KinemaComposeError, toErrorJSON } from '../errors.ts';
 import { loadEntry } from '../render/entry.ts';
-import { renderFrames, renderStill } from '../render/renderer.ts';
+import { EXR_PASS_NAMES, renderFrames, renderStill } from '../render/renderer.ts';
 import { lintFiles } from '../lint/purity.ts';
 import { sourceDigest, propsDigest } from '../render/digest.ts';
 import { VERSION } from '../version.ts';
@@ -21,7 +21,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc list   <entry.tsx>
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--aovs depth,normal,id,albedo]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
   kc curves <keys.json> [--out graph.svg] [--fps 30] [--from s] [--to s] [--table]
@@ -85,6 +85,12 @@ function parseProps(raw: string | undefined): Record<string, unknown> {
       hint: `pass --props '{"title":"Hello"}'`,
     });
   }
+}
+
+/** `--exr all`, or a comma list. */
+function parseExrPasses(raw: string | undefined): string[] {
+  const names = (raw ?? 'all').split(',').map((a) => a.trim()).filter(Boolean);
+  return names.includes('all') ? [...EXR_PASS_NAMES] : names;
 }
 
 function parseTimeout(raw: string | undefined): number | undefined {
@@ -232,6 +238,7 @@ export async function main(argv: string[]): Promise<number> {
           transparent: flags.has('transparent'),
           textManifest: flags.has('text-manifest'),
           ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
+          ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}),
           ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
         });
         process.stdout.write(
