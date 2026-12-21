@@ -120,6 +120,44 @@ def verify_rig(rig, body_obj, max_p995_stretch=2.5, max_spikes=20):
     }
 
 
+def verify_animation_gates(rig, body_obj, frame_start=1, frame_end=240, floor_z=0.0, step=8):
+    """
+    Run automated animation QC gates across a shot:
+      - FOOT-CLIP: detects vertices penetrating > 4cm below floor_z
+      - MOTION-RANGE: flags stiff/barely-moving character performances (wrist excursion < 0.25m)
+    """
+    scene = bpy.context.scene
+    max_penetration = 0.0
+    hand_positions = []
+    bnames = {b.name for b in rig.data.bones}
+    hand_b = next((b for b in ("hand_r", "wrist.R", "bone_15") if b in bnames), None)
+
+    for fr in range(frame_start, frame_end + 1, step):
+        scene.frame_set(fr)
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        ev = body_obj.evaluated_get(deps)
+        me = ev.to_mesh()
+        min_z = min((ev.matrix_world @ v.co).z for v in me.vertices)
+        ev.to_mesh_clear()
+        if min_z < floor_z:
+            max_penetration = max(max_penetration, floor_z - min_z)
+        if hand_b:
+            hand_positions.append((rig.matrix_world @ rig.pose.bones[hand_b].head).copy())
+
+    excursion = 0.0
+    if len(hand_positions) >= 2:
+        xs = [p.x for p in hand_positions]
+        ys = [p.y for p in hand_positions]
+        zs = [p.z for p in hand_positions]
+        excursion = math.sqrt((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2 + (max(zs) - min(zs)) ** 2)
+
+    return {
+        "FOOT-CLIP": {"pass": max_penetration <= 0.04, "max_penetration_m": round(max_penetration, 4)},
+        "MOTION-RANGE": {"pass": excursion >= 0.25, "hand_excursion_m": round(excursion, 3)},
+    }
+
+
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     max_s = 2.5
