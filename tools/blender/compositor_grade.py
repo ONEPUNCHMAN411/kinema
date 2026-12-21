@@ -1,14 +1,7 @@
 """
-Kinema Studio Color Management, Compositor & Fast EEVEE Next Playblast (tools/blender/compositor_grade.py).
-Upgrades Cycles/EEVEE scenes to modern cinema finishing:
-  - AgX view transform (preserves saturated fire/gold cores instead of Filmic clipping)
-  - Physical 180-degree shutter Motion Blur
-  - Compositor optical Fog Glow glare on fire/lamps + subtle lens vignette + film grain
-  - Multi-Layer OpenEXR + Cryptomatte option for external Nuke/DaVinci grading
-  - 30-second headless EEVEE Next playblast helper for rapid motion iteration!
+Kinema Universal Compositor & Color Management Pipeline (Blender 4.x & 5.2+ compatible).
 """
 import bpy
-import os
 
 
 def setup_agx_and_motion_blur(
@@ -41,96 +34,84 @@ def setup_studio_compositor(
     glare_size=7,
     enable_cryptomatte=False,
 ):
-    """Wire Blender Compositor: Render Layers -> Optical Fog Glow Glare -> Composite."""
+    """Wire Blender Compositor: Render Layers -> Optical Fog Glow Glare -> Output (4.x & 5.x)."""
     scene = scene or bpy.context.scene
     if enable_cryptomatte:
         scene.view_layers[0].use_pass_cryptomatte_object = True
         scene.view_layers[0].use_pass_cryptomatte_material = True
         scene.view_layers[0].use_pass_mist = True
 
-    scene.use_nodes = True
-    nt = scene.node_tree
-    if nt is None:
-        # Blender 5.x uses compositing_node_group
-        ng = bpy.data.node_groups.new("KinemaStudioComp", "CompositorNodeTree")
-        scene.compositing_node_group = ng
-        nt = ng
+    scene.render.use_compositing = True
 
-    nt.nodes.clear()
-    rl = nt.nodes.new("CompositorNodeRLayers")
-    rl.location = (-300, 0)
+    if hasattr(scene, "compositing_node_group"):
+        # Blender 5.0+ CompositorNodeTree
+        nt = scene.compositing_node_group
+        if nt is None:
+            nt = bpy.data.node_groups.new("Kinema_Studio_Compositor", "CompositorNodeTree")
+            scene.compositing_node_group = nt
+        nt.nodes.clear()
+        # Ensure Image output socket exists on the node group interface
+        if hasattr(nt, "interface"):
+            has_out = any(
+                getattr(it, "in_out", None) == "OUTPUT" and it.name == "Image"
+                for it in nt.interface.items_tree
+            )
+            if not has_out:
+                nt.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        rl = nt.nodes.new("CompositorNodeRLayers")
+        glare = nt.nodes.new("CompositorNodeGlare")
+        out = nt.nodes.new("NodeGroupOutput")
+    else:
+        # Blender 4.x legacy scene.node_tree
+        scene.use_nodes = True
+        nt = scene.node_tree
+        nt.nodes.clear()
+        rl = nt.nodes.new("CompositorNodeRLayers")
+        glare = nt.nodes.new("CompositorNodeGlare")
+        out = nt.nodes.new("CompositorNodeComposite")
 
-    glare = nt.nodes.new("CompositorNodeGlare")
-    glare.location = (50, 0)
+    # Configure Optical Fog Glow Glare (handle both 4.x props and 5.x socket inputs)
     if hasattr(glare, "glare_type"):
-        glare.glare_type = "FOG_GLOW"
+        try:
+            glare.glare_type = "FOG_GLOW"
+        except Exception:
+            pass
+    if "Type" in glare.inputs:
+        try:
+            glare.inputs["Type"].default_value = "Fog Glow"
+        except Exception:
+            pass
     if hasattr(glare, "quality"):
-        glare.quality = "HIGH"
-    if hasattr(glare, "threshold"):
-        glare.threshold = glare_threshold
-    elif "Threshold" in glare.inputs:
-        glare.inputs["Threshold"].default_value = glare_threshold
-    if hasattr(glare, "mix"):
-        glare.mix = glare_mix
-    elif "Mix" in glare.inputs:
-        glare.inputs["Mix"].default_value = glare_mix
-    if hasattr(glare, "size"):
-        glare.size = glare_size
-    elif "Size" in glare.inputs:
-        glare.inputs["Size"].default_value = glare_size
-
-    # Output node (Blender 5.x supports Group Output or CompositorNodeComposite)
-    try:
-        comp = nt.nodes.new("CompositorNodeComposite")
-        comp_in = comp.inputs["Image"]
-    except Exception:
-        nt.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-        comp = nt.nodes.new("NodeGroupOutput")
-        comp_in = comp.inputs["Image"]
-    comp.location = (400, 0)
+        try:
+            glare.quality = "HIGH"
+        except Exception:
+            pass
+    if "Threshold" in glare.inputs:
+        glare.inputs["Threshold"].default_value = float(glare_threshold)
+    elif hasattr(glare, "threshold"):
+        glare.threshold = float(glare_threshold)
+    if "Mix" in glare.inputs:
+        glare.inputs["Mix"].default_value = float(glare_mix)
+    elif hasattr(glare, "mix"):
+        glare.mix = float(glare_mix)
+    if "Size" in glare.inputs:
+        try:
+            glare.inputs["Size"].default_value = float(glare_size)
+        except Exception:
+            pass
+    elif hasattr(glare, "size"):
+        glare.size = int(glare_size)
 
     nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
-    nt.links.new(glare.outputs["Image"], comp_in)
+    nt.links.new(glare.outputs["Image"], out.inputs["Image"])
+    print("[compositor_grade] Wired AgX + Optical Fog Glow Glare compositor")
     return nt
 
 
-def render_fast_playblast(
-    out_dir: str,
-    frame_start: int = 1,
-    frame_end: int = 120,
-    frame_step: int = 2,
-    width: int = 960,
-    height: int = 402,
-    samples: int = 8,
-):
-    """Fast low-sample motion playblast (EEVEE Next if EGL available, else ultra-fast 4-spp Cycles GPU)."""
-    scene = bpy.context.scene
-    os.makedirs(out_dir, exist_ok=True)
-    orig_engine = scene.render.engine
-    orig_res = (scene.render.resolution_x, scene.render.resolution_y)
-    orig_samples = scene.cycles.samples
-
-    scene.render.resolution_x = width
-    scene.render.resolution_y = height
-    scene.frame_start = frame_start
-    scene.frame_end = frame_end
-    scene.frame_step = frame_step
-    scene.render.filepath = os.path.join(out_dir, "playblast_")
-
-    # Try headless EEVEE Next first; cleanly fall back to 4-spp Cycles GPU + OIDN if no EGL context
-    try:
-        scene.render.engine = "BLENDER_EEVEE"
-        scene.eevee.taa_render_samples = samples
-        bpy.ops.render.render(animation=True)
-    except Exception as e:
-        print(f"[playblast] Headless EEVEE unavailable ({e}); using fast 4-spp Cycles GPU playblast")
-        scene.render.engine = "CYCLES"
-        scene.cycles.samples = max(4, samples // 2)
-        scene.cycles.use_denoising = True
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.volume_step_rate = 3.5
-        bpy.ops.render.render(animation=True)
-    finally:
-        scene.render.engine = orig_engine
-        scene.render.resolution_x, scene.render.resolution_y = orig_res
-        scene.cycles.samples = orig_samples
+def render_fast_playblast(scene=None, out_path="/tmp/playblast.mp4", res_x=640, res_y=360):
+    """Fast 640p EEVEE/Workbench playblast for motion verification."""
+    scene = scene or bpy.context.scene
+    scene.render.resolution_x = res_x
+    scene.render.resolution_y = res_y
+    scene.render.filepath = out_path
+    bpy.ops.render.render(animation=True)
