@@ -1,0 +1,106 @@
+[
+ {
+  "id": "space-scenes",
+  "title": "Space: planets, rings, nebulae, rocks and black holes",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "space",
+   "3d",
+   "planet",
+   "nebula",
+   "asteroids",
+   "black-hole",
+   "stars",
+   "vfx"
+  ],
+  "summary": "Build space shots from the native kit: a star sky with the Milky Way, gas giants with storms, ring systems that share shadows with their planet, nebulae, asteroid fields with a safe flight path, and a black hole whose light really bends.",
+  "trigger": "Read before any shot set in space, or with a night sky seen from outside the air. For a sky seen from the ground, use `<CineCanvas sky>` instead; for Earth-like planets use `planet.ts`.",
+  "procedure": [
+   "Pick one sun direction and pass the same vector to every piece and to the directional light. In space there is no fill light: keep any hemisphere light under 0.3, and let shadow sides go black.",
+   "Add `starSky()` first. With a sunlit planet in frame keep `brightness` at 0.7 or less: a camera exposed for sunlight barely sees stars. Raise it to 1.4 with `milkyWay` 1.6 only when nothing sunlit is in frame.",
+   "For a ringed planet, tilt the ring mesh, copy its rotation to the planet, then call `giant.castOn(rings)`. That one call gives both shadows. Call `rings.update(t)` each frame if the planet moves.",
+   "Fly through asteroids by passing the camera path to `clear: { points, radius }`. Rocks keep out of the path and out of each other. Give scale with a few near rocks and many far ones: the size range should be at least 20 to 1.",
+   "Draw a nebula from outside or well inside, never with the camera crossing its box edge during the shot. Set `steps` to 88 for finals and 40 for looks.",
+   "Place the camera 15 to 30 radii from a black hole and 3 to 10 degrees above its disc, so the far side shows arched over the shadow. `disc.kelvin` 4500 to 6500 reads as a film look; hotter turns blue-white.",
+   "Finish with `toneCurve: 'aces2'` and bloom threshold above 1, so only the disc, young stars and glints glow."
+  ],
+  "tables": [
+   {
+    "title": "Which piece",
+    "columns": [
+     "piece",
+     "call",
+     "time per 960x540 frame, 12 samples"
+    ],
+    "rows": [
+     [
+      "stars",
+      "starSky({ milkyWay })",
+      "under 1 s"
+     ],
+     [
+      "giant",
+      "gasGiant({ radius, sun, palette, storms })",
+      "under 1 s"
+     ],
+     [
+      "rings",
+      "ringSystem({ inner, outer, sun })",
+      "under 1 s"
+     ],
+     [
+      "rocks",
+      "asteroidField({ count, box or belt, clear })",
+      "about 3 s for 900"
+     ],
+     [
+      "nebula",
+      "nebula({ size, stars, steps })",
+      "about 2 s"
+     ],
+     [
+      "black hole",
+      "blackHole({ radius, disc })",
+      "about 2 s"
+     ]
+    ]
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Hundreds of bright, equal stars around a sunlit planet",
+    "why": "Star brightness was set by eye on an empty frame",
+    "instead": "Lower `brightness`; real skies have about 2.5 times more stars for each step fainter"
+   },
+   {
+    "tell": "The rings do not darken the planet, or stay lit behind it",
+    "why": "`castOn` was not called, or the ring was tilted after it",
+    "instead": "Tilt first, then `giant.castOn(rings)`"
+   },
+   {
+    "tell": "Rocks look like the same potato",
+    "why": "Too few shapes, or the size range is narrow",
+    "instead": "Use 7 or more `shapes` and sizes from 0.25 to 9"
+   },
+   {
+    "tell": "A black hole drawn as a black ball with a flat ring",
+    "why": "Light was not bent",
+    "instead": "Use `blackHole()`; the disc must appear above and below the shadow"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:space-scenes",
+    "why": "One sun, both ring shadows, stars dimmer than the planet: judged on stills"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Gravitational lensing by spinning black holes in astrophysics, and in the movie Interstellar (James et al. 2015)",
+    "url": "https://arxiv.org/abs/1502.03808"
+   }
+  ]
+ }
+]

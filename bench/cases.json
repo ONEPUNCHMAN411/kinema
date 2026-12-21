@@ -79,5 +79,50 @@
   "props": {
    "shot": "orbit"
   }
+ },
+ {
+  "name": "space-rings",
+  "entry": "space-lab/index.tsx",
+  "comp": "space-lab",
+  "frame": 30,
+  "props": {
+   "shot": "saturn"
+  }
+ },
+ {
+  "name": "space-giant",
+  "entry": "space-lab/index.tsx",
+  "comp": "space-lab",
+  "frame": 30,
+  "props": {
+   "shot": "jupiter"
+  }
+ },
+ {
+  "name": "space-hole",
+  "entry": "space-lab/index.tsx",
+  "comp": "space-lab",
+  "frame": 30,
+  "props": {
+   "shot": "hole"
+  }
+ },
+ {
+  "name": "space-nebula",
+  "entry": "space-lab/index.tsx",
+  "comp": "space-lab",
+  "frame": 30,
+  "props": {
+   "shot": "nebula"
+  }
+ },
+ {
+  "name": "space-rocks",
+  "entry": "space-lab/index.tsx",
+  "comp": "space-lab",
+  "frame": 30,
+  "props": {
+   "shot": "asteroids"
+  }
  }
 ]

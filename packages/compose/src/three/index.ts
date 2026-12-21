@@ -257,3 +257,4 @@ export {
 } from './splats.ts';
 
 export { airTransmittance, skyLight, sunDirection, type CloudState, type SkyLight, type SkyQuality, type SkyState } from './sky.ts';
+export { asteroidField, asteroidGeometry, blackHole, gasGiant, GIANT_PALETTES, nebula, ringSystem, starSky, type AsteroidOptions, type BlackHoleOptions, type GiantOptions, type NebulaOptions, type RingOptions3D, type Rings, type StarOptions } from './space.ts';
