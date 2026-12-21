@@ -369,7 +369,7 @@ impl<T: Pixel> Sink for Av1Sink<T> {
         }
         if self.format == Format::Pq {
             let mut histogram = vec![0u64; 65536];
-            rgba.chunks_exact(4).for_each(|p| histogram[usize::from(p[0].max(p[1]).max(p[2]))] += 1);
+            rgba.as_chunks::<4>().0.iter().for_each(|p| histogram[usize::from(p[0].max(p[1]).max(p[2]))] += 1);
             let nits = histogram.iter().enumerate().filter(|h| *h.1 > 0).map(|(c, &n)| (pq_nits(c as u16), n as f64));
             let (peak, sum) = nits.fold((0.0f64, 0.0), |(m, s), (v, n)| (m.max(v), s + v * n));
             self.light = (self.light.0.max(peak), self.light.1.max(sum / (self.width * self.height) as f64));

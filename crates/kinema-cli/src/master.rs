@@ -37,7 +37,7 @@ fn picture(path: &Path, bytes: &[u8]) -> Result<Image, Value> {
         return Ok(Image { w, h, px: (0..w * h).map(|p| if n >= 3 { std::array::from_fn(|c| if c < n { at(p * n + c) } else { 1.0 }) } else { let v = at(p * n); [v, v, v, if n == 2 { at(p * n + 1) } else { 1.0 }] }).collect() });
     }
     let i = kinema_media::image::decode_image(bytes).map_err(|e| fail(e.message.to_string()))?;
-    Ok(Image { w: i.width as usize, h: i.height as usize, px: i.rgba.chunks_exact(4).map(|c| std::array::from_fn(|k| f32::from(c[k]) / 255.0)).collect() })
+    Ok(Image { w: i.width as usize, h: i.height as usize, px: i.rgba.as_chunks::<4>().0.iter().map(|c| std::array::from_fn(|k| f32::from(c[k]) / 255.0)).collect() })
 }
 
 pub fn cmd(argv: &[String]) -> R {

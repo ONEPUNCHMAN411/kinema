@@ -587,7 +587,7 @@ mod tests {
         write_wav(&mono, &sine(48_000, 1.0, 1000.0, 0.5, 0.0, 2));
         // Out of phase: the stereo file has loudness, the mono sum is silence.
         let mut w = kinema_audio::parse_wav(&fs::read(&mono).unwrap()).unwrap();
-        for frame in w.samples.chunks_exact_mut(2) {
+        for frame in w.samples.as_chunks_mut::<2>().0 {
             frame[1] = -frame[0];
         }
         write_wav(&mono, &w);
@@ -689,7 +689,7 @@ mod tests {
     fn toggle(name: &str, period: u32) -> Value {
         let dir = scratch(name);
         for n in 0..90u32 {
-            let v = if (n / period) % 2 == 0 { 255 } else { 0 };
+            let v = if (n / period).is_multiple_of(2) { 255 } else { 0 };
             write_png(&dir, n, 64, 36, move |_, _| [v, v, v]);
         }
         let out = run(&dir, 30.0);

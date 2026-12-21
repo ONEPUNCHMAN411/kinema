@@ -36,7 +36,7 @@ impl Disk {
 impl Source for Disk {
     fn picture(&self, p: &str) -> Result<Image, String> {
         let i = kinema_media::image::decode_image(&self.bytes(p)?).map_err(|e| format!("{p}: {}", e.message))?;
-        let px = i.rgba.chunks_exact(4).map(|c| std::array::from_fn(|k| f32::from(c[k]) / 255.0)).collect();
+        let px = i.rgba.as_chunks::<4>().0.iter().map(|c| std::array::from_fn(|k| f32::from(c[k]) / 255.0)).collect();
         Ok(Image { w: i.width as usize, h: i.height as usize, px })
     }
     fn exr(&self, p: &str) -> Result<Arc<exr::Exr>, String> {

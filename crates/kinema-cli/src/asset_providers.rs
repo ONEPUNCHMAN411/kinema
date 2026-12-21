@@ -1455,7 +1455,7 @@ mod tests {
         let all = sketchfab_candidates(&body, 20, None, None).len();
         let capped = sketchfab_candidates(&body, 20, None, Some(5000));
         assert!(capped.len() < all);
-        assert!(capped.iter().all(|f| f.tris.map_or(true, |t| t <= 5000)));
+        assert!(capped.iter().all(|f| f.tris.is_none_or(|t| t <= 5000)));
     }
 
     #[test]
@@ -1464,7 +1464,7 @@ mod tests {
         assert_eq!(sketchfab_pick(&both, "glb").unwrap(), ("https://dl.example.test/m.glb".to_string(), false));
         assert_eq!(sketchfab_pick(&both, "gltf").unwrap(), ("https://dl.example.test/m.zip".to_string(), true));
         let zip_only = json!({"gltf": {"url": "https://dl.example.test/m.zip"}});
-        assert_eq!(sketchfab_pick(&zip_only, "glb").unwrap().1, true);
+        assert!(sketchfab_pick(&zip_only, "glb").unwrap().1);
         assert_eq!(sketchfab_pick(&json!({}), "glb").unwrap_err()["error"]["code"], "sketchfab-no-download");
     }
 

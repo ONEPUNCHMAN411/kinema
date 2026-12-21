@@ -653,13 +653,7 @@ fn interleave(track: &Track<'_>, frames: usize, audio: Option<&AudioTrack<'_>>) 
     order
 }
 
-/// Write the whole file: ftyp, moov, mdat. Returns the number of bytes written.
-#[cfg(test)]
-pub fn write_mp4<W: Write>(out: &mut W, track: &Track<'_>, samples: &[Sample]) -> io::Result<u64> {
-    write_mp4_av(out, track, samples, None)
-}
-
-/// `write_mp4` with an optional audio track.
+/// Write the whole file (ftyp, moov, mdat), with an optional audio track. Returns the bytes written.
 pub fn write_mp4_av<W: Write>(
     out: &mut W,
     track: &Track<'_>,

@@ -760,7 +760,7 @@ mod tests {
 
     impl TestBin {
         fn add(&mut self, ctype: u64, ty: &str, count: usize, bytes: &[u8]) -> usize {
-            while self.bin.len() % 4 != 0 {
+            while !self.bin.len().is_multiple_of(4) {
                 self.bin.push(0);
             }
             let off = self.bin.len();

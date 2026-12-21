@@ -3,7 +3,7 @@
 use kinema_encode::{open, AudioSpec, Backend, VideoSpec};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let pcm: Vec<f32> = std::fs::read(&a[1]).expect("pcm").chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    let pcm: Vec<f32> = std::fs::read(&a[1]).expect("pcm").as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
     let (channels, rate): (u16, u32) = (a[2].parse().expect("channels"), a[3].parse().expect("rate"));
     let frames = pcm.len() as f64 / f64::from(channels) / f64::from(rate) * 24.0;
     let video = VideoSpec { width: 64, height: 48, fps: (24, 1), bitrate_kbps: 0 , format: Default::default()};

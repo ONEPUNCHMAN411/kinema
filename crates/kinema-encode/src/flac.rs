@@ -151,7 +151,7 @@ fn plan(x: &[i32], bps: u32) -> Subframe {
         }
         for p in 0..=6u32 {
             let parts = 1usize << p;
-            if n % parts != 0 || n / parts <= order {
+            if !n.is_multiple_of(parts) || n / parts <= order {
                 break;
             }
             let len = n / parts;
