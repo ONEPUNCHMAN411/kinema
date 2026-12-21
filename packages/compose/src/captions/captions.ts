@@ -15,14 +15,15 @@ const TS = /<((?:\d+:)?\d+:\d+[.,]\d+)>/;
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', nbsp: ' ' };
 const decode = (s: string) => s.replace(/&(amp|lt|gt|nbsp);/g, (_, e: string) => ENT[e]!);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const stripTags = (s: string) => s.replace(/<[^>]*>/g, '');
+// Only real tags: "a < b" is text.
+const stripTags = (s: string) => s.replace(/<\/?[a-zA-Z][^<>]*>|<\d[\d:.]*>/g, '');
 
 const blocks = (s: string) => s.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((b) => b.split('\n'));
 
 const secs = (t: string) => {
   const p = t.replace(',', '.').split(':').map(Number);
   while (p.length < 3) p.unshift(0);
-  return p[0]! * 3600 + p[1]! * 60 + p[2]!;
+  return Math.round((p[0]! * 3600 + p[1]! * 60 + p[2]!) * 1000) / 1000;
 };
 
 // Rounded to the millisecond; the epsilon keeps x.0015 from rounding down on float error.
@@ -163,11 +164,21 @@ function split(w: string[], max: number, k: number): string[] | null {
   return out;
 }
 
+const letters = (s: string): string[] => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((x) => x.segment);
+/** Lines cut between letters, evenly, never before closing punctuation. */
+function breakInside(words: string[], max: number, maxLines: number): string[] {
+  const all = letters(words.join(' ')); const size = Math.min(max, Math.max(Math.ceil(all.length / maxLines), Math.ceil(all.length / Math.ceil(all.length / max)))); const out: string[] = []; let line = '';
+  for (const g of all) { if (line.length + g.length > size && !(/^[、。，．！？）」』】,.;:!?)]$/.test(g) && line.length + g.length <= max)) { out.push(line.trim()); line = ''; } line += g; }
+  if (line.trim()) out.push(line.trim()); return out;
+}
+
 /** Break into at most maxLines lines of at most maxChars, as even as possible, never leaving one short word alone on the last line when it can be avoided, and preferring breaks after , . ; : ? ! */
 export function wrapCaption(text: string, o: { maxChars?: number; maxLines?: number } = {}): string[] {
   const { maxChars = 42, maxLines = 2 } = o;
-  const w = text.split(/\s+/).filter(Boolean);
+  let w = text.split(/\s+/).filter(Boolean);
   if (!w.length) return [];
+  // Chinese, Japanese, Thai and the like have no spaces, and some words are longer than a line: break inside them.
+  if (w.some((x) => x.length > maxChars)) return breakInside(w, maxChars, maxLines);
   for (let k = 1; k <= maxLines; k++) {
     const r = split(w, maxChars, k);
     if (r) return r;
