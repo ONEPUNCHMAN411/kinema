@@ -30,7 +30,7 @@ def create_base_human(
     muscle=0.82,      # 0..1 athletic definition
     weight=0.42,      # 0..1 lean to heavy
     age=0.35,         # 0..1 young adult ~25-30
-    rig_type="default",  # "default" (163 bones), "game_engine", "mixamo"
+    rig_type="game_engine",  # "game_engine" (53-bone UE/Mixamo standard), "default" (163 bones), "mixamo"
     skin_rgb=(0.34, 0.56, 0.78),
     roughness=0.42,
     subsurface=0.18,
@@ -45,27 +45,28 @@ def create_base_human(
         mask_helpers=True,
         detailed_helpers=False,
         extra_vertex_groups=True,
-        feet_on_ground=True,
+        feet_on_ground=False,
         scale=0.1,
     )
     human.name = f"{name}_Body"
 
-    # Apply anatomical macro proportions cleanly via MPFB2 TargetService
+    # Apply anatomical macro proportions cleanly via MPFB2 HumanObjectProperties + TargetService
     try:
-        macro = TargetService.get_macro_info_dict_from_basemesh(human)
-        macro["gender"] = float(gender)
-        macro["muscle"] = float(muscle)
-        macro["weight"] = float(weight)
-        macro["age"] = float(age)
-        macro["height"] = 0.78
-        macro["proportions"] = 0.72
-        TargetService.reapply_macro_details(human, macro)
+        from bl_ext.blender_org.mpfb.entities.objectproperties import HumanObjectProperties
+        HumanObjectProperties.set_value("gender", float(gender), entity_reference=human)
+        HumanObjectProperties.set_value("muscle", float(muscle), entity_reference=human)
+        HumanObjectProperties.set_value("weight", float(weight), entity_reference=human)
+        HumanObjectProperties.set_value("age", float(age), entity_reference=human)
+        HumanObjectProperties.set_value("height", 0.78, entity_reference=human)
+        HumanObjectProperties.set_value("proportions", 0.75, entity_reference=human)
+        TargetService.reapply_macro_details(human)
     except Exception as e:
         print(f"[base_human] macro tweak skipped ({e}); using default proportions")
 
-    # Add industry-standard MPFB2 skeleton with studio-grade weights
+    # Add industry-standard MPFB2 skeleton with studio-grade weights & refit to morphed mesh!
     rig = HS.add_builtin_rig(human, rig_type, import_weights=True)
     rig.name = f"{name}_Rig"
+    HS.refit(rig)
 
     # Enable Dual Quaternion skinning (Preserve Volume) + clean smooth shading + Subdivision Surface
     for mod in human.modifiers:

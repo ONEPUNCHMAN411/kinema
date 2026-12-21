@@ -13,28 +13,26 @@ import math
 from mathutils import Euler
 
 
-def _rest_edge_lengths(mesh_obj):
-    me = mesh_obj.data
-    verts = me.vertices
-    return [max(1e-6, (verts[e.vertices[0]].co - verts[e.vertices[1]].co).length) for e in me.edges]
-
-
-def _measure_stretch(mesh_obj, rest_lens):
+def _eval_edge_lengths(mesh_obj):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     eval_obj = mesh_obj.evaluated_get(depsgraph)
     me = eval_obj.to_mesh()
     verts = me.vertices
+    lens = [max(1e-6, (verts[e.vertices[0]].co - verts[e.vertices[1]].co).length) for e in me.edges]
+    eval_obj.to_mesh_clear()
+    return lens
+
+
+def _measure_stretch(mesh_obj, rest_lens):
+    cur_lens = _eval_edge_lengths(mesh_obj)
+    n = min(len(cur_lens), len(rest_lens))
     ratios = []
     spikes = 0
-    for idx, e in enumerate(me.edges):
-        if idx >= len(rest_lens):
-            break
-        cur = (verts[e.vertices[0]].co - verts[e.vertices[1]].co).length
-        r = cur / rest_lens[idx]
+    for idx in range(n):
+        r = cur_lens[idx] / rest_lens[idx]
         ratios.append(r)
         if r > 3.5:
             spikes += 1
-    eval_obj.to_mesh_clear()
     ratios.sort()
     p995 = ratios[int(len(ratios) * 0.995)] if ratios else 1.0
     max_r = ratios[-1] if ratios else 1.0
@@ -43,7 +41,7 @@ def _measure_stretch(mesh_obj, rest_lens):
 
 def verify_rig(rig, body_obj, max_p995_stretch=2.5, max_spikes=20):
     """Run 3-pose automated stress test and return structured RIG-STRETCH QC report."""
-    # Disable Subsurf temporarily so edge indices match rest mesh 1:1
+    # Disable Subsurf temporarily so evaluation is fast & deterministic
     sub_states = []
     for m in body_obj.modifiers:
         if m.type == "SUBSURF":
@@ -52,8 +50,17 @@ def verify_rig(rig, body_obj, max_p995_stretch=2.5, max_spikes=20):
     bpy.context.view_layer.update()
 
     unweighted = sum(1 for v in body_obj.data.vertices if sum(g.weight for g in v.groups) < 1e-4)
-    rest_lens = _rest_edge_lengths(body_obj)
     rest_mats = {b.name: b.matrix_local.to_3x3() for b in rig.data.bones}
+
+    def reset_pose():
+        for pb in rig.pose.bones:
+            pb.rotation_mode = "XYZ"
+            pb.rotation_euler = (0.0, 0.0, 0.0)
+            pb.location = (0.0, 0.0, 0.0)
+
+    reset_pose()
+    bpy.context.view_layer.update()
+    rest_lens = _eval_edge_lengths(body_obj)
 
     def set_char_rot(bone_name, rx, ry, rz):
         if bone_name in rig.pose.bones:
@@ -63,20 +70,16 @@ def verify_rig(rig, body_obj, max_p995_stretch=2.5, max_spikes=20):
             R_rest = rest_mats[bone_name]
             pb.rotation_euler = (R_rest.inverted() @ R_char @ R_rest).to_euler("XYZ")
 
-    def reset_pose():
-        for pb in rig.pose.bones:
-            pb.rotation_mode = "XYZ"
-            pb.rotation_euler = (0.0, 0.0, 0.0)
-            pb.location = (0.0, 0.0, 0.0)
-
-    # Resolve bone names (works for MPFB2 default OR generic humanoid rigs)
+    # Resolve bone names (supports MPFB2 game_engine 53-bone UE/Mixamo standard, default, or generic rigs)
     bnames = {b.name for b in rig.data.bones}
-    u_arm_l = "upperarm01.L" if "upperarm01.L" in bnames else "bone_5"
-    u_arm_r = "upperarm01.R" if "upperarm01.R" in bnames else "bone_13"
-    thigh_l = "upperleg01.L" if "upperleg01.L" in bnames else "bone_22"
-    calf_l = "lowerleg01.L" if "lowerleg01.L" in bnames else "bone_23"
-    thigh_r = "upperleg01.R" if "upperleg01.R" in bnames else "bone_26"
-    calf_r = "lowerleg01.R" if "lowerleg01.R" in bnames else "bone_27"
+    def pick(*opts):
+        return next((o for o in opts if o in bnames), opts[-1])
+    u_arm_l = pick("upperarm_l", "upperarm01.L", "bone_5")
+    u_arm_r = pick("upperarm_r", "upperarm01.R", "bone_13")
+    thigh_l = pick("thigh_l", "upperleg01.L", "bone_22")
+    calf_l  = pick("calf_l", "lowerleg01.L", "bone_23")
+    thigh_r = pick("thigh_r", "upperleg01.R", "bone_26")
+    calf_r  = pick("calf_r", "lowerleg01.R", "bone_27")
 
     tests = {
         "rest": [],

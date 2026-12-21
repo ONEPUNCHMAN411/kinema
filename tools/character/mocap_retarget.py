@@ -7,28 +7,28 @@ import math
 from mathutils import Euler, Vector
 
 
-# Canonical MPFB2 default-rig bone name aliases -> universal humanoid slot
+# Canonical MPFB2 game_engine (53-bone UE/Mixamo) + default-rig aliases -> universal humanoid slot
 MPFB2_SLOTS = {
-    "hips": "root",
-    "spine": "spine05",
-    "chest": "spine03",
-    "upper_chest": "spine01",
-    "neck": "neck01",
-    "head": "head",
-    "clavicle_l": "clavicle.L",
-    "upper_arm_l": "upperarm01.L",
-    "forearm_l": "lowerarm01.L",
-    "hand_l": "wrist.L",
-    "clavicle_r": "clavicle.R",
-    "upper_arm_r": "upperarm01.R",
-    "forearm_r": "lowerarm01.R",
-    "hand_r": "wrist.R",
-    "thigh_l": "upperleg01.L",
-    "calf_l": "lowerleg01.L",
-    "foot_l": "foot.L",
-    "thigh_r": "upperleg01.R",
-    "calf_r": "lowerleg01.R",
-    "foot_r": "foot.R",
+    "hips": ("pelvis", "root"),
+    "spine": ("spine_01", "spine05"),
+    "chest": ("spine_02", "spine03"),
+    "upper_chest": ("spine_03", "spine01"),
+    "neck": ("neck_01", "neck01"),
+    "head": ("head",),
+    "clavicle_l": ("clavicle_l", "clavicle.L"),
+    "upper_arm_l": ("upperarm_l", "upperarm01.L"),
+    "forearm_l": ("lowerarm_l", "lowerarm01.L"),
+    "hand_l": ("hand_l", "wrist.L"),
+    "clavicle_r": ("clavicle_r", "clavicle.R"),
+    "upper_arm_r": ("upperarm_r", "upperarm01.R"),
+    "forearm_r": ("lowerarm_r", "lowerarm01.R"),
+    "hand_r": ("hand_r", "wrist.R"),
+    "thigh_l": ("thigh_l", "upperleg01.L"),
+    "calf_l": ("calf_l", "lowerleg01.L"),
+    "foot_l": ("foot_l", "foot.L"),
+    "thigh_r": ("thigh_r", "upperleg01.R"),
+    "calf_r": ("calf_r", "lowerleg01.R"),
+    "foot_r": ("foot_r", "foot.R"),
 }
 
 # Common CMU / Mixamo BVH bone names -> universal humanoid slot
@@ -57,9 +57,11 @@ def resolve_slot_map(rig):
     """Map universal humanoid slot names to actual bone names in `rig`."""
     names = {b.name for b in rig.data.bones}
     out = {}
-    for slot, default_b in MPFB2_SLOTS.items():
-        if default_b in names:
-            out[slot] = default_b
+    for slot, aliases in MPFB2_SLOTS.items():
+        for bname in aliases:
+            if bname in names:
+                out[slot] = bname
+                break
     return out
 
 
