@@ -12,7 +12,7 @@ import { AP1_CHROMATICITIES, encodeExr } from './exr.ts';
 import type { FloatFrame } from '../three/passes.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -100,6 +100,11 @@ export interface RenderOptions {
   aovs?: string[];
   /** Float passes for one `exr/frame-N.exr` per frame, scene-linear ACEScg (see three/passes.ts). */
   exr?: string[];
+  /** Keep frames a stopped render already finished, when the source, props and settings are the same. */
+  resume?: boolean;
+  /** Browsers drawing at once. Default 1. */
+  workers?: number;
+  onProgress?: (p: { reused: number; restarts: number }) => void;
 }
 
 /**
@@ -445,6 +450,158 @@ async function collectAudio(session: Session): Promise<AudioSamples[]> {
   return result.audio;
 }
 
+/** What one finished frame leaves behind: its file, and the samples the manifests are built from. */
+interface FrameDone {
+  index: number;
+  frame: number;
+  record: FrameRecord;
+  text?: TextSample[];
+  motion?: MotionSample[];
+  camera?: CameraSample | null;
+  ink?: Ink3DSample['words'];
+  coverage?: CoverageSample;
+  cuts?: Array<{ t: number; reason: string }>;
+}
+
+/** Write under a temporary name, then rename: a killed render never leaves half a file. */
+async function writeWhole(file: string, bytes: Uint8Array): Promise<void> {
+  await writeFile(`${file}.part`, bytes);
+  await rename(`${file}.part`, file);
+}
+
+async function renderOne(session: Session, options: RenderOptions, index: number): Promise<FrameDone> {
+  const handles = options.handles ?? 0;
+  const frame = compositionFrameFor(index, handles, session.config.durationInFrames);
+  const duration = session.config.durationInFrames;
+  const out: FrameDone = { index, frame, record: null as unknown as FrameRecord };
+    await seek(session, frame);
+    // Text is sampled on real composition frames only, never on a clamped handle.
+    const real = index - handles === frame;
+    if (options.textManifest && real && isTextSampleFrame(frame, duration)) {
+      out.text = await readTextSamples(session);
+    }
+    // Authored motion is sampled on the same frames as the text, so the two manifests describe
+    // the same moments.
+    if (real && isMotionSampleFrame(frame, duration)) {
+      out.motion = await readMotionSamples(session);
+      out.camera = await readCameraSample(session);
+      const ink = (await session.page.evaluate(() => window.__kinema!.readInk3D?.() ?? null)) as Ink3DSample | null;
+      if (ink !== null && ink.words.length > 0) out.ink = ink.words;
+      const cov = (await session.page.evaluate(() => window.__kinema!.readCoverage?.() ?? null)) as CoverageSample | null;
+      // Keep every field the canvas reported (sims, finish and figures feed checks too; dropping them
+      // left SIM-*, GLITCH-OVERUSE and the figure checks with no data in real bakes).
+      const has = cov !== null && (cov.objects.length > 0 || (cov.vfx?.length ?? 0) > 0 || (cov.sims?.length ?? 0) > 0 || cov.finish !== undefined || (cov.figures?.length ?? 0) > 0);
+      if (has) out.coverage = cov!;
+    }
+    const cuts = (await session.page.evaluate(() => window.__kinema!.readDeclaredCuts?.() ?? [])) as Array<{ t: number; reason: string }>;
+    if (cuts.length > 0) out.cuts = cuts;
+    const bytes = await capture(session);
+    const file = frameFileName(index);
+    await writeWhole(path.join(options.outDir, file), bytes);
+    if (options.aovs !== undefined && options.aovs.length > 0) {
+      const passes = (await session.page.evaluate(() => window.__kinema!.readAovs?.() ?? {})) as Record<string, string>;
+      for (const [name, url] of Object.entries(passes)) {
+        const dir = path.join(options.outDir, `aov-${name}`);
+        await mkdir(dir, { recursive: true });
+        await writeFile(path.join(dir, file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+      }
+    }
+    if (options.exr !== undefined && options.exr.length > 0) {
+      const f = (await session.page.evaluate(() => window.__kinema!.readExr?.() ?? null)) as FloatFrame | null;
+      if (f === null) {
+        throw new KinemaComposeError('NO_FLOAT_FRAME', `frame ${frame} has no 3D canvas to take float pixels from`, {
+          hint: '--exr reads CineCanvas shots; flat graphics are 8-bit, so render those without --exr',
+        });
+      }
+      const exr = await encodeExr({
+        width: f.width, height: f.height, fps: session.config.fps, chromaticities: AP1_CHROMATICITIES!,
+        layers: f.layers.map((l) => ({ channels: l.channels, type: l.type, data: Buffer.from(l.data, 'base64') })),
+        strings: { ...f.strings, colorSpace: 'acescg', software: `${TOOL_NAME} ${VERSION}` },
+      });
+      await mkdir(path.join(options.outDir, 'exr'), { recursive: true });
+      await writeWhole(path.join(options.outDir, 'exr', file.replace(/\.png$/, '.exr')), exr);
+    }
+    out.record = { frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength };
+    return out;
+}
+
+/** Turn on the passes a render asked for, in a freshly opened page. */
+async function configurePasses(session: Session, options: RenderOptions): Promise<void> {
+  if (options.aovs?.length) await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
+  if (options.exr?.length) await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ exr }), options.exr);
+}
+
+/** A dead browser or page, as opposed to an error in the composition: worth a fresh start. */
+function browserDied(error: unknown): boolean {
+  return /target closed|session closed|connection closed|detached|crash|protocol error|disconnected|socket hang up/i.test(String((error as Error)?.message ?? error));
+}
+
+/**
+ * Draw every frame that is not already done. Workers each have their own browser and take the next
+ * frame when free; a browser that dies is replaced and its frame drawn again, up to three times.
+ * Each finished frame is noted in `.progress/`, keyed by everything that decides its pixels.
+ */
+async function renderAll(first: Session, options: RenderOptions): Promise<{ done: FrameDone[]; reused: number; restarts: number }> {
+  const dir = path.join(options.outDir, '.progress');
+  const key = sha256Hex(Buffer.from(JSON.stringify([VERSION, first.digests, first.config, options.handles ?? 0, options.transparent ?? false, options.aovs ?? [], options.exr ?? [], options.textManifest ?? false, first.gl.renderer])));
+  const note = (i: number) => path.join(dir, `${frameFileName(i)}.json`);
+  const done = new Map<number, FrameDone>();
+  if (options.resume) {
+    for (const index of options.frames) {
+      try {
+        const saved = JSON.parse(await readFile(note(index), 'utf8')) as { key: string; done: FrameDone };
+        if (saved.key !== key) continue;
+        if (sha256Hex(await readFile(path.join(options.outDir, saved.done.record.file))) !== saved.done.record.sha256) continue;
+        if (options.exr?.length && !existsSync(path.join(options.outDir, 'exr', saved.done.record.file.replace(/\.png$/, '.exr')))) continue;
+        done.set(index, saved.done);
+      } catch {
+        // not drawn yet, or not readable: draw it
+      }
+    }
+  } else {
+    await rm(dir, { recursive: true, force: true });
+  }
+  await mkdir(dir, { recursive: true });
+  const reused = done.size;
+  const queue = options.frames.filter((f) => !done.has(f));
+  let restarts = 0;
+  let failure: unknown;
+  const open = async () => {
+    const s = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
+    await configurePasses(s, options);
+    return s;
+  };
+  const worker = async (mine: Session | null): Promise<void> => {
+    let session = mine;
+    try {
+      for (let index = queue.shift(); index !== undefined && failure === undefined; index = queue.shift()) {
+        for (let attempt = 1; ; attempt++) {
+          try {
+            session ??= await open();
+            const one = await renderOne(session, options, index);
+            await writeWhole(note(index), Buffer.from(JSON.stringify({ key, done: one })));
+            done.set(index, one);
+            break;
+          } catch (error) {
+            if (attempt >= 3 || !browserDied(error)) throw error;
+            restarts++;
+            if (session !== null && session !== first) await closeSession(session).catch(() => undefined);
+            session = null;
+          }
+        }
+      }
+    } catch (error) {
+      failure ??= error;
+    } finally {
+      if (session !== null && session !== first) await closeSession(session).catch(() => undefined);
+    }
+  };
+  const extra = Math.max(0, Math.min(options.workers ?? 1, queue.length) - 1);
+  await Promise.all([worker(first), ...Array.from({ length: extra }, () => worker(null))]);
+  if (failure !== undefined) throw failure;
+  return { done: options.frames.map((f) => done.get(f)!), reused, restarts };
+}
+
 /** Render the given frames of one composition into `outDir`, and write manifest.json. */
 export async function renderFrames(options: RenderOptions): Promise<Manifest> {
   const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
@@ -464,13 +621,12 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     if (options.aovs !== undefined && options.aovs.length > 0) {
       const bad = options.aovs.filter((a) => !['depth', 'normal', 'id', 'albedo'].includes(a));
       if (bad.length > 0) throw new KinemaComposeError('BAD_ARGS', `unknown render pass ${bad.join(', ')}`, { hint: 'use --aovs depth,normal,id,albedo' });
-      await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
     }
     if (options.exr !== undefined && options.exr.length > 0) {
       const bad = options.exr.filter((a) => !(EXR_PASS_NAMES as readonly string[]).includes(a));
       if (bad.length > 0) throw new KinemaComposeError('BAD_ARGS', `unknown EXR pass ${bad.join(', ')}`, { hint: `use ${EXR_PASS_NAMES.join(', ')} or all` });
-      await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ exr }), options.exr);
     }
+    await configurePasses(session, options);
     const audio = await collectAudio(session);
     const entryDir = path.dirname(session.entryAbsolute);
     for (const placement of audio) {
@@ -485,62 +641,15 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       }
     }
     await mkdir(options.outDir, { recursive: true });
-    const frames: FrameRecord[] = [];
-    const text: Array<{ frame: number; samples: TextSample[] }> = [];
-    const motion: Array<{ frame: number; samples: MotionSample[] }> = [];
-    const cameras: Array<{ frame: number; camera: CameraSample | null }> = [];
-    const inks: Array<{ frame: number; words: Ink3DSample['words'] }> = [];
-    const coverage: Array<{ frame: number } & CoverageSample> = [];
+    const { done, reused, restarts } = await renderAll(session, options);
     const duration = session.config.durationInFrames;
-    for (const index of options.frames) {
-      const frame = compositionFrameFor(index, handles, duration);
-      await seek(session, frame);
-      // Text is sampled on real composition frames only, never on a clamped handle.
-      const real = index - handles === frame;
-      if (options.textManifest && real && isTextSampleFrame(frame, duration)) {
-        text.push({ frame, samples: await readTextSamples(session) });
-      }
-      // Authored motion is sampled on the same frames as the text, so the two manifests describe
-      // the same moments.
-      if (real && isMotionSampleFrame(frame, duration)) {
-        motion.push({ frame, samples: await readMotionSamples(session) });
-        cameras.push({ frame, camera: await readCameraSample(session) });
-        const ink = (await session.page.evaluate(() => window.__kinema!.readInk3D?.() ?? null)) as Ink3DSample | null;
-        if (ink !== null && ink.words.length > 0) inks.push({ frame, words: ink.words });
-        const cov = (await session.page.evaluate(() => window.__kinema!.readCoverage?.() ?? null)) as CoverageSample | null;
-        // Keep every field the canvas reported (sims, finish and figures feed checks too; dropping them
-        // left SIM-*, GLITCH-OVERUSE and the figure checks with no data in real bakes).
-        const has = cov !== null && (cov.objects.length > 0 || (cov.vfx?.length ?? 0) > 0 || (cov.sims?.length ?? 0) > 0 || cov.finish !== undefined || (cov.figures?.length ?? 0) > 0);
-        if (has) coverage.push({ frame, ...cov! });
-      }
-      const bytes = await capture(session);
-      const file = frameFileName(index);
-      await writeFile(path.join(options.outDir, file), bytes);
-      if (options.aovs !== undefined && options.aovs.length > 0) {
-        const passes = (await session.page.evaluate(() => window.__kinema!.readAovs?.() ?? {})) as Record<string, string>;
-        for (const [name, url] of Object.entries(passes)) {
-          const dir = path.join(options.outDir, `aov-${name}`);
-          await mkdir(dir, { recursive: true });
-          await writeFile(path.join(dir, file), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
-        }
-      }
-      if (options.exr !== undefined && options.exr.length > 0) {
-        const f = (await session.page.evaluate(() => window.__kinema!.readExr?.() ?? null)) as FloatFrame | null;
-        if (f === null) {
-          throw new KinemaComposeError('NO_FLOAT_FRAME', `frame ${frame} has no 3D canvas to take float pixels from`, {
-            hint: '--exr reads CineCanvas shots; flat graphics are 8-bit, so render those without --exr',
-          });
-        }
-        const exr = await encodeExr({
-          width: f.width, height: f.height, fps: session.config.fps, chromaticities: AP1_CHROMATICITIES!,
-          layers: f.layers.map((l) => ({ channels: l.channels, type: l.type, data: Buffer.from(l.data, 'base64') })),
-          strings: { ...f.strings, colorSpace: 'acescg', software: `${TOOL_NAME} ${VERSION}` },
-        });
-        await mkdir(path.join(options.outDir, 'exr'), { recursive: true });
-        await writeFile(path.join(options.outDir, 'exr', file.replace(/\.png$/, '.exr')), exr);
-      }
-      frames.push({ frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength });
-    }
+    const frames: FrameRecord[] = done.map((d) => d.record);
+    const text = done.flatMap((d) => (d.text ? [{ frame: d.frame, samples: d.text }] : []));
+    const motion = done.flatMap((d) => (d.motion ? [{ frame: d.frame, samples: d.motion }] : []));
+    const cameras = done.flatMap((d) => (d.motion ? [{ frame: d.frame, camera: d.camera ?? null }] : []));
+    const inks = done.flatMap((d) => (d.ink ? [{ frame: d.frame, words: d.ink }] : []));
+    const coverage = done.flatMap((d) => (d.coverage ? [{ frame: d.frame, ...d.coverage }] : []));
+    options.onProgress?.({ reused, restarts });
     if (options.textManifest) {
       const textManifest: TextManifest = {
         schema: TEXT_MANIFEST_SCHEMA,
@@ -568,7 +677,8 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     if (cameraTrack !== undefined) motionManifest.camera = cameraTrack;
     if (inks.length > 0) motionManifest.ink3d = inks;
     if (coverage.length > 0) motionManifest.coverage = coverage;
-    const cuts = (await session.page.evaluate(() => window.__kinema!.readDeclaredCuts?.() ?? [])) as Array<{ t: number; reason: string }>;
+    // Read with each frame, so cuts survive a resume, a replaced browser and parallel workers.
+    const cuts = [...new Map(done.flatMap((d) => d.cuts ?? []).map((c) => [`${c.t} ${c.reason}`, c])).values()].sort((a, b) => a.t - b.t);
     if (cuts.length > 0) {
       const fps = session.config.fps;
       motionManifest.declared_cuts = cuts.map((c) => ({ frame: Math.round(c.t * fps), reason: c.reason }));

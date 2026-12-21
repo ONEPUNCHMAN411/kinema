@@ -21,7 +21,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc list   <entry.tsx>
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
   kc curves <keys.json> [--out graph.svg] [--fps 30] [--from s] [--to s] [--table]
@@ -38,7 +38,7 @@ interface Parsed {
 }
 
 /** Flags that take no value: `--transparent` never swallows the next token. */
-const BOOLEAN_FLAGS = new Set(['transparent', 'help', 'text-manifest']);
+const BOOLEAN_FLAGS = new Set(['resume', 'transparent', 'help', 'text-manifest']);
 
 export function parseArgs(argv: string[]): Parsed {
   const positional: string[] = [];
@@ -85,6 +85,12 @@ function parseProps(raw: string | undefined): Record<string, unknown> {
       hint: `pass --props '{"title":"Hello"}'`,
     });
   }
+}
+
+function parseWorkers(raw: string | undefined): number {
+  const n = raw === undefined ? 1 : Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 16) throw new KinemaComposeError('BAD_ARGS', `--workers is 1 to 16, got "${raw}"`);
+  return n;
 }
 
 /** `--exr all`, or a comma list. */
@@ -228,6 +234,7 @@ export async function main(argv: string[]): Promise<number> {
         } else {
           frames = parseFrames(required(flags, 'frames'), config.durationInFrames);
         }
+        let progress = { reused: 0, restarts: 0 };
         const manifest = await renderFrames({
           entry,
           compositionId,
@@ -238,11 +245,14 @@ export async function main(argv: string[]): Promise<number> {
           transparent: flags.has('transparent'),
           textManifest: flags.has('text-manifest'),
           ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
+          resume: flags.has('resume'),
+          workers: parseWorkers(flags.get('workers')),
+          onProgress: (p) => { progress = p; },
           ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}),
           ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
         });
         process.stdout.write(
-          `${JSON.stringify({ out: required(flags, 'out'), frames: manifest.frames.length, audio: manifest.audio.length }, null, 2)}\n`,
+          `${JSON.stringify({ out: required(flags, 'out'), frames: manifest.frames.length, audio: manifest.audio.length, ...progress }, null, 2)}\n`,
         );
         return 0;
       }

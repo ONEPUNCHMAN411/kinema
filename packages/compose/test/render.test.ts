@@ -94,7 +94,7 @@ describe.skipIf(!CHROME)('deterministic render (needs Chrome)', () => {
       expect(motionA).toBe(motionB);
       expect(JSON.parse(motionA).schema).toBe('kinema.compose.motion/1');
       expect(first.composition).toEqual({ id: 'basic', width: 320, height: 180, fps: 30, durationInFrames: 60 });
-      expect((await readdir(a)).sort()).toEqual([
+      expect((await readdir(a)).filter((f) => !f.startsWith('.')).sort()).toEqual([
         'frame-000000.png',
         'frame-000012.png',
         'frame-000040.png',
