@@ -48,6 +48,7 @@ mod look_match;
 mod color;
 mod comp;
 mod look_banding;
+mod master;
 mod strip;
 mod transitions;
 mod video;
@@ -213,6 +214,7 @@ fn dispatch(argv: &[String]) -> R {
         "look-banding" => look_banding::cmd(argv),
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
+        "master" => master::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
@@ -402,6 +404,7 @@ fn capabilities() -> Value {
             {"name": "look-cvd", "summary": "colour-vision-deficiency contrast of a frame's main colours (CVD-CONTRAST)", "args": ["<frame.png>"]},
             {"name": "look-match", "summary": "shot-to-shot match: luma, black level, highlights, chroma, a/b, grain, sharpness (TIER-MATCH); --suggest gives finish settings, --save-profile keeps a tier look profile", "args": ["<a.png|profile.json>", "<b.png>", "[--suggest]", "[--wb <kelvin>]", "[--tint <t>]", "[--save-profile <out.json>]"]},
             {"name": "comp", "summary": "node compositor in scene-linear float: merges, keying, roto, Cryptomatte, grades, lens, grain; `kin comp ops` lists every operation", "args": ["ops", "check <graph.json>", "run <graph.json> --frames a-b --out <dir> [--view agx|plain] [--space <id>] [--bits 8|16] [--exr]"]},
+            {"name": "master", "summary": "finished PNG or EXR frames plus a mix into one MP4: 8-bit, 10-bit, HDR10 (PQ) or HLG, up to 7.1 lossless sound", "args": ["<frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--peak 1000] [--view agx|plain]"]},
             {"name": "color", "summary": "colour spaces (ACES, displays, HDR, camera logs), .cube LUTs and ASC CDL", "args": ["spaces", "convert <r,g,b> --from <space> --to <space>", "lut --out <file.cube> [--from acescct] [--to srgb] [--cdl <file>] [--view agx|plain]", "cdl --out <file.cc> [--slope r,g,b] [--offset r,g,b] [--power r,g,b] [--saturation s]"]},
             {"name": "look-banding", "summary": "dark-gradient banding in a frame (BANDING)", "args": ["<frame.png>"]},
             {"name": "vfx library", "summary": "index pre-simulated VDB volume sets (frames, pattern, size, licence, tags), or search them", "args": ["[search <words>]", "--library <dir>"]},
@@ -4737,6 +4740,8 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--slope",
         "--offset",
         "--power",
+        "--format",
+        "--peak",
     ];
     let mut out = Vec::new();
     let mut i = 0;

@@ -20,6 +20,20 @@ pub mod av1;
 pub mod flac;
 pub mod mf;
 
+/// What the samples in the file mean, and how finely they are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Format {
+    /// 8-bit BT.709: plays everywhere.
+    #[default]
+    Sdr8,
+    /// 10-bit BT.709: the same picture without banding.
+    Sdr10,
+    /// 10-bit BT.2020 PQ (HDR10): frames hold ST 2084 code values.
+    Pq,
+    /// 10-bit BT.2020 HLG: frames hold HLG code values.
+    Hlg,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct VideoSpec {
     pub width: u32,
@@ -28,6 +42,7 @@ pub struct VideoSpec {
     pub fps: (u32, u32),
     /// Target bitrate in kbit/s. 0 lets the backend choose from the resolution and rate.
     pub bitrate_kbps: u32,
+    pub format: Format,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,6 +123,10 @@ impl EncodeReport {
 pub trait Sink {
     /// One straight RGBA8 frame of exactly `width * height * 4` bytes.
     fn video_frame(&mut self, rgba: &[u8]) -> Result<(), EncodeError>;
+    /// One straight RGBA16 frame (`width * height * 4` values), already encoded for the file's format.
+    fn video_frame16(&mut self, _rgba: &[u16]) -> Result<(), EncodeError> {
+        Err(EncodeError::new("encode-8bit-only", "this backend was opened for 8-bit frames", "open with a 10-bit format on the av1 backend"))
+    }
     /// Interleaved f32 samples in [-1, 1]; a whole number of frames of `channels`.
     fn audio(&mut self, interleaved: &[f32]) -> Result<(), EncodeError>;
     /// Flush, finalise the container, and report.
@@ -122,12 +141,14 @@ pub fn open(
     backend: Backend,
 ) -> Result<Box<dyn Sink>, EncodeError> {
     validate(video, audio)?;
-    let surround = audio.is_some_and(|a| a.channels > 2);
+    // What only our own backend writes: more than two channels, or more than eight bits.
+    let deep = video.format != Format::Sdr8;
+    let surround = deep || audio.is_some_and(|a| a.channels > 2);
     match backend {
         Backend::MediaFoundation if surround => Err(EncodeError::new(
             "encode-bad-spec",
-            "the Media Foundation backend writes mono or stereo",
-            "use the av1 backend for surround, or downmix to stereo",
+            "the Media Foundation backend writes 8-bit video with mono or stereo sound",
+            "use the av1 backend for 10-bit, HDR or surround",
         )),
         Backend::MediaFoundation => mf::open(path, video, audio),
         Backend::Auto if surround => av1::open(path, video, audio),

@@ -6,7 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-rav1e = { version = "0.8.1", default-features = false }
+rav1e = { version = "0.8.1", default-features = false, features = ["threading"] }
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]

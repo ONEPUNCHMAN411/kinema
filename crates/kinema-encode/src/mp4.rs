@@ -38,6 +38,10 @@ pub struct Track<'a> {
     pub seq: SeqInfo,
     /// The sequence header OBU (with its header and size field), as `av1C` configOBUs.
     pub config_obus: &'a [u8],
+    /// `colr` primaries, transfer and matrix (ITU-T H.273).
+    pub color: [u16; 3],
+    /// HDR10 light levels, cd/m2: brightest pixel and brightest frame average.
+    pub light: Option<(u16, u16)>,
 }
 
 /// A FLAC audio track: coded packets with their lengths, and the STREAMINFO the `dfLa` box repeats.
@@ -558,9 +562,21 @@ fn build_moov(
     av1c.bytes(track.config_obus);
     entry.bytes(&boxed(b"av1C", &av1c.0));
     let mut colr = Body::default();
-    colr.bytes(b"nclx").u16(1).u16(1).u16(1); // BT.709 primaries, transfer, matrix
+    colr.bytes(b"nclx").u16(track.color[0]).u16(track.color[1]).u16(track.color[2]);
     colr.u8(0); // full_range_flag 0: limited
     entry.bytes(&boxed(b"colr", &colr.0));
+    if let Some((peak, average)) = track.light {
+        let mut clli = Body::default();
+        clli.u16(peak).u16(average);
+        entry.bytes(&boxed(b"clli", &clli.0));
+        // Mastering display: P3 in green, blue, red order, D65, 1000 to 0.0001 cd/m2.
+        let mut mdcv = Body::default();
+        for v in [13250u16, 34500, 7500, 3000, 34000, 16000, 15635, 16450] {
+            mdcv.u16(v);
+        }
+        mdcv.u32(10_000_000).u32(1);
+        entry.bytes(&boxed(b"mdcv", &mdcv.0));
+    }
     let av01 = boxed(b"av01", &entry.0);
     let mut stsd = Body::default();
     stsd.u32(1).bytes(&av01);

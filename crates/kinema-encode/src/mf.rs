@@ -65,7 +65,7 @@ pub fn usable() -> Result<(), String> {
             width: 64,
             height: 48,
             fps: (30, 1),
-            bitrate_kbps: 0,
+            bitrate_kbps: 0, format: Default::default(),
         };
         let attempt = (|| -> Result<(), String> {
             let mut sink = open(&path, &spec, None).map_err(|e| e.message)?;
@@ -857,7 +857,7 @@ mod tests {
             width: w,
             height: h,
             fps: (30, 1),
-            bitrate_kbps: 0,
+            bitrate_kbps: 0, format: Default::default(),
         }
     }
 

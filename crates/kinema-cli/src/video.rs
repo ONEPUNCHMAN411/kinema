@@ -316,7 +316,7 @@ pub fn render_mp4(argv: &[String]) -> R {
         width,
         height,
         fps,
-        bitrate_kbps: bitrate,
+        bitrate_kbps: bitrate, format: Default::default(),
     };
     let audio_spec = audio_wav.as_ref().map(|w| AudioSpec {
         sample_rate: w.sample_rate,

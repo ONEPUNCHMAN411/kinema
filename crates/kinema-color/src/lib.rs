@@ -13,6 +13,7 @@
 //! Intermediate) and Apple (Apple Log).
 
 pub mod cdl;
+pub mod hdr;
 pub mod lut;
 
 pub type Rgb = [f64; 3];

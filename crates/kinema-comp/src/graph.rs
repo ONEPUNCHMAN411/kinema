@@ -743,6 +743,16 @@ fn file_space(f: &Exr) -> Result<&'static Space, String> {
     Err("the EXR has unusual primaries; set `space` on the read node".into())
 }
 
+/// The main RGB(A) picture of an EXR, in the working space.
+pub fn picture_of(f: &Exr, named: Option<&'static Space>) -> Result<Image, String> {
+    let get = |c: &str| f.channels.get(c);
+    let (Some(r), Some(g), Some(b)) = (get("R"), get("G"), get("B")) else { return Err("the EXR has no R, G, B picture".into()) };
+    let from = named.map_or_else(|| file_space(f), Ok)?;
+    let a = get("A");
+    let img = Image { w: f.width, h: f.height, px: (0..r.len()).map(|k| [r[k], g[k], b[k], a.map_or(1.0, |a| a[k])]).collect() };
+    Ok(img.convert(from, working()))
+}
+
 /// Grow or shrink by thresholding a blurred matte, which keeps corners round and edges soft.
 fn matte_size(m: &Image, grow: f64, soften: f64) -> Image {
     let mut out = m.clone();

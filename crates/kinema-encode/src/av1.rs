@@ -4,8 +4,10 @@
 //! Settings, all fixed so that output is deterministic:
 //! - rav1e speed preset 8 (of 0 to 10, where 10 is fastest). It is quick enough for
 //!   1080p clips and costs some quality. Changing it changes the bytes.
-//! - one encoder thread, low-latency mode (no B-frames, pts == dts), 4:2:0 8-bit,
-//!   limited range, BT.709 matrix, primaries and transfer.
+//! - low-latency mode (no B-frames, pts == dts), 4:2:0, limited range; 8-bit BT.709, or 10-bit
+//!   BT.709, BT.2020 PQ (with HDR10 light levels) or BT.2020 HLG.
+//! - tiles set by the picture size alone, encoded in parallel, so the bytes do not depend on how
+//!   many cores the machine has.
 //! - keyframe every 2 seconds, fixed (minimum and maximum interval are equal).
 //! - single-pass bitrate mode. When the caller passes `bitrate_kbps` 0 the target is
 //!   0.08 bits per pixel per frame.
@@ -20,7 +22,7 @@ use std::sync::Arc;
 
 use rav1e::prelude::*;
 
-use crate::{flac, AudioSpec, EncodeError, EncodeReport, Sink, VideoSpec};
+use crate::{flac, AudioSpec, EncodeError, EncodeReport, Format, Sink, VideoSpec};
 
 /// rav1e speed preset, 0 (best) to 10 (fastest).
 const SPEED_PRESET: u8 = 8;
@@ -113,6 +115,37 @@ fn rgba_to_i420(rgba: &[u8], width: usize, height: usize) -> I420 {
     I420 { y, u, v }
 }
 
+/// RGBA16 to 10-bit limited-range I420 as little-endian bytes, with the matrix the format names.
+fn rgba16_to_i420(rgba: &[u16], width: usize, height: usize, (kr, kb): (f64, f64)) -> I420 {
+    let kg = 1.0 - kr - kb;
+    let v = |i: usize| f64::from(rgba[i]) / 65535.0;
+    let mut out = I420 { y: Vec::with_capacity(width * height * 2), u: Vec::with_capacity(width * height / 2), v: Vec::with_capacity(width * height / 2) };
+    let code = |x: f64, lo: f64, hi: f64| (x.round().clamp(lo, hi) as u16).to_le_bytes();
+    for i in 0..width * height {
+        let luma = kr * v(i * 4) + kg * v(i * 4 + 1) + kb * v(i * 4 + 2);
+        out.y.extend_from_slice(&code(64.0 + 876.0 * luma, 64.0, 940.0));
+    }
+    for cy in 0..height / 2 {
+        for cx in 0..width / 2 {
+            let mut c = [0.0f64; 3];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let i = ((cy * 2 + dy) * width + cx * 2 + dx) * 4;
+                (0..3).for_each(|k| c[k] += v(i + k) / 4.0);
+            }
+            let luma = kr * c[0] + kg * c[1] + kb * c[2];
+            out.u.extend_from_slice(&code(512.0 + 896.0 * (c[2] - luma) / (2.0 * (1.0 - kb)), 64.0, 960.0));
+            out.v.extend_from_slice(&code(512.0 + 896.0 * (c[0] - luma) / (2.0 * (1.0 - kr)), 64.0, 960.0));
+        }
+    }
+    out
+}
+
+/// ST 2084 code value to cd/m2, for the light-level boxes.
+fn pq_nits(code: u16) -> f64 {
+    let p = (f64::from(code) / 65535.0).powf(32.0 / 2523.0);
+    10_000.0 * ((p - 0.835_937_5).max(0.0) / (18.851_562_5 - 18.6875 * p)).powf(16384.0 / 2610.0)
+}
+
 /// Target bitrate in kbit/s for the given size and rate.
 fn auto_bitrate_kbps(width: usize, height: usize, fps: (u32, u32)) -> i32 {
     let fps = f64::from(fps.0) / f64::from(fps.1);
@@ -158,11 +191,20 @@ pub fn open(
         chroma_sampling: ChromaSampling::Cs420,
         chroma_sample_position: ChromaSamplePosition::Unknown,
         pixel_range: PixelRange::Limited,
-        color_description: Some(ColorDescription {
-            color_primaries: ColorPrimaries::BT709,
-            transfer_characteristics: TransferCharacteristics::BT709,
-            matrix_coefficients: MatrixCoefficients::BT709,
+        bit_depth: if video.format == Format::Sdr8 { 8 } else { 10 },
+        color_description: Some(match video.format {
+            Format::Sdr8 | Format::Sdr10 => ColorDescription {
+                color_primaries: ColorPrimaries::BT709,
+                transfer_characteristics: TransferCharacteristics::BT709,
+                matrix_coefficients: MatrixCoefficients::BT709,
+            },
+            hdr => ColorDescription {
+                color_primaries: ColorPrimaries::BT2020,
+                transfer_characteristics: if hdr == Format::Pq { TransferCharacteristics::SMPTE2084 } else { TransferCharacteristics::HLG },
+                matrix_coefficients: MatrixCoefficients::BT2020NCL,
+            },
         }),
+        tiles: (width * height / (480 * 270)).clamp(1, 16),
         low_latency: true,
         min_key_frame_interval: keyframe_interval,
         max_key_frame_interval: keyframe_interval,
@@ -171,33 +213,28 @@ pub fn open(
         quantizer: 100,
         ..EncoderConfig::with_speed_preset(SPEED_PRESET)
     };
-    let ctx = Config::new()
-        .with_encoder_config(enc)
-        .with_threads(1)
-        .new_context::<u8>()
-        .map_err(|e| failed(format!("rav1e rejected the settings: {e}")))?;
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(2).clamp(1, 16));
+    let config = Config::new().with_encoder_config(enc).with_threads(threads);
+    let rejected = |e: InvalidConfig| failed(format!("rav1e rejected the settings: {e}"));
     let file = File::create(path).map_err(|e| io_failed(path, e))?;
-    Ok(Box::new(Av1Sink {
-        path: path.to_path_buf(),
-        file,
-        ctx,
-        width,
-        height,
-        fps: video.fps,
-        frames: 0,
-        samples: Vec::new(),
-        seq: None,
-        audio: audio.map(|a| (a.clone(), flac::Encoder::new(a.sample_rate, a.channels))),
-    }))
+    let audio = audio.map(|a| (a.clone(), flac::Encoder::new(a.sample_rate, a.channels)));
+    if video.format == Format::Sdr8 {
+        Ok(Box::new(Av1Sink::new(path, file, config.new_context::<u8>().map_err(rejected)?, video, audio)))
+    } else {
+        Ok(Box::new(Av1Sink::new(path, file, config.new_context::<u16>().map_err(rejected)?, video, audio)))
+    }
 }
 
-struct Av1Sink {
+struct Av1Sink<T: Pixel> {
     path: PathBuf,
     file: File,
-    ctx: Context<u8>,
+    ctx: Context<T>,
     width: usize,
     height: usize,
     fps: (u32, u32),
+    format: Format,
+    /// Brightest pixel and brightest frame average so far, cd/m2 (PQ only).
+    light: (f64, f64),
     frames: u64,
     samples: Vec<mp4::Sample>,
     /// Sequence header parsed from the first packet, and its OBU bytes for `av1C`.
@@ -205,9 +242,42 @@ struct Av1Sink {
     audio: Option<(AudioSpec, flac::Encoder)>,
 }
 
-impl Av1Sink {
+impl<T: Pixel> Av1Sink<T> {
+    fn new(path: &Path, file: File, ctx: Context<T>, video: &VideoSpec, audio: Option<(AudioSpec, flac::Encoder)>) -> Self {
+        let (width, height) = (video.width as usize, video.height as usize);
+        Av1Sink { path: path.to_path_buf(), file, ctx, width, height, fps: video.fps, format: video.format, light: (0.0, 0.0), frames: 0, samples: Vec::new(), seq: None, audio }
+    }
+
+    fn sized(&self, got: usize, kind: &str) -> Result<(), EncodeError> {
+        let expected = self.width * self.height * 4;
+        if got == expected {
+            return Ok(());
+        }
+        Err(EncodeError::new(
+            "encode-bad-frame",
+            format!("frame has {got} values, expected {expected} for {}x{} {kind}", self.width, self.height),
+            "pass exactly width * height * 4 values per frame",
+        ))
+    }
+
+    fn planes(&mut self, yuv: &I420) -> Result<(), EncodeError> {
+        let mut frame = self.ctx.new_frame();
+        let bytes = if self.format == Format::Sdr8 { 1 } else { 2 };
+        let (cw, w) = (self.width / 2 * bytes, self.width * bytes);
+        frame.planes[0].copy_from_raw_u8(&yuv.y, w, bytes);
+        frame.planes[1].copy_from_raw_u8(&yuv.u, cw, bytes);
+        frame.planes[2].copy_from_raw_u8(&yuv.v, cw, bytes);
+        // rav1e requires the planes padded before a frame is sent.
+        for plane in frame.planes.iter_mut() {
+            plane.pad(self.width, self.height);
+        }
+        self.send(Arc::new(frame))?;
+        self.frames += 1;
+        Ok(())
+    }
+
     /// Send one frame, draining packets whenever rav1e asks for it.
-    fn send(&mut self, frame: Arc<Frame<u8>>) -> Result<(), EncodeError> {
+    fn send(&mut self, frame: Arc<Frame<T>>) -> Result<(), EncodeError> {
         loop {
             match self.ctx.send_frame(frame.clone()) {
                 Ok(()) => break,
@@ -268,7 +338,7 @@ impl Av1Sink {
         }
     }
 
-    fn keep(&mut self, packet: Packet<u8>) -> Result<(), EncodeError> {
+    fn keep(&mut self, packet: Packet<T>) -> Result<(), EncodeError> {
         if self.seq.is_none() {
             if let Some(obu) = mp4::find_sequence_header(&packet.data).map_err(failed)? {
                 let info = mp4::parse_sequence_header(obu.payload).map_err(failed)?;
@@ -282,35 +352,31 @@ impl Av1Sink {
     }
 }
 
-impl Sink for Av1Sink {
+impl<T: Pixel> Sink for Av1Sink<T> {
     fn video_frame(&mut self, rgba: &[u8]) -> Result<(), EncodeError> {
-        let expected = self.width * self.height * 4;
-        if rgba.len() != expected {
-            return Err(EncodeError::new(
-                "encode-bad-frame",
-                format!(
-                    "frame is {} bytes, expected {} for {}x{} RGBA8",
-                    rgba.len(),
-                    expected,
-                    self.width,
-                    self.height
-                ),
-                "pass exactly width * height * 4 bytes per frame",
-            ));
+        self.sized(rgba.len(), "RGBA8")?;
+        if self.format != Format::Sdr8 {
+            return self.video_frame16(&rgba.iter().map(|&v| u16::from(v) * 257).collect::<Vec<_>>());
         }
         let yuv = rgba_to_i420(rgba, self.width, self.height);
-        let mut frame = self.ctx.new_frame();
-        let (cw, w) = (self.width / 2, self.width);
-        frame.planes[0].copy_from_raw_u8(&yuv.y, w, 1);
-        frame.planes[1].copy_from_raw_u8(&yuv.u, cw, 1);
-        frame.planes[2].copy_from_raw_u8(&yuv.v, cw, 1);
-        // rav1e requires the planes padded before a frame is sent.
-        for plane in frame.planes.iter_mut() {
-            plane.pad(self.width, self.height);
+        self.planes(&yuv)
+    }
+
+    fn video_frame16(&mut self, rgba: &[u16]) -> Result<(), EncodeError> {
+        self.sized(rgba.len(), "RGBA16")?;
+        if self.format == Format::Sdr8 {
+            return self.video_frame(&rgba.iter().map(|&v| ((u32::from(v) + 128) / 257) as u8).collect::<Vec<_>>());
         }
-        self.send(Arc::new(frame))?;
-        self.frames += 1;
-        Ok(())
+        if self.format == Format::Pq {
+            let mut histogram = vec![0u64; 65536];
+            rgba.chunks_exact(4).for_each(|p| histogram[usize::from(p[0].max(p[1]).max(p[2]))] += 1);
+            let nits = histogram.iter().enumerate().filter(|h| *h.1 > 0).map(|(c, &n)| (pq_nits(c as u16), n as f64));
+            let (peak, sum) = nits.fold((0.0f64, 0.0), |(m, s), (v, n)| (m.max(v), s + v * n));
+            self.light = (self.light.0.max(peak), self.light.1.max(sum / (self.width * self.height) as f64));
+        }
+        let weights = if self.format == Format::Sdr10 { (0.2126, 0.0722) } else { (0.2627, 0.0593) };
+        let yuv = rgba16_to_i420(rgba, self.width, self.height, weights);
+        self.planes(&yuv)
     }
 
     fn audio(&mut self, interleaved: &[f32]) -> Result<(), EncodeError> {
@@ -342,6 +408,12 @@ impl Sink for Av1Sink {
             fps: sink.fps,
             seq,
             config_obus: &config_obus,
+            color: match sink.format {
+                Format::Sdr8 | Format::Sdr10 => [1, 1, 1],
+                Format::Pq => [9, 16, 9],
+                Format::Hlg => [9, 18, 9],
+            },
+            light: (sink.format == Format::Pq).then(|| (sink.light.0.round() as u16, sink.light.1.round() as u16)),
         };
         let coded = sink.audio.take().map(|(spec, enc)| (spec, enc.finish()));
         let audio = coded.as_ref().map(|(spec, (packets, info))| mp4::AudioTrack {
@@ -396,7 +468,7 @@ mod tests {
             width,
             height,
             fps,
-            bitrate_kbps: 0,
+            bitrate_kbps: 0, format: Default::default(),
         }
     }
 
@@ -679,7 +751,7 @@ mod tests {
             width: 128,
             height: 72,
             fps: (24, 1),
-            bitrate_kbps: 2000,
+            bitrate_kbps: 2000, format: Default::default(),
         };
         let flat: Vec<Vec<u8>> = (0..24).map(|_| flat_frame(128, 72, [60, 60, 60])).collect();
         let noise: Vec<Vec<u8>> = (0..24)
@@ -711,6 +783,25 @@ mod tests {
         assert_eq!((find(b"trak"), find(b"soun"), find(b"dfLa")), (2, 1, 1));
         let at = bytes.windows(4).position(|w| w == b"dfLa").expect("dfLa") + 12;
         assert_eq!((bytes[at + 12] >> 1 & 7) + 1, 6, "channels in STREAMINFO");
+    }
+
+    #[test]
+    fn hdr_files_say_what_they_are() {
+        let file = TempFile::new("hdr");
+        let video = VideoSpec { format: Format::Pq, ..spec(64, 48, (24, 1)) };
+        let mut sink = open(&file.0, &video, None).expect("open");
+        // PQ 0.7518 is 1000 cd/m2.
+        let px: Vec<u16> = [(0.751_827 * 65535.0) as u16; 64 * 48 * 4].to_vec();
+        sink.video_frame16(&px).expect("frame");
+        sink.finish().expect("finish");
+        let b = std::fs::read(&file.0).expect("read");
+        let at = |k: &[u8; 4]| b.windows(4).position(|w| w == k).expect("box") + 4;
+        let c = at(b"colr");
+        assert_eq!(b[c..c + 10], [b'n', b'c', b'l', b'x', 0, 9, 0, 16, 0, 9]);
+        let l = at(b"clli");
+        assert!((i32::from(u16::from_be_bytes([b[l], b[l + 1]])) - 1000).abs() <= 2);
+        assert_eq!(b[at(b"av1C") + 2] & 0x40, 0x40, "high bit depth flag");
+        assert_eq!(rgba16_to_i420(&[65535; 16], 2, 2, (0.2627, 0.0593)).y[..2], 940u16.to_le_bytes());
     }
 
     #[test]

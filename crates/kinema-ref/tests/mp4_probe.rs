@@ -30,7 +30,7 @@ fn a_two_shot_mp4_probes_to_one_hard_cut_at_the_join() {
         width: W,
         height: H,
         fps: (FPS, 1),
-        bitrate_kbps: 0,
+        bitrate_kbps: 0, format: Default::default(),
     };
     let mut sink = match kinema_encode::open(&path, &spec, None, Backend::MediaFoundation) {
         Ok(s) => s,
