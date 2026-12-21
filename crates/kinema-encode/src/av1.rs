@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use rav1e::prelude::*;
 
-use crate::{AudioSpec, EncodeError, EncodeReport, Sink, VideoSpec};
+use crate::{flac, AudioSpec, EncodeError, EncodeReport, Sink, VideoSpec};
 
 /// rav1e speed preset, 0 (best) to 10 (fastest).
 const SPEED_PRESET: u8 = 8;
@@ -58,11 +58,11 @@ fn io_failed(path: &Path, e: std::io::Error) -> EncodeError {
     )
 }
 
-fn audio_unsupported() -> EncodeError {
+fn audio_not_declared() -> EncodeError {
     EncodeError::new(
-        "encode-audio-unsupported",
-        "audio was requested, but the AV1 backend writes video only",
-        "the portable AV1 backend writes video only; use the Media Foundation backend on Windows for audio",
+        "encode-audio-undeclared",
+        "audio samples were sent, but the file was opened without an audio track",
+        "pass an AudioSpec to open()",
     )
 }
 
@@ -120,15 +120,12 @@ fn auto_bitrate_kbps(width: usize, height: usize, fps: (u32, u32)) -> i32 {
     (bps / 1000.0).round().max(1.0) as i32
 }
 
-/// Open an AV1 MP4 for writing. Video only: any audio is rejected.
+/// Open an AV1 MP4 for writing, with a lossless FLAC track when `audio` is given.
 pub fn open(
     path: &Path,
     video: &VideoSpec,
     audio: Option<&AudioSpec>,
 ) -> Result<Box<dyn Sink>, EncodeError> {
-    if audio.is_some() {
-        return Err(audio_unsupported());
-    }
     if video.width > 65535 || video.height > 65535 {
         return Err(EncodeError::new(
             "encode-bad-spec",
@@ -190,6 +187,7 @@ pub fn open(
         frames: 0,
         samples: Vec::new(),
         seq: None,
+        audio: audio.map(|a| (a.clone(), flac::Encoder::new(a.sample_rate, a.channels))),
     }))
 }
 
@@ -204,6 +202,7 @@ struct Av1Sink {
     samples: Vec<mp4::Sample>,
     /// Sequence header parsed from the first packet, and its OBU bytes for `av1C`.
     seq: Option<(mp4::SeqInfo, Vec<u8>)>,
+    audio: Option<(AudioSpec, flac::Encoder)>,
 }
 
 impl Av1Sink {
@@ -314,8 +313,17 @@ impl Sink for Av1Sink {
         Ok(())
     }
 
-    fn audio(&mut self, _interleaved: &[f32]) -> Result<(), EncodeError> {
-        Err(audio_unsupported())
+    fn audio(&mut self, interleaved: &[f32]) -> Result<(), EncodeError> {
+        let (spec, enc) = self.audio.as_mut().ok_or_else(audio_not_declared)?;
+        if !interleaved.len().is_multiple_of(usize::from(spec.channels)) {
+            return Err(EncodeError::new(
+                "encode-bad-audio",
+                format!("{} samples is not a whole number of {}-channel frames", interleaved.len(), spec.channels),
+                "send interleaved samples, one per channel per frame",
+            ));
+        }
+        enc.push(interleaved);
+        Ok(())
     }
 
     fn finish(self: Box<Self>) -> Result<EncodeReport, EncodeError> {
@@ -335,8 +343,16 @@ impl Sink for Av1Sink {
             seq,
             config_obus: &config_obus,
         };
+        let coded = sink.audio.take().map(|(spec, enc)| (spec, enc.finish()));
+        let audio = coded.as_ref().map(|(spec, (packets, info))| mp4::AudioTrack {
+            sample_rate: spec.sample_rate,
+            channels: spec.channels,
+            bits: flac::BITS as u16,
+            streaminfo: info,
+            packets,
+        });
         let mut out = BufWriter::new(sink.file);
-        let bytes = mp4::write_mp4(&mut out, &track, &sink.samples)
+        let bytes = mp4::write_mp4_av(&mut out, &track, &sink.samples, audio.as_ref())
             .map_err(|e| io_failed(&sink.path, e))?;
         out.flush().map_err(|e| io_failed(&sink.path, e))?;
         Ok(EncodeReport {
@@ -678,17 +694,31 @@ mod tests {
     }
 
     #[test]
-    fn audio_spec_is_rejected() {
-        let file = TempFile::new("audio-open");
-        let audio = AudioSpec {
-            sample_rate: 48000,
-            channels: 2,
-            bitrate_kbps: 128,
-        };
-        match open(&file.0, &spec(64, 48, (30, 1)), Some(&audio)) {
-            Err(e) => assert_eq!(e.code, "encode-audio-unsupported"),
-            Ok(_) => panic!("audio must be rejected"),
+    fn sound_is_written_as_an_interleaved_flac_track() {
+        let file = TempFile::new("audio-track");
+        let audio = AudioSpec { sample_rate: 48000, channels: 6, bitrate_kbps: 0 };
+        let mut sink = open(&file.0, &spec(64, 48, (24, 1)), Some(&audio)).expect("open");
+        for f in 0..24u32 {
+            sink.video_frame(&vec![(f * 9) as u8; 64 * 48 * 4]).expect("frame");
         }
+        let pcm: Vec<f32> = (0..48000 * 6).map(|i| ((i / 6) as f32 * 0.02 * (1 + i % 6) as f32).sin() * 0.4).collect();
+        for piece in pcm.chunks(6 * 1000) {
+            sink.audio(piece).expect("audio");
+        }
+        sink.finish().expect("finish");
+        let bytes = std::fs::read(&file.0).expect("read");
+        let find = |k: &[u8]| bytes.windows(k.len()).filter(|w| *w == k).count();
+        assert_eq!((find(b"trak"), find(b"soun"), find(b"dfLa")), (2, 1, 1));
+        let at = bytes.windows(4).position(|w| w == b"dfLa").expect("dfLa") + 12;
+        assert_eq!((bytes[at + 12] >> 1 & 7) + 1, 6, "channels in STREAMINFO");
+    }
+
+    #[test]
+    fn partial_audio_frames_are_rejected() {
+        let file = TempFile::new("audio-partial");
+        let audio = AudioSpec { sample_rate: 48000, channels: 2, bitrate_kbps: 0 };
+        let mut sink = open(&file.0, &spec(64, 48, (30, 1)), Some(&audio)).expect("open");
+        assert_eq!(sink.audio(&[0.0; 3]).expect_err("odd count").code, "encode-bad-audio");
     }
 
     #[test]
@@ -696,7 +726,7 @@ mod tests {
         let file = TempFile::new("audio-call");
         let mut sink = open(&file.0, &spec(64, 48, (30, 1)), None).expect("open");
         match sink.audio(&[0.0; 4]) {
-            Err(e) => assert_eq!(e.code, "encode-audio-unsupported"),
+            Err(e) => assert_eq!(e.code, "encode-audio-undeclared"),
             Ok(()) => panic!("audio must be rejected"),
         }
     }

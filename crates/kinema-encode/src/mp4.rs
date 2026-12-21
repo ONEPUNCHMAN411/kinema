@@ -1,4 +1,5 @@
-//! ISO BMFF writer for one AV1 video track, plus the AV1 bitstream reading it needs.
+//! ISO BMFF writer for one AV1 video track and an optional FLAC audio track, plus the AV1
+//! bitstream reading it needs.
 //!
 //! The file layout is faststart: `ftyp`, then `moov` (all sample tables), then `mdat`.
 //! Every sample is one temporal unit with its temporal delimiter removed, as the
@@ -37,6 +38,15 @@ pub struct Track<'a> {
     pub seq: SeqInfo,
     /// The sequence header OBU (with its header and size field), as `av1C` configOBUs.
     pub config_obus: &'a [u8],
+}
+
+/// A FLAC audio track: coded packets with their lengths, and the STREAMINFO the `dfLa` box repeats.
+pub struct AudioTrack<'a> {
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub bits: u16,
+    pub streaminfo: &'a [u8; 34],
+    pub packets: &'a [crate::flac::Packet],
 }
 
 /// One OBU split out of a packet.
@@ -387,9 +397,93 @@ fn too_long() -> io::Error {
     )
 }
 
-/// The `moov` box. `base` is the file offset of the first sample; `co64` selects 64-bit
-/// chunk offsets. The length does not depend on `base`, so it can be measured first.
-fn build_moov(track: &Track<'_>, samples: &[Sample], base: u64, co64: bool) -> io::Result<Vec<u8>> {
+/// Chunk offsets, one per sample, as `stco` or `co64`.
+fn chunk_offsets(offsets: &[u64], co64: bool) -> io::Result<Vec<u8>> {
+    let mut b = Body::default();
+    b.u32(offsets.len() as u32);
+    for &o in offsets {
+        if co64 {
+            b.u64(o);
+        } else {
+            b.u32(u32::try_from(o).map_err(|_| too_long())?);
+        }
+    }
+    Ok(full_box(if co64 { b"co64" } else { b"stco" }, 0, 0, &b.0))
+}
+
+/// The audio `trak`: FLAC in ISO BMFF (sample entry `fLaC` with a `dfLa` box).
+fn audio_trak(a: &AudioTrack<'_>, offsets: &[u64], co64: bool) -> io::Result<(Vec<u8>, u32)> {
+    let total: u64 = a.packets.iter().map(|p| u64::from(p.samples)).sum();
+    let media_dur = u32::try_from(total).map_err(|_| too_long())?;
+    let movie_dur = u32::try_from((total * 1000).div_ceil(u64::from(a.sample_rate))).map_err(|_| too_long())?;
+
+    let mut tkhd = Body::default();
+    tkhd.u32(0).u32(0).u32(2).u32(0).u32(movie_dur);
+    tkhd.u32(0).u32(0).u16(0).u16(0).u16(0x0100).u16(0); // full volume
+    tkhd.matrix();
+    tkhd.u32(0).u32(0);
+    let tkhd = full_box(b"tkhd", 0, 0x0000_0003, &tkhd.0);
+
+    let mut mdhd = Body::default();
+    mdhd.u32(0).u32(0).u32(a.sample_rate).u32(media_dur).u16(0x55c4).u16(0);
+    let mdhd = full_box(b"mdhd", 0, 0, &mdhd.0);
+    let mut hdlr = Body::default();
+    hdlr.u32(0).bytes(b"soun").u32(0).u32(0).u32(0).bytes(b"SoundHandler\0");
+    let hdlr = full_box(b"hdlr", 0, 0, &hdlr.0);
+    let smhd = full_box(b"smhd", 0, 0, &[0; 4]);
+    let mut dref = Body::default();
+    dref.u32(1).bytes(&full_box(b"url ", 0, 1, &[]));
+    let dinf = boxed(b"dinf", &full_box(b"dref", 0, 0, &dref.0));
+
+    let mut entry = Body::default();
+    entry.bytes(&[0; 6]).u16(1).u32(0).u32(0);
+    entry.u16(a.channels).u16(a.bits).u16(0).u16(0);
+    // 16.16 rate; a rate that does not fit is 0 here and read from STREAMINFO.
+    entry.u32(if a.sample_rate <= 0xffff { a.sample_rate << 16 } else { 0 });
+    let mut dfla = Body::default();
+    dfla.u32(0x8000_0022).bytes(a.streaminfo); // last block, type 0, 34 bytes
+    entry.bytes(&full_box(b"dfLa", 0, 0, &dfla.0));
+    let mut stsd = Body::default();
+    stsd.u32(1).bytes(&boxed(b"fLaC", &entry.0));
+    let stsd = full_box(b"stsd", 0, 0, &stsd.0);
+
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for p in a.packets {
+        match runs.last_mut() {
+            Some((n, d)) if *d == p.samples => *n += 1,
+            _ => runs.push((1, p.samples)),
+        }
+    }
+    let mut stts = Body::default();
+    stts.u32(runs.len() as u32);
+    for (n, d) in runs {
+        stts.u32(n).u32(d);
+    }
+    let stts = full_box(b"stts", 0, 0, &stts.0);
+    let mut stsc = Body::default();
+    stsc.u32(1).u32(1).u32(1).u32(1);
+    let stsc = full_box(b"stsc", 0, 0, &stsc.0);
+    let mut stsz = Body::default();
+    stsz.u32(0).u32(a.packets.len() as u32);
+    for p in a.packets {
+        stsz.u32(p.data.len() as u32);
+    }
+    let stsz = full_box(b"stsz", 0, 0, &stsz.0);
+    let stbl = boxed(b"stbl", &[stsd, stts, stsc, stsz, chunk_offsets(offsets, co64)?].concat());
+    let minf = boxed(b"minf", &[smhd, dinf, stbl].concat());
+    let mdia = boxed(b"mdia", &[mdhd, hdlr, minf].concat());
+    Ok((boxed(b"trak", &[tkhd, mdia].concat()), movie_dur))
+}
+
+/// The `moov` box. `offsets` are the file offsets of each video and audio sample; `co64` selects
+/// 64-bit chunk offsets. The length does not depend on the offsets, so it can be measured first.
+fn build_moov(
+    track: &Track<'_>,
+    samples: &[Sample],
+    audio: Option<&AudioTrack<'_>>,
+    offsets: &Layout,
+    co64: bool,
+) -> io::Result<Vec<u8>> {
     let n = samples.len() as u64;
     let (num, den) = (u64::from(track.fps.0), u64::from(track.fps.1));
     // Media timescale is the frame rate numerator, so each sample lasts exactly `den` ticks.
@@ -401,14 +495,17 @@ fn build_moov(track: &Track<'_>, samples: &[Sample], base: u64, co64: bool) -> i
     let delta = u32::try_from(den).map_err(|_| too_long())?;
     let (w, h) = (track.width, track.height);
 
+    let audio = audio.map(|a| audio_trak(a, &offsets.audio, co64)).transpose()?;
+    let longest = audio.as_ref().map_or(movie_dur, |(_, d)| movie_dur.max(*d));
+
     let mut mvhd = Body::default();
-    mvhd.u32(0).u32(0).u32(1000).u32(movie_dur);
+    mvhd.u32(0).u32(0).u32(1000).u32(longest);
     mvhd.u32(0x0001_0000).u16(0x0100).u16(0).u32(0).u32(0);
     mvhd.matrix();
     for _ in 0..6 {
         mvhd.u32(0);
     }
-    mvhd.u32(2); // next_track_ID
+    mvhd.u32(if audio.is_some() { 3 } else { 2 }); // next_track_ID
     let mvhd = full_box(b"mvhd", 0, 0, &mvhd.0);
 
     let mut tkhd = Body::default();
@@ -479,29 +576,13 @@ fn build_moov(track: &Track<'_>, samples: &[Sample], base: u64, co64: bool) -> i
 
     let mut sizes = Body::default();
     sizes.u32(0).u32(samples.len() as u32);
-    let mut offsets_at = base;
-    let mut offsets = Vec::with_capacity(samples.len());
     for sample in samples {
         let size = u32::try_from(sample.data.len()).map_err(|_| too_long())?;
         sizes.u32(size);
-        offsets.push(offsets_at);
-        offsets_at += u64::from(size);
     }
     let stsz = full_box(b"stsz", 0, 0, &sizes.0);
 
-    let mut chunk = Body::default();
-    chunk.u32(samples.len() as u32);
-    let stco = if co64 {
-        for &o in &offsets {
-            chunk.u64(o);
-        }
-        full_box(b"co64", 0, 0, &chunk.0)
-    } else {
-        for &o in &offsets {
-            chunk.u32(u32::try_from(o).map_err(|_| too_long())?);
-        }
-        full_box(b"stco", 0, 0, &chunk.0)
-    };
+    let stco = chunk_offsets(&offsets.video, co64)?;
 
     let keys: Vec<u32> = samples
         .iter()
@@ -524,34 +605,80 @@ fn build_moov(track: &Track<'_>, samples: &[Sample], base: u64, co64: bool) -> i
     let minf = boxed(b"minf", &[vmhd, dinf, stbl].concat());
     let mdia = boxed(b"mdia", &[mdhd, hdlr, minf].concat());
     let trak = boxed(b"trak", &[tkhd, mdia].concat());
-    Ok(boxed(b"moov", &[mvhd, trak].concat()))
+    let audio = audio.map(|(trak, _)| trak).unwrap_or_default();
+    Ok(boxed(b"moov", &[mvhd, trak, audio].concat()))
+}
+
+/// Where every sample goes in the file.
+#[derive(Default)]
+struct Layout {
+    video: Vec<u64>,
+    audio: Vec<u64>,
+}
+
+/// The order samples are written in: by start time, so players can stream both tracks together.
+/// `(true, i)` is video sample i, `(false, i)` is audio packet i.
+fn interleave(track: &Track<'_>, frames: usize, audio: Option<&AudioTrack<'_>>) -> Vec<(bool, usize)> {
+    let mut order = Vec::with_capacity(frames);
+    let packets = audio.map_or(&[][..], |a| a.packets);
+    let rate = audio.map_or(1, |a| u128::from(a.sample_rate));
+    let (num, den) = (u128::from(track.fps.0), u128::from(track.fps.1));
+    let (mut next, mut played) = (0usize, 0u128);
+    for i in 0..frames {
+        order.push((true, i));
+        // Audio that starts before the next frame does.
+        while next < packets.len() && played * num < (i as u128 + 1) * den * rate {
+            order.push((false, next));
+            played += u128::from(packets[next].samples);
+            next += 1;
+        }
+    }
+    order.extend((next..packets.len()).map(|i| (false, i)));
+    order
 }
 
 /// Write the whole file: ftyp, moov, mdat. Returns the number of bytes written.
+#[cfg(test)]
 pub fn write_mp4<W: Write>(out: &mut W, track: &Track<'_>, samples: &[Sample]) -> io::Result<u64> {
+    write_mp4_av(out, track, samples, None)
+}
+
+/// `write_mp4` with an optional audio track.
+pub fn write_mp4_av<W: Write>(
+    out: &mut W,
+    track: &Track<'_>,
+    samples: &[Sample],
+    audio: Option<&AudioTrack<'_>>,
+) -> io::Result<u64> {
     if samples.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "no samples"));
     }
-    let mut total: u64 = 0;
-    for s in samples {
-        let len = u32::try_from(s.data.len()).map_err(|_| too_long())?;
-        total += u64::from(len);
-    }
-    let ftyp = ftyp();
-    let mdat_header: u64 = if total + 8 > u64::from(u32::MAX) {
-        16
-    } else {
-        8
+    let audio = audio.filter(|a| !a.packets.is_empty());
+    let order = interleave(track, samples.len(), audio);
+    let packets = audio.map_or(&[][..], |a| a.packets);
+    let bytes_of = |&(video, i): &(bool, usize)| -> &[u8] {
+        if video { &samples[i].data } else { &packets[i].data }
     };
+    let layout = |base: u64| {
+        let (mut l, mut at) = (Layout::default(), base);
+        for item in &order {
+            if item.0 { l.video.push(at) } else { l.audio.push(at) }
+            at += bytes_of(item).len() as u64;
+        }
+        l
+    };
+    let total: u64 = order.iter().map(|o| bytes_of(o).len() as u64).sum();
+    let ftyp = ftyp();
+    let mdat_header: u64 = if total + 8 > u64::from(u32::MAX) { 16 } else { 8 };
     let mut co64 = false;
     let (moov, base) = loop {
-        let probe = build_moov(track, samples, 0, co64)?;
+        let probe = build_moov(track, samples, audio, &layout(0), co64)?;
         let base = ftyp.len() as u64 + probe.len() as u64 + mdat_header;
         if !co64 && base + total > u64::from(u32::MAX) {
             co64 = true;
             continue;
         }
-        break (build_moov(track, samples, base, co64)?, base);
+        break (build_moov(track, samples, audio, &layout(base), co64)?, base);
     };
 
     out.write_all(&ftyp)?;
@@ -564,8 +691,8 @@ pub fn write_mp4<W: Write>(out: &mut W, track: &Track<'_>, samples: &[Sample]) -
         out.write_all(b"mdat")?;
         out.write_all(&(total + 16).to_be_bytes())?;
     }
-    for s in samples {
-        out.write_all(&s.data)?;
+    for item in &order {
+        out.write_all(bytes_of(item))?;
     }
     Ok(base + total)
 }

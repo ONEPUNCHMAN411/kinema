@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/kinema-color",
     "crates/kinema-time",
     "crates/kinema-expr",
     "crates/kinema-text",
@@ -30,6 +31,7 @@ repository = "https://github.com/ONEPUNCHMAN411/kinema"
 rust-version = "1.88"
 
 [workspace.dependencies]
+kinema-color = { path = "crates/kinema-color" }
 kinema-time = { path = "crates/kinema-time" }
 kinema-expr = { path = "crates/kinema-expr" }
 kinema-text = { path = "crates/kinema-text" }
@@ -57,3 +59,14 @@ png = "0.17"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Codecs run in debug tests; without optimisation they are most of the test time.
+[profile.dev.package.rav1e]
+opt-level = 3
+[profile.dev.package.rav1d]
+opt-level = 3
+[profile.dev.package.v_frame]
+opt-level = 3
+# Generic encoder code is compiled inside this crate, so it needs optimising too.
+[profile.dev.package.kinema-encode]
+opt-level = 3

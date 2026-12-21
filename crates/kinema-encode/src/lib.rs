@@ -6,8 +6,9 @@
 //!
 //! - `mf`: Windows Media Foundation. H.264 video and AAC audio. Hardware encoders (NVENC,
 //!   Quick Sync, AMF) are used when the system exposes them. Windows only.
-//! - `av1`: portable. rav1e AV1 video in an MP4 written by this crate, no audio. Used on
-//!   platforms without Media Foundation and as the fallback when it cannot start.
+//! - `av1`: portable. rav1e AV1 video and lossless FLAC sound (1 to 8 channels, our own encoder)
+//!   in an MP4 written by this crate. Used on platforms without Media Foundation, as the fallback
+//!   when it cannot start, and for surround, which Media Foundation's AAC path does not take.
 //!
 //! Both are deterministic in what they are asked to encode; the bytes a hardware encoder
 //! produces are not promised to be identical across machines.
@@ -16,6 +17,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub mod av1;
+pub mod flac;
 pub mod mf;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -120,8 +122,15 @@ pub fn open(
     backend: Backend,
 ) -> Result<Box<dyn Sink>, EncodeError> {
     validate(video, audio)?;
+    let surround = audio.is_some_and(|a| a.channels > 2);
     match backend {
+        Backend::MediaFoundation if surround => Err(EncodeError::new(
+            "encode-bad-spec",
+            "the Media Foundation backend writes mono or stereo",
+            "use the av1 backend for surround, or downmix to stereo",
+        )),
         Backend::MediaFoundation => mf::open(path, video, audio),
+        Backend::Auto if surround => av1::open(path, video, audio),
         Backend::Av1 => av1::open(path, video, audio),
         Backend::Auto => match mf::open(path, video, audio) {
             Ok(s) => Ok(s),
@@ -156,11 +165,11 @@ fn validate(video: &VideoSpec, audio: Option<&AudioSpec>) -> Result<(), EncodeEr
         ));
     }
     if let Some(a) = audio {
-        if a.sample_rate == 0 || a.channels == 0 || a.channels > 2 {
+        if a.sample_rate == 0 || a.channels == 0 || a.channels > 8 {
             return Err(EncodeError::new(
                 "encode-bad-spec",
-                "audio needs a non-zero sample rate and 1 or 2 channels",
-                "downmix to mono or stereo first",
+                "audio needs a non-zero sample rate and 1 to 8 channels",
+                "downmix to 7.1 or fewer channels first",
             ));
         }
     }

@@ -786,6 +786,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinema-color"
+version = "0.1.0"
+
+[[package]]
 name = "kinema-deps"
 version = "0.1.0"
 dependencies = [
