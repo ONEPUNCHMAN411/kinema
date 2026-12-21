@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { glLaunchArgs, glModeFromEnv, isSoftwareRenderer } from '../src/render/renderer.ts';
+import { glLaunchArgs, glModeFromEnv, gpuAngleBackend, isSoftwareRenderer } from '../src/render/renderer.ts';
 import { KinemaComposeError } from '../src/errors.ts';
 
 describe('glModeFromEnv', () => {
@@ -45,8 +45,26 @@ describe('glLaunchArgs', () => {
   });
 
   test('gpu asks for ANGLE on D3D11 and drops SwiftShader', () => {
-    const args = glLaunchArgs('gpu');
+    const args = glLaunchArgs('gpu', 'win32', {});
     expect(args).toContain('--use-angle=d3d11');
     expect(args).not.toContain('--use-angle=swiftshader');
+  });
+});
+
+describe('gpuAngleBackend', () => {
+  test('picks the GPU backend per platform', () => {
+    expect(gpuAngleBackend('win32', {})).toBe('d3d11');
+    expect(gpuAngleBackend('darwin', {})).toBe('metal');
+    expect(gpuAngleBackend('linux', {})).toBe('gl-egl');
+  });
+  test('KINEMA_ANGLE overrides, and vulkan adds its feature flags', () => {
+    expect(gpuAngleBackend('linux', { KINEMA_ANGLE: 'vulkan' })).toBe('vulkan');
+    expect(glLaunchArgs('gpu', 'linux', { KINEMA_ANGLE: 'vulkan' })).toContain('--enable-features=Vulkan');
+    expect(() => gpuAngleBackend('linux', { KINEMA_ANGLE: 'opengl3000' })).toThrow();
+  });
+  test('linux gpu args reach ANGLE on EGL, never D3D11', () => {
+    const args = glLaunchArgs('gpu', 'linux', {});
+    expect(args).toContain('--use-angle=gl-egl');
+    expect(args).not.toContain('--use-angle=d3d11');
   });
 });

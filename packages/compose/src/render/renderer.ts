@@ -177,11 +177,30 @@ export function isSoftwareRenderer(name: string): boolean {
   return /swiftshader|llvmpipe|softpipe|software rasterizer|basic render|microsoft basic/i.test(trimmed);
 }
 
+/**
+ * The ANGLE backend that reaches the GPU on this platform: D3D11 on Windows, Metal on macOS, and
+ * OpenGL ES through EGL on Linux (verified on Tesla P100s: hardware WebGL2, where D3D11 does not exist).
+ * KINEMA_ANGLE overrides it (for example vulkan, gl-egl, metal, d3d11).
+ */
+export function gpuAngleBackend(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string {
+  const override = env.KINEMA_ANGLE;
+  if (override !== undefined && override !== '') {
+    if (!/^(d3d11|d3d9|metal|vulkan|gl|gl-egl|gles|gles-egl)$/.test(override)) {
+      throw new KinemaComposeError('BAD_ARGS', `KINEMA_ANGLE must be an ANGLE backend (d3d11, metal, vulkan, gl-egl, ...), got "${override}"`);
+    }
+    return override;
+  }
+  if (platform === 'win32') return 'd3d11';
+  if (platform === 'darwin') return 'metal';
+  return 'gl-egl';
+}
+
 /** Chrome launch arguments for a GL mode. */
-export function glLaunchArgs(mode: ResolvedGlMode): string[] {
-  return mode === 'software'
-    ? [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : [...COMMON_LAUNCH_ARGS, '--use-angle=d3d11', '--enable-gpu-rasterization'];
+export function glLaunchArgs(mode: ResolvedGlMode, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+  if (mode === 'software') return [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const angle = gpuAngleBackend(platform, env);
+  const extra = angle === 'vulkan' ? ['--enable-features=Vulkan', '--disable-vulkan-surface'] : [];
+  return [...COMMON_LAUNCH_ARGS, '--use-gl=angle', `--use-angle=${angle}`, ...extra, '--enable-gpu-rasterization'];
 }
 
 const BOOT_TIMEOUT_MS = 60_000;
