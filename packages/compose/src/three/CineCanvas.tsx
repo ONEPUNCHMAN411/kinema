@@ -244,6 +244,14 @@ function pass(p: Pipeline, mat: THREE.ShaderMaterial, target: THREE.WebGLRenderT
   p.renderer.render(p.quadScene, p.quadCamera);
 }
 
+/** Additive glows light the sky behind them but do not hide it: keep them out of the alpha channel for one draw. */
+function glowWithoutCover(scene: THREE.Scene): () => void {
+  const seen = new Set<THREE.Material>();
+  scene.traverseVisible((o) => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) if (x.blending === THREE.AdditiveBlending) seen.add(x); });
+  for (const m of seen) Object.assign(m, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: m.premultipliedAlpha ? THREE.OneFactor : THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  return () => { for (const m of seen) m.blending = THREE.AdditiveBlending; };
+}
+
 export function CineCanvas(props: CineCanvasProps) {
   const frame = useFrame();
   const speed = useSpeed();
@@ -342,11 +350,14 @@ export function CineCanvas(props: CineCanvasProps) {
         const leave = light === null ? null : enterLightPass(scene, light);
         const lit = light !== null && !('kind' in light && light.kind === 'emission');
         renderer.setRenderTarget(p.sampleRT);
-        renderer.setClearColor(new THREE.Color(lit || props.sky ? 0x000000 : props.background), 1);
+        // Under a sky, alpha records how much smoke, dust and glass cover it.
+        renderer.setClearColor(new THREE.Color(lit || props.sky ? 0x000000 : props.background), props.sky ? 0 : 1);
         const flat = scene.background;
         if (props.sky) scene.background = null;
         renderer.clear(true, true, true);
+        const undo = props.sky ? glowWithoutCover(scene) : null;
         renderer.render(scene, camera);
+        undo?.();
         if (props.sky) {
           scene.background = flat;
           const sky = skyParts(p);

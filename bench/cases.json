@@ -160,5 +160,41 @@
   "props": {
    "shot": "grass"
   }
+ },
+ {
+  "name": "break-wall",
+  "entry": "destruct-lab/index.tsx",
+  "comp": "destruct-lab",
+  "frame": 22,
+  "props": {
+   "shot": "wall"
+  }
+ },
+ {
+  "name": "break-frame",
+  "entry": "destruct-lab/index.tsx",
+  "comp": "destruct-lab",
+  "frame": 28,
+  "props": {
+   "shot": "frame"
+  }
+ },
+ {
+  "name": "break-glass",
+  "entry": "destruct-lab/index.tsx",
+  "comp": "destruct-lab",
+  "frame": 30,
+  "props": {
+   "shot": "glass"
+  }
+ },
+ {
+  "name": "break-vase",
+  "entry": "destruct-lab/index.tsx",
+  "comp": "destruct-lab",
+  "frame": 44,
+  "props": {
+   "shot": "vase"
+  }
  }
 ]

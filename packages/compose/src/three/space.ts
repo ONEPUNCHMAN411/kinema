@@ -110,7 +110,7 @@ export function starSky(o: StarOptions = {}): { mesh: THREE.Mesh } {
     vertexShader: /* glsl */ `varying vec3 vDir; void main() {
       vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0);
       vDir = transpose(mat3(viewMatrix)) * (v.xyz / v.w); gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: `precision highp float; varying vec3 vDir; ${NOISE} ${STARS} void main() { gl_FragColor = vec4(starsAt(normalize(vDir)), 1.0); }`,
+    fragmentShader: `precision highp float; varying vec3 vDir; ${NOISE} ${STARS} void main() { gl_FragColor = vec4(starsAt(normalize(vDir)), 0.0); }`, // alpha 0: stars never cover a daytime sky
   }));
   mesh.name = 'stars'; mesh.frustumCulled = false; mesh.renderOrder = -1000;
   return { mesh };

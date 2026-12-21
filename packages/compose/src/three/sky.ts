@@ -496,7 +496,9 @@ void main() {
   // The part of the ray inside the air, km.
   float g = r0 * r0 * (mu * mu - 1.0);
   float outer = g + RT * RT;
-  vec3 col = scene.rgb, through = vec3(1.0), inscatter = vec3(0.0);
+  // Past the scene, what was drawn is smoke, dust, glass or glow in front of the sky; the sky goes behind it.
+  vec4 front = open_ ? scene : vec4(0.0);
+  vec3 col = open_ ? vec3(0.0) : scene.rgb, through = vec3(1.0), inscatter = vec3(0.0);
   float ground = (mu < 0.0 && g + RG * RG >= 0.0) ? -r0 * mu - sqrt(g + RG * RG) : -1.0;
   float from = 0.0, to = 0.0;
   if (outer > 0.0) {
@@ -535,7 +537,7 @@ void main() {
       col = near * (1.0 - c.a) + c.rgb * t * uGlow + col * c.a;
     }
   }
-  gl_FragColor = vec4(min(col, vec3(1500.0)), scene.a);
+  gl_FragColor = vec4(min(front.rgb + col * (1.0 - clamp(front.a, 0.0, 1.0)), vec3(1500.0)), open_ ? 1.0 : scene.a);
 }`;
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
