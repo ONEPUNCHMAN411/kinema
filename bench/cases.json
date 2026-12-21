@@ -1,0 +1,83 @@
+[
+ {
+  "name": "city",
+  "entry": "city-lab/city.tsx",
+  "comp": "city-lab",
+  "frame": 60
+ },
+ {
+  "name": "lightning",
+  "entry": "energy-lab/energy.tsx",
+  "comp": "lightning",
+  "frame": 40
+ },
+ {
+  "name": "energy",
+  "entry": "energy-lab/energy.tsx",
+  "comp": "energy",
+  "frame": 60
+ },
+ {
+  "name": "finish",
+  "entry": "finish-lab/finish.tsx",
+  "comp": "finish-lab",
+  "frame": 1
+ },
+ {
+  "name": "light-wrap",
+  "entry": "finish-lab/wrap.tsx",
+  "comp": "wrap",
+  "frame": 0
+ },
+ {
+  "name": "particles",
+  "entry": "vfx-lab/particles.tsx",
+  "comp": "particles-lab",
+  "frame": 6
+ },
+ {
+  "name": "style",
+  "entry": "style-lab/style.tsx",
+  "comp": "style",
+  "frame": 0
+ },
+ {
+  "name": "cloth",
+  "entry": "drape-lab/drape.tsx",
+  "comp": "sash",
+  "frame": 40
+ },
+ {
+  "name": "materials",
+  "entry": "exr-lab/index.tsx",
+  "comp": "exr-lab",
+  "frame": 10
+ },
+ {
+  "name": "sky-golden",
+  "entry": "sky-lab/index.tsx",
+  "comp": "sky-lab",
+  "frame": 20,
+  "props": {
+   "shot": "golden"
+  }
+ },
+ {
+  "name": "sky-above",
+  "entry": "sky-lab/index.tsx",
+  "comp": "sky-lab",
+  "frame": 20,
+  "props": {
+   "shot": "above"
+  }
+ },
+ {
+  "name": "sky-orbit",
+  "entry": "sky-lab/index.tsx",
+  "comp": "sky-lab",
+  "frame": 20,
+  "props": {
+   "shot": "orbit"
+  }
+ }
+]

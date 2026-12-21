@@ -255,3 +255,5 @@ export {
   type SplatAssetRecord,
   type SplatPlacementOptions,
 } from './splats.ts';
+
+export { airTransmittance, skyLight, sunDirection, type CloudState, type SkyLight, type SkyQuality, type SkyState } from './sky.ts';

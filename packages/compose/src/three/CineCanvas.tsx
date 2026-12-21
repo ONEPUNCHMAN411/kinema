@@ -23,6 +23,7 @@ import {
   Cryptomatte, enterLightPass, floatTarget, lightGroups, LIGHT_PASSES, poseOf, readTopDown, renderDataPass, RESOLVE_FS, SRGB_TO_ACESCG, toBase64,
   type DataPass, type FloatFrame, type LightPass,
 } from './passes.ts';
+import { SkyPass, type SkyQuality, type SkyState } from './sky.ts';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera, reportCoverage, reportInk3D } from '../runtime/motion.ts';
 import { measureCoverage } from './tier.ts';
@@ -111,6 +112,12 @@ export interface CineCanvasProps {
   lens?: (frame: number) => CineLens;
   post?: (frame: number) => Partial<CinePost>;
   /**
+   * Physical sky, distance haze and volumetric clouds behind, around and in front of the scene (see
+   * sky.ts). It replaces `background`. Light the scene to match with `skyLight(state)`.
+   */
+  sky?: (frame: number) => SkyState;
+  skyQuality?: SkyQuality;
+  /**
    * Called for each sample after the lens has moved the eye, before the draw, with the pose `update`
    * set. Lets a scene keep things at infinity (a star field) from smearing into lens-sample rings.
    */
@@ -155,6 +162,7 @@ function halton(i: number, base: number): number {
 }
 
 interface Pipeline {
+  sky?: { pass: SkyPass; target: THREE.WebGLRenderTarget };
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -185,6 +193,17 @@ function material(fs: string, uniforms: Record<string, THREE.IUniform>): THREE.S
  * `scale` < 1 only in the live preview (store.preview): every buffer is that much smaller and the
  * canvas is stretched back to the composition size, so the picture keeps its framing and look.
  */
+function skyParts(p: Pipeline): { pass: SkyPass; target: THREE.WebGLRenderTarget } {
+  if (p.sky === undefined) {
+    const { width, height } = p.sampleRT;
+    // Reading depth needs a depth texture; replacing it drops the plain depth buffer.
+    p.sampleRT.dispose();
+    p.sampleRT.depthTexture = new THREE.DepthTexture(width, height, THREE.FloatType);
+    p.sky = { pass: new SkyPass(), target: rt(width, height) };
+  }
+  return p.sky;
+}
+
 function build(fullWidth: number, fullHeight: number, host: HTMLElement, scale = 1): Pipeline {
   const width = Math.max(2, Math.round(fullWidth * scale));
   const height = Math.max(2, Math.round(fullHeight * scale));
@@ -243,6 +262,7 @@ export function CineCanvas(props: CineCanvasProps) {
     live.current = p;
     return () => {
       p.finisher.dispose();
+      p.sky?.pass.dispose();
       p.renderer.dispose();
       p.renderer.domElement.remove();
       live.current = null;
@@ -312,6 +332,7 @@ export function CineCanvas(props: CineCanvasProps) {
       // Soft shadows: lights tagged with softShadow() move across a disc per sample (an area light,
       // averaged by the accumulation), then return.
       const moved = jitterSoftLights(scene, i, n);
+      let drawn: THREE.Texture = p.sampleRT.texture;
       if (crypto !== null) {
         renderDataPass(renderer, scene, camera, crypto.target, 'id', { idOf: crypto.matte.idOf });
         const px = new Float32Array(width * height * 4);
@@ -321,9 +342,20 @@ export function CineCanvas(props: CineCanvasProps) {
         const leave = light === null ? null : enterLightPass(scene, light);
         const lit = light !== null && !('kind' in light && light.kind === 'emission');
         renderer.setRenderTarget(p.sampleRT);
-        renderer.setClearColor(new THREE.Color(lit ? 0x000000 : props.background), 1);
+        renderer.setClearColor(new THREE.Color(lit || props.sky ? 0x000000 : props.background), 1);
+        const flat = scene.background;
+        if (props.sky) scene.background = null;
         renderer.clear(true, true, true);
         renderer.render(scene, camera);
+        if (props.sky) {
+          scene.background = flat;
+          const sky = skyParts(p);
+          sky.pass.set(props.sky(t), camera, i, !lit, props.skyQuality);
+          sky.pass.material.uniforms.tScene!.value = p.sampleRT.texture;
+          sky.pass.material.uniforms.tDepth!.value = p.sampleRT.depthTexture;
+          pass(p, sky.pass.material, sky.target);
+          drawn = sky.target.texture;
+        }
         leave?.();
       }
       for (const [light, pos] of moved) {
@@ -334,13 +366,14 @@ export function CineCanvas(props: CineCanvasProps) {
       if (crypto !== null) continue;
       // acc[1 - read] = acc[read] + sample
       p.accumMat.uniforms.accum.value = p.acc[read].texture;
-      p.accumMat.uniforms.sampleTex.value = p.sampleRT.texture;
+      p.accumMat.uniforms.sampleTex.value = drawn;
       pass(p, p.accumMat, p.acc[1 - read]);
       read = 1 - read;
     }
     return p.acc[read]!;
     };
 
+    if (props.sky) skyParts(p);
     const beauty = accumulate(null, null);
     const post = resolveFinish(props.post?.(frame));
     let mask: THREE.Texture | null = null;

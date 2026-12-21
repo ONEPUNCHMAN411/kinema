@@ -1,0 +1,36 @@
+# Handoff 2026-12-21: mega upgrade, wave 1 and the sky
+
+Plan: `docs/PLAN-MEGA-UPGRADE-2026-12-21.md` (118 upgrades, status marked there). Branch `track/flagship-v8`, not pushed.
+Owner's direction: build professional features natively, on consumer hardware; engine work, not films.
+
+## Built this session
+
+| # | What | Where | Checked against |
+| --- | --- | --- | --- |
+| - | GPU rendering on Linux and macOS (was Windows only) | `render/renderer.ts` `gpuAngleBackend` | hardware WebGL2 on the P100s |
+| 7 | Sound in MP4 on every platform, 1-8 channels, lossless | `kinema-encode/src/flac.rs`, `mp4.rs` | bit-exact in FFmpeg, 6 cases |
+| 1, 40 | 22 colour spaces, camera logs, CDL, `.cube` | `kinema-color`, `kin color` | OpenColorIO, 1e-5 or better |
+| 3, 4 | One float EXR per frame: light passes, light groups, Cryptomatte, depth, motion... | `three/passes.ts`, `render/exr.ts`, `kc render --exr` | official OpenEXR library; passes sum to the picture |
+| 21-23 | Node compositor: 26 operations, keyers, roto, crypto picks | `kinema-comp`, `kin comp` | unit tests with exact expected values |
+| 5, 8 | 8/10-bit, HDR10, HLG masters from frames plus a mix | `kin master` | levels decoded by FFmpeg: 203, 37, 1000 cd/m2 |
+| 20 | `--resume`, dead-browser recovery, `--workers N` | `renderAll` in `renderer.ts` | byte-identical after kill, heal, parallel |
+| 117 | Picture benchmark | `bun tools/dev/bench.ts` (`--accept` after looking) | second run identical |
+| 73, 74 | Physical atmosphere, volumetric clouds, ground to orbit | `three/sky.ts`, `<CineCanvas sky>`, `skyLight()` | standard optical depths; cloud reflectance 0.74 |
+| 118 | 8 skills in `skills/compositing.json` | `kinema-taste` | vet |
+
+## Know this before going on
+- Tests: `tools/dev/ptest.sh [-p crate]` runs all Rust test binaries at once. Compose: one `bun test <file>` per file, 5 at a time.
+- On the server set `KINEMA_CHROME=~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`.
+- Reference checkers (OpenColorIO, OpenEXR for Python) live in `~/models/kinema-workspace/refcheck`; they are for checking only, never dependencies.
+- `THREE.ShaderChunk.opaque_fragment` is patched by `passes.ts` to split light by kind. Custom ShaderMaterials count as emission.
+
+## Known limits
+- Overcast ground is somewhat too dark. Clouds are not seen by Cryptomatte (an object behind cloud keeps its full matte).
+- Additive glow over the sky is added to it; semi-transparent objects over open sky do not dim the sky behind them.
+- HDR files were checked by numbers, not on an HDR screen. FLAC in MP4 plays in Chrome, Firefox, VLC and FFmpeg; QuickTime and some TVs need AAC, which only the Windows backend writes.
+- `particles-lab` takes seconds to tens of seconds per frame: a performance problem the benchmark found.
+- `--workers` was 1.7x faster with 4 at 1080p on one P100.
+
+## Next
+2 (ACES 2.0 view; compare with the OCIO 2.6 built-in config), 80 (gas giants, rings, nebulae, asteroid fields: pairs with the sky),
+75-77 (weather, plants, scattering), 16 (real-time bounce light), then wave 3 physics starting with 64 (3D destruction).

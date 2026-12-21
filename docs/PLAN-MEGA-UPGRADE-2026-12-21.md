@@ -1,0 +1,169 @@
+# Kinema mega upgrade plan
+
+2026-12-21. Based on reading the live code (`track/flagship-v8`, 7bdf1eb), not only file names.
+Replaces the gap list and roadmap in `GAP-ANALYSIS-PRO-TOOLS-2026-12-21.md`, which was wrong in places:
+hair-strand dynamics, XPBD cloth, a native pyro solver and `.cube` LUT import already exist.
+
+Rules: built natively into Kinema (Rust, wgpu, TypeScript); runs on an 8 GB consumer GPU; permissive code
+only; no renders of films as the goal. **Every upgrade ships with four things: the feature, tests, a craft
+check, and a skill that teaches an agent when and how to use it.**
+
+"New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
+
+**Progress, 2026-12-21:** 13 done, 7 partly, 98 to go. Next: 2 (ACES 2.0), then the rest of Wave 2.
+
+## A. Picture foundation
+1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
+2. ACES 2.0 view transform beside the existing AgX (new)
+3. **DONE** Float frames out: multilayer EXR. Today float is discarded at an 8-bit screenshot (new) [kc render --exr]
+4. **DONE** Full render passes: diffuse, specular, emission, volume, motion vectors, light groups, Cryptomatte (deepen; 4 passes in 8-bit today) [no separate volume pass yet]
+5. **DONE** HDR masters, PQ and HLG, 10-bit (new) [kin master --format pq|hlg]
+6. **PARTLY** 16-bit PNG/TIFF sequences and video with transparency (new) [16-bit PNG from kin comp; no TIFF or transparent video]
+7. **DONE** Sound in exported video on every platform. Linux and Mac export silent video today (new) [native FLAC, up to 7.1]
+8. **DONE** 10-bit, multi-threaded video encoding (deepen; single-threaded 8-bit today) [tiles in parallel]
+9. Lossless and mezzanine masters (new; ProRes licence to check)
+10. Cinema and streaming packages, DCP and IMF (new)
+
+## B. Rendering
+11. Native GPU path tracer on wgpu (new)
+12. Fire, smoke and cloud volumes in the path tracer (new)
+13. Hair and fur rendering (new)
+14. Subdivision and displacement (new)
+15. Temporal denoiser that keeps detail (deepen)
+16. Real-time bounce light, screen-space reflections, contact and cascaded shadows (new)
+17. Full light kit: textured area lights, IES profiles, gobos, light linking (deepen)
+18. Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen)
+19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)
+20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; tiles for 8 GB not]
+
+## C. Compositing
+21. **DONE** Node compositor in float (new; four fixed 8-bit operations today) [kin comp, 26 operations]
+22. **DONE** Chroma, luma and difference keyers with spill removal (new) [no spill replacement yet]
+23. **DONE** Animated roto shapes with feather and motion blur (new) [roto node]
+24. Paint, clone and wire removal (new)
+25. Point and planar tracking (new)
+26. 3D camera solve from real footage (new)
+27. Optical flow: smooth slow motion, added motion blur, flow-based repair (new)
+28. Stabiliser (new)
+29. **PARTLY** Lens undistort and redistort (new) [lens node puts distortion on and off; no lens calibration]
+30. **PARTLY** Grain analysis and matching (new) [grain node; no matching to footage]
+31. Clean plates and inpainting (new)
+32. Depth and surface normals from ordinary footage (new)
+33. Deep compositing for volumes (new)
+34. Upscaling (new)
+
+## D. Colour grading
+35. **PARTLY** Node grade with qualifiers (pick a colour range, change only that) (new) [qualify node plus masked grade]
+36. Power windows that follow tracked objects (new)
+37. Hue/saturation/luma curves (new)
+38. Automatic shot matching across a whole edit (deepen; look-match does pairs)
+39. Film-stock library: negative and print response, halation, grain by stock (deepen)
+40. **DONE** CDL and LUT export for other software (new) [kin color cdl|lut]
+
+## E. Motion design
+41. Path operators: trim, offset, repeat, wiggle, round (new)
+42. True shape morphing between any two shapes or words (new)
+43. Text animators with range selectors by letter, word and line (deepen)
+44. Variable-font animation (deepen; axes are only read when converting type)
+45. Mesh warp and puppet pins (new)
+46. Lottie import and export (new)
+47. Layered SVG and PSD import (deepen; path data only)
+48. 3D charts driven by CSV or JSON (new)
+49. Maps, routes and globes from geographic data (new)
+50. Responsive templates and batch versions from a data table (deepen)
+51. Caption files and styled word-by-word captions (new)
+52. Product UI kit: devices, cursors, screens that behave like real apps (new)
+
+## F. Characters and animation
+53. Full-body IK (deepen; two-bone today)
+54. Physics-assisted posing: balance, weight, follow-through (new)
+55. Motion library with matching and blending (new)
+56. Ragdolls that blend with animation (new)
+57. Face rig on the standard FACS shapes (new)
+58. Face capture from video (new)
+59. Hand and finger capture from video (new)
+60. Lip sync (new)
+61. Creature and four-legged locomotion (new)
+62. Crowds and flocks that react (deepen)
+63. Automatic cloth and hair on any character (deepen)
+
+## G. Simulation
+64. Rigid bodies with 3D fracture and debris (new)
+65. Fire and smoke v2: sparse, high resolution, up-res detail (deepen)
+66. Native liquids with splashes and foam (new; Blender-only today)
+67. Snow, sand and mud (new)
+68. Ocean from a wave spectrum, with foam and spray (deepen; Gerstner waves today)
+69. Soft bodies (new)
+70. Vehicles: suspension, tyres, dust (new)
+71. Variant runs and simulation caches (new)
+72. Art direction of simulations: guides, retiming, keyed targets (new)
+
+## H. Worlds
+73. **DONE** Physical sky and atmosphere (new) [sky.ts]
+74. **DONE** Fly-through volumetric clouds (new) [sky.ts]
+75. Weather: rain, snow, fog, wet surfaces, lightning as one system (deepen)
+76. Trees, plants and grass with wind (new)
+77. Biome scattering rules (deepen; rocks only)
+78. Rivers, hydraulic erosion, coastlines (deepen)
+79. City v2: street life, interiors behind windows, day and night (deepen)
+80. Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
+81. Underwater: caustics, particles, light falloff (new)
+82. Photos to 3D place (new; splats can only be displayed today)
+
+## I. Modelling and materials
+83. SDF modelling: smooth blends, carving, organic forms (new)
+84. Native remeshing and UV unwrapping (new; Blender-only today)
+85. Procedural geometry graph (new)
+86. Layered node materials with MaterialX exchange (new)
+87. Procedural texture generator and baking (deepen)
+88. Material library: skin, fabric, car paint, metals, stone, glass, each checked against measured values (deepen)
+
+## J. Sound
+89. Mixing chain: parametric EQ, compressor, multiband, de-esser, saturation (new)
+90. Convolution reverb, with the room taken from the 3D scene (new)
+91. **PARTLY** 5.1, 7.1 and object-based surround (new) [files and encoder take 7.1; no surround panning or mixing]
+92. Automatic Foley from contacts and motion in the scene (new)
+93. Noise and hum cleanup (new)
+94. Transcription and editing by text (new)
+95. Score builder that arranges real recorded instruments, never synth beds (new)
+96. Ship, vehicle and weather sounds that follow the picture, from real recordings (deepen)
+
+## K. Editing
+97. Multi-track timeline for real footage: J and L cuts, slips, nested edits (new)
+98. OTIO and EDL exchange (new)
+99. Assistant edit: silence removal, best takes, beat cuts (new)
+100. Multicam sync by sound (new)
+101. Proxies (new)
+
+## L. People and agents working together
+102. Direct manipulation in the preview: move objects, lights and cameras (new)
+103. Curve editor and dope sheet (new; graphs are view-only)
+104. Phone as a virtual camera (new)
+105. Review with drawing on frames, versions and approvals (deepen; boxed notes today)
+106. Side-by-side takes and branches (new)
+107. USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK)
+108. Every Kinema feature exposed as agent tools (verify first)
+109. Render scheduler across the laptop, the P100s and Kaggle (deepen)
+
+## M. Agent intelligence (what nobody else has)
+110. Visual critic: compares frames with references and names what is wrong (deepen)
+111. Virtual cinematographer: lens, blocking and lighting recipes per emotion and genre (deepen)
+112. Virtual lighting department: matches the light in a reference image (new)
+113. Self-repair loop: a check fails, the agent fixes it, re-renders only that patch, checks again (new)
+114. Performance autopilot: measures a scene and brings it inside the device's budget (new)
+115. Feature finder: from a brief to the exact features and skills, with gaps logged automatically (deepen)
+116. Reference teardown to a reusable style kit (deepen)
+117. **DONE** Benchmark: fixed test scenes scored on every change, so quality can only go up (new) [tools/dev/bench.ts]
+118. **PARTLY** Skill library from 87 to 200+, covering every feature here (deepen) [8 new skills, 95 in total]
+
+## Order
+- Wave 1, foundation: 1-8, 20, 21-23, 40, 117
+- Wave 2, looks and worlds: 16-18, 73-77, 80, 35-39, 111-112
+- Wave 3, physics: 64-72, 78, 81
+- Wave 4, native path tracer: 11-15, 19, 33
+- Wave 5, motion design and materials: 41-52, 83-88
+- Wave 6, sound and editing: 89-101
+- Wave 7, footage: 24-32, 34, 82
+- Wave 8, characters: 53-63
+- Wave 9, people and exchange: 102-109, 9-10
+- 110, 113-116 and 118 grow with every wave.
