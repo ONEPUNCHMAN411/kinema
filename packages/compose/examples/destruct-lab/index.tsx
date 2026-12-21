@@ -1,7 +1,7 @@
 /** Destruction test scenes: a wall and a wrecking ball, a window, a concrete frame, a dropped vase. */
 import * as THREE from 'three';
 import { Composition } from '../../src/index.ts';
-import { brokenMesh, chips, CineCanvas, destroy, dust, fracture, skyLight, type BrokenLook, type DestroyBake, type DestroyOptions, type SkyState } from '../../src/three/index.ts';
+import { bounceLight, brokenMesh, chips, CineCanvas, destroy, dust, fracture, skyEnvironment, skyLight, sunLight, type BounceLight, type BrokenLook, type DestroyBake, type DestroyOptions, type SkyState } from '../../src/three/index.ts';
 
 type Shot = 'wall' | 'glass' | 'frame' | 'vase';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -32,13 +32,14 @@ function Lab({ shot = 'wall' as Shot }: { shot?: Shot }) {
   const state: SkyState = { sun: { elevation: 34, azimuth: shot === 'wall' ? 60 : 300 }, haze: 1.5, clouds: { coverage: 0.35 } };
   return <CineCanvas samples={12} background="#000" sky={() => state} setup={(scene, renderer, camera) => {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; const s = build(shot); const bake: DestroyBake = destroy(s.opt); console.info(shot, bake.pieces.length, 'pieces', JSON.stringify(bake.stats));
-    camera.near = 0.02; camera.far = 3000; camera.fov = s.fov; const l = skyLight(state); const r = s.reach; const sun = new THREE.DirectionalLight(l.sun, l.sunIntensity); sun.position.copy(l.direction).multiplyScalar(r * 4); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: r, far: r * 8 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = r * 0.002; scene.add(sun, new THREE.HemisphereLight(l.sky, l.ground, l.skyIntensity));
+    camera.near = 0.02; camera.far = 3000; camera.fov = s.fov; const l = skyLight(state); const r = s.reach; const env = skyEnvironment(renderer, state); scene.environment = env.texture; scene.add(sunLight({ direction: l.direction, color: l.sun, intensity: l.sunIntensity, distance: r * 14 }));
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(r * 80, r * 80).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x77716a, roughness: 0.95 })); floor.receiveShadow = true; floor.name = 'floor'; scene.add(floor);
     const view = brokenMesh(bake, s.look); const bits = chips(bake, { color: s.stone, size: s.chip, perSquareMetre: shot === 'vase' ? 4000 : shot === 'glass' ? 3000 : 260 }); scene.add(view.object, bits.object); const tick = [view.update, bits.update];
     if (s.dusty) { const d = dust(bake, { amount: s.dusty, size: s.puff, color: 0xb8ab9a, sun: l.direction, sunColor: l.sun.clone().multiplyScalar(l.sunIntensity), sky: l.sky.clone().multiplyScalar(l.skyIntensity) }); scene.add(d.object); tick.push(d.update); }
     const m = s.opt.movers?.[0]; if (m) { const ball = new THREE.Mesh(new THREE.IcosahedronGeometry((m.geometry as THREE.IcosahedronGeometry).parameters.radius, 5), new THREE.MeshStandardMaterial({ color: 0x23262a, metalness: 0.7, roughness: 0.42 })); ball.castShadow = true; ball.name = 'ball'; scene.add(ball); tick.push((f) => m.pose(f / 24, ball.position, ball.quaternion)); }
+    if (shot !== 'glass') { const gi = bounceLight(renderer, scene, { environment: env, bounds: new THREE.Box3(new THREE.Vector3(-r, -0.05, -r), new THREE.Vector3(r, r * 0.75, r)), probes: 2200 }); scene.userData.gi = gi; scene.userData.pieces = view.object; }
     scene.userData.s = s; scene.userData.tick = tick;
-  }} update={({ scene, camera, frame }) => { const s = scene.userData.s as Scene; camera.position.copy(s.eye); camera.lookAt(s.at); (scene.userData.tick as Array<(f: number) => void>).forEach((f) => f(frame)); }}
+  }} update={({ scene, camera, frame, sample }) => { const s = scene.userData.s as Scene; camera.position.copy(s.eye); camera.lookAt(s.at); (scene.userData.tick as Array<(f: number) => void>).forEach((f) => f(frame)); (scene.userData.gi as BounceLight | undefined)?.update({ sample, moved: [scene.userData.pieces] }); }}
     post={() => ({ toneCurve: 'aces2', exposure: skyLight(state).exposure * 2, bloomStrength: 0.05, bloomThreshold: 1.5, grain: 0, vignette: 0, chromaticAberration: 0 })} />;
 }
 export default function Root() { return <Composition id="destruct-lab" component={Lab} width={960} height={540} fps={24} durationInFrames={FRAMES} defaultProps={{}} />; }

@@ -52,5 +52,11 @@ Bounce light and traced reflections (part of 16) in `bounce.ts`, lab `examples/b
 light of an independent CPU path tracer, mean error 3.2%; without it the raster canvas shows 0.49 of the light.
 PathCanvas loses its context on the default Linux backend and used to save a white picture; it now fails with a message.
 Run it with KINEMA_ANGLE=vulkan on the server.
-Limits: skinned and batched meshes and the ocean neither give nor receive bounce; rect area lights do not light the probes.
-Next: cascaded and contact shadows (rest of 16), Rust simulation core (119).
+Limits: the ocean neither gives nor receives bounce; instanced meshes with many hidden copies are left out; rect area lights do not light the probes.
+
+
+Shadows (rest of 16): `sun.ts` (four zones, replaces a DirectionalLight outdoors) and `bounceLight({ shadows: true })`; lab `examples/shadow-lab`.
+Characters and broken pieces take part in bounce light: pass them in `gi.update({ moved })`.
+Pilot with three Haiku agents (owner approved 2026-12-21), each in its own worktree with specs and tests written first:
+path tools (41) `src/path/ops.ts`, captions (51) `src/captions/`, edit lists (98) `src/edit/`. Hidden checks found four small flaws, fixed in review.
+Next: light kit (17), lenses (18), Rust simulation core (119).

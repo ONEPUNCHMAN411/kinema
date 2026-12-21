@@ -286,5 +286,43 @@
   "props": {
    "shot": "gallery"
   }
+ },
+ {
+  "name": "shadow-avenue",
+  "entry": "shadow-lab/index.tsx",
+  "comp": "shadow-lab",
+  "frame": 0,
+  "props": {
+   "shot": "avenue",
+   "kind": "zones"
+  }
+ },
+ {
+  "name": "shadow-table",
+  "entry": "shadow-lab/index.tsx",
+  "comp": "shadow-lab",
+  "frame": 0,
+  "props": {
+   "shot": "table",
+   "kind": "traced"
+  }
+ },
+ {
+  "name": "captions-pop",
+  "entry": "captions-lab/index.tsx",
+  "comp": "captions-lab",
+  "frame": 40,
+  "props": {
+   "variant": "pop"
+  }
+ },
+ {
+  "name": "captions-karaoke",
+  "entry": "captions-lab/index.tsx",
+  "comp": "captions-lab",
+  "frame": 40,
+  "props": {
+   "variant": "karaoke"
+  }
  }
 ]

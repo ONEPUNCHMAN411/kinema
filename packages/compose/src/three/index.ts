@@ -263,3 +263,4 @@ export { brokenMesh, chips, destroy, dust, fracture, SOLIDS, type Blast, type Br
 export { inverseFft, jonswap, ocean, Sea, skyEnvironment, type Ocean, type OceanOptions, type SeaState, type SkyEnvironment } from './ocean.ts';
 export { dimming, dropsLarger, fallSpeed, weather, wetMaterial, type Weather, type WeatherKind, type WeatherOptions } from './weather.ts';
 export { bounceLight, type BounceLight, type BounceOptions } from './bounce.ts';
+export { sunLight, sunZones, type SunOptions } from './sun.ts';

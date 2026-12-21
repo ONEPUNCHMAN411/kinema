@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 20 done, 8 partly, 91 to go. Next: rest of 16 (cascaded and contact shadows), 119 (Rust simulation core).
+**Progress, 2026-12-21:** 24 done, 7 partly, 88 to go. Next: 17 (light kit), 18 (lenses), 119 (Rust simulation core).
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -30,7 +30,7 @@ check, and a skill that teaches an agent when and how to use it.**
 13. Hair and fur rendering (new)
 14. Subdivision and displacement (new)
 15. Temporal denoiser that keeps detail (deepen)
-16. PARTLY: bounce light and traced reflections done (`bounce.ts`); cascaded and contact shadows to do (new)
+16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. Full light kit: textured area lights, IES profiles, gobos, light linking (deepen)
 18. Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen)
 19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)
@@ -61,7 +61,7 @@ check, and a skill that teaches an agent when and how to use it.**
 40. **DONE** CDL and LUT export for other software (new) [kin color cdl|lut]
 
 ## E. Motion design
-41. Path operators: trim, offset, repeat, wiggle, round (new)
+41. **DONE** Path operators: trim, offset, repeat, wiggle, round (new)
 42. True shape morphing between any two shapes or words (new)
 43. Text animators with range selectors by letter, word and line (deepen)
 44. Variable-font animation (deepen; axes are only read when converting type)
@@ -71,7 +71,7 @@ check, and a skill that teaches an agent when and how to use it.**
 48. 3D charts driven by CSV or JSON (new)
 49. Maps, routes and globes from geographic data (new)
 50. Responsive templates and batch versions from a data table (deepen)
-51. Caption files and styled word-by-word captions (new)
+51. **DONE** Caption files and styled word-by-word captions (new)
 52. Product UI kit: devices, cursors, screens that behave like real apps (new)
 
 ## F. Characters and animation
@@ -130,7 +130,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## K. Editing
 97. Multi-track timeline for real footage: J and L cuts, slips, nested edits (new)
-98. OTIO and EDL exchange (new)
+98. **DONE** OTIO and EDL exchange (new)
 99. Assistant edit: silence removal, best takes, beat cuts (new)
 100. Multicam sync by sound (new)
 101. Proxies (new)

@@ -698,5 +698,316 @@
     "url": "https://jcgt.org/published/0008/02/01/"
    }
   ]
+ },
+ {
+  "id": "sun-and-shadows",
+  "title": "Sun shadows that are sharp near and far",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "shadows",
+   "lighting",
+   "sun",
+   "3d",
+   "exterior"
+  ],
+  "summary": "Light exteriors with one sun whose shadows are crisp at the feet and still there hundreds of metres away, and trace contact shadows where objects touch.",
+  "trigger": "Read before lighting any exterior, or when shadows look blurred, detached from their object, or end at a visible line.",
+  "procedure": [
+   "Use `sunLight({ direction, color, intensity, distance })` in place of a DirectionalLight. It follows the camera, so there is nothing to place.",
+   "Set `distance` to what the shot shows, not more: 40 for a table or a yard, 150 for a street, 400 for a landscape. Near shadows get sharper as it shrinks.",
+   "Set `width` to the weather: 0.53 for a clear sun, 2 to 4 for thin cloud. Under heavy cloud use no sun at all.",
+   "For close-ups add `bounceLight(..., { shadows: true })`: shadows then start exactly at the point of contact.",
+   "Side or back light shows shape; a sun behind the camera hides every shadow behind its object."
+  ],
+  "tables": [
+   {
+    "title": "Measured against traced shadows, 960x540",
+    "columns": [
+     "scene",
+     "one map, 4096",
+     "sunLight"
+    ],
+    "rows": [
+     [
+      "avenue 380 m long",
+      "1.21% of the picture wrong",
+      "0.02%"
+     ],
+     [
+      "table top",
+      "1.92% wrong",
+      "0.33%"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:sun-and-shadows",
+    "why": "Contact, sharpness and distance are judged on stills"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Objects seem to float",
+    "why": "A gap of light between object and shadow",
+    "instead": "Trace the shadows, or lower `distance`"
+   },
+   {
+    "tell": "Every shadow edge is equally hard",
+    "why": "`width` is 0",
+    "instead": "Keep 0.53 or more"
+   },
+   {
+    "tell": "Shadows stop at a line across the ground",
+    "why": "`distance` is shorter than the view",
+    "instead": "Raise it, or hide the end in haze"
+   }
+  ],
+  "sources": [
+   {
+    "title": "three.js SunLight, the base of this light",
+    "url": "https://github.com/mrdoob/three.js"
+   }
+  ]
+ },
+ {
+  "id": "path-tools",
+  "title": "Path tools: trim, offset, round, wiggle, repeat",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "motion-design",
+   "path",
+   "svg",
+   "line",
+   "logo",
+   "2d"
+  ],
+  "summary": "Animate outlines like a motion designer: draw a line on, grow or shrink an outline, round its corners, make it hand-drawn, or fan out copies.",
+  "trigger": "Read before animating any SVG path, line drawing, logo outline, route or underline.",
+  "procedure": [
+   "Read once with `parsePath(d)`, change it per frame, write with `toPathData`.",
+   "Draw on: `trimPath(p, 0, eased)`. For a travelling dash keep the length fixed and move `offset`; it wraps around closed shapes.",
+   "Use mode `each` to draw all strokes of a logo together, `all` to draw them one after another.",
+   "Outline echoes: `offsetPath(p, k * step, { join: \"round\" })` for k = 1 to 5, thinner and fainter outwards. Holes shrink as the shape grows.",
+   "Hand-drawn look: `wigglePath` with size 0.5 to 1.5% of the width, and hold `time` for 2 or 3 frames so it boils instead of swimming.",
+   "Put things on a line with `pointAt(p, t)`: it moves at constant speed and gives the angle."
+  ],
+  "tables": [
+   {
+    "title": "Joins",
+    "columns": [
+     "join",
+     "looks"
+    ],
+    "rows": [
+     [
+      "miter",
+      "technical, sharp"
+     ],
+     [
+      "round",
+      "friendly, soft"
+     ],
+     [
+      "bevel",
+      "cut stone, retro"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:path-tools",
+    "why": "Rhythm of the draw-on and clean corners are judged on a clip"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "The line draws faster on curves",
+    "why": "Progress by parameter, not length",
+    "instead": "`trimPath` and `pointAt` go by true length"
+   },
+   {
+    "tell": "An offset outline crosses itself",
+    "why": "Moved inwards further than the thinnest part",
+    "instead": "Stay under half the thinnest width"
+   },
+   {
+    "tell": "Wiggle looks like jelly",
+    "why": "New noise every frame at low detail",
+    "instead": "Hold it 2 to 3 frames, raise `detail`"
+   }
+  ],
+  "sources": [
+   {
+    "title": "SVG 2: paths",
+    "url": "https://www.w3.org/TR/SVG2/paths.html"
+   }
+  ]
+ },
+ {
+  "id": "caption-craft",
+  "title": "Captions people can actually read",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "captions",
+   "subtitles",
+   "text",
+   "accessibility",
+   "social",
+   "srt"
+  ],
+  "summary": "Turn a transcript into captions that fit, break at sense, stay long enough to read, and highlight words as they are said; read and write SRT, VTT and ASS.",
+  "trigger": "Read before adding subtitles, captions or spoken-word text to any video, or when given an .srt or .vtt file.",
+  "procedure": [
+   "Load with `parseSrt` or `parseVtt`. With word times from a transcript, fill `words`; without them `timeWords` shares the time by length.",
+   "Run `splitCues`, then `checkCaptions`. Fix every finding except a deliberate short one.",
+   "TOO_FAST means cut words, not shrink the type: readers manage about 17 characters a second.",
+   "Pick the variant by use: `plain` for film, `box` over busy pictures, `karaoke` for music and lessons, `pop` for vertical social clips.",
+   "Keep them clear of faces, lower thirds and the bottom 5% of the frame. Always deliver an .srt or .vtt next to the video."
+  ],
+  "tables": [
+   {
+    "title": "Limits",
+    "columns": [
+     "what",
+     "value"
+    ],
+    "rows": [
+     [
+      "characters per line",
+      "42, or 26 on vertical video"
+     ],
+     [
+      "lines",
+      "2"
+     ],
+     [
+      "time on screen",
+      "0.8 to 7 s"
+     ],
+     [
+      "speed",
+      "up to 17 characters per second"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:caption-craft",
+    "why": "Reading speed and line breaks are checked by code, looks by eye"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "A line ends on a lone short word",
+    "why": "Broken by width only",
+    "instead": "Use `wrapCaption`"
+   },
+   {
+    "tell": "Captions flash by",
+    "why": "Speech is faster than reading",
+    "instead": "Shorten the text"
+   },
+   {
+    "tell": "Words light up late",
+    "why": "Times taken from the cue, not the word",
+    "instead": "Use word times from a transcript"
+   }
+  ],
+  "sources": [
+   {
+    "title": "WebVTT: The Web Video Text Tracks Format",
+    "url": "https://www.w3.org/TR/webvtt1/"
+   }
+  ]
+ },
+ {
+  "id": "edit-lists",
+  "title": "Hand a cut to other editing software, and take one in",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "edl",
+   "otio",
+   "edit",
+   "conform",
+   "interchange",
+   "timeline"
+  ],
+  "summary": "Read and write CMX 3600 EDL and OpenTimelineIO files, so a cut moves between Kinema and Resolve, Premiere, Avid or Hiero without rebuilding it.",
+  "trigger": "Read when a cut comes from or goes to other editing software, or when somebody asks for an EDL, OTIO, conform or relink.",
+  "procedure": [
+   "Prefer OTIO: it keeps several tracks, markers and speed. Use EDL when the other side only takes that; it holds one picture track.",
+   "Always state the rate. 23.976 is 24000/1001, not 24; a wrong rate drifts by 3.6 seconds an hour.",
+   "At 29.97 ask whether timecode is drop frame. Drop frame is written with a semicolon.",
+   "Source times are the timecode of the file, not seconds from its start. Read the start timecode of the media before relinking.",
+   "After writing, read the file back and compare lengths and the first and last source frame of every clip."
+  ],
+  "tables": [
+   {
+    "title": "What survives",
+    "columns": [
+     "item",
+     "EDL",
+     "OTIO"
+    ],
+    "rows": [
+     [
+      "cuts, dissolves, gaps",
+      "yes",
+      "yes"
+     ],
+     [
+      "speed changes",
+      "constant only",
+      "constant only"
+     ],
+     [
+      "markers",
+      "no",
+      "yes"
+     ],
+     [
+      "several picture tracks",
+      "no",
+      "yes"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:edit-lists",
+    "why": "Checked against the OpenTimelineIO library"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Clips are a few frames off, more towards the end",
+    "why": "Wrong frame rate",
+    "instead": "Use the exact fraction"
+   },
+   {
+    "tell": "Every clip is offline after import",
+    "why": "Reel or file names were changed",
+    "instead": "Keep `reel` and `source` as they came"
+   }
+  ],
+  "sources": [
+   {
+    "title": "OpenTimelineIO",
+    "url": "https://opentimelineio.readthedocs.io/"
+   }
+  ]
  }
 ]
