@@ -67,6 +67,7 @@ pub const DETECTORS: &[&str] = &[
     "COLOR-SCRIPT",
     "SCREEN-DIRECTION",
     "FLIGHT-TOY",
+    "RIG-STRETCH",
     "STYLE-COPY",
     "STYLE-COVERAGE",
     "SFX-LOUD",
