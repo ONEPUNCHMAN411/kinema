@@ -313,7 +313,10 @@ const offsetSub = (s: SubPath, d: number, join: string, ml: number, tol: number)
 export function offsetPath(p: Path, distance: number, o: { join?: 'miter' | 'round' | 'bevel'; miterLimit?: number; tolerance?: number } = {}): Path {
   const { join = 'miter', miterLimit = 4, tolerance = 0.05 } = o;
   if (distance === 0) return p.map((s) => ({ closed: s.closed, segs: [...s.segs] }));
-  return p.map((s) => offsetSub(s, distance, join, miterLimit, tolerance)).filter((s) => s.segs.length > 0);
+  // A shape inside another is a hole, one inside that is solid again: when the shape grows, its holes shrink.
+  const rings = p.map((s) => (s.closed ? s.segs.flatMap((c) => [0, 0.25, 0.5, 0.75].map((t) => bez(c, t))) : []));
+  const within = (q: P2, ring: P2[]) => ring.reduce((n, [x, y], i) => { const [u, v] = ring[(i + 1) % ring.length]!; return (y > q[1]) !== (v > q[1]) && q[0] < ((u - x) * (q[1] - y)) / (v - y) + x ? !n : n; }, false);
+  return p.map((s, i) => { const hole = s.closed && rings.filter((r, j) => j !== i && r.length > 2 && within(rings[i]![0]!, r)).length % 2 === 1; return offsetSub(s, hole ? -distance : distance, join, miterLimit, tolerance); }).filter((s) => s.segs.length > 0);
 }
 
 /** Round corners between segments (where direction changes by more than 1 degree). The radius shrinks so neighbouring corners never overlap. */
