@@ -764,6 +764,8 @@ dependencies = [
  "blake3",
  "kinema-audio",
  "kinema-checks",
+ "kinema-color",
+ "kinema-comp",
  "kinema-deps",
  "kinema-doc",
  "kinema-encode",
@@ -788,6 +790,15 @@ dependencies = [
 [[package]]
 name = "kinema-color"
 version = "0.1.0"
+
+[[package]]
+name = "kinema-comp"
+version = "0.1.0"
+dependencies = [
+ "kinema-color",
+ "miniz_oxide 0.8.9",
+ "serde_json",
+]
 
 [[package]]
 name = "kinema-deps"

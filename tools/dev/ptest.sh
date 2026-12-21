@@ -8,7 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD; sel=("$@"); [ $# -eq 0 ] && sel=(--workspace)
 dir=$(mktemp -d)
-cargo test "${sel[@]}" --no-run --message-format=json 2>"$dir/build.err" >"$dir/build.json" || { grep -E -A12 '^(error|warning)' "$dir/build.err"; echo "BUILD FAILED"; exit 1; }
+cargo test "${sel[@]}" --no-run --message-format=json-render-diagnostics 2>"$dir/build.err" >"$dir/build.json" || { grep -E -A12 '^(error|warning)' "$dir/build.err"; echo "BUILD FAILED"; exit 1; }
 python3 - "$dir" <<'PY' >"$dir/list"
 import json, os, sys
 for line in open(sys.argv[1] + "/build.json"):

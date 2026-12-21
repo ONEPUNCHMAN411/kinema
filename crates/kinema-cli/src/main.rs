@@ -45,6 +45,8 @@ mod queue;
 mod package;
 mod look_cvd;
 mod look_match;
+mod color;
+mod comp;
 mod look_banding;
 mod strip;
 mod transitions;
@@ -209,6 +211,8 @@ fn dispatch(argv: &[String]) -> R {
         "look-cvd" => look_cvd::cmd(argv),
         "look-match" => look_match::cmd(argv),
         "look-banding" => look_banding::cmd(argv),
+        "color" | "colour" => color::cmd(argv),
+        "comp" => comp::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
@@ -397,6 +401,8 @@ fn capabilities() -> Value {
             {"name": "qc frames", "summary": "final technical QC: black, frozen, missing frames; with --audio, loudness, true peak, mono loss and duration (QC-*)", "args": ["<frames-dir>", "--fps <n>", "--audio <wav>"]},
             {"name": "look-cvd", "summary": "colour-vision-deficiency contrast of a frame's main colours (CVD-CONTRAST)", "args": ["<frame.png>"]},
             {"name": "look-match", "summary": "shot-to-shot match: luma, black level, highlights, chroma, a/b, grain, sharpness (TIER-MATCH); --suggest gives finish settings, --save-profile keeps a tier look profile", "args": ["<a.png|profile.json>", "<b.png>", "[--suggest]", "[--wb <kelvin>]", "[--tint <t>]", "[--save-profile <out.json>]"]},
+            {"name": "comp", "summary": "node compositor in scene-linear float: merges, keying, roto, Cryptomatte, grades, lens, grain; `kin comp ops` lists every operation", "args": ["ops", "check <graph.json>", "run <graph.json> --frames a-b --out <dir> [--view agx|plain] [--space <id>] [--bits 8|16] [--exr]"]},
+            {"name": "color", "summary": "colour spaces (ACES, displays, HDR, camera logs), .cube LUTs and ASC CDL", "args": ["spaces", "convert <r,g,b> --from <space> --to <space>", "lut --out <file.cube> [--from acescct] [--to srgb] [--cdl <file>] [--view agx|plain]", "cdl --out <file.cc> [--slope r,g,b] [--offset r,g,b] [--power r,g,b] [--saturation s]"]},
             {"name": "look-banding", "summary": "dark-gradient banding in a frame (BANDING)", "args": ["<frame.png>"]},
             {"name": "vfx library", "summary": "index pre-simulated VDB volume sets (frames, pattern, size, licence, tags), or search them", "args": ["[search <words>]", "--library <dir>"]},
             {"name": "vfx pyro-sim", "summary": "hero fire with Blender's gas solver on the server: a ring (prabhamandala), sphere, plane or mesh emitter, buoyancy and an optional radial push, wavelet noise; VDB frames stay on the server and the log gives the scene-spec volume entry (placement corrected, grid names and value ranges measured)", "args": ["--out <name>", "--emitter ring|sphere|plane|mesh", "--in mesh.glb", "--radius 1", "--thickness 0.06", "--res 160", "--frames 96", "--radial 0", "--gravity 1", "--vorticity 0.5", "--flame-vorticity 1", "--burn 0.6", "--fuel 1.5", "--noise 0", "--dissolve 40", "--report-only 1", "--remote user@host"]},
@@ -4724,6 +4730,13 @@ fn positionals(argv: &[String]) -> Vec<String> {
         "--min",
         "--ids",
         "--pairs",
+        "--frames",
+        "--view",
+        "--space",
+        "--cdl",
+        "--slope",
+        "--offset",
+        "--power",
     ];
     let mut out = Vec::new();
     let mut i = 0;

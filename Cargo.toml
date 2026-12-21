@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/kinema-comp",
     "crates/kinema-color",
     "crates/kinema-time",
     "crates/kinema-expr",
@@ -32,6 +33,7 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 kinema-color = { path = "crates/kinema-color" }
+kinema-comp = { path = "crates/kinema-comp" }
 kinema-time = { path = "crates/kinema-time" }
 kinema-expr = { path = "crates/kinema-expr" }
 kinema-text = { path = "crates/kinema-text" }
@@ -69,4 +71,12 @@ opt-level = 3
 opt-level = 3
 # Generic encoder code is compiled inside this crate, so it needs optimising too.
 [profile.dev.package.kinema-encode]
+opt-level = 3
+
+# Per-pixel float work; unoptimised it dominates test time.
+[profile.dev.package.kinema-comp]
+opt-level = 3
+[profile.dev.package.kinema-color]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
 opt-level = 3

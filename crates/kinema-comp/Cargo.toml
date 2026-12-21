@@ -1,0 +1,12 @@
+[package]
+name = "kinema-comp"
+description = "Node compositor in scene-linear float: EXR in and out, merges, keying, roto, mattes, lens and grain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-color.workspace = true
+miniz_oxide = { version = "0.8", features = ["std"] }
+serde_json.workspace = true
