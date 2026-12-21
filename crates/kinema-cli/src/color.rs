@@ -2,11 +2,12 @@
 //!
 //! - `kin color spaces`: every space, with what it is for.
 //! - `kin color convert <r,g,b> --from <space> --to <space>`: one colour, checked by numbers.
-//! - `kin color lut --out look.cube [--from acescct] [--to srgb] [--cdl grade.cc] [--view agx|plain]
+//! - `kin color lut --out look.cube [--from acescct] [--to srgb] [--cdl grade.cc] [--view agx|aces2|plain]
 //!   [--size 33]`: bake a grade and a view into a LUT other programs can load.
 //! - `kin color cdl --out grade.cc [--slope r,g,b] [--offset r,g,b] [--power r,g,b] [--saturation s]`.
 
 use super::{get, io_err, positionals, usage, R};
+use kinema_comp::graph;
 use kinema_color::{cdl, lut::Cube, space, Convert, Space, SPACES};
 use serde_json::{json, Value};
 use std::fs;
@@ -49,14 +50,12 @@ pub fn cmd(argv: &[String]) -> R {
                 None => cdl::Cdl::default(),
                 Some(p) => cdl::parse(&fs::read_to_string(p).map_err(|e| io_err(Path::new(p), &e))?).map_err(|e| usage(&format!("{p}: {e}")))?.remove(0),
             };
-            let agx = get(argv, "--view").unwrap_or("agx") == "agx";
+            let show = graph::View::named(get(argv, "--view").unwrap_or("agx"), to, None).and_then(|v| v.into_display(to, None)).map_err(|e| usage(&e))?;
             let size: usize = get(argv, "--size").unwrap_or("33").parse().ok().filter(|n| (2..=129).contains(n)).ok_or_else(|| usage("--size is 2 to 129 (33 is usual)"))?;
             let work = space("acescg").expect("exists");
-            let lin = space("linear-srgb").expect("exists");
-            let (a, b, c, d) = (Convert::new(from, work), Convert::new(work, lin), Convert::new(lin, to), Convert::new(work, to));
+            let a = Convert::new(from, work);
             let cube = Cube::bake(&format!("Kinema {} to {}", from.id, to.id), size, |v| {
-                let g = grade.apply(a.rgb(v));
-                (if agx { c.rgb(kinema_comp::graph::agx(b.rgb(g))) } else { d.rgb(g) }).map(|v| v.clamp(0.0, 1.0))
+                show(grade.apply(a.rgb(v))).map(|v| v.clamp(0.0, 1.0))
             });
             Ok(json!({"ok": true, "file": save(cube.to_text())?, "size": size, "input_space": from.id, "output_space": to.id, "note": format!("feed it {} pictures; the result is ready for {}", from.id, to.id)}))
         }

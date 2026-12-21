@@ -18,6 +18,7 @@
  * is a pure function of the settings and the frame number: two renders of a frame are identical.
  * With every new setting at its default the output equals the previous CineCanvas post chain.
  */
+import { ACES2_GLSL, ACES2_HUES, ACES2_TABLE } from './aces2View.ts';
 import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------------------------
@@ -59,8 +60,12 @@ export interface FinishSettings {
   saturation: number;
   split: number;
   /** 'aces' (default) or 'filmic' (Kinema's own log sigmoid: softer highlight roll-off). */
-  /** 'aces', 'filmic', or 'agx' (Kinema's own AgX-like curve: saturated highlights roll to white). */
-  toneCurve: 'aces' | 'filmic' | 'agx';
+  /**
+   * 'aces' (the older ACES fit), 'filmic', 'agx' (Kinema's own AgX-like curve: saturated highlights
+   * roll to white), or 'aces2' (the film industry's current view: highlights dim and pale without
+   * changing hue; mid grey sits lower, so expose about half a stop up).
+   */
+  toneCurve: 'aces' | 'filmic' | 'agx' | 'aces2';
   /** Contrast around mid grey after tone mapping. 1 = unchanged. */
   contrast: number;
   liftRGB: [number, number, number];
@@ -453,6 +458,18 @@ export function sampleLut(lut: CubeLut, rgb: [number, number, number]): [number,
   return out;
 }
 
+let aces2Tex: THREE.DataTexture | undefined;
+/** The view's hue table as a texture. */
+function aces2Texture(): THREE.DataTexture {
+  if (aces2Tex === undefined) {
+    aces2Tex = new THREE.DataTexture(ACES2_TABLE, ACES2_HUES, 1, THREE.RGBAFormat, THREE.FloatType);
+    aces2Tex.minFilter = aces2Tex.magFilter = THREE.NearestFilter;
+    aces2Tex.colorSpace = THREE.NoColorSpace;
+    aces2Tex.needsUpdate = true;
+  }
+  return aces2Tex;
+}
+
 function lutTexture(lut: CubeLut): THREE.DataTexture {
   const n = lut.size;
   // Slices of blue side by side: width n*n (red within a slice, slice index = blue), height n (green).
@@ -630,6 +647,7 @@ uniform sampler2D halo;
 uniform sampler2D rays;
 uniform sampler2D lumBase;
 uniform sampler2D lut;
+uniform sampler2D aces2Hues;
 uniform sampler2D wrap;
 uniform sampler2D subject;
 uniform float lightWrap;
@@ -725,6 +743,8 @@ vec3 filmic(vec3 color) {
 // luminance, log encoding around mid grey, a long-toe sigmoid calibrated so mid grey 0.18 stays 0.18
 // on the display, then a little saturation back in the mid tones. Saturated highlights go to white
 // instead of clipping to a pure hue.
+${ACES2_GLSL}
+const mat3 SRGB_TO_ACESCG = mat3(0.6130974024, 0.0701937225, 0.0206155929, 0.3395231462, 0.9163538791, 0.1095697729, 0.0473794514, 0.0134523985, 0.8698146342);
 vec3 agxCurve(vec3 color) {
   vec3 c = max(color * exposure, vec3(0.0));
   float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -855,7 +875,7 @@ void main() {
     if (L > knee) c *= (knee + (L - knee) / (1.0 + (L - knee) / knee)) / L;
   }
   c += lift;
-  vec3 mapped = curve > 1.5 ? agxCurve(c) : (curve > 0.5 ? filmic(c) : aces(c));
+  vec3 mapped = curve > 2.5 ? aces2View(SRGB_TO_ACESCG * c) : curve > 1.5 ? agxCurve(c) : (curve > 0.5 ? filmic(c) : aces(c));
   float l0 = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   mapped = mix(vec3(l0), mapped, saturation);
   mapped += split * (vec3(-0.004, 0.002, 0.012) * (1.0 - smoothstep(0.0, 0.45, l0)) + vec3(0.022, 0.008, -0.014) * smoothstep(0.45, 1.0, l0));
@@ -1024,6 +1044,7 @@ export class Finisher {
       localExposure: { value: 0 },
       raysOn: { value: 0 },
       curve: { value: 0 },
+      aces2Hues: { value: null },
       gradeOn: { value: 0 },
       contrast: { value: 1 },
       liftRGB: { value: new THREE.Vector3() },
@@ -1187,7 +1208,8 @@ export class Finisher {
     u.frame!.value = frame;
     (u.wb!.value as THREE.Vector3).set(...wb);
     u.localExposure!.value = s.localExposure;
-    u.curve!.value = s.toneCurve === 'agx' ? 2 : s.toneCurve === 'filmic' ? 1 : 0;
+    if (s.toneCurve === 'aces2') u.aces2Hues!.value = aces2Texture();
+    u.curve!.value = s.toneCurve === 'aces2' ? 3 : s.toneCurve === 'agx' ? 2 : s.toneCurve === 'filmic' ? 1 : 0;
     const grade = s.contrast !== 1 || s.liftRGB.some((v) => v !== 0) || s.gammaRGB.some((v) => v !== 1) || s.gainRGB.some((v) => v !== 1);
     u.gradeOn!.value = grade ? 1 : 0;
     u.contrast!.value = s.contrast;

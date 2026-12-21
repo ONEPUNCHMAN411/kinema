@@ -830,6 +830,51 @@ fn grain(img: &Image, amount: f32, size: f64, colour: f32, seed: u64, frame: i64
     })
 }
 
+/// How scene light becomes a finished picture on one display.
+pub enum View {
+    /// Values as they are, clipped by the file.
+    Plain,
+    /// The house look, SDR only.
+    Agx,
+    /// ACES 2.0 for SDR or HDR.
+    Aces2(Box<kinema_color::aces2::Aces2>),
+}
+
+impl View {
+    /// `agx`, `aces2` or `plain`. `peak` is the display's brightness in cd/m2, for ACES 2.0 in HDR.
+    pub fn named(name: &str, to: &'static Space, peak: Option<f64>) -> Result<Self, String> {
+        Ok(match name {
+            "plain" => View::Plain,
+            "agx" => View::Agx,
+            "aces2" => {
+                let limit = match to.id { "display-p3" | "p3-d65-gamma26" => "linear-p3", id if id.starts_with("rec2") && peak.is_some() => "linear-rec2020", _ => "linear-srgb" };
+                View::Aces2(Box::new(kinema_color::aces2::Aces2::new(space_named(limit)?, peak.unwrap_or(100.0))))
+            }
+            v => return Err(format!("the view is agx, aces2 or plain, not `{v}`")),
+        })
+    }
+
+    pub fn id(&self) -> &'static str {
+        match self { View::Plain => "plain", View::Agx => "agx", View::Aces2(_) => "aces2" }
+    }
+
+    /// A colour function from ACEScg to `to`'s code values.
+    pub fn into_display(self, to: &'static Space, peak: Option<f64>) -> Result<Box<dyn Fn([f64; 3]) -> [f64; 3] + Sync>, String> {
+        let srgb = space_named("linear-srgb")?;
+        Ok(match self {
+            View::Plain => { let c = Convert::new(working(), to); Box::new(move |v| c.rgb(v)) }
+            View::Agx => { let (a, b) = (Convert::new(working(), srgb), Convert::new(srgb, to)); Box::new(move |v| b.rgb(agx(a.rgb(v)))) }
+            View::Aces2(t) => {
+                let limit = match to.id { "display-p3" | "p3-d65-gamma26" => "linear-p3", id if id.starts_with("rec2") && peak.is_some() => "linear-rec2020", _ => "linear-srgb" };
+                let c = Convert::new(space_named(limit)?, to);
+                // In HDR files 1.0 is 203 cd/m2; the transform's 1.0 is 100.
+                let k = if peak.is_some() { 100.0 / kinema_color::DIFFUSE_WHITE_NITS } else { 1.0 };
+                Box::new(move |v| c.rgb(t.apply(v).map(|x| x * k)))
+            }
+        })
+    }
+}
+
 /// The finish stage's AgX-style curve (three/finish.ts `agxTone`): scene-linear to display-linear sRGB.
 pub fn agx(rgb: [f64; 3]) -> [f64; 3] {
     let y = |c: [f64; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

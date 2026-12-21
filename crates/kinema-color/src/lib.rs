@@ -12,6 +12,7 @@
 //! ARRI (LogC3, LogC4), Sony (S-Log3), Panasonic (V-Log), RED (Log3G10), Blackmagic Design (DaVinci
 //! Intermediate) and Apple (Apple Log).
 
+pub mod aces2;
 pub mod cdl;
 pub mod hdr;
 pub mod lut;

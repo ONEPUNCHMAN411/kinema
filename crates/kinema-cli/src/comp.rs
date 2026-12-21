@@ -2,19 +2,19 @@
 //!
 //! - `kin comp ops`: every operation, merge mode and colour space, with an example graph.
 //! - `kin comp check <graph.json> [--frames a-b]`: names mistakes, unused nodes and missing files.
-//! - `kin comp run <graph.json> --frames a-b --out <dir> [--view agx|plain] [--space srgb]
+//! - `kin comp run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space srgb]
 //!   [--bits 8|16] [--exr]`: PNG frames for viewing and encoding, and with `--exr` the float result too.
 
 use super::{get, io_err, positionals, usage, R};
-use kinema_color::{space, Convert, SPACES};
-use kinema_comp::{exr, graph, image::working, Graph, Image, Source};
+use kinema_color::{space, SPACES};
+use kinema_comp::{exr, graph, Graph, Image, Source};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-const USAGE: &str = "kin comp ops | check <graph.json> | run <graph.json> --frames a-b --out <dir> [--view agx|plain] [--space srgb] [--bits 8|16] [--exr]";
+const USAGE: &str = "kin comp ops | check <graph.json> | run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space srgb] [--bits 8|16] [--exr]";
 
 fn err(code: &str, message: String, hint: &str) -> Value {
     json!({"ok": false, "code": code, "message": message, "hint": hint})
@@ -101,12 +101,12 @@ fn run(argv: &[String], path: &str) -> R {
     let out = PathBuf::from(get(argv, "--out").ok_or_else(|| usage("kin comp run needs --out <dir>"))?);
     let id = get(argv, "--space").unwrap_or("srgb");
     let to = space(id).ok_or_else(|| usage(&format!("no colour space `{id}`; use one of: {}", SPACES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "))))?;
-    let agx = match get(argv, "--view").unwrap_or("agx") { "agx" => true, "plain" => false, v => return Err(usage(&format!("--view is agx or plain, not `{v}`"))) };
+    let view = graph::View::named(get(argv, "--view").unwrap_or("agx"), to, None).map_err(|e| usage(&e))?;
+    let view_id = view.id();
+    let show = view.into_display(to, None).map_err(|e| usage(&e))?;
     let deep = match get(argv, "--bits").unwrap_or("8") { "8" => false, "16" => true, v => return Err(usage(&format!("--bits is 8 or 16, not `{v}`"))) };
     let float = argv.iter().any(|a| a == "--exr");
     fs::create_dir_all(&out).map_err(|e| io_err(&out, &e))?;
-    let srgb = space("linear-srgb").expect("exists");
-    let (toned, show, plain) = (Convert::new(working(), srgb), Convert::new(srgb, to), Convert::new(working(), to));
     let (mut size, mut worst, mut broken) = ((0, 0), (0.0f64, 0i64), Vec::new());
     for &f in &list {
         disk.kept.lock().expect("lock").clear();
@@ -117,7 +117,7 @@ fn run(argv: &[String], path: &str) -> R {
             broken.push(json!({"code": "COMP-NAN", "frame": f, "pixels": bad, "message": "the result has pixels that are not numbers; they were written black", "fix": "look for a division by a black pixel or a damaged input frame"}));
         }
         let clean = img.map(|p| if p.iter().all(|v| v.is_finite()) { p } else { [0.0; 4] });
-        let seen = clean.on_colour(|v| if agx { show.rgb(graph::agx(toned.rgb(v))) } else { plain.rgb(v) });
+        let seen = clean.on_colour(&show);
         let clipped = seen.px.iter().filter(|p| p[3] > 0.0 && p[..3].iter().any(|&v| v > p[3] * 1.0005)).count() as f64 / seen.px.len() as f64;
         if clipped > worst.0 {
             worst = (clipped, f);
@@ -136,10 +136,10 @@ fn run(argv: &[String], path: &str) -> R {
     }
     let mut found = g.warnings.clone();
     found.extend(broken);
-    if !agx && worst.0 > 0.01 {
+    if view_id == "plain" && worst.0 > 0.01 {
         found.push(json!({"code": "COMP-CLIP", "frame": worst.1, "share": worst.0, "message": "highlights are cut off flat: scene light above white was written without a view transform", "fix": "use --view agx, or a `tone` node"}));
     }
-    Ok(json!({"ok": true, "out": out, "frames": list.len(), "size": [size.0, size.1], "view": if agx { "agx" } else { "plain" }, "space": to.id, "bits": if deep { 16 } else { 8 }, "exr": float, "findings": found}))
+    Ok(json!({"ok": true, "out": out, "frames": list.len(), "size": [size.0, size.1], "view": view_id, "space": to.id, "bits": if deep { 16 } else { 8 }, "exr": float, "findings": found}))
 }
 
 /// Straight-alpha PNG. 8-bit output is dithered with a fixed pattern, so smooth skies do not band.

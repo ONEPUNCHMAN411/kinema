@@ -1,7 +1,7 @@
 //! `kin master`: finished frames and a finished mix in, one deliverable file out.
 //!
 //! `kin master <frames/frame-%06d.exr|png> --frames a-b --fps 24 -o film.mp4 [--audio mix.wav]
-//!  [--format sdr8|sdr10|pq|hlg] [--view agx|plain] [--space srgb] [--peak 1000] [--bitrate-kbps N]`
+//!  [--format sdr8|sdr10|pq|hlg] [--view agx|aces2|plain, HDR: natural|aces2] [--space srgb] [--peak 1000] [--bitrate-kbps N]`
 //!
 //! EXR frames are scene light: SDR formats put them through the AgX view, HDR formats keep real
 //! highlights and roll them off at `--peak`. PNG frames are finished pictures in `--space` (sRGB);
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "kin master <frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--view agx|plain] [--space srgb] [--peak 1000] [--bitrate-kbps N]";
+const USAGE: &str = "kin master <frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--view agx|aces2|plain, HDR: natural|aces2] [--space srgb] [--peak 1000] [--bitrate-kbps N]";
 
 fn encode_err(e: kinema_encode::EncodeError) -> Value {
     json!({"ok": false, "error": e.to_json()})
@@ -68,7 +68,6 @@ pub fn cmd(argv: &[String]) -> R {
     let is_hdr = matches!(format, Format::Pq | Format::Hlg);
     let from_id = get(argv, "--space").unwrap_or("srgb");
     let from = space(from_id).ok_or_else(|| usage(&format!("no colour space `{from_id}`; use one of: {}", SPACES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "))))?;
-    let agx = !is_hdr && get(argv, "--view").unwrap_or("agx") != "plain";
     let peak: f64 = get(argv, "--peak").unwrap_or("1000").parse().ok().filter(|p| (300.0..=10_000.0).contains(p)).ok_or_else(|| usage("--peak is 300 to 10000 cd/m2"))?;
     // HLG is defined on a 1000 cd/m2 reference display.
     let peak = if format == Format::Hlg { 1000.0 } else { peak };
@@ -76,10 +75,19 @@ pub fn cmd(argv: &[String]) -> R {
     let seconds = (b - a + 1) as f64 * f64::from(fps.1) / f64::from(fps.0);
     let sound = get(argv, "--audio").map(|p| kinema_media::audio::decode_audio(Path::new(p)).map_err(|e| usage(&format!("{p}: {}", e.message)))).transpose()?;
 
-    let (srgb, linear) = (space("linear-srgb").expect("exists"), space("linear-rec2020").expect("exists"));
     let to = space(target).expect("exists");
-    let (scene_view, view_out, scene_out) = (Convert::new(working(), srgb), Convert::new(srgb, to), Convert::new(working(), to));
-    let (scene_wide, wide_out) = (Convert::new(working(), linear), Convert::new(linear, to));
+    let linear = space("linear-rec2020").expect("exists");
+    let hdr_peak = is_hdr.then_some(peak);
+    let show: Box<dyn Fn([f64; 3]) -> [f64; 3] + Sync> = match (get(argv, "--view").unwrap_or(if is_hdr { "natural" } else { "agx" }), is_hdr) {
+        // Real highlights, only rolled off at the display's peak.
+        ("natural", true) => {
+            let (wide, out) = (Convert::new(working(), linear), Convert::new(linear, to));
+            Box::new(move |v| out.rgb(hdr::roll_off(wide.rgb(v), peak)))
+        }
+        ("agx", true) => return Err(usage("the agx view is for SDR; use aces2 or natural for HDR")),
+        ("natural", false) => return Err(usage("the natural view is for HDR; use agx, aces2 or plain for SDR")),
+        (v, _) => graph::View::named(v, to, hdr_peak).and_then(|v| v.into_display(to, hdr_peak)).map_err(|e| usage(&e))?,
+    };
     let picture_out = Convert::new(from, to);
     let mut sink = None;
     let mut size = (0, 0);
@@ -92,7 +100,7 @@ pub fn cmd(argv: &[String]) -> R {
             graph::picture_of(&e, None).map_err(|e| usage(&format!("{file}: {e}")))?.map(|p| {
                 // Over black: premultiplied light is already that.
                 let v = [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])];
-                let o = if is_hdr { wide_out.rgb(hdr::roll_off(scene_wide.rgb(v), peak)) } else if agx { view_out.rgb(graph::agx(scene_view.rgb(v))) } else { scene_out.rgb(v) };
+                let o = show(v);
                 [o[0] as f32, o[1] as f32, o[2] as f32, 1.0]
             })
         } else {
