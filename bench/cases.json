@@ -196,5 +196,32 @@
   "props": {
    "shot": "vase"
   }
+ },
+ {
+  "name": "ocean-sunset",
+  "entry": "ocean-lab/index.tsx",
+  "comp": "ocean-lab",
+  "frame": 30,
+  "props": {
+   "shot": "sunset"
+  }
+ },
+ {
+  "name": "ocean-lagoon",
+  "entry": "ocean-lab/index.tsx",
+  "comp": "ocean-lab",
+  "frame": 30,
+  "props": {
+   "shot": "lagoon"
+  }
+ },
+ {
+  "name": "ocean-storm",
+  "entry": "ocean-lab/index.tsx",
+  "comp": "ocean-lab",
+  "frame": 30,
+  "props": {
+   "shot": "storm"
+  }
  }
 ]

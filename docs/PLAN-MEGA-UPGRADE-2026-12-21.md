@@ -10,11 +10,11 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 13 done, 7 partly, 98 to go. Next: 2 (ACES 2.0), then the rest of Wave 2.
+**Progress, 2026-12-21:** 19 done, 7 partly, 92 to go. Next: 75 (weather), 16 (bounce light).
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
-2. ACES 2.0 view transform beside the existing AgX (new)
+2. **DONE** ACES 2.0 view transform beside the existing AgX (new)
 3. **DONE** Float frames out: multilayer EXR. Today float is discarded at an 8-bit screenshot (new) [kc render --exr]
 4. **DONE** Full render passes: diffuse, specular, emission, volume, motion vectors, light groups, Cryptomatte (deepen; 4 passes in 8-bit today) [no separate volume pass yet]
 5. **DONE** HDR masters, PQ and HLG, 10-bit (new) [kin master --format pq|hlg]
@@ -88,11 +88,11 @@ check, and a skill that teaches an agent when and how to use it.**
 63. Automatic cloth and hair on any character (deepen)
 
 ## G. Simulation
-64. Rigid bodies with 3D fracture and debris (new)
+64. **DONE** Rigid bodies with 3D fracture and debris (new)
 65. Fire and smoke v2: sparse, high resolution, up-res detail (deepen)
 66. Native liquids with splashes and foam (new; Blender-only today)
 67. Snow, sand and mud (new)
-68. Ocean from a wave spectrum, with foam and spray (deepen; Gerstner waves today)
+68. **DONE** Ocean from a wave spectrum, with foam and spray (deepen; Gerstner waves today)
 69. Soft bodies (new)
 70. Vehicles: suspension, tyres, dust (new)
 71. Variant runs and simulation caches (new)
@@ -102,11 +102,11 @@ check, and a skill that teaches an agent when and how to use it.**
 73. **DONE** Physical sky and atmosphere (new) [sky.ts]
 74. **DONE** Fly-through volumetric clouds (new) [sky.ts]
 75. Weather: rain, snow, fog, wet surfaces, lightning as one system (deepen)
-76. Trees, plants and grass with wind (new)
-77. Biome scattering rules (deepen; rocks only)
+76. **DONE** Trees, plants and grass with wind (new)
+77. **DONE** Biome scattering rules (deepen; rocks only)
 78. Rivers, hydraulic erosion, coastlines (deepen)
 79. City v2: street life, interiors behind windows, day and night (deepen)
-80. Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
+80. **DONE** Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
 81. Underwater: caustics, particles, light falloff (new)
 82. Photos to 3D place (new; splats can only be displayed today)
 

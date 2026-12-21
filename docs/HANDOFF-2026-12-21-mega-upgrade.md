@@ -34,3 +34,15 @@ Owner's direction: build professional features natively, on consumer hardware; e
 ## Next
 2 (ACES 2.0 view; compare with the OCIO 2.6 built-in config), 80 (gas giants, rings, nebulae, asteroid fields: pairs with the sky),
 75-77 (weather, plants, scattering), 16 (real-time bounce light), then wave 3 physics starting with 64 (3D destruction).
+
+## Second session, 2026-12-21: worlds
+
+Done and committed: ACES 2.0 (2), space kit (80), plants and scattering (76, 77), destruction (64), ocean (68).
+Code: `packages/compose/src/three/{space,plants,destruct,ocean}.ts`; labs `examples/{space,plants,destruct,ocean}-lab`;
+skills in `crates/kinema-taste/assets/skills/worlds.json`; pictures in `bench/`.
+Fixed on the way: the ACES 2.0 live view ignored exposure; a sky was added over smoke instead of behind it.
+
+Known limits: storm spray is too soft and sparse; open water in overcast light is dark; the sea gets no cast shadows and
+does not reflect objects; plants and destruction in slow frames cost 8 to 16 s per 960x540 still, setup included.
+Not yet run after this session: the full Rust workspace and the full compose test suite (only the affected tests ran).
+Next: weather (75), real-time bounce light (16).
