@@ -95,7 +95,8 @@ export function writeEdl(t: Timeline, o: { track?: number } = {}): string {
       if (pending && prev) out.push(row(num, prev.reel ?? 'AX', ch, 'C', [srcEnd(prev), srcEnd(prev)], [at, at]));
       const edit = pending ? `${pending.kind === 'wipe' ? 'W001' : 'D'} ${String(pending.before + pending.after).padStart(3, '0')}` : 'C';
       out.push(row(num, reel, ch, edit, [it.in, srcEnd(it)], [at, at + it.length]));
-      out.push(`* FROM CLIP NAME: ${it.name}`);
+      // On a dissolve the two names say what goes out and what comes in.
+      if (pending && prev) out.push(`* FROM CLIP NAME: ${prev.name}`, `* TO CLIP NAME: ${it.name}`); else out.push(`* FROM CLIP NAME: ${it.name}`);
       if (it.source) out.push(`* SOURCE FILE: ${it.source}`);
       if (it.speed !== undefined) {
         const f = it.speed * fps; // M2 carries fps = speed * timeline fps
