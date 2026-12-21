@@ -259,5 +259,32 @@
   "props": {
    "shot": "fog"
   }
+ },
+ {
+  "name": "bounce-cornell",
+  "entry": "bounce-lab/index.tsx",
+  "comp": "bounce-lab",
+  "frame": 0,
+  "props": {
+   "shot": "cornell"
+  }
+ },
+ {
+  "name": "bounce-window",
+  "entry": "bounce-lab/index.tsx",
+  "comp": "bounce-lab",
+  "frame": 0,
+  "props": {
+   "shot": "window"
+  }
+ },
+ {
+  "name": "bounce-gallery",
+  "entry": "bounce-lab/index.tsx",
+  "comp": "bounce-lab",
+  "frame": 0,
+  "props": {
+   "shot": "gallery"
+  }
  }
 ]

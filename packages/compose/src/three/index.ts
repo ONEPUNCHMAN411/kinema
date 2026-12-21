@@ -262,3 +262,4 @@ export { BIOMES, forest, grassField, groundPlant, scatter, tree, undergrowth, ty
 export { brokenMesh, chips, destroy, dust, fracture, SOLIDS, type Blast, type BrokenLook, type DestroyBake, type DestroyOptions, type Fracture, type FractureOptions, type Mover, type SimEvent, type Solid, type SolidMaterial } from './destruct.ts';
 export { inverseFft, jonswap, ocean, Sea, skyEnvironment, type Ocean, type OceanOptions, type SeaState, type SkyEnvironment } from './ocean.ts';
 export { dimming, dropsLarger, fallSpeed, weather, wetMaterial, type Weather, type WeatherKind, type WeatherOptions } from './weather.ts';
+export { bounceLight, type BounceLight, type BounceOptions } from './bounce.ts';

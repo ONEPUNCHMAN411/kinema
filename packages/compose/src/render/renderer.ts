@@ -104,7 +104,8 @@ export interface RenderOptions {
   resume?: boolean;
   /** Browsers drawing at once. Default 1. */
   workers?: number;
-  onProgress?: (p: { reused: number; restarts: number }) => void;
+  /** `problems` holds what the pages complained about: a failed shader here means objects are missing from the frames. */
+  onProgress?: (p: { reused: number; restarts: number; problems: string[] }) => void;
 }
 
 /**
@@ -367,7 +368,9 @@ async function openSession(
     session.problems = problems;
     page.on('pageerror', (error) => problems.push(String((error as Error).message ?? error)));
     page.on('console', (message) => {
-      if (message.type() === 'error') problems.push(message.text());
+      // The browser only warns when the graphics card refuses a draw, but then something is missing from the picture.
+      const refused = /GL_INVALID|WebGL: INVALID|OUT_OF_MEMORY|CONTEXT_LOST/.test(message.text());
+      if ((message.type() === 'error' || refused) && problems.length < 200) problems.push(message.text());
     });
     await page.goto(pathToFileURL(path.join(scratch, 'index.html')).href, { waitUntil: 'load', timeout: BOOT_TIMEOUT_MS });
     try {
@@ -541,7 +544,7 @@ function browserDied(error: unknown): boolean {
  * frame when free; a browser that dies is replaced and its frame drawn again, up to three times.
  * Each finished frame is noted in `.progress/`, keyed by everything that decides its pixels.
  */
-async function renderAll(first: Session, options: RenderOptions): Promise<{ done: FrameDone[]; reused: number; restarts: number }> {
+async function renderAll(first: Session, options: RenderOptions): Promise<{ done: FrameDone[]; reused: number; restarts: number; problems: string[] }> {
   const dir = path.join(options.outDir, '.progress');
   const key = sha256Hex(Buffer.from(JSON.stringify([VERSION, first.digests, first.config, options.handles ?? 0, options.transparent ?? false, options.aovs ?? [], options.exr ?? [], options.textManifest ?? false, first.gl.renderer])));
   const note = (i: number) => path.join(dir, `${frameFileName(i)}.json`);
@@ -565,10 +568,12 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   const reused = done.size;
   const queue = options.frames.filter((f) => !done.has(f));
   let restarts = 0;
+  const everyProblem: Session[] = [first];
   let failure: unknown;
   const open = async () => {
     const s = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
     await configurePasses(s, options);
+    everyProblem.push(s);
     return s;
   };
   const worker = async (mine: Session | null): Promise<void> => {
@@ -599,7 +604,7 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   const extra = Math.max(0, Math.min(options.workers ?? 1, queue.length) - 1);
   await Promise.all([worker(first), ...Array.from({ length: extra }, () => worker(null))]);
   if (failure !== undefined) throw failure;
-  return { done: options.frames.map((f) => done.get(f)!), reused, restarts };
+  return { done: options.frames.map((f) => done.get(f)!), reused, restarts, problems: [...new Set(everyProblem.flatMap((s) => s.problems ?? []))].slice(0, 20) };
 }
 
 /** Render the given frames of one composition into `outDir`, and write manifest.json. */
@@ -641,7 +646,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
       }
     }
     await mkdir(options.outDir, { recursive: true });
-    const { done, reused, restarts } = await renderAll(session, options);
+    const { done, reused, restarts, problems } = await renderAll(session, options);
     const duration = session.config.durationInFrames;
     const frames: FrameRecord[] = done.map((d) => d.record);
     const text = done.flatMap((d) => (d.text ? [{ frame: d.frame, samples: d.text }] : []));
@@ -649,7 +654,7 @@ export async function renderFrames(options: RenderOptions): Promise<Manifest> {
     const cameras = done.flatMap((d) => (d.motion ? [{ frame: d.frame, camera: d.camera ?? null }] : []));
     const inks = done.flatMap((d) => (d.ink ? [{ frame: d.frame, words: d.ink }] : []));
     const coverage = done.flatMap((d) => (d.coverage ? [{ frame: d.frame, ...d.coverage }] : []));
-    options.onProgress?.({ reused, restarts });
+    options.onProgress?.({ reused, restarts, problems });
     if (options.textManifest) {
       const textManifest: TextManifest = {
         schema: TEXT_MANIFEST_SCHEMA,

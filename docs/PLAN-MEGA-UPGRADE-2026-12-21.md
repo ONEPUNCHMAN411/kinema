@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 20 done, 7 partly, 92 to go. Next: 16 (bounce light), 119 (Rust simulation core).
+**Progress, 2026-12-21:** 20 done, 8 partly, 91 to go. Next: rest of 16 (cascaded and contact shadows), 119 (Rust simulation core).
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -30,7 +30,7 @@ check, and a skill that teaches an agent when and how to use it.**
 13. Hair and fur rendering (new)
 14. Subdivision and displacement (new)
 15. Temporal denoiser that keeps detail (deepen)
-16. Real-time bounce light, screen-space reflections, contact and cascaded shadows (new)
+16. PARTLY: bounce light and traced reflections done (`bounce.ts`); cascaded and contact shadows to do (new)
 17. Full light kit: textured area lights, IES profiles, gobos, light linking (deepen)
 18. Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen)
 19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)

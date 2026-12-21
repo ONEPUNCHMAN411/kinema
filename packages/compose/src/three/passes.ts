@@ -96,7 +96,7 @@ export function lightGroups(scene: THREE.Scene): string[] {
     if ((o as THREE.Light).isLight) names.add(groupOf(o as THREE.Light));
     env ||= materialsOf(o).some((m) => (m as THREE.MeshStandardMaterial).envMap != null && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial);
   });
-  if (env) names.add('ambient');
+  if (env || scene.userData.kinemaBounce) names.add('ambient'); // bounced light is drawn with this group
   return [...names].sort();
 }
 
@@ -122,6 +122,9 @@ export function enterLightPass(scene: THREE.Scene, pass: LightPass): () => void 
     }
   }
   const ambient = !('group' in pass) || pass.group === 'ambient';
+  // Bounced light belongs to the ambient group, so the groups still add up to the picture.
+  const bounce = scene.userData.kinemaBounce as { strength: number } | undefined;
+  if (!ambient && bounce) { const v = bounce.strength; bounce.strength = 0; undo.push(() => { bounce.strength = v; }); }
   if (!ambient) {
     const e = scene.environmentIntensity;
     scene.environmentIntensity = 0;

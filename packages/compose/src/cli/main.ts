@@ -234,7 +234,7 @@ export async function main(argv: string[]): Promise<number> {
         } else {
           frames = parseFrames(required(flags, 'frames'), config.durationInFrames);
         }
-        let progress = { reused: 0, restarts: 0 };
+        let progress: { reused: number; restarts: number; page_errors?: string[] } = { reused: 0, restarts: 0 };
         const manifest = await renderFrames({
           entry,
           compositionId,
@@ -247,7 +247,7 @@ export async function main(argv: string[]): Promise<number> {
           ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
           resume: flags.has('resume'),
           workers: parseWorkers(flags.get('workers')),
-          onProgress: (p) => { progress = p; },
+          onProgress: ({ problems, ...p }) => { progress = { ...p, ...(problems.length ? { page_errors: problems } : {}) }; },
           ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}),
           ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}),
         });

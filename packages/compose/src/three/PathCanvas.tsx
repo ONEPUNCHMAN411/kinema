@@ -118,6 +118,8 @@ export function PathCanvas(props: PathCanvasProps) {
     renderer.domElement.style.display = 'block';
     renderer.toneMapping = THREE.NoToneMapping;
     el.appendChild(renderer.domElement);
+    // Without this a lost context ends as a white picture that looks like a result.
+    renderer.domElement.addEventListener('webglcontextlost', () => { setTimeout(() => { throw new Error('PathCanvas: the graphics context was lost, so this picture is not valid. On Linux run again with KINEMA_ANGLE=vulkan; otherwise lower textureSize or samples.'); }, 0); });
 
     const scene = new THREE.Scene();
     const camera = new PhysicalCamera(35, width / height, 0.1, 6000);

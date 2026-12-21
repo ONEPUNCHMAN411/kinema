@@ -590,5 +590,113 @@
     "url": "https://doi.org/10.1175/1520-0469(1948)005%3C0165:TDORWS%3E2.0.CO;2"
    }
   ]
+ },
+ {
+  "id": "bounce-light",
+  "title": "Bounce light: let surfaces light each other",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "lighting",
+   "global-illumination",
+   "reflections",
+   "interior",
+   "3d",
+   "render"
+  ],
+  "summary": "Add real bounced light and traced reflections to a raster scene with two calls, so rooms fill with light, colours spill onto neighbours, corners darken by themselves and glossy things show what is around them.",
+  "trigger": "Read before lighting any interior, street, vehicle or product scene, and whenever shadows look black, objects look pasted in, or someone is about to add fill lights to fix it.",
+  "procedure": [
+   "At the end of `setup`, when every object and light is in the scene, call `const gi = bounceLight(renderer, scene, { environment })`. In `update` call `gi.update({ sample })`.",
+   "Remove fill lights, ambient lights and hemisphere lights that were there to fake bounce. Keep the sun, lamps and `skyEnvironment(...)`.",
+   "Then set exposure. A room lit by one window is dark: expose for the room and let the window burn, as a photographer would.",
+   "For outdoor scenes give `bounds` around the action, 20 to 40 metres. Probes spread over a kilometre see nothing.",
+   "When things move, pass them: `gi.update({ moved: [door, car] })`. A camera move needs nothing. Lights that move or change are noticed.",
+   "Add `castShadow` to every lamp that matters. A lamp without it also shines through walls in the bounce.",
+   "Compare with `gi.strength = 0` once. If the picture hardly changes, the scene is lit by too many lamps."
+  ],
+  "tables": [
+   {
+    "title": "What it costs per still, 960x540",
+    "columns": [
+     "scene",
+     "extra time"
+    ],
+    "rows": [
+     [
+      "room, 3000 probes",
+      "about 1 to 2 s"
+     ],
+     [
+      "yard with a tree, 400k triangles",
+      "about 2 to 3 s"
+     ],
+     [
+      "next frames of a still scene",
+      "almost nothing"
+     ]
+    ]
+   },
+   {
+    "title": "Knobs",
+    "columns": [
+     "option",
+     "use it when"
+    ],
+    "rows": [
+     [
+      "probes 5000 to 8000",
+      "several small rooms, or light leaks at thin walls"
+     ],
+     [
+      "smooth 20",
+      "small bright lamps leave soft blotches on plain walls"
+     ],
+     [
+      "reflections 0",
+      "no glossy surface is in the shot; saves a third"
+     ],
+     [
+      "maxTriangles",
+      "`gi.stats.leftOut` names something that should bounce light"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:bounce-light",
+    "why": "Filled shadows, colour spill and dark corners are judged on stills"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Everything is evenly bright and flat",
+    "why": "Ambient and fill lights are still on top of the bounce",
+    "instead": "Delete them"
+   },
+   {
+    "tell": "Light glows along the foot of a wall",
+    "why": "The wall is thinner than the probes can tell apart",
+    "instead": "Make walls 0.15 m or thicker, or raise `probes`"
+   },
+   {
+    "tell": "A moving object leaves its old shadow in the bounce",
+    "why": "It was not passed in `moved`",
+    "instead": "Pass it every frame it moves"
+   },
+   {
+    "tell": "Shadows go black in the next room",
+    "why": "`bounds` ends before it",
+    "instead": "Include it, or set the bounds by hand"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields (Majercik et al. 2019)",
+    "url": "https://jcgt.org/published/0008/02/01/"
+   }
+  ]
  }
 ]

@@ -47,4 +47,10 @@ does not reflect objects; plants and destruction in slow frames cost 8 to 16 s p
 Full suites run after it: Rust 1057 passed; all 62 compose files pass.
 
 Third session: weather (75) in `weather.ts`, lab `examples/weather-lab`; the sky state gained `fog` and `flash`.
-Next: real-time bounce light (16), Rust simulation core (119).
+
+Bounce light and traced reflections (part of 16) in `bounce.ts`, lab `examples/bounce-lab`. In a box room it gives 1.02 of the
+light of an independent CPU path tracer, mean error 3.2%; without it the raster canvas shows 0.49 of the light.
+PathCanvas loses its context on the default Linux backend and used to save a white picture; it now fails with a message.
+Run it with KINEMA_ANGLE=vulkan on the server.
+Limits: skinned and batched meshes and the ocean neither give nor receive bounce; rect area lights do not light the probes.
+Next: cascaded and contact shadows (rest of 16), Rust simulation core (119).
