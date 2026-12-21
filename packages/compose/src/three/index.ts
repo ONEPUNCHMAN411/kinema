@@ -261,3 +261,4 @@ export { asteroidField, asteroidGeometry, blackHole, gasGiant, GIANT_PALETTES, n
 export { BIOMES, forest, grassField, groundPlant, scatter, tree, undergrowth, type ForestOptions, type GrassOptions, type Plant, type ScatterOptions, type ScatterRule, type Season, type Species, type Spot, type TreeOptions, type PlantWind } from './plants.ts';
 export { brokenMesh, chips, destroy, dust, fracture, SOLIDS, type Blast, type BrokenLook, type DestroyBake, type DestroyOptions, type Fracture, type FractureOptions, type Mover, type SimEvent, type Solid, type SolidMaterial } from './destruct.ts';
 export { inverseFft, jonswap, ocean, Sea, skyEnvironment, type Ocean, type OceanOptions, type SeaState, type SkyEnvironment } from './ocean.ts';
+export { dimming, dropsLarger, fallSpeed, weather, wetMaterial, type Weather, type WeatherKind, type WeatherOptions } from './weather.ts';

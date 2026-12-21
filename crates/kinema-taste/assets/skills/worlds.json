@@ -485,5 +485,110 @@
     "url": "https://hdl.handle.net/21.11116/0000-0007-DD3C-E"
    }
   ]
+ },
+ {
+  "id": "weather",
+  "title": "Weather: rain, snow, fog, wet ground and lightning as one",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "weather",
+   "rain",
+   "snow",
+   "fog",
+   "storm",
+   "lightning",
+   "wet",
+   "3d",
+   "vfx"
+  ],
+  "summary": "Put a scene in rain, snow, fog or a storm with one call: sky, light, visibility, drops, splashes, puddles, settled snow and lightning all follow the same numbers.",
+  "trigger": "Read before any outdoor shot with rain, snow, fog, mist, wet streets or lightning. Also for a dry shot that should look like it has just rained: use `wet` alone.",
+  "procedure": [
+   "Create `weather({ kind })` outside `setup`, and wrap the sky: `sky={(f) => w.sky(state, f / fps)}`. This closes the clouds, adds the fog and lights the clouds when lightning strikes.",
+   "Light the scene with `skyEnvironment(renderer, w.sky(state, 0))`. Under heavy cloud nearly all light comes from the sky, and shadows are almost gone.",
+   "Wet everything rain can reach: `w.wet(group, { puddles })`. Rain falling on dry ground is the most common mistake.",
+   "Pass `samples`, `fps` and `shutter` if they differ from 12, 24 and 180: streak length depends on them.",
+   "Put something dark or a lit window behind the rain. Rain in front of a bright sky does not show, on film or here.",
+   "For lightning, add a directional light with intensity `w.flash(t) * 5` from the bolt, and delay thunder by one second per 343 metres.",
+   "Give trees, cloth, smoke and the sea the same wind."
+  ],
+  "tables": [
+   {
+    "title": "What each kind means",
+    "columns": [
+     "kind",
+     "rain or snow, mm per hour",
+     "one can see"
+    ],
+    "rows": [
+     [
+      "fog",
+      "0",
+      "120 m"
+     ],
+     [
+      "drizzle",
+      "1",
+      "4 km"
+     ],
+     [
+      "rain",
+      "9",
+      "under 1.5 km"
+     ],
+     [
+      "storm",
+      "35",
+      "under 700 m"
+     ],
+     [
+      "snow",
+      "1.6",
+      "about 450 m"
+     ],
+     [
+      "blizzard",
+      "6",
+      "under 100 m"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:weather",
+    "why": "Wet ground, readable drops and matching light are judged on a clip"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Rain falls but the street is dry and matt",
+    "why": "`wet` was not called",
+    "instead": "Wet the ground and everything in the open"
+   },
+   {
+    "tell": "Hard sun shadows in the rain",
+    "why": "The light was made from the clear sky",
+    "instead": "Build lights from `w.sky(state, 0)`"
+   },
+   {
+    "tell": "Raindrops look like dashes or beads",
+    "why": "`samples` does not match the canvas",
+    "instead": "Pass the same number to both"
+   },
+   {
+    "tell": "Snow falls fast and straight",
+    "why": "No wind, and speeds of rain",
+    "instead": "Use the snow kinds; flakes fall about 1 m/s and drift"
+   }
+  ],
+  "sources": [
+   {
+    "title": "The distribution of raindrops with size (Marshall and Palmer 1948)",
+    "url": "https://doi.org/10.1175/1520-0469(1948)005%3C0165:TDORWS%3E2.0.CO;2"
+   }
+  ]
  }
 ]

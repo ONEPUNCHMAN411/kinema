@@ -223,5 +223,41 @@
   "props": {
    "shot": "storm"
   }
+ },
+ {
+  "name": "weather-rain",
+  "entry": "weather-lab/index.tsx",
+  "comp": "weather-lab",
+  "frame": 30,
+  "props": {
+   "shot": "rain"
+  }
+ },
+ {
+  "name": "weather-storm",
+  "entry": "weather-lab/index.tsx",
+  "comp": "weather-lab",
+  "frame": 30,
+  "props": {
+   "shot": "storm"
+  }
+ },
+ {
+  "name": "weather-snow",
+  "entry": "weather-lab/index.tsx",
+  "comp": "weather-lab",
+  "frame": 30,
+  "props": {
+   "shot": "snow"
+  }
+ },
+ {
+  "name": "weather-fog",
+  "entry": "weather-lab/index.tsx",
+  "comp": "weather-lab",
+  "frame": 30,
+  "props": {
+   "shot": "fog"
+  }
  }
 ]

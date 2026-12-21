@@ -58,6 +58,10 @@ export interface SkyState {
   /** Show the sun's disc. Default true. */
   disc?: boolean;
   clouds?: CloudState | null;
+  /** Fog near the ground: light lost per metre (3 / visibility), thinning out over `height` metres. */
+  fog?: { density: number; height?: number };
+  /** Lightning inside the clouds: where, and how bright (1 lights the clouds like day). */
+  flash?: { direction: THREE.Vector3; strength: number };
 }
 
 /** Steps along the view ray. The clouds' count is per accumulation sample; samples add up. */
@@ -232,14 +236,16 @@ export function skyLight(state: SkyState): SkyLight {
   const cover = state.clouds ? (state.clouds.coverage ?? 0.4) : 0;
   const white = (v: V3): [THREE.Color, number] => { const k = Math.max(...v, 1e-6); return [new THREE.Color(v[0] / k, v[1] / k, v[2] / k), k]; };
   // An overcast sky turns blue light and sun into grey light from everywhere.
-  const veil = Math.max(0, cover - 0.6) / 0.4;
-  const down = sky.map((v, c) => v + 0.35 * veil * direct[c]! * Math.max(0.1, direction.y)) as V3;
+  const veil = Math.min(1, Math.max(0, cover - 0.6) / 0.32);
+  // Fog takes light out of the beam and gives about half of it back from all sides.
+  const held = state.fog ? Math.exp((-state.fog.density * (state.fog.height ?? 100)) / Math.max(0.06, direction.y)) : 1;
+  const down = sky.map((v, c) => v + (0.35 * veil + 0.5 * (1 - veil) * (1 - held)) * direct[c]! * Math.max(0.1, direction.y)) as V3;
   const [skyC, skyI] = white(down); const [sunC, sunI] = white(direct);
   const up = [g.r, g.g, g.b].map((v, c) => v * (direct[c]! * Math.max(0, direction.y) + down[c]!)) as V3;
   const [groundC, groundI] = white(up);
-  const lit = [0.2126, 0.7152, 0.0722].reduce((sum, k, c) => sum + k * ((1 - 0.95 * veil) * direct[c]! * Math.max(0, direction.y) + down[c]!), 0) / Math.PI;
+  const lit = [0.2126, 0.7152, 0.0722].reduce((sum, k, c) => sum + k * ((1 - 0.97 * veil) * held * direct[c]! * Math.max(0, direction.y) + down[c]!), 0) / Math.PI;
   const exposure = Math.min(400, Math.max(0.5, (0.7 / Math.max(lit, 1e-5)) ** 0.6));
-  return { direction, exposure, sun: sunC, sunIntensity: sunI * (1 - 0.95 * veil), sky: skyC, ground: groundC.multiplyScalar(groundI / Math.max(skyI, 1e-6)), skyIntensity: skyI };
+  return { direction, exposure, sun: sunC, sunIntensity: sunI * (1 - 0.97 * veil) * held, sky: skyC, ground: groundC.multiplyScalar(groundI / Math.max(skyI, 1e-6)), skyIntensity: skyI };
 }
 
 // ------------------------------------------------------------------------------------- cloud noise
@@ -324,6 +330,9 @@ uniform int uAir, uCloudSteps;
 uniform vec4 uCloud;        // coverage, density per metre, type, shadow
 uniform vec2 uLayer;        // base, top, metres
 uniform vec4 uDrift;        // x, z, evolve, 1 / scale
+uniform vec2 uFog;           // loss per metre at the ground, height
+uniform vec3 uFogSky, uFogSun;
+uniform vec4 uFlash;         // direction, strength
 varying vec2 vUv;
 const float RG = 6360.0, RT = 6460.0, H = ${H.toFixed(6)}, PI = 3.14159265;
 const vec3 RAY = vec3(${RAY.join(', ')});
@@ -537,7 +546,16 @@ void main() {
       col = near * (1.0 - c.a) + c.rgb * t * uGlow + col * c.a;
     }
   }
-  gl_FragColor = vec4(min(front.rgb + col * (1.0 - clamp(front.a, 0.0, 1.0)), vec3(1500.0)), open_ ? 1.0 : scene.a);
+  if (uFlash.w > 0.0) { float near_ = max(dot(rd, uFlash.xyz), 0.0); col += vec3(0.62, 0.7, 1.0) * uFlash.w * (open_ ? 0.16 + 0.9 * pow(near_, 18.0) : 0.0) * smoothstep(-0.02, 0.06, rd.y) * uGlow; }
+  vec3 fogged = col;
+  if (uFog.x > 0.0) {
+    // Fog thins with height; its total along the ray has an exact answer.
+    float far_ = min(surface, ground > 0.0 ? ground * 1000.0 : 60000.0), h = uFog.y, y0 = max(eye.y, 0.0), dy = rd.y * far_; float held = abs(dy) < 0.01 * h ? far_ * exp(-y0 / h) : h / rd.y * (exp(-y0 / h) - exp(-max(y0 + dy, 0.0) / h)); float tau = uFog.x * max(held, 0.0), t_ = exp(-tau);
+    float ph = (1.0 - 0.49) / (4.0 * PI * pow(1.0 + 0.49 - 1.4 * nu, 1.5)); vec3 glow_ = uFogSky + uFogSun * ph + vec3(0.62, 0.7, 1.0) * uFlash.w * 0.35; fogged = col * t_ + glow_ * (1.0 - t_) * uGlow;
+  }
+  // Rain, smoke and bolts in front of open sky are near: the fog is behind them.
+  vec3 seen_ = front.rgb + fogged * (1.0 - clamp(front.a, 0.0, 1.0));
+  gl_FragColor = vec4(min(seen_, vec3(1500.0)), open_ ? 1.0 : scene.a);
 }`;
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -548,7 +566,7 @@ export class SkyPass {
   private readonly sunTex: THREE.DataTexture;
   private readonly multiTex: THREE.DataTexture;
   private readonly noise: THREE.Data3DTexture;
-  private key = '';
+  private key = ''; private lightKey = ''; private light: SkyLight | null = null;
 
   constructor() {
     const table = (w: number, h: number) => {
@@ -570,6 +588,7 @@ export class SkyPass {
         uUnproject: v(new THREE.Matrix4()), uTurn: v(new THREE.Matrix3()), uVeil: v(0), uEye: v(new THREE.Vector3()), uMetres: v(1), uAltitude: v(0),
         uSunDir: v(new THREE.Vector3(0, 1, 0)), uGround: v(new THREE.Color()), uHaze: v(1), uOzone: v(1), uE0: v(4), uDisc: v(1), uGlow: v(1), uJitter: v(0),
         uAir: v(24), uCloudSteps: v(64), uCloud: v(new THREE.Vector4()), uLayer: v(new THREE.Vector2(1500, 3500)), uDrift: v(new THREE.Vector4(0, 0, 0, 1)),
+        uFog: v(new THREE.Vector2(0, 100)), uFogSky: v(new THREE.Vector3()), uFogSun: v(new THREE.Vector3()), uFlash: v(new THREE.Vector4()),
       },
     });
   }
@@ -605,6 +624,11 @@ export class SkyPass {
     u.uVeil!.value = c ? THREE.MathUtils.smoothstep(c.coverage ?? 0.4, 0.6, 1) : 0;
     u.uCloud!.value.set(c ? THREE.MathUtils.clamp(c.coverage ?? 0.4, 0, 1) : 0, 0.045 * (c?.density ?? 1), THREE.MathUtils.clamp(c?.type ?? 0.5, 0, 1), c?.shadow ?? 1);
     u.uLayer!.value.set(base, Math.max(base + 100, c?.top ?? base + 2000));
+    const fog = state.fog?.density ?? 0; u.uFog!.value.set(fog, Math.max(1, state.fog?.height ?? 100)); const fl = state.flash; if (fl) u.uFlash!.value.set(fl.direction.x, fl.direction.y, fl.direction.z, fl.strength); else u.uFlash!.value.set(0, 1, 0, 0);
+    if (fog > 0) {
+      const d = u.uSunDir!.value as THREE.Vector3; const lk = [key, d.x, d.y, state.brightness ?? 4, c?.coverage ?? 0].join(); if (lk !== this.lightKey) { this.lightKey = lk; this.light = skyLight(state); }
+      const l = this.light!; u.uFogSky!.value.set(l.sky.r, l.sky.g, l.sky.b).multiplyScalar((l.skyIntensity * 0.95) / Math.PI); u.uFogSun!.value.set(l.sun.r, l.sun.g, l.sun.b).multiplyScalar(l.sunIntensity * 0.9);
+    }
     u.uDrift!.value.set(c?.drift?.[0] ?? 0, c?.drift?.[1] ?? 0, c?.evolve ?? 0, 1 / Math.max(0.05, c?.scale ?? 1));
   }
 

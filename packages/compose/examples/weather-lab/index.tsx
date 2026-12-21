@@ -1,0 +1,18 @@
+/** One street-side yard in every weather. */
+import * as THREE from 'three';
+import { Composition } from '../../src/index.ts';
+import { CineCanvas, skyEnvironment, skyLight, tree, weather, type SkyState, type Weather, type WeatherKind } from '../../src/three/index.ts';
+
+const FLASH = 15;
+function Lab({ shot = 'rain' as WeatherKind }: { shot?: WeatherKind }) {
+  const snow = shot === 'snow' || shot === 'blizzard'; const base: SkyState = { sun: { elevation: shot === 'storm' ? 12 : 28, azimuth: shot === 'fog' ? 335 : 70 }, haze: 1.5, ground: snow ? 0xb8bcc4 : 0x3a3a36, clouds: { coverage: 0.3 } };
+  const w: Weather = weather({ kind: shot, samples: 12, seed: 3, ...(shot === 'storm' ? { lightning: { start: 0.6, at: [-160, 0, -520] as [number, number, number], cloud: 420 } } : {}) });
+  return <CineCanvas samples={12} background="#000" sky={(f) => w.sky(base, (shot === 'storm' ? f - 30 + FLASH : f) / 24)} setup={(scene, renderer, camera) => {
+    renderer.shadowMap.enabled = true; camera.near = 0.05; camera.far = 5000; camera.fov = 42; const s = w.sky(base, 0); const env = skyEnvironment(renderer, s); scene.environment = env.texture; const l = skyLight(s); const sun = new THREE.DirectionalLight(l.sun, l.sunIntensity); sun.position.copy(l.direction).multiplyScalar(40); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 100 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; scene.add(sun);
+    const std = (color: number, roughness = 0.9, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness }); const yard = new THREE.Group(); const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; yard.add(o); return o; };
+    add(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), std(snow ? 0xdfe3ea : 0x74716a), 0, 0, 0); add(new THREE.BoxGeometry(5, 3.2, 0.3), std(0xb07a60), -4.4, 1.6, -7); add(new THREE.BoxGeometry(1.8, 0.45, 0.7), std(0x7a7f86), 1.6, 0.225, -4.2); add(new THREE.CylinderGeometry(0.06, 0.08, 4.4, 16), std(0x2a2e33, 0.4, 0.8), 3.3, 2.2, -6); const lamp = add(new THREE.SphereGeometry(0.2, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb860, emissiveIntensity: 5 }), 3.3, 4.5, -6); lamp.castShadow = false; const pool = new THREE.PointLight(0xffb860, 26, 30, 2); pool.position.set(3.3, 4.4, -6); scene.add(pool); add(new THREE.SphereGeometry(0.55, 48, 32), std(0xa03024, 0.3), -0.6, 0.55, -5);
+    scene.add(yard, w.object); if (shot !== 'clear' && shot !== 'fog') w.wet(yard, { amount: snow ? 0.15 : 1, puddles: snow ? 0 : 0.68 }); const t = tree({ species: snow ? 'spruce' : 'maple', seed: 4, height: 8, wind: { speed: shot === 'storm' || shot === 'blizzard' ? 13 : 4 }, detail: 0.6 }); t.object.position.set(6.5, 0, -14); scene.add(t.object); const flash = new THREE.DirectionalLight(0xc8d4ff, 0); flash.position.set(-160, 420, -520); scene.add(flash); scene.userData = { t, flash };
+  }} update={({ scene, camera, frame }) => { const t = (shot === 'storm' ? frame - 30 + FLASH : frame) / 24; camera.position.set(0.4, 1.15, 3.2); camera.lookAt(0.2, 1.35, -6); w.update(t, camera); scene.userData.t.update(t); (scene.userData.flash as THREE.DirectionalLight).intensity = w.flash(t) * 5; }}
+    post={() => ({ toneCurve: 'aces2', exposure: skyLight(w.sky(base, 0)).exposure * 1.7, bloomStrength: 0.12, bloomThreshold: 1.6, grain: 0, vignette: 0, chromaticAberration: 0 })} />;
+}
+export default function Root() { return <Composition id="weather-lab" component={Lab} width={960} height={540} fps={24} durationInFrames={96} defaultProps={{}} />; }

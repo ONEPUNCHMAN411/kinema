@@ -44,5 +44,7 @@ Fixed on the way: the ACES 2.0 live view ignored exposure; a sky was added over 
 
 Known limits: storm spray is too soft and sparse; open water in overcast light is dark; the sea gets no cast shadows and
 does not reflect objects; plants and destruction in slow frames cost 8 to 16 s per 960x540 still, setup included.
-Not yet run after this session: the full Rust workspace and the full compose test suite (only the affected tests ran).
-Next: weather (75), real-time bounce light (16).
+Full suites run after it: Rust 1057 passed; all 62 compose files pass.
+
+Third session: weather (75) in `weather.ts`, lab `examples/weather-lab`; the sky state gained `fog` and `flash`.
+Next: real-time bounce light (16), Rust simulation core (119).

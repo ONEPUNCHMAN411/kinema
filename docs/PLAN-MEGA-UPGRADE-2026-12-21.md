@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 19 done, 7 partly, 92 to go. Next: 75 (weather), 16 (bounce light).
+**Progress, 2026-12-21:** 20 done, 7 partly, 92 to go. Next: 16 (bounce light), 119 (Rust simulation core).
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -101,7 +101,7 @@ check, and a skill that teaches an agent when and how to use it.**
 ## H. Worlds
 73. **DONE** Physical sky and atmosphere (new) [sky.ts]
 74. **DONE** Fly-through volumetric clouds (new) [sky.ts]
-75. Weather: rain, snow, fog, wet surfaces, lightning as one system (deepen)
+75. **DONE** Weather: rain, snow, fog, wet surfaces, lightning as one system (deepen)
 76. **DONE** Trees, plants and grass with wind (new)
 77. **DONE** Biome scattering rules (deepen; rocks only)
 78. Rivers, hydraulic erosion, coastlines (deepen)
@@ -167,3 +167,7 @@ check, and a skill that teaches an agent when and how to use it.**
 - Wave 8, characters: 53-63
 - Wave 9, people and exchange: 102-109, 9-10
 - 110, 113-116 and 118 grow with every wave.
+
+## Added later
+
+119. Rust simulation core: move the rigid bodies, ocean transforms and other heavy loops from TypeScript to Rust, native for bakes and WebAssembly in the page (new). Measured 2026-12-21 on one 256x256 transform: TypeScript 4.2 ms, Rust 2.2 ms, C++ 2.3 ms.
