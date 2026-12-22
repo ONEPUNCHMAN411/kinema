@@ -22,6 +22,8 @@ pub mod flac;
 pub mod j2k;
 pub mod lossless;
 pub mod mf;
+pub mod mxf;
+pub mod package;
 
 /// What the samples in the file mean, and how finely they are stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

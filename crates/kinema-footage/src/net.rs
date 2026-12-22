@@ -3,7 +3,7 @@
 
 use crate::lin::{apply, M3};
 use crate::{Colour, Plane};
-use kinema_nn::{gelu, mul, torch_lists, Attn, Conv, Lin, Map, Mat, Norm, Weights};
+use kinema_nn::{gelu, torch_lists, Attn, Conv, Lin, Map, Mat, Norm, Weights};
 use kinema_sim::par;
 use std::path::Path;
 

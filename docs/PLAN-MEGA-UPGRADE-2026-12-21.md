@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 100 done, 4 partly, 5 dropped, 15 to go of 124.
+**Progress, 2026-12-22:** 103 done, 3 partly, 5 dropped, 13 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -18,11 +18,11 @@ check, and a skill that teaches an agent when and how to use it.**
 3. **DONE** Float frames out: multilayer EXR. Today float is discarded at an 8-bit screenshot (new) [kc render --exr]
 4. **DONE** Full render passes: diffuse, specular, emission, volume, motion vectors, light groups, Cryptomatte (deepen; 4 passes in 8-bit today) [no separate volume pass yet]
 5. **DONE** HDR masters, PQ and HLG, 10-bit (new) [kin master --format pq|hlg]
-6. **PARTLY** 16-bit PNG/TIFF sequences and video with transparency (new) [16-bit PNG from kin comp; no TIFF or transparent video]
+6. **DONE** 16-bit PNG/TIFF sequences and video with transparency (new) [FFV1 in Matroska, PNG in QuickTime, animated PNG, numbered TIFF and PNG, all with transparency and at 8 to 16 bits; every format reads back identical]
 7. **DONE** Sound in exported video on every platform. Linux and Mac export silent video today (new) [native FLAC, up to 7.1]
 8. **DONE** 10-bit, multi-threaded video encoding (deepen; single-threaded 8-bit today) [tiles in parallel]
-9. Lossless and mezzanine masters (new; ProRes licence to check)
-10. Cinema and streaming packages, DCP and IMF (new)
+9. **DONE** Lossless and mezzanine masters (new; ProRes licence to check) [no licence for ProRes, so lossless FFV1 and PNG-in-QuickTime take its place: smaller loss, opens in editors]
+10. **DONE** Cinema and streaming packages, DCP and IMF (new) [cinema packages (DCP) and streaming masters (IMF App 2E) with our own JPEG 2000 and MXF writers; Netflix's checker finds no fault, asdcplib reads the cinema files]
 
 ## B. Rendering
 11. Native GPU path tracer on wgpu (new)

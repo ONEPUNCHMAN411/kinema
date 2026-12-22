@@ -25,5 +25,33 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "deliver-files-and-packages",
+  "title": "Deliver a film: web, editing, archive, cinema, streaming",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "output",
+   "master",
+   "dcp",
+   "imf",
+   "ffv1",
+   "alpha"
+  ],
+  "summary": "kin master writes every kind of finished file from numbered frames and a mix.",
+  "trigger": "A film is finished and has to be handed over, kept, or cut into another programme.",
+  "procedure": [
+   "Web and phones: kin master f-%06d.exr --frames 0-239 --fps 24 --audio mix.wav -o film.mp4.",
+   "Keep every bit: -o film.mkv (FFV1). For editing programs -o film.mov (PNG inside). Transparent clips: add --alpha; -o clip.apng plays on web pages; -o out/f-%06d.tif gives numbered pictures.",
+   "Cinema: --package dcp -o <new folder> --title 'Name' --sort feature. The picture goes to X'Y'Z' and into the flat, scope or full frame with black bars where it does not fill; rates 24, 25, 30, 48, 50, 60.",
+   "Streaming service: --package imf -o <new folder>; add --format pq for HDR. Sound is brought to 48 kHz by itself.",
+   "A package folder must be new. It holds pictures, sound, playlist, packing list and map; copy it whole."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

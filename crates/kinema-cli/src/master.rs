@@ -6,6 +6,9 @@
 //! `-o film.mkv` keeps every bit (FFV1, `--bits 8|10|12|16`), `-o film.mov` holds PNG pictures for editing programs, `-o clip.apng`
 //! plays on web pages, `-o out/frame-%06d.tif` (or .png) writes numbered pictures; all of these keep transparency with `--alpha`.
 //!
+//! `--package dcp -o <folder>` makes what a cinema server takes, `--package imf` a master for streaming services (App 2E);
+//! `--title`, `--sort feature|trailer|short`, `--issuer`, `--mbps`.
+//!
 //! EXR frames are scene light: SDR formats put them through the AgX view, HDR formats keep real
 //! highlights and roll them off at `--peak`. PNG frames are finished pictures in `--space` (sRGB);
 //! in an HDR file their white sits at 203 cd/m2, where BT.2408 puts it.
@@ -13,12 +16,12 @@
 use super::{get, has, io_err, positionals, usage, R};
 use kinema_color::{hdr, space, Convert, SPACES};
 use kinema_comp::{exr, graph, image::working, Image};
-use kinema_encode::{lossless, AudioSpec, Backend, Format, VideoSpec};
+use kinema_encode::{lossless, package, AudioSpec, Backend, Format, VideoSpec};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "kin master <frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--view agx|aces2|plain, HDR: natural|aces2] [--space srgb] [--peak 1000] [--bitrate-kbps N]";
+const USAGE: &str = "kin master <frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--view agx|aces2|plain, HDR: natural|aces2] [--space srgb] [--peak 1000] [--bitrate-kbps N] | -o <film.mkv|.mov|.apng|frame-%06d.tif|.png> [--bits 8|10|12|16] [--alpha] | --package dcp|imf -o <new folder> [--title T] [--sort feature|trailer|short] [--issuer I] [--mbps N]";
 
 fn encode_err(e: kinema_encode::EncodeError) -> Value {
     json!({"ok": false, "error": e.to_json()})
@@ -69,7 +72,9 @@ pub fn cmd(argv: &[String]) -> R {
         f => return Err(usage(&format!("--format is sdr8, sdr10, pq or hlg, not `{f}`"))),
     };
     let is_hdr = matches!(format, Format::Pq | Format::Hlg);
-    let plain = lossless::kind(Path::new(out)).is_some();
+    let pack = match get(argv, "--package") { None => None, Some("dcp") => Some(package::Kind::Cinema), Some("imf") => Some(package::Kind::Master), Some(p) => return Err(usage(&format!("--package is dcp or imf, not `{p}`"))) };
+    let (format, target) = match (pack, format) { (Some(package::Kind::Cinema), Format::Sdr8 | Format::Sdr10) => (Format::Sdr10, "p3-d65-gamma26"), (Some(package::Kind::Cinema), _) => return Err(usage("a cinema package is SDR: leave --format out")), (Some(package::Kind::Master), Format::Sdr8 | Format::Sdr10) => (Format::Sdr10, "rec709"), (_, f) => (f, target) };
+    let plain = pack.is_none() && lossless::kind(Path::new(out)).is_some();
     let bits: u32 = get(argv, "--bits").map_or(Ok(if get(argv, "--format").unwrap_or("sdr8") == "sdr8" { 8 } else { 16 }), str::parse).ok().filter(|b| matches!(b, 8 | 10 | 12 | 16)).ok_or_else(|| usage("--bits is 8, 10, 12 or 16"))?;
     let alpha = has(argv, "--alpha");
     if alpha && !plain { return Err(usage("--alpha needs a file that can hold it: .mkv (FFV1), .mov (PNG), .apng, or frame-%06d.tif / .png")); }
@@ -80,7 +85,8 @@ pub fn cmd(argv: &[String]) -> R {
     let peak = if format == Format::Hlg { 1000.0 } else { peak };
 
     let seconds = (b - a + 1) as f64 * f64::from(fps.1) / f64::from(fps.0);
-    let sound = get(argv, "--audio").map(|p| kinema_media::audio::decode_audio(Path::new(p)).map_err(|e| usage(&format!("{p}: {}", e.message)))).transpose()?;
+    let mut sound = get(argv, "--audio").map(|p| kinema_media::audio::decode_audio(Path::new(p)).map_err(|e| usage(&format!("{p}: {}", e.message)))).transpose()?;
+    if let (Some(_), Some(s)) = (pack, sound.as_mut()) { if s.sample_rate != 48_000 { let w = kinema_audio::Wav { sample_rate: s.sample_rate, channels: s.channels, bits: 32, format: kinema_audio::SampleFormat::Float, samples: std::mem::take(&mut s.samples) }; s.samples = kinema_audio::import::to_rate(&w, 48_000).samples; s.sample_rate = 48_000; } }
 
     let to = space(target).expect("exists");
     let linear = space("linear-rec2020").expect("exists");
@@ -124,7 +130,7 @@ pub fn cmd(argv: &[String]) -> R {
             if let Some(dir) = Path::new(out).parent().filter(|p| !p.as_os_str().is_empty()) {
                 fs::create_dir_all(dir).map_err(|e| io_err(dir, &e))?;
             }
-            sink = Some(if plain { lossless::open(Path::new(out), &v, s.as_ref(), bits, alpha) } else { kinema_encode::open(Path::new(out), &v, s.as_ref(), Backend::Auto) }.map_err(encode_err)?);
+            sink = Some(if let Some(k) = pack { package::open(Path::new(out), k, &package::Title { name: get(argv, "--title").map_or_else(|| Path::new(out).file_name().map_or("Untitled".into(), |n| n.to_string_lossy().into_owned()), str::to_string), sort: get(argv, "--sort").unwrap_or("short").into(), issuer: get(argv, "--issuer").unwrap_or("Kinema").into(), mbps: get(argv, "--mbps").map_or(Ok(0), str::parse).map_err(|_| usage("--mbps is a whole number"))? }, &v, s.as_ref()) } else if plain { lossless::open(Path::new(out), &v, s.as_ref(), bits, alpha) } else { kinema_encode::open(Path::new(out), &v, s.as_ref(), Backend::Auto) }.map_err(encode_err)?);
         }
         if (shown.w, shown.h) != size {
             return Err(usage(&format!("{file} is {}x{}, but the first frame is {}x{}", shown.w, shown.h, size.0, size.1)));
