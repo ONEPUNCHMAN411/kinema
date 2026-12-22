@@ -121,5 +121,102 @@
     "url": "https://webstore.ansi.org/standards/iesna/ansiieslm6319"
    }
   ]
+ },
+ {
+  "id": "lens-character",
+  "title": "Choose glass: blur, distortion and the character of a lens",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "lens",
+   "camera",
+   "bokeh",
+   "anamorphic",
+   "distortion",
+   "depth-of-field",
+   "3d",
+   "compositing"
+  ],
+  "summary": "Give a 3D shot the optics of real glass: smooth shaped blur, cat's eyes, anamorphic ovals, bent edges and fringes; and find the lens of real footage so renders sit in it.",
+  "trigger": "Read before setting depth of field on any 3D shot, when a render looks too clean, or when a render must match filmed footage.",
+  "procedure": [
+   "Pick one lens per film, or per character: `LENSES.clean`, `wide`, `vintage`, `anamorphic`, `long`, `action`. Changing glass inside a scene is felt as a mistake.",
+   "Pass it as `lens={() => ({ aperture, focus, glass })}` and spread its `post` into the finishing settings.",
+   "Set `aperture` in metres: focal length divided by f-number, divided by 2. A 50 mm at f/2 is 0.0125.",
+   "Use 24 samples or more for strong blur; each sample already blurs its own share, so more is rarely needed.",
+   "Put small bright lights behind the subject: they show the shape of the blur. Without them expensive glass looks like any other.",
+   "To match footage: export two or three frames with walls or shelves near the edges, run `kin comp lens-solve frame*.png`, then use its `k1` and `k2` as `glass`, or put its `bend_back` node after the render.",
+   "Work on flat pictures: add the `flatten` node to the footage, composite, then `bend_back` over everything."
+  ],
+  "tables": [
+   {
+    "title": "What each lens says",
+    "columns": [
+     "lens",
+     "feels like"
+    ],
+    "rows": [
+     [
+      "clean",
+      "honest, modern"
+     ],
+     [
+      "wide",
+      "close and involved, or uneasy"
+     ],
+     [
+      "vintage",
+      "memory, warmth"
+     ],
+     [
+      "anamorphic",
+      "cinema, scale"
+     ],
+     [
+      "long",
+      "watching from afar, tenderness"
+     ],
+     [
+      "action",
+      "being there"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:lens-character",
+    "why": "Shape of blur, focus and character are judged on stills"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Highlights are rings of dots",
+    "why": "Blur without `glass` and few samples",
+    "instead": "Add `glass`, use 24 samples"
+   },
+   {
+    "tell": "The subject is soft as well",
+    "why": "`focus` is measured to the wrong place",
+    "instead": "Focus on the eyes: distance along the view"
+   },
+   {
+    "tell": "A render slides against the footage at the edges",
+    "why": "The footage is bent and the render is not",
+    "instead": "Solve the lens and bend the render"
+   },
+   {
+    "tell": "Black corners",
+    "why": "Something removed the wider drawing",
+    "instead": "Set distortion through `glass`, not in finishing"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Lensfun: measured data of real lenses",
+    "url": "https://lensfun.github.io/"
+   }
+  ]
  }
 ]

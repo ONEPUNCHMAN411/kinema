@@ -16,6 +16,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { apertureAt, bendMaterial, breathing, overscan, spreadMaterial, type Glass } from './glass.ts';
 import { Finisher, resolveFinish, type FinishSettings } from './finish.ts';
 import { useSpeed } from '../components/TimeRemap.tsx';
 import { aovTarget, isAovName, renderAov, renderSubjectMask, targetToPng } from './aov.ts';
@@ -92,6 +93,8 @@ export interface CineLens {
   aperture: number;
   /** Focus distance along the view axis in world units. */
   focus: number;
+  /** The character of the glass: blades, cat's eyes, distortion, anamorphic squeeze (glass.ts). */
+  glass?: Glass;
 }
 
 /**
@@ -135,7 +138,8 @@ const ACCUM_FS = /* glsl */ `
 uniform sampler2D accum;
 uniform sampler2D sampleTex;
 varying vec2 vUv;
-void main() { gl_FragColor = texture2D(accum, vUv) + vec4(texture2D(sampleTex, vUv).rgb, 1.0); }
+uniform float weighed;
+void main() { vec4 c = texture2D(sampleTex, vUv); gl_FragColor = texture2D(accum, vUv) + vec4(c.rgb, weighed > 0.5 ? c.a : 1.0); }
 `;
 
 function rt(w: number, h: number): THREE.WebGLRenderTarget {
@@ -162,6 +166,8 @@ function halton(i: number, base: number): number {
 }
 
 interface Pipeline {
+  spread?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
+  bend?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   sky?: { pass: SkyPass; target: THREE.WebGLRenderTarget };
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -204,6 +210,13 @@ function skyParts(p: Pipeline): { pass: SkyPass; target: THREE.WebGLRenderTarget
   return p.sky;
 }
 
+/** The sky and the lens both need to know how far away each pixel is. */
+function keepDepth(p: Pipeline): void {
+  if (p.sampleRT.depthTexture) return;
+  p.sampleRT.dispose();
+  p.sampleRT.depthTexture = new THREE.DepthTexture(p.sampleRT.width, p.sampleRT.height, THREE.FloatType);
+}
+
 function build(fullWidth: number, fullHeight: number, host: HTMLElement, scale = 1): Pipeline {
   const width = Math.max(2, Math.round(fullWidth * scale));
   const height = Math.max(2, Math.round(fullHeight * scale));
@@ -231,7 +244,7 @@ function build(fullWidth: number, fullHeight: number, host: HTMLElement, scale =
   const finisher = new Finisher(renderer, width, height);
   const quadScene = new THREE.Scene();
   const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const accumMat = material(ACCUM_FS, { accum: { value: null }, sampleTex: { value: null } });
+  const accumMat = material(ACCUM_FS, { accum: { value: null }, sampleTex: { value: null }, weighed: { value: 0 } });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), accumMat);
   quad.frustumCulled = false;
   quadScene.add(quad);
@@ -323,8 +336,10 @@ export function CineCanvas(props: CineCanvasProps) {
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
         const target = camera.position.clone().addScaledVector(forward, lens.focus);
         const r = lens.aperture * Math.sqrt((i + 0.5) / n);
+        // The patches reach past their centres, so the centres stay a little inside the rim.
+        const [ax, ay] = lens.glass ? apertureAt(i, n, lens.glass).map((v) => v * (1 - 0.9 * Math.sqrt(1.15 / n))) as [number, number] : [0, 0];
         const a = i * 2.399963229728653;
-        camera.position.addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
+        camera.position.addScaledVector(right, lens.glass ? ax * lens.aperture : Math.cos(a) * r).addScaledVector(up, lens.glass ? ay * lens.aperture : Math.sin(a) * r);
         const savedUp = camera.up.clone();
         camera.up.copy(up);
         camera.lookAt(target);
@@ -335,6 +350,9 @@ export function CineCanvas(props: CineCanvasProps) {
       const jy = halton(i + 1, 3) - 0.5;
       camera.setViewOffset(width, height, jx, jy, width, height);
       camera.updateProjectionMatrix();
+      const glass = lens?.glass;
+      const wide = glass ? overscan(glass, width / height) / breathing(glass, lens!.focus) : 1;
+      if (wide !== 1) { camera.projectionMatrix.elements[0]! /= wide; camera.projectionMatrix.elements[5]! /= wide; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
       camera.updateMatrixWorld();
       props.onSample?.(camera, basePose);
       // Soft shadows: lights tagged with softShadow() move across a disc per sample (an area light,
@@ -367,6 +385,12 @@ export function CineCanvas(props: CineCanvasProps) {
           pass(p, sky.pass.material, sky.target);
           drawn = sky.target.texture;
         }
+        if (glass && lens!.aperture > 0) {
+          // This sample stands for a patch of the aperture, not a point: spread it by its share, by depth.
+          const s = (p.spread ??= { mat: spreadMaterial(), target: rt(width, height) }); const u = s.mat.uniforms; const [ax, ay] = apertureAt(i, n, glass); const px = height / (2 * Math.tan((camera.fov * Math.PI) / 360) * wide); const share = Math.sqrt(1.15 / n); const near = Math.max(camera.near, lens!.focus * 0.25);
+          u.tColor!.value = drawn; u.tDepth!.value = p.sampleRT.depthTexture; u.uSize!.value.set(width, height); u.uNear!.value.set(camera.near, camera.far); const most = Math.max(1 / lens!.focus, 1 / near - 1 / lens!.focus) * lens!.aperture * px * share; u.uCoc!.value.set(lens!.aperture * px, 1 / lens!.focus, share, Math.min(28, most)); u.uAt!.value.set(ax, ay, glass.catEye ?? 0, glass.rim ?? 0); u.uShape!.value.set(glass.squeeze ?? 1, glass.blades ?? 0, glass.round ?? 0.15, ((glass.turn ?? 0) * Math.PI) / 180); u.uSeed!.value = i;
+          pass(p, s.mat, s.target); drawn = s.target.texture;
+        }
         leave?.();
       }
       for (const [light, pos] of moved) {
@@ -378,13 +402,20 @@ export function CineCanvas(props: CineCanvasProps) {
       // acc[1 - read] = acc[read] + sample
       p.accumMat.uniforms.accum.value = p.acc[read].texture;
       p.accumMat.uniforms.sampleTex.value = drawn;
+      p.accumMat.uniforms.weighed.value = p.spread !== undefined && drawn === p.spread.target.texture ? 1 : 0;
       pass(p, p.accumMat, p.acc[1 - read]);
       read = 1 - read;
+    }
+    const g = props.lens?.(frame)?.glass;
+    if (g && crypto === null) {
+      // Bend the average as the glass does. Layers for compositing are bent the same way.
+      const b = (p.bend ??= { mat: bendMaterial(), target: rt(width, height) }); const u = b.mat.uniforms; u.tSum!.value = p.acc[read]!.texture; u.uK!.value.set(g.k1 ?? 0, g.k2 ?? 0, g.fringe ?? 0, 0); u.uAspect!.value = width / height; u.uOver!.value = overscan(g, width / height); u.uCount!.value = n; pass(p, b.mat, b.target); return b.target;
     }
     return p.acc[read]!;
     };
 
     if (props.sky) skyParts(p);
+    if (props.lens?.(frame)?.glass) keepDepth(p);
     const beauty = accumulate(null, null);
     const post = resolveFinish(props.post?.(frame));
     let mask: THREE.Texture | null = null;

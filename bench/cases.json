@@ -369,5 +369,41 @@
   "props": {
    "shot": "link"
   }
+ },
+ {
+  "name": "lens-clean",
+  "entry": "glass-lab/index.tsx",
+  "comp": "glass-lab",
+  "frame": 30,
+  "props": {
+   "shot": "clean"
+  }
+ },
+ {
+  "name": "lens-vintage",
+  "entry": "glass-lab/index.tsx",
+  "comp": "glass-lab",
+  "frame": 30,
+  "props": {
+   "shot": "vintage"
+  }
+ },
+ {
+  "name": "lens-anamorphic",
+  "entry": "glass-lab/index.tsx",
+  "comp": "glass-lab",
+  "frame": 30,
+  "props": {
+   "shot": "anamorphic"
+  }
+ },
+ {
+  "name": "lens-wide",
+  "entry": "glass-lab/index.tsx",
+  "comp": "glass-lab",
+  "frame": 30,
+  "props": {
+   "shot": "wide"
+  }
  }
 ]

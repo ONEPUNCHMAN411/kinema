@@ -10,6 +10,7 @@
 pub mod exr;
 pub mod graph;
 pub mod image;
+pub mod lens;
 pub mod roto;
 
 pub use graph::{Graph, Source};

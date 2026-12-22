@@ -4,6 +4,7 @@
 //! - `kin comp check <graph.json> [--frames a-b]`: names mistakes, unused nodes and missing files.
 //! - `kin comp run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space srgb]
 //!   [--bits 8|16] [--exr]`: PNG frames for viewing and encoding, and with `--exr` the float result too.
+//! - `kin comp lens-solve <picture>... [--squeeze 2]`: the distortion of the lens that took it, for the `lens` node.
 
 use super::{get, io_err, positionals, usage, R};
 use kinema_color::{space, SPACES};
@@ -14,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-const USAGE: &str = "kin comp ops | check <graph.json> | run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space srgb] [--bits 8|16] [--exr]";
+const USAGE: &str = "kin comp ops | check <graph.json> | run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space srgb] [--bits 8|16] [--exr] | lens-solve <picture>... [--squeeze n]";
 
 fn err(code: &str, message: String, hint: &str) -> Value {
     json!({"ok": false, "code": code, "message": message, "hint": hint})
@@ -69,12 +70,32 @@ fn load(path: &str) -> Result<(Graph, Disk), Value> {
     Ok((g, Disk { root, kept: Mutex::new(HashMap::new()) }))
 }
 
+/// `kin comp lens-solve`: several pictures from one lens are averaged by how much edge each has.
+fn lens_solve(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let files = pos.get(2..).filter(|f| !f.is_empty()).ok_or_else(|| usage("kin comp lens-solve <picture>... : frames with walls, windows or shelves near the edges"))?;
+    let squeeze: f64 = get(argv, "--squeeze").map_or(Ok(1.0), str::parse).map_err(|_| usage("--squeeze is a number such as 2"))?;
+    let disk = Disk { root: PathBuf::new(), kept: Mutex::default() };
+    let (mut rows, mut k1, mut k2, mut weight) = (Vec::new(), 0.0, 0.0, 0.0);
+    for f in files {
+        let img = disk.picture(f).map_err(|e| err("READ_FAILED", e, "give PNG or JPEG frames"))?;
+        match kinema_comp::lens::solve(&img, squeeze) {
+            Ok(s) => { k1 += s.k1 * s.length; k2 += s.k2 * s.length; weight += s.length; rows.push(json!({"file": f, "k1": s.k1, "k2": s.k2, "edges": s.lines, "stray_px_before": s.before, "stray_px_after": s.after})); }
+            Err(e) => rows.push(json!({"file": f, "problem": e})),
+        }
+    }
+    if weight == 0.0 { return Err(err("NO_EDGES", "no picture had enough straight edges".into(), "use frames with walls, windows, shelves or a printed grid that reach towards the corners")); }
+    let round = |v: f64| (v / weight * 1e5).round() / 1e5;
+    Ok(json!({"ok": true, "k1": round(k1), "k2": round(k2), "squeeze": squeeze, "pictures": rows, "flatten": {"op": "lens", "k1": round(k1), "k2": round(k2), "squeeze": squeeze, "undo": true}, "bend_back": {"op": "lens", "k1": round(k1), "k2": round(k2), "squeeze": squeeze}}))
+}
+
 pub fn cmd(argv: &[String]) -> R {
     let pos = positionals(argv);
     match (pos.get(1).map(String::as_str), pos.get(2)) {
         (Some("ops"), _) => Ok(json!({"ok": true, "graph": graph::describe()})),
         (Some("check"), Some(p)) => check(argv, p),
         (Some("run"), Some(p)) => run(argv, p),
+        (Some("lens-solve"), _) => lens_solve(argv),
         _ => Err(usage(USAGE)),
     }
 }

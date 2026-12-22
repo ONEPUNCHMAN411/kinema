@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 25 done, 7 partly, 87 to go of 119.
+**Progress, 2026-12-21:** 27 done, 6 partly, 86 to go of 119.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -32,7 +32,7 @@ check, and a skill that teaches an agent when and how to use it.**
 15. Temporal denoiser that keeps detail (deepen)
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
-18. Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen)
+18. **DONE** Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen) [glass.ts, six characters, Lensfun reader]
 19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)
 20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; tiles for 8 GB not]
 
@@ -45,7 +45,7 @@ check, and a skill that teaches an agent when and how to use it.**
 26. 3D camera solve from real footage (new)
 27. Optical flow: smooth slow motion, added motion blur, flow-based repair (new)
 28. Stabiliser (new)
-29. **PARTLY** Lens undistort and redistort (new) [lens node puts distortion on and off; no lens calibration]
+29. **DONE** Lens undistort and redistort (new) [lens node plus kin comp lens-solve]
 30. **PARTLY** Grain analysis and matching (new) [grain node; no matching to footage]
 31. Clean plates and inpainting (new)
 32. Depth and surface normals from ordinary footage (new)
