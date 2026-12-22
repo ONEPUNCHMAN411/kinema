@@ -83,7 +83,7 @@ pub fn follow(a: &Looks, b: &Looks, p: [f32; 2], guess: [f32; 2], half: usize) -
 /// Where a point is in each frame from `start` on; None once it is lost.
 #[derive(Clone, Debug)]
 pub struct Trail { pub start: usize, pub at: Vec<[f32; 2]> }
-impl Trail { pub fn on(&self, frame: usize) -> Option<[f32; 2]> { frame.checked_sub(self.start).and_then(|i| self.at.get(i)).copied() } pub fn end(&self) -> usize { self.start + self.at.len() } }
+impl Trail { pub fn on(&self, frame: usize) -> Option<[f32; 2]> { frame.checked_sub(self.start).and_then(|i| self.at.get(i)).copied().filter(|p| p[0].is_finite()) } pub fn end(&self) -> usize { self.start + self.at.len() } }
 
 /// Follow many points through a shot. `frame(i)` gives picture i; lost ones are replaced where the picture is empty.
 pub fn trails(count: usize, frame: &mut dyn FnMut(usize) -> Plane, want: usize, allowed: &(dyn Fn(usize, f32, f32) -> bool + Sync)) -> Vec<Trail> {

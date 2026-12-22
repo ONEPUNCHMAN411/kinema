@@ -12,6 +12,7 @@
  * The server binds 127.0.0.1 only. It never opens a browser: it prints the URL.
  */
 
+import { videoFrame } from '../render/assetServer.ts';
 import { existsSync, mkdirSync, readdirSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { bundleRuntime } from '../render/bundle.ts';
@@ -297,6 +298,10 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       }
       if (p === '/bundle.js') return new Response(bundle, { headers: { 'content-type': MIME['.js']!, 'cache-control': 'no-store' } });
       if (p === '/player.js') return new Response(player, { headers: { 'content-type': MIME['.js']!, 'cache-control': 'no-store' } });
+      if (p === '/assets/__frame') {
+        const r = await videoFrame(entryDir, url.searchParams);
+        return 'message' in r ? new Response(r.message, { status: r.status }) : file(r.file);
+      }
       if (p.startsWith('/assets/')) {
         const target = inside(entryDir, p.slice('/assets/'.length));
         return target === null ? new Response('forbidden', { status: 403 }) : file(target);

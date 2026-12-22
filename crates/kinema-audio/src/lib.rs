@@ -35,6 +35,8 @@ pub mod score;
 pub mod sfx_lib;
 pub mod lips;
 pub mod speech;
+pub mod sync;
+pub mod takes;
 pub mod textedit;
 pub mod stage;
 pub mod surround;

@@ -3,6 +3,7 @@
  * Exit codes: 0 ok, 1 failure or lint findings, 2 bad arguments.
  */
 
+import { VideoFrames } from '../render/video.ts';
 import { KinemaComposeError, toErrorJSON } from '../errors.ts';
 import { loadEntry } from '../render/entry.ts';
 import { EXR_PASS_NAMES, renderFrames, renderStill } from '../render/renderer.ts';
@@ -178,6 +179,10 @@ export async function main(argv: string[]): Promise<number> {
         if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc stage needs an entry file');
         process.stdout.write(`${JSON.stringify(await writeStage(entry, flags), null, 2)}\n`);
         return 0;
+      }
+      case 'proxy': {
+        const files = positional.slice(1); if (files.length === 0) throw new KinemaComposeError('BAD_ARGS', 'kc proxy needs one or more video files'); const v = new VideoFrames(); const made: Array<Record<string, unknown>> = [];
+        for (const f of files) { const p = await v.proxy(f); const i = await v.probe(f); made.push({ file: f, proxy: p, size: [i.width, i.height], fps: i.fps, seconds: i.seconds }); } process.stdout.write(`${JSON.stringify({ ok: true, proxies: made }, null, 2)}\n`); return 0;
       }
       case 'turntable': {
         const model = positional[1];

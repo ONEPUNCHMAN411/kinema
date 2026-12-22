@@ -1,0 +1,42 @@
+//! Lines up recordings of the same moment by what they heard: a clap, a voice, the room. Rough first, by how the sound rises over
+//! time; then to a fraction of a thousandth of a second by the waves themselves, where only their timing counts (Knapp and Carter 1976).
+use crate::dsp::fft;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Fit { /// Second of the first recording at which the second one starts.
+    pub offset: f64, /// How much faster the second one's clock runs, in millionths.
+    pub drift: f64, /// 1 is certain, below 0.3 a guess.
+    pub sure: f64 }
+
+const LOW: f64 = 8000.0; const HOP: usize = 80; // 100 rises a second
+fn down(x: &[f64], rate: f64) -> Vec<f64> { let k = rate / LOW; let n = (x.len() as f64 / k) as usize; let w = k.max(1.0); (0..n).map(|i| { let c = i as f64 * k; let (a, b) = ((c - w).ceil().max(0.0) as usize, ((c + w).floor() as usize).min(x.len().saturating_sub(1))); let (mut s, mut g) = (0.0, 0.0); for (j, v) in x.iter().enumerate().take(b + 1).skip(a) { let t = 1.0 - ((j as f64 - c) / w).abs(); s += v * t; g += t; } if g > 0.0 { s / g } else { 0.0 } }).collect() }
+/// How much louder each hundredth of a second is than the one before, in four bands, on a scale of loudness.
+fn rises(x: &[f64]) -> Vec<f64> { let n = 256; let count = x.len().saturating_sub(n) / HOP; let mut last = [0.0f64; 4]; let mut out = Vec::with_capacity(count); for i in 0..count { let mut re: Vec<f64> = (0..n).map(|k| x[i * HOP + k] * (0.5 - 0.5 * (std::f64::consts::TAU * k as f64 / n as f64).cos())).collect(); let mut im = vec![0.0; n]; fft(&mut re, &mut im); let e = |a: usize, b: usize| ((a..b).map(|k| re[k] * re[k] + im[k] * im[k]).sum::<f64>() + 1e-7).ln(); let now = [e(3, 12), e(12, 32), e(32, 64), e(64, 120)]; out.push(if i == 0 { 0.0 } else { (0..4).map(|k| (now[k] - last[k]).max(0.0)).sum() }); last = now; } let m = out.iter().sum::<f64>() / out.len().max(1) as f64; for v in &mut out { *v = (*v - m).min(m * 12.0); } out }
+/// Correlation of two signals by the Fourier transform; lag k of `b` in `a` is at k, negative ones from the end.
+fn against(a: &[f64], b: &[f64], timing_only: bool) -> Vec<f64> { let n = (a.len() + b.len()).next_power_of_two(); let pad = |x: &[f64]| { let mut v = x.to_vec(); v.resize(n, 0.0); v }; let (mut ar, mut ai, mut br, mut bi) = (pad(a), vec![0.0; n], pad(b), vec![0.0; n]); fft(&mut ar, &mut ai); fft(&mut br, &mut bi); let (mut re, mut im) = (vec![0.0; n], vec![0.0; n]); let top = (0..n).map(|k| (ar[k].hypot(ai[k]) * br[k].hypot(bi[k])).max(0.0)).fold(0.0, f64::max); for k in 0..n { let (r, i) = (ar[k] * br[k] + ai[k] * bi[k], ai[k] * br[k] - ar[k] * bi[k]); let w = if timing_only { 1.0 / (r.hypot(i) + top * 1e-5).max(1e-30) } else { 1.0 }; re[k] = r * w; im[k] = -i * w; } fft(&mut re, &mut im); re.iter_mut().for_each(|v| *v /= n as f64); re }
+
+pub fn align(a: &[f64], ra: f64, b: &[f64], rb: f64) -> Option<Fit> {
+    let (x, y) = (down(a, ra), down(b, rb)); let (p, q) = (rises(&x), rises(&y)); if p.len() < 50 || q.len() < 50 { return None; } let c = against(&p, &q, false); let n = c.len(); let energy = (p.iter().map(|v| v * v).sum::<f64>() * q.iter().map(|v| v * v).sum::<f64>()).sqrt().max(1e-12);
+    // At least a second and a half in common, or a chance likeness of two ends would win.
+    let common = |k: i64| -> i64 { let (s, e) = (k.max(0), (k + q.len() as i64).min(p.len() as i64)); e - s }; let least = 150.min(p.len().min(q.len()) as i64 / 2); let value = |k: i64| c[k.rem_euclid(n as i64) as usize]; let range = (-(q.len() as i64) + least)..=(p.len() as i64 - least); let score = |k: i64| value(k) / (common(k).max(1) as f64 / p.len().min(q.len()) as f64).max(0.15).powf(0.3); let best = range.clone().max_by(|i, j| score(*i).total_cmp(&score(*j)))?; let next = range.filter(|k| (k - best).abs() > 12).map(score).fold(0.0, f64::max); let sure = ((1.0 - next / score(best).max(1e-12)) * 2.2).clamp(0.0, 1.0) * (value(best) / energy * 6.0).clamp(0.0, 1.0);
+    // Several loud places, each to the sample.
+    let coarse = best as f64 * HOP as f64 / LOW; let win = 1 << 15; let reach = 1200i64; let (s, e) = (best.max(0) as usize * HOP, ((best + q.len() as i64).min(p.len() as i64)).max(0) as usize * HOP); if e <= s + 4096 { return Some(Fit { offset: coarse, drift: 0.0, sure }); } let w = win.min(e - s); let spots = ((e - s) / w).clamp(1, 24); let mut found: Vec<(f64, f64, f64)> = Vec::new();
+    for i in 0..spots { let at = s + if spots > 1 { (e - s - w) * i / (spots - 1) } else { 0 }; let from = at as i64 - (coarse * LOW).round() as i64; if from < 0 || at + w > x.len() || from as usize + w > y.len() { continue; } let (u, v) = (&x[at..at + w], &y[from as usize..from as usize + w]); let g = against(u, v, true); let m = g.len() as i64; let get = |k: i64| g[k.rem_euclid(m) as usize]; let k = (-reach..=reach).max_by(|a, b| get(*a).total_cmp(&get(*b)))?; let noise = ((-reach..=reach).map(|k| get(k).powi(2)).sum::<f64>() / (2 * reach + 1) as f64).sqrt(); let (l, c0, r) = (get(k - 1), get(k), get(k + 1)); let part = if (l - 2.0 * c0 + r).abs() > 1e-15 { (0.5 * (l - r) / (l - 2.0 * c0 + r)).clamp(-0.5, 0.5) } else { 0.0 }; if c0 > 7.0 * noise { found.push(((at as f64 + w as f64 / 2.0) / LOW, (at as i64 - from) as f64 / LOW + (k as f64 + part) / LOW, c0 / noise)); } }
+    if found.is_empty() { return Some(Fit { offset: coarse, drift: 0.0, sure: sure * 0.6 }); }
+    // The line most of them lie on: where it starts, and how the clocks part.
+    let mut best_line = (0usize, 0.0, 0.0); for i in 0..found.len() { for j in 0..found.len() { let slope = if i == j { 0.0 } else if (found[j].0 - found[i].0).abs() > 8.0 { (found[j].1 - found[i].1) / (found[j].0 - found[i].0) } else { continue }; if slope.abs() > 3e-4 { continue; } let ok: Vec<&(f64, f64, f64)> = found.iter().filter(|f| (f.1 - found[i].1 - slope * (f.0 - found[i].0)).abs() < 0.0012).collect(); if ok.len() > best_line.0 { let k = ok.len() as f64; let (mx, my) = (ok.iter().map(|f| f.0).sum::<f64>() / k, ok.iter().map(|f| f.1).sum::<f64>() / k); let (sxy, sxx) = (ok.iter().map(|f| (f.0 - mx) * (f.1 - my)).sum::<f64>(), ok.iter().map(|f| (f.0 - mx).powi(2)).sum::<f64>()); let b = if i != j && sxx > 0.0 { sxy / sxx } else { 0.0 }; best_line = (ok.len(), my - b * mx, b); } } }
+    let (k, at0, slope) = best_line; let offset = if slope.abs() > 0.0 { at0 / (1.0 - slope) } else { at0 }; Some(Fit { offset, drift: slope * 1e6, sure: sure.max((if k >= 3 { 0.9 } else if k == 2 { 0.6 } else { 0.35 }) * (k as f64 / found.len() as f64).sqrt()) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn room(n: usize, rate: f64, seed: u64) -> Vec<f64> { let mut s = seed; let mut r = || { s = s.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407); (s >> 33) as f64 / f64::from(1u32 << 30) - 1.0 }; let mut out = vec![0.0; n]; let mut t = 0.3; while t < n as f64 / rate - 0.6 { let f = 150.0 + 900.0 * (r() + 1.0); let l = 0.05 + 0.2 * (r() + 1.0); let a = 0.1 + 0.4 * (r() + 1.0); let at = (t * rate) as usize; for i in 0..(l * rate) as usize { let e = (-(i as f64) / (l * rate * 0.3)).exp() * a; out[at + i] += e * ((i as f64 / rate * f * std::f64::consts::TAU).sin() * 0.7 + r() * 0.5); } t += 0.12 + 0.5 * (r() + 1.0) * 0.5; } out }
+    #[test]
+    fn two_cameras_find_the_same_moment() {
+        // The second starts 7.3 s later, 13 dB down in noise, with an echo, at another rate and a clock 60 millionths fast.
+        let a = room((90.0 * 48_000.0) as usize, 48_000.0, 5); let mut noise = 77u64; let mut r = || { noise = noise.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(99); (noise >> 33) as f64 / f64::from(1u32 << 30) - 1.0 }; let b: Vec<f64> = (0..(70.0 * 44_100.0) as usize).map(|i| { let t = 7.3 + i as f64 / 44_100.0 / 1.00006; let g = |t: f64| { let p = t * 48_000.0; let k = p.floor(); if k < 0.0 || k as usize + 1 >= a.len() { return 0.0; } let f = p - k; a[k as usize] * (1.0 - f) + a[k as usize + 1] * f }; 0.3 * g(t) + 0.15 * g(t - 0.031) + 0.02 * r() }).collect();
+        let f = align(&a, 48_000.0, &b, 44_100.0).unwrap(); println!("{f:?}"); assert!((f.offset - 7.3).abs() < 0.001, "{}", f.offset); assert!((f.drift.abs() - 60.0).abs() < 15.0); assert!(f.sure > 0.7);
+        let g = align(&b, 44_100.0, &a, 48_000.0).unwrap(); assert!((g.offset + 7.3).abs() < 0.001); let other = align(&a, 48_000.0, &room((60.0 * 48_000.0) as usize, 48_000.0, 99), 48_000.0).unwrap(); println!("strangers: {other:?}"); assert!(other.sure < 0.35);
+    }
+}

@@ -12,6 +12,16 @@
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
+import { VideoFrames } from './video.ts';
+
+let frames: VideoFrames | null = null;
+/** A frame of a video under `root`: `src`, `t` seconds, `small` for the light copy. Answers with a file, or with what is wrong. */
+export async function videoFrame(root: string, query: URLSearchParams): Promise<{ file: string } | { status: number; message: string }> {
+  const src = query.get('src') ?? ''; const t = Number(query.get('t') ?? 0); const rootAbs = path.resolve(root); const target = path.resolve(rootAbs, src);
+  if (target !== rootAbs && !target.startsWith(rootAbs + path.sep)) return { status: 403, message: `${src} is outside the entry's folder; link it into the folder` };
+  if (!Number.isFinite(t)) return { status: 400, message: 't is a number of seconds' };
+  try { return { file: await (frames ??= new VideoFrames()).at(target, t, query.get('small') === '1') }; } catch (e) { return { status: 404, message: e instanceof Error ? e.message : String(e) }; }
+}
 
 export interface AssetServer {
   /** Base URL with a trailing slash, for example http://127.0.0.1:50123/ */
@@ -49,6 +59,13 @@ export async function serveDirectory(root: string): Promise<AssetServer> {
       decoded = decodeURIComponent((request.url ?? '/').split('?')[0] ?? '/');
     } catch {
       response.writeHead(400).end();
+      return;
+    }
+    if (decoded === '/__frame') {
+      void videoFrame(rootAbs, new URL(request.url ?? '/', 'http://x').searchParams).then(async (r) => {
+        if ('message' in r) { console.error(`video: ${r.message}`); response.writeHead(r.status, { 'Access-Control-Allow-Origin': '*' }).end(r.message); return; }
+        const body = await readFile(r.file); response.writeHead(200, { 'Content-Type': TYPES[path.extname(r.file)]!, 'Content-Length': body.byteLength, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); response.end(body);
+      }).catch(() => response.writeHead(500).end());
       return;
     }
     // Normalising against a leading slash clamps any ".." at the root, then the prefix check is a backstop.

@@ -190,7 +190,7 @@ fn meet(rays: &[(&Pose, [f64; 2])]) -> Option<V3> {
 }
 
 /// How the second of two views stands to the first, from pairs of directions.
-fn two(a: &[[f64; 2]], b: &[[f64; 2]], off: f64) -> Option<(Pose, usize)> {
+pub(crate) fn two(a: &[[f64; 2]], b: &[[f64; 2]], off: f64) -> Option<(Pose, usize, Vec<usize>)> {
     let mut d = Dice(0x51_7C_C1_B7_27_22_0A_95);
     let fit = |k: &[usize]| -> Option<M3> {
         let mut m = vec![0.0; 81];
@@ -204,16 +204,28 @@ fn two(a: &[[f64; 2]], b: &[[f64; 2]], off: f64) -> Option<(Pose, usize)> {
     let miss = |e: &M3, i: usize| { let (p, q) = ([a[i][0], a[i][1], 1.0], [b[i][0], b[i][1], 1.0]); let (l, m) = (apply(e, p), apply(&turned(e), q)); dot(q, l).powi(2) / (l[0] * l[0] + l[1] * l[1] + m[0] * m[0] + m[1] * m[1]).max(1e-30) };
     let tries: Vec<[usize; 8]> = (0..480).map(|_| std::array::from_fn(|_| d.below(a.len()))).collect();
     let found: Vec<(f64, M3)> = par::map(tries.len(), |t| { let k = &tries[t]; if (0..8).any(|i| (0..i).any(|j| k[i] == k[j])) { return (f64::MAX, ONE); } match fit(k) { Some(e) => ((0..a.len()).map(|i| miss(&e, i).min(off * off)).sum(), e), None => (f64::MAX, ONE) } });
-    let mut e = found.iter().min_by(|x, y| x.0.total_cmp(&y.0))?.1;
-    let mut ok: Vec<usize> = vec![];
-    for _ in 0..4 { ok = (0..a.len()).filter(|i| miss(&e, *i) < off * off).collect(); if ok.len() < 12 { return None; } e = fit(&ok)?; }
+    // Eight points on a flat floor leave the answer open. Each good start, and the turn that carries most of the picture over with
+    // many ways to move, is therefore settled as a turn and a direction, five numbers, over all points.
+    let of = |r: &M3, t: V3| -> M3 { mul(&[[0.0, -t[2], t[1]], [t[2], 0.0, -t[0]], [-t[1], t[0], 0.0]], r) };
+    let mut order: Vec<usize> = (0..found.len()).filter(|i| found[*i].0 < f64::MAX).collect(); order.sort_by(|x, y| found[*x].0.total_cmp(&found[*y].0)); let mut starts: Vec<(M3, V3)> = Vec::new(); let zed: M3 = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+    for i in order.iter().take(8) { let (mut u, _, mut v) = svd3(&found[*i].1); if det(&u) < 0.0 { u = u.map(|r| r.map(|x| -x)); } if det(&v) < 0.0 { v = v.map(|r| r.map(|x| -x)); } let t = [u[0][2], u[1][2], u[2][2]]; starts.push((mul(&mul(&u, &zed), &v), t)); starts.push((mul(&mul(&u, &turned(&zed)), &v), t)); }
+    if let Some((h, _)) = agree(a, b, off * 1.5, 5) { let (u, _, v) = svd3(&h); let mut q = mul(&u, &v); if det(&q) < 0.0 { q = q.map(|r| r.map(|x| -x)); } for t in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.7, 0.7, 0.0], [0.7, -0.7, 0.0], [0.7, 0.0, 0.7], [0.7, 0.0, -0.7], [0.0, 0.7, 0.7], [0.0, 0.7, -0.7]] { starts.push((q, unit(t))); } }
+    let signed = |e: &M3, i: usize| { let (p, q) = ([a[i][0], a[i][1], 1.0], [b[i][0], b[i][1], 1.0]); let (l, m) = (apply(e, p), apply(&turned(e), q)); dot(q, l) / (l[0] * l[0] + l[1] * l[1] + m[0] * m[0] + m[1] * m[1]).max(1e-30).sqrt() }; let soft = off * off * 0.25; let cost = |e: &M3| (0..a.len()).map(|i| (1.0 + signed(e, i).powi(2) / soft).ln()).sum::<f64>();
+    let done: Vec<(f64, M3)> = par::map(starts.len(), |k| {
+        let (mut rr, mut t) = starts[k]; let mut now = cost(&of(&rr, t)); let mut damp = 1e-3;
+        for _ in 0..40 {
+            let side = unit(if t[0].abs() < 0.8 { cross(t, [1.0, 0.0, 0.0]) } else { cross(t, [0.0, 1.0, 0.0]) }); let up = cross(t, side); let step = |x: &[f64]| -> (M3, V3) { (mul(&turn([x[0], x[1], x[2]]), &rr), unit(add(t, add(scale(side, x[3]), scale(up, x[4]))))) }; let e0 = of(&rr, t); let d = 1e-6; let es: Vec<M3> = (0..5).map(|j| { let mut x = [0.0; 5]; x[j] = d; let (q, s) = step(&x); of(&q, s) }).collect();
+            let (mut m, mut g) = (vec![0.0; 25], vec![0.0; 5]); for i in 0..a.len() { let v = signed(&e0, i); let w = 1.0 / (1.0 + v * v / soft); let j: [f64; 5] = std::array::from_fn(|c| (signed(&es[c], i) - v) / d); for p in 0..5 { g[p] -= w * j[p] * v; for q in 0..5 { m[p * 5 + q] += w * j[p] * j[q]; } } }
+            let mut better = false; for _ in 0..6 { let mut n = m.clone(); for p in 0..5 { n[p * 6] *= 1.0 + damp; n[p * 6] += 1e-12; } let mut x = g.clone(); if !cholesky(&mut n, &mut x, 5) { damp *= 10.0; continue; } let (q, s) = step(&x); let c = cost(&of(&q, s)); if c < now { better = now - c > 1e-6 * now; rr = q; t = s; now = c; damp = (damp * 0.2).max(1e-9); break; } damp *= 6.0; } if !better { break; }
+        } (now, of(&rr, t)) });
+    let e = done.iter().min_by(|x, y| x.0.total_cmp(&y.0))?.1; let ok: Vec<usize> = (0..a.len()).filter(|i| miss(&e, *i) < off * off).collect(); if ok.len() < 12 { return None; }
     let (mut u, _, mut v) = svd3(&e);
     if det(&u) < 0.0 { u = u.map(|r| r.map(|x| -x)); }
     if det(&v) < 0.0 { v = v.map(|r| r.map(|x| -x)); }
     let w: M3 = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
     let t = [u[0][2], u[1][2], u[2][2]];
     let first = Pose { r: ONE, t: [0.0; 3] };
-    [(w, 1.0), (w, -1.0), (turned(&w), 1.0), (turned(&w), -1.0)].iter().map(|(w, s)| { let c = Pose { r: mul(&mul(&u, w), &v), t: scale(t, *s) }; let n = ok.iter().filter(|i| meet(&[(&first, a[**i]), (&c, b[**i])]).is_some()).count(); (c, n) }).max_by_key(|x| x.1)
+    [(w, 1.0), (w, -1.0), (turned(&w), 1.0), (turned(&w), -1.0)].iter().map(|(w, s)| { let c = Pose { r: mul(&mul(&u, w), &v), t: scale(t, *s) }; let n = ok.iter().filter(|i| meet(&[(&first, a[**i]), (&c, b[**i])]).is_some()).count(); (c, n) }).max_by_key(|x| x.1).map(|(c, n)| (c, n, ok.clone()))
 }
 
 struct Job<'a> { trails: &'a [Trail], frames: usize, w: f64, h: f64 }
@@ -227,7 +239,7 @@ impl Job<'_> {
         let ids = self.both(a, b);
         let dir = |t: usize, fr: usize, f: f64, k: f64| unproject(f, k, self.on(t, fr).expect("both see it"));
         let (pa, pb): (Vec<_>, Vec<_>) = ids.iter().map(|t| (dir(*t, a, f, k1), dir(*t, b, f, k1))).unzip();
-        let (c, n) = two(&pa, &pb, 1.2 / f).ok_or("the first two views do not fit together")?;
+        let (c, n, _) = two(&pa, &pb, 1.2 / f).ok_or("the first two views do not fit together")?;
         if n < 12 { return Err("too few points between the first two views".into()); }
         let mut cams: Vec<Option<Pose>> = vec![None; self.frames];
         cams[a] = Some(Pose { r: ONE, t: [0.0; 3] });
@@ -345,14 +357,16 @@ impl Job<'_> {
 }
 
 /// Find the camera. `focal` in pixels when it is known, or None to find it.
-pub fn solve(trails: &[Trail], frames: usize, w: usize, h: usize, focal: Option<f64>) -> Result<Shot, String> {
+pub fn solve(trails: &[Trail], frames: usize, w: usize, h: usize, focal: Option<f64>) -> Result<Shot, String> { solve_heap(trails, frames, w, h, focal, false) }
+/// `heap`: photographs in any order, each as weighty as the next.
+pub fn solve_heap(trails: &[Trail], frames: usize, w: usize, h: usize, focal: Option<f64>, heap: bool) -> Result<Shot, String> {
     let j = Job { trails, frames, w: w as f64, h: h as f64 };
     if frames < 3 { return Err("a camera is found from at least three frames".into()); }
-    let step = (frames as f64 / 36.0).ceil().max(1.0) as usize;
+    let step = if heap { 1 } else { (frames as f64 / 36.0).ceil().max(1.0) as usize };
     let mut keys: Vec<usize> = (0..frames).step_by(step).collect();
     if keys.last() != Some(&(frames - 1)) { keys.push(frames - 1); }
     // How much is left of the motion after the best flat map: that is what depth does.
-    let coarse: Vec<usize> = keys.iter().copied().step_by((keys.len() / 9).max(1)).collect();
+    let coarse: Vec<usize> = if heap { keys.clone() } else { keys.iter().copied().step_by((keys.len() / 9).max(1)).collect() };
     let pairs: Vec<(usize, usize)> = coarse.iter().flat_map(|a| coarse.iter().filter(move |b| *b > a).map(move |b| (*a, *b))).collect();
     let scores: Vec<(f64, f64)> = par::map(pairs.len(), |i| {
         let (a, b) = pairs[i];
@@ -373,7 +387,7 @@ pub fn solve(trails: &[Trail], frames: usize, w: usize, h: usize, focal: Option<
     let mut order: Vec<usize> = (0..pairs.len()).collect();
     order.sort_by(|a, b| scores[*b].0.total_cmp(&scores[*a].0));
     let starts: Vec<(usize, usize)> = order.iter().take(3).filter(|i| scores[**i].0 > scores[best].0 * 0.4).map(|i| pairs[*i]).collect();
-    let few: Vec<usize> = { let s = (keys.len() / 12).max(1); let mut v: Vec<usize> = keys.iter().copied().step_by(s).collect(); for (a, b) in &starts { v.extend([*a, *b]); } v.sort_unstable(); v.dedup(); v };
+    let few: Vec<usize> = { let s = (keys.len() / 12).max(1); let mut v: Vec<usize> = keys.iter().copied().step_by(s).collect(); for (a, b) in &starts { v.extend([*a, *b]); } v.sort_unstable(); v.dedup(); if heap { let (a, b) = starts[0]; let mut o = keys.clone(); o.sort_by_key(|k| std::cmp::Reverse(j.both(a, *k).len() + j.both(b, *k).len())); o.truncate(10); o.extend([a, b]); for (a, b) in &starts { o.extend([*a, *b]); } o.sort_unstable(); o.dedup(); o } else { v } };
     let mut trial: Vec<(f64, f64, f64, (usize, usize))> = Vec::new();
     for s in &starts { for f in focal.map_or_else(|| [0.55, 0.75, 1.0, 1.35, 1.9, 2.7].iter().map(|k| k * w as f64).collect::<Vec<_>>(), |f| vec![f]) {
         if let Ok(r) = j.build(&few, s.0, s.1, f, 0.0, focal.is_none(), false) { let placed = few.iter().filter(|k| r.cameras[**k].is_some()).count() as f64 / few.len() as f64; if r.f > 0.25 * w as f64 && r.f < 8.0 * w as f64 { trial.push(((r.rms + 0.05) * (1.0 + 0.15 * (r.f / (1.15 * w as f64)).ln().powi(2)) / placed.powi(2) / (r.points.len() as f64).min(300.0).sqrt(), r.f, r.k1, *s)); } }

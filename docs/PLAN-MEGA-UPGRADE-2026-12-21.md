@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 95 done, 4 partly, 5 dropped, 20 to go of 124.
+**Progress, 2026-12-22:** 99 done, 4 partly, 5 dropped, 16 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -129,11 +129,11 @@ check, and a skill that teaches an agent when and how to use it.**
 96. **DONE** Ship, vehicle and weather sounds that follow the picture, from real recordings (deepen) [carSound with an engine built from one rev recording, weatherSound, layers that follow numbers]
 
 ## K. Editing
-97. Multi-track timeline for real footage: J and L cuts, slips, nested edits (new)
+97. **DONE** Multi-track timeline for real footage: J and L cuts, slips, nested edits (new) [video frames decoded on demand to the exact frame, editor's moves on a multi-track timeline with nests, J and L cuts, dissolves and wipes, played by <Cut>]
 98. **DONE** OTIO and EDL exchange (new)
-99. Assistant edit: silence removal, best takes, beat cuts (new)
-100. Multicam sync by sound (new)
-101. Proxies (new)
+99. **DONE** Assistant edit: silence removal, best takes, beat cuts (new) [kin cut tidy, takes and beats]
+100. **DONE** Multicam sync by sound (new) [kin cut sync: within a tenth of a millisecond, clock drift measured, strangers noticed; cutting.multicam]
+101. **DONE** Proxies (new) [540-line all-key copies made once for each file, used by every preview, never by a render]
 
 ## L. People and agents working together
 102. Direct manipulation in the preview: move objects, lights and cameras (new)

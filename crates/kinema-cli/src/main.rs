@@ -35,6 +35,8 @@ mod footage;
 mod human;
 mod land;
 mod material;
+mod cut;
+mod place;
 mod shape;
 mod asset_check;
 mod asset_library;
@@ -195,8 +197,10 @@ fn dispatch(argv: &[String]) -> R {
         "sim" => sim::cmd(argv),
         "footage" => footage::cmd(argv),
         "human" => human::cmd(argv),
+        "shape" if argv.get(1).is_some_and(|v| v == "svg") => cmd_shape(argv),
         "shape" => shape::cmd(argv),
         "material" => material::cmd(argv),
+        "cut" => cut::cmd(argv),
         "land" => land::cmd(argv),
         "master" => master::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
@@ -245,7 +249,6 @@ fn dispatch(argv: &[String]) -> R {
         "retime" => cmd_retime(argv),
         "compose" => compose::cmd_compose(argv),
         "camera" => cmd_camera(argv),
-        "shape" => cmd_shape(argv),
         other => Err(not_implemented(other)),
     }
 }

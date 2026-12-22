@@ -1,0 +1,31 @@
+[
+ {
+  "id": "cutting",
+  "title": "Cutting real footage",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "edit",
+   "timeline",
+   "footage",
+   "multicam",
+   "interview",
+   "proxy"
+  ],
+  "summary": "kin cut makes a first edit (sync, tidy, takes, beats) as a timeline; cutting.* changes it like an editor does; <Cut timeline={t} /> plays it with everything Kinema can lay over it.",
+  "trigger": "Several clips, a talk, an interview, more than one camera, or music decide the edit.",
+  "procedure": [
+   "Clips live in the entry's folder (links are fine). <Video src startFrom speed /> shows any file ffmpeg reads; a preview uses light copies by itself, kc proxy <files> makes them ahead.",
+   "kin cut sync a.mp4 b.mp4 rec.wav -o cut.json lines them up by sound; read `sure` and `drift_ppm`.",
+   "kin audio transcribe talk.mp4 -o words.json, then kin cut tidy talk.mp4 --words words.json --pause 0.35 --drop ums -o cut.json. For lines said several times: kin cut takes <files> --words a.json,b.json --script lines.txt; look at the runners-up.",
+   "kin cut beats music.wav a.mp4 b.mp4 --every 2 -o cut.json cuts on the beat, each clip from its liveliest part.",
+   "cutting.insert, overwrite, lift, trim, slip, roll, slide, transition, nest, multicam give a new timeline each; cutting.splitEdit(t, at, 8) lets the next voice in 8 frames early (J), -8 lets the last run on (L); cutting.check(t, lengths) says what cannot play.",
+   "EDL and OTIO go in and out with readEdl, readOtio, writeEdl, writeOtio."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ }
+]

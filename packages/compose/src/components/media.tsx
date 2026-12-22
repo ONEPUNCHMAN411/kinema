@@ -39,7 +39,10 @@ export function resolveAssetUrl(src: string, base: string | undefined): string {
  * ASSET_NOT_FOUND.
  */
 export function Img({ src, alt = '', style }: ImgProps) {
-  const url = resolveAssetUrl(src, store.assetBase);
+  return <Picture src={src} url={resolveAssetUrl(src, store.assetBase)} alt={alt} style={style} />;
+}
+
+function Picture({ src, url, alt = '', style }: ImgProps & { url: string }) {
   const ref = useRef<HTMLImageElement>(null);
 
   useLayoutEffect(() => {
@@ -82,23 +85,33 @@ export function setVideoFrameExtractor(next: VideoFrameExtractor | null): void {
 }
 
 export interface VideoProps {
+  /** A video file inside the entry's folder (a link to one is fine). */
   src: string;
   alt?: string;
   style?: CSSProperties;
+  /** Frame of the source, counted at the composition's rate, that is shown first. */
+  startFrom?: number;
+  /** 2 plays twice as fast, 0.5 at half speed, -1 backwards. */
+  speed?: number;
 }
 
 /**
- * Frame-exact video. Decoding video is not part of v0: this renders through an extractor
- * you install with setVideoFrameExtractor(), which must hand back a local image for each
- * frame. Without one it fails with VIDEO_EXTRACTOR_MISSING.
+ * Frame-exact video, decoded by the render session (ffmpeg has to be on the machine). An extractor set with
+ * setVideoFrameExtractor() takes its place; without a session and without one it fails with VIDEO_EXTRACTOR_MISSING.
  */
-export function Video({ src, alt, style }: VideoProps) {
+export function Video({ src, alt, style, startFrom = 0, speed = 1 }: VideoProps) {
   const frame = useFrame();
   const { fps } = useVideoConfig();
+  if (extractor === null && store.assetServer !== undefined) {
+    // The render session takes frames out of the file itself; a preview gets them from a light copy.
+    const t = Math.max(0, (startFrom + frame * speed) / fps);
+    const url = `${new URL('__frame', store.assetServer).href}?src=${encodeURIComponent(src)}&t=${t.toFixed(5)}${store.preview ? '&small=1' : ''}`;
+    return <Picture src={`${src} at ${t.toFixed(2)} s`} url={url} alt={alt} style={style} />;
+  }
   if (extractor === null) {
     throw new KinemaComposeError('VIDEO_EXTRACTOR_MISSING', `<Video src="${src}"> has no frame extractor`, {
       hint: 'install a video frame extractor with setVideoFrameExtractor() or replace <Video> with <Img>',
     });
   }
-  return <Img src={extractor(src, frame, fps)} alt={alt} style={style} />;
+  return <Img src={extractor(src, Math.round(startFrom + frame * speed), fps)} alt={alt} style={style} />;
 }

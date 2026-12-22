@@ -29,9 +29,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const USAGE: &str = "kin footage info | camera | track | plane | steady | slow | blur | remove | plate | clone | match | grain | depth | people | larger <video or folder> -o <out>";
-fn err(code: &str, message: String, hint: &str) -> Value { json!({"ok": false, "error": {"code": code, "message": message, "hint": hint, "fix_op": null, "doc": "kin skills show real-footage"}}) }
-fn out(argv: &[String]) -> Result<&str, Value> { get(argv, "-o").or_else(|| get(argv, "--out")).ok_or_else(|| usage("-o names the result")) }
+const USAGE: &str = "kin footage info | camera | track | plane | steady | slow | blur | remove | plate | clone | match | grain | depth | people | place | larger <video or folder> -o <out>";
+pub fn err(code: &str, message: String, hint: &str) -> Value { json!({"ok": false, "error": {"code": code, "message": message, "hint": hint, "fix_op": null, "doc": "kin skills show real-footage"}}) }
+pub fn out(argv: &[String]) -> Result<&str, Value> { get(argv, "-o").or_else(|| get(argv, "--out")).ok_or_else(|| usage("-o names the result")) }
 
 pub struct Shot { pub w: usize, pub h: usize, pub fps: f64, rate: (u32, u32), first: usize, frames: Vec<Vec<u8>> }
 impl Shot {
@@ -150,7 +150,7 @@ pub fn cmd(argv: &[String]) -> R {
     let begun = std::time::Instant::now();
     let mut r = match verb.as_str() {
         "info" => { let s = Shot::load(argv, file)?; Ok(json!({"ok": true, "size": [s.w, s.h], "fps": s.fps, "frames": s.len()})) }
-        "camera" => camera(argv, file), "track" => point(argv, file), "plane" => plane(argv, file), "steady" => calm(argv, file), "slow" => slow(argv, file), "blur" => blur(argv, file), "remove" => remove(argv, file), "plate" => plate(argv, file), "depth" => depth(argv, file), "larger" => larger(argv, file), "clone" => clone_(argv, file), "match" => match_(argv, &pos[2..]), "grain" => grain(argv, file), "people" => people(argv, file),
+        "camera" => camera(argv, file), "track" => point(argv, file), "plane" => plane(argv, file), "steady" => calm(argv, file), "slow" => slow(argv, file), "blur" => blur(argv, file), "remove" => remove(argv, file), "plate" => plate(argv, file), "depth" => depth(argv, file), "larger" => larger(argv, file), "clone" => clone_(argv, file), "match" => match_(argv, &pos[2..]), "grain" => grain(argv, file), "people" => people(argv, file), "place" => super::place::cmd(argv, file),
         _ => Err(usage(USAGE)),
     }?;
     r["took_seconds"] = json!((begun.elapsed().as_secs_f64() * 10.0).round() / 10.0);
