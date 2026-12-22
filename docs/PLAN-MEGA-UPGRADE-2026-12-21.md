@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 90 done, 3 partly, 5 dropped, 26 to go of 124.
+**Progress, 2026-12-22:** 92 done, 3 partly, 5 dropped, 24 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -28,7 +28,7 @@ check, and a skill that teaches an agent when and how to use it.**
 11. Native GPU path tracer on wgpu (new)
 12. Fire, smoke and cloud volumes in the path tracer (new)
 13. **DONE** Hair and fur rendering (new) [strands in the film renderer with the Chiang hair model, 13 cuts grown and combed natively]
-14. Subdivision and displacement (new)
+14. **DONE** Subdivision and displacement (new) [Catmull-Clark rounding and real relief in the film renderer, no cracks, cut by distance from the camera]
 15. Temporal denoiser that keeps detail (deepen)
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
@@ -113,7 +113,7 @@ check, and a skill that teaches an agent when and how to use it.**
 ## I. Modelling and materials
 83. **DONE** SDF modelling: smooth blends, carving, organic forms (new) [kin shape: twelve parts, soft joints, carving, repeats, bends, roughness; dual contouring keeps sharp edges]
 84. **DONE** Native remeshing and UV unwrapping (new; Blender-only today) [even remeshing, simplification, as-rigid-as-possible unwrapping, packing, and baking of colour, bumps and shade]
-85. Procedural geometry graph (new)
+85. **DONE** Procedural geometry graph (new) [geo.ts: steps with a cache, boxes to sweeps, pick, inset, extrude, smooth, rough, scatter, named materials]
 86. **DONE** Layered node materials with MaterialX exchange (new) [surfaces from masked layers; MaterialX read (standard_surface, OpenPBR, glTF, USD preview) and written]
 87. **DONE** Procedural texture generator and baking (deepen) [nine tileable patterns with warps, masks by edges and hollows, height, shade; 14 ready surfaces]
 88. **DONE** Material library: skin, fabric, car paint, metals, stone, glass, each checked against measured values (deepen) [122 measured materials (CC0) with optics, density, viscosity and sound; ready surfaces tested against them]

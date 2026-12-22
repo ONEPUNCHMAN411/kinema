@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { simCore, type DampMap } from '../sim.ts';
 import type { GPU, GPUBindGroup, GPUBindGroupEntry, GPUBindGroupLayout, GPUBindGroupLayoutEntry, GPUBuffer, GPUBufferBindingType, GPUComputePipeline, GPUDevice, GPUTexture, GPUTextureFormat, GPUTextureSampleType } from './gpu.ts';
 import { FILM_WGSL } from './shader.ts';
+import { subdivide } from '../geo.ts';
+import { raise } from './raise.ts';
 import { Denoiser } from './denoise.ts';
 import { DENOISE_WEIGHTS } from './denoiseWeights.ts';
 
@@ -29,6 +31,10 @@ export interface FilmHint {
   balls?: () => { centres: Float32Array; speeds: Float32Array; radii: Float32Array; tones: number; version: number } | null;
   /** Hair: `per` points for every strand, one after the other, the thickness of each strand, how its shade differs and whether it is grey. */
   strands?: () => { points: Float32Array; per: number; thick: Float32Array; shade?: Float32Array; version: number } | null;
+  /** Rounds the mesh so many times before it is drawn; edges sharper than `edge` degrees stay. */
+  finer?: number; edge?: number;
+  /** Real height from a picture (the material's displacementMap when not given): metres from black to white, on a mesh cut to `detail` metres. */
+  height?: { map?: THREE.Texture; by: number; mid?: number; detail?: number };
   /** How far light wanders under the surface, metres, for red, green and blue: skin, wax, marble, milk. */
   under?: [number, number, number];
   /** Smoke and fire. */
@@ -121,8 +127,13 @@ export class FilmTracer {
     const at = c.sim_out(); const m = this.core.memory.buffer; const n = new DataView(m).getUint32(at, true); const raw = new Uint8Array(m); return { nodes: new Uint32Array(raw.slice(at + 4, at + 4 + n * 32).buffer), order: new Uint32Array(raw.slice(at + 4 + n * 32, at + this.core.sim_out_len()).buffer) };
   }
 
+  private shaped = new Map<string, { g: THREE.BufferGeometry; eye: THREE.Vector3 | null }>();
+  /** Where the picture is taken from and how wide a pixel is one unit away: relief is cut only as fine as it shows. */
+  eye: { at: THREE.Vector3; pixel: number } | null = null;
+  /** The mesh as it is drawn: rounder, and raised by its height picture. */
+  private made(mesh: THREE.Mesh, h: FilmHint): THREE.BufferGeometry { const m = mesh.material as THREE.MeshStandardMaterial; const by = h.height?.by ?? (m.displacementMap ? m.displacementScale : 0); const map = h.height?.map ?? m.displacementMap ?? null; const lift = by !== 0 && map !== null; const g = mesh.geometry; if ((!h.finer && !lift) || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return g; const s = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld); const k = `${g.uuid}:${(g.attributes.position as THREE.BufferAttribute).version}:${h.finer ?? 0}:${lift ? `${map!.uuid}:${map!.version}:${by}:${map!.repeat.toArray()}:${map!.offset.toArray()}:${h.height?.detail ?? ''}:${h.height?.mid ?? ''}:${s.x.toFixed(3)}` : ''}`; const box = lift && this.eye ? (g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox!)) : null; const eye = box ? this.eye!.at.clone().applyMatrix4(mesh.matrixWorld.clone().invert()) : null; const old = this.shaped.get(k); if (old && (!eye || !old.eye || old.eye.distanceTo(eye) <= 0.15 * box!.distanceToPoint(eye))) return old.g; let o: THREE.BufferGeometry; { o = h.finer ? subdivide(g, h.finer, h.edge ?? 40) : g; if (lift) { const { geometry, notes } = raise(o, map!, by / (s.x || 1), { mid: h.height?.mid ?? -(m.displacementBias || 0) / (by || 1), detail: (h.height?.detail ?? 0) / (s.x || 1), eye: eye ? { at: eye, fine: this.eye!.pixel * 1.6 } : undefined }); o = geometry; for (const n of notes) this.notes.add(`${mesh.name || 'a mesh'}: ${n}`); } if (this.shaped.size > 60) { const f = this.shaped.keys().next().value!; this.shaped.delete(f); } this.shaped.set(k, { g: o, eye }); } return o; }
   private faces(mesh: THREE.Mesh, hint: FilmHint, shutter: number): Blas | null {
-    const g = mesh.geometry; const last = hint.velocity && this.again ? this.lastOf.get(mesh.uuid) : undefined; if (last) return last; const pos = g.attributes.position; if (!pos || pos.count === 0) return null; const skin = (mesh as THREE.SkinnedMesh).isSkinnedMesh || (g.morphAttributes.position?.length ?? 0) > 0; const ahead = hint.velocity ? hint.ahead?.() ?? 0 : 0;
+    const g = this.made(mesh, hint); const last = hint.velocity && this.again ? this.lastOf.get(mesh.uuid) : undefined; if (last) return last; const pos = g.attributes.position; if (!pos || pos.count === 0) return null; const skin = (mesh as THREE.SkinnedMesh).isSkinnedMesh || (g.morphAttributes.position?.length ?? 0) > 0; const ahead = hint.velocity ? hint.ahead?.() ?? 0 : 0;
     const ver = (a?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null) => (a ? (a as THREE.BufferAttribute).version ?? 0 : 0); const key = `${g.uuid}:${ver(pos as THREE.BufferAttribute)}:${ver(g.index)}:${ver(g.attributes.color)}:${hint.velocity ? `${ahead.toFixed(6)}:${shutter.toFixed(5)}` : ''}:${skin ? this.poseOf(mesh) : ''}`; const old = this.trees.get(key); if (old) return old; const mine = hint.velocity ? mesh.uuid : '';
     const n = pos.count; let p = new Float32Array(n * 3); const vel = hint.velocity ? g.attributes[hint.velocity] : undefined; const v = vel ? (vel.array as Float32Array) : null;
     if (skin) posed(mesh, p); else if ((pos as THREE.BufferAttribute).array instanceof Float32Array && !(pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) p.set((pos as THREE.BufferAttribute).array.subarray(0, n * 3) as Float32Array); else for (let i = 0; i < n; i++) p.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);

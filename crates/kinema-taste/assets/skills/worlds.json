@@ -1084,5 +1084,31 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "geometry-graph",
+  "title": "Geometry in steps, and real relief",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "geometry",
+   "modelling",
+   "displacement",
+   "scatter",
+   "3d"
+  ],
+  "summary": "geo.* builds meshes from steps that are kept, so a changed number only redoes what follows it; the film renderer cuts height pictures into real relief.",
+  "trigger": "A building, prop, rail, rock or scattered field has to be modelled in code, or a surface needs relief that shows at its edges.",
+  "procedure": [
+   "geo.box/grid/outline/sweep/from start; .pick(f => ...) chooses faces for .inset .extrude .divide .move .drop; .all() lets go; .name('glass') marks faces for toMesh({ glass: material }).",
+   "Windows: .inset(0.09).extrude(-0.07).inset(0.03, 'frame').extrude(-0.03, { walls: 'frame' }).name('glass').",
+   "geo.scatter(ground, { spacing, mask }).copies(geometry, material, { size: [a, b], sink }) keeps things apart and draws them as one.",
+   "Film renderer: material.displacementMap + displacementScale (metres), or userData.film = { height: { map, by, mid } }; userData.film = { finer: 2 } rounds a coarse mesh. Relief is cut to about 1.6 pixels, so it costs little far away."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

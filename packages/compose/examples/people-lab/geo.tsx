@@ -1,0 +1,19 @@
+/** Geometry step by step: a small tower block, trees strewn on a hill, and real height from pictures. */
+import * as THREE from 'three';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { Composition, useLoaded } from '../../src/index.ts';
+import { assetUrl } from '../../src/three/studio.ts';
+import { FilmCanvas } from '../../src/three/index.ts';
+import { geo, rough3 } from '../../src/three/geo.ts';
+import { loadSurface, material } from '../../src/three/materials.ts';
+function Lab({ samples = 48 }: { samples?: number }) {
+  const kit = useLoaded('geo', async () => { const load = async (n: string, over: [number, number], h: number) => { const m = await loadSurface(assetUrl(`people/surfaces/${n}`), { over }); const t = await new THREE.TextureLoader().loadAsync(assetUrl(`people/surfaces/${n}/height.jpg`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(m.map!.repeat); m.displacementMap = t; m.displacementScale = h; m.normalMap = null; return m; }; const [sky, brick, sand] = await Promise.all([new HDRLoader().setDataType(THREE.FloatType).loadAsync(assetUrl('assets/polyhaven/photo_studio_loft_hall/photo_studio_loft_hall.hdr')), load('brick', [3, 2], 0.03), load('sand', [6, 6], 0.012)]); sky.mapping = THREE.EquirectangularReflectionMapping; return { sky, brick, sand }; }, []);
+  if (!kit) return null;
+  return <FilmCanvas samples={samples} bounces={5} surroundings={kit.sky} strength={0.6} setup={(scene, _r, camera) => {
+    const block = geo.box(2.2, 4.2, 2.2, [4, 7, 4]).pick((f) => Math.abs(f.normal.y) < 0.1).name('wall').also((f) => f.centre.y > 0.6 || f.random > 0.4).inset(0.09).extrude(-0.07).inset(0.03, 'frame').extrude(-0.03, { walls: 'frame' }).name('glass').pick((f) => f.normal.y > 0.9).extrude(0.12, { together: true }).name('roof').all(); const b = block.toMesh({ wall: new THREE.MeshStandardMaterial({ color: 0xb9ab95, roughness: 0.85 }), frame: new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.4, metalness: 0.7 }), glass: new THREE.MeshPhysicalMaterial({ color: 0x0d1418, roughness: 0.05 }), rest: new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.9 }) }); b.position.set(-2.6, 0, -1); b.rotation.y = 0.5; scene.add(b);
+    const rail = geo.sweep([[-1.2, 0.02, 1.6], [-0.4, 0.5, 1.3], [0.3, 0.15, 1.7], [1.1, 0.6, 1.4], [1.9, 0.05, 1.8]].map((p) => new THREE.Vector3(...(p as [number, number, number]))), geo.circle(0.05, 16), { steps: 90, size: (t) => 0.6 + 0.8 * Math.sin(t * Math.PI) }).toMesh(material('copper', { rough: 0.15 })); scene.add(rail);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), kit.brick); wall.position.set(1.8, 1, -0.8); wall.rotation.y = -0.45; scene.add(wall); const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), kit.sand); ground.position.z = 1; scene.add(ground); const pebble = geo.box(0.12, 0.07, 0.1, [2, 2, 2]).smooth(2).rough(0.008, 0.05, 3).toGeometry({ soft: 80 }).geometry; const s = geo.scatter(ground.geometry, { spacing: 0.16, mask: (p) => (rough3(p, 1.3, 2, 4) > 0.12 ? 0.9 : 0.02) }); const im = s.copies(pebble, new THREE.MeshStandardMaterial({ color: 0x6f675c, roughness: 0.8 }), { size: [0.35, 1.2], sink: 0.01 }); im.position.set(0, 0.018, 1); scene.add(im);
+    const key = new THREE.DirectionalLight(0xffe8c8, 3.2); key.position.set(-5, 3.2, 4); key.userData.film = { radius: 0.01 }; scene.add(key); camera.fov = 32; camera.position.set(0.3, 1.9, 7.6); camera.lookAt(0, 1.15, 0); camera.near = 0.05; camera.far = 60; camera.updateProjectionMatrix();
+  }} update={() => {}} post={() => ({ toneCurve: 'aces2', exposure: 0.95, bloomStrength: 0, bloomThreshold: 2, grain: 0, vignette: 0.05, chromaticAberration: 0 })} />;
+}
+export default function Root() { return <Composition id="geo" component={Lab} width={1400} height={800} fps={24} durationInFrames={2} defaultProps={{}} />; }
