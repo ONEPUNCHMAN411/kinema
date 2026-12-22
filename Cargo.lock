@@ -776,6 +776,7 @@ dependencies = [
  "kinema-footage",
  "kinema-gpu",
  "kinema-human",
+ "kinema-land",
  "kinema-media",
  "kinema-mesh",
  "kinema-moves",
@@ -876,6 +877,15 @@ dependencies = [
  "kinema-sim",
  "miniz_oxide 0.8.9",
  "png",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-land"
+version = "0.1.0"
+dependencies = [
+ "kinema-sim",
  "serde",
  "serde_json",
 ]
