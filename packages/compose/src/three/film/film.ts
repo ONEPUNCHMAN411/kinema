@@ -59,7 +59,7 @@ export interface FilmHint {
   /** Stands for something in real footage, a floor or a wall: only the shadow that falls on it is drawn, and it still throws light back at things. */
   catcher?: boolean;
 }
-export interface GasData { version: number; n: [number, number, number]; smoke: Uint8Array; fire: Uint8Array | null; low: THREE.Vector3; size: THREE.Vector3; thick: number; albedo: THREE.Color; glow: number; hotter: number; smokeTop: number; flameTop: number }
+export interface GasData { version: number; n: [number, number, number]; smoke: Uint8Array; fire: Uint8Array | null; low: THREE.Vector3; size: THREE.Vector3; thick: number; albedo: THREE.Color; glow: number; hotter: number; smokeTop: number; flameTop: number; /** How much light keeps its way when a droplet turns it, 0 to 0.95; left out, that of smoke. */ forward?: number; /** Small billows cut out of the rim: a pattern that repeats, two numbers a cell, how often it repeats along each side, and how deep it cuts. */ rim?: { n: number; data: Uint8Array; times: [number, number, number]; deep: number } }
 export interface FilmLens { aperture: number; focus: number; blades?: number; squeeze?: number; catEye?: number; /** How much the lens bends straight lines: `k1` of a camera from `kin footage camera`. */ bend?: number }
 /** What a picture is made of besides its light. */
 export interface FilmLayers {
@@ -279,15 +279,15 @@ export class FilmTracer {
   private gas(list: GasData[]): Float32Array {
     const G = new Float32Array(this.uniform); const key = list.map((g) => g.version).join(); const fresh = key !== this.gasKey; this.gasKey = key; const rows: number[] = [];
     list.forEach((g, i) => {
-      const c = 8; const n = g.n; const m = n.map((v) => Math.ceil(v / c)) as [number, number, number]; G.set([g.low.x, g.low.y, g.low.z, g.thick], 48 + i * 4); G.set([g.size.x, g.size.y, g.size.z, g.smokeTop], 56 + i * 4); G.set([g.albedo.r, g.albedo.g, g.albedo.b, g.flameTop], 64 + i * 4); G.set([g.glow, g.hotter, g.fire ? 1 : 0, 0], 72 + i * 4);
+      const c = 8; const n = g.n; const m = n.map((v) => Math.ceil(v / c)) as [number, number, number]; G.set([g.low.x, g.low.y, g.low.z, g.thick], 48 + i * 4); G.set([g.size.x, g.size.y, g.size.z, g.smokeTop], 56 + i * 4); G.set([g.albedo.r, g.albedo.g, g.albedo.b, g.flameTop], 64 + i * 4); G.set([g.glow, g.hotter, g.fire ? 1 : g.rim ? 2 : 0, g.forward ?? 0], 72 + i * 4); if (g.rim) { G.set([g.rim.times[0], g.rim.times[1]], 72 + i * 4); G[67 + i * 4] = g.rim.times[2]; G[59 + i * 4] = g.rim.deep; } 
       // Coarse cells are whole numbers of fine ones, so the last may reach past the box: stretch by that.
       G.set([n[0] / c, n[1] / c, n[2] / c, c], 80 + i * 4); if (!fresh) return;
-      const most = new Float32Array(m[0] * m[1] * m[2]); const power = new Float64Array(most.length); const [sx, sy] = [n[0], n[0] * n[1]]; const s2 = (g.smokeTop / 255) ** 2; const f2 = (g.flameTop / 255) ** 2;
+      const most = new Float32Array(m[0] * m[1] * m[2]); const power = new Float64Array(most.length); const [sx, sy] = [n[0], n[0] * n[1]]; const s2 = (g.smokeTop / 255) ** 2; const f2 = (g.flameTop / 255) ** 2; const rim = g.rim ? Float64Array.from({ length: 256 }, (_, a) => { const t = Math.min(1, Math.max(0, (a / 255 - 0.08 * g.rim!.deep) / 0.12)); return t * t * (3 - 2 * t); }) : null;
       const heat = new Float64Array(256).map((_, h) => shine((h / 255) * 2600 + 293 + g.hotter));
-      for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0, p = z * sy + y * sx; x < n[0]; x++, p++) { const a = g.smoke[p]!; const f = g.fire ? g.fire[p * 2]! : 0; if (a === 0 && f === 0) continue; const v = a * a * s2 + f * f * f2 * 0.35; const j = ((z >> 3) * m[1] + (y >> 3)) * m[0] + (x >> 3); if (v > most[j]!) most[j] = v; if (f) power[j] = power[j]! + f * f * f2 * heat[g.fire![p * 2 + 1]!]!;
+      for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0, p = z * sy + y * sx; x < n[0]; x++, p++) { const a = g.smoke[p]!; const f = g.fire ? g.fire[p * 2]! : 0; if (a === 0 && f === 0) continue; const v = rim ? rim[a]! : a * a * s2 + f * f * f2 * 0.35; const j = ((z >> 3) * m[1] + (y >> 3)) * m[0] + (x >> 3); if (v > most[j]!) most[j] = v; if (f) power[j] = power[j]! + f * f * f2 * heat[g.fire![p * 2 + 1]!]!;
         // Reading between cells reaches one cell over the edge.
         const [ex, ey, ez] = [(x & 7) === 0 && x > 0 ? -1 : (x & 7) === 7 && x + 1 < n[0] ? 1 : 0, (y & 7) === 0 && y > 0 ? -1 : (y & 7) === 7 && y + 1 < n[1] ? 1 : 0, (z & 7) === 0 && z > 0 ? -1 : (z & 7) === 7 && z + 1 < n[2] ? 1 : 0]; if (ex || ey || ez) for (let q = 1; q < 8; q++) { const [bx, by, bz] = [q & 1 ? ex : 0, q & 2 ? ey : 0, q & 4 ? ez : 0]; if ((q & 1 && !ex) || (q & 2 && !ey) || (q & 4 && !ez)) continue; const k = j + bx + by * m[0] + bz * m[0] * m[1]; if (v > most[k]!) most[k] = v; } }
-      this.volume(`smoke${i}`, n, 'r8unorm', g.smoke); this.volume(`fire${i}`, g.fire ? n : [1, 1, 1], 'rg8unorm', g.fire ?? new Uint8Array(2)); this.volume(`most${i}`, m, 'r32float', most);
+      this.volume(`smoke${i}`, n, 'r8unorm', g.smoke); this.volume(`fire${i}`, g.fire ? n : g.rim ? [g.rim.n, g.rim.n, g.rim.n] : [1, 1, 1], 'rg8unorm', g.fire ?? g.rim?.data ?? new Uint8Array(2)); this.volume(`most${i}`, m, 'r32float', most);
       if (g.fire) { const w = [0, 1, 2].map((k) => (g.size.getComponent(k) / n[k]!) * c); let sum = 0; const some: number[] = []; const floor = Math.max(...power) * 1e-4; for (let j = 0; j < power.length; j++) if (power[j]! > floor && power[j]! > 0) { some.push(j); sum += power[j]!; } let a = 0; for (const j of some) { const [x, y, z] = [j % m[0], Math.floor(j / m[0]) % m[1], Math.floor(j / (m[0] * m[1]))]; rows.push(g.low.x + x * w[0]!, g.low.y + y * w[1]!, g.low.z + z * w[2]!, a / sum, w[0]!, w[1]!, w[2]!, i); a += power[j]!; } }
     });
     if (fresh) this.fireRows = Float32Array.from(rows); return this.fireRows;
@@ -303,7 +303,7 @@ export class FilmTracer {
   begin(width: number, height: number, from = 0, to = height) { this.width = width; this.height = height; this.from = from; this.to = to; this.samples = 0; const b = this.buffer('film', width * (to - from) * this.plan().rows * 16, 0x84 | 0x8); const e = this.device.createCommandEncoder(); e.clearBuffer(b); this.device.queue.submit([e.finish()]); }
 
   /** Pieces one sample is drawn in; `FilmCanvas` raises it when samples take long. */
-  bands = 1;
+  bands = 8;
   /** One more sample for every pixel. `time`: seconds from the middle of the shutter. */
   pass(camera: THREE.PerspectiveCamera, o: { time: number; lens?: FilmLens; bounces: number; photons: number; spread: number; back: THREE.Color | null; clamp: number; seed: number; /** Mark the pages of pictures that are needed; the height the finished picture has. */ look?: boolean; high?: number }) {
     if (this.lost) throw new Error(`the graphics card stopped: ${this.lost}`); const G = new Float32Array(this.uniform); const U = new Uint32Array(this.uniform); const m = camera.matrixWorld.elements; const p = camera.projectionMatrix.elements; const [tx, ty] = [1 / p[0]!, 1 / p[5]!]; const at = (i: number, s: number) => [m[i]! * s, m[i + 1]! * s, m[i + 2]! * s, 0]; G.set([m[12]!, m[13]!, m[14]!, 0], 0); G.set(at(0, tx), 4); G.set(at(4, ty), 8); const mid = [p[8]! * tx, p[9]! * ty]; G.set([-m[8]! + m[0]! * mid[0]! + m[4]! * mid[1]!, -m[9]! + m[1]! * mid[0]! + m[5]! * mid[1]!, -m[10]! + m[2]! * mid[0]! + m[6]! * mid[1]!, 0], 12);

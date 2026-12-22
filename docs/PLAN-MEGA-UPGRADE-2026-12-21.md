@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 106 done, 1 partly, 5 dropped, 12 to go of 124.
+**Progress, 2026-12-22:** 107 done, 1 partly, 5 dropped, 11 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -26,7 +26,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## B. Rendering
 11. Native GPU path tracer on wgpu (new)
-12. Fire, smoke and cloud volumes in the path tracer (new)
+12. **DONE** Fire, smoke and cloud volumes in the path tracer (new) [fire, smoke and steam were already followed by the tracer; now clouds too: grown as towers of billows on a flat base, small billows cut out finer than the cells, hundreds of turns of light, nothing lost in a white room]
 13. **DONE** Hair and fur rendering (new) [strands in the film renderer with the Chiang hair model, 13 cuts grown and combed natively]
 14. **DONE** Subdivision and displacement (new) [Catmull-Clark rounding and real relief in the film renderer, no cracks, cut by distance from the camera]
 15. Temporal denoiser that keeps detail (deepen)

@@ -12,7 +12,7 @@ struct U {
   casterC: vec4f,                                          // ball around what bends light (xyz, r)
   gasN: u32, fires: u32, atFire: u32, clampAt: f32,
   gasLo: array<vec4f, 2>, gasSize: array<vec4f, 2>,        // lo.w thickness, size.w smoke top
-  gasA: array<vec4f, 2>, gasB: array<vec4f, 2>,            // albedo + flame top; glow, hotter, has fire, coarse cells
+  gasA: array<vec4f, 2>, gasB: array<vec4f, 2>,            // albedo + flame top; glow, hotter, has fire, how much light keeps its way
   gasN3: array<vec4f, 2>,                                  // cells of the coarse grid; w: how many fine cells wide
   back: vec4f, blades: f32, seed: u32, wide: vec2f,        // back.w: 1 = plain colour behind the scene for the camera only
   air: vec4f,                                              // light lost in clear air per metre at height 0, red green blue; w: metres to where it is a third as thick
@@ -254,16 +254,23 @@ fn envPdf(d: vec3f) -> f32 { let w = u32(u.env.x); let h = u32(u.env.y); let q =
 fn envPick(r: vec2f) -> vec3f { let w = u32(u.env.x); let h = u32(u.env.y); let y = find(u.atEnv, h, r.x); let a = data[u.atEnv + y]; let b = data[u.atEnv + y + 1u]; let k = u.atEnv + h + 1u + y * (w + 1u); let x = find(k, w, r.y); let c = data[k + x]; let e = data[k + x + 1u]; let v = (f32(y) + clamp((r.x - a) / max(b - a, 1e-20), 0.0, 1.0)) / f32(h) * PI; let p = ((f32(x) + clamp((r.y - c) / max(e - c, 1e-20), 0.0, 1.0)) / f32(w) - 0.5 - u.env.w) * 2.0 * PI; return vec3f(sin(v) * cos(p), cos(v), sin(v) * sin(p)); }
 
 // ---------------------------------------------------------------- smoke and fire
-fn gasTex(g: u32, q: vec3f) -> f32 { let v = select(textureSampleLevel(tSmoke1, sBox, q, 0.0).r, textureSampleLevel(tSmoke0, sBox, q, 0.0).r, g == 0u) * u.gasSize[g].w; return v * v; }
-fn fireTex(g: u32, q: vec3f) -> vec2f { if (u.gasB[g].z < 0.5) { return vec2f(0.0); } let v = select(textureSampleLevel(tFire1, sBox, q, 0.0).rg, textureSampleLevel(tFire0, sBox, q, 0.0).rg, g == 0u); let f = v.x * u.gasA[g].w; return vec2f(f * f, v.y * 2600.0 + 293.0 + u.gasB[g].y); }
+fn gasTex(g: u32, q: vec3f) -> f32 {
+  let v = select(textureSampleLevel(tSmoke1, sBox, q, 0.0).r, textureSampleLevel(tSmoke0, sBox, q, 0.0).r, g == 0u); if (u.gasB[g].z < 1.5) { let w = v * u.gasSize[g].w; return w * w; }
+  // A cloud: v rises from its outline inwards; small billows and torn threads are cut out of that rim.
+  if (v <= 0.0) { return 0.0; } let r = q * vec3f(u.gasB[g].xy, u.gasA[g].w); let r2 = r.zxy * 3.7 + 0.37; let r3 = r.yzx * 11.3 + 0.71; var a = 0.0; var b = 0.0; var c = 0.0; if (g == 0u) { a = textureSampleLevel(tFire0, sBox, fract(r), 0.0).r; b = textureSampleLevel(tFire0, sBox, fract(r2), 0.0).g; c = textureSampleLevel(tFire0, sBox, fract(r3), 0.0).g; } else { a = textureSampleLevel(tFire1, sBox, fract(r), 0.0).r; b = textureSampleLevel(tFire1, sBox, fract(r2), 0.0).g; c = textureSampleLevel(tFire1, sBox, fract(r3), 0.0).g; }
+  let cut = u.gasSize[g].w * ((1.0 - a) * 0.6 + (1.0 - b) * 0.42 + (1.0 - c) * 0.16); return smoothstep(0.0, 0.12, v - cut);
+}
+fn fireTex(g: u32, q: vec3f) -> vec2f { if (u.gasB[g].z < 0.5 || u.gasB[g].z > 1.5) { return vec2f(0.0); } let v = select(textureSampleLevel(tFire1, sBox, q, 0.0).rg, textureSampleLevel(tFire0, sBox, q, 0.0).rg, g == 0u); let f = v.x * u.gasA[g].w; return vec2f(f * f, v.y * 2600.0 + 293.0 + u.gasB[g].y); }
 fn planck(t: f32) -> vec3f { let e = 14388000.0 / (vec3f(610.0, 550.0, 465.0) * max(t, 600.0)); return vec3f(1.0, 1.678, 3.885) * exp(-min(e - 13.104, vec3f(40.0))); }
 fn mostTex(g: u32, c: vec3i) -> f32 { return select(textureLoad(tMost1, c, 0).r, textureLoad(tMost0, c, 0).r, g == 0u); }
 const SOOT = 0.35;
 
+/// Deep in a cloud light has forgotten where it came from: from there on it is followed in fewer, longer steps that turn it any way.
+var<private> lost: u32;
 struct Gas { t: f32, g: u32, albedo: vec3f, shine: vec3f, thru: f32 }
 /// Walks through one gas, cell by coarse cell. mode 0: stops where light is turned (t), collecting glow. mode 1: how much light passes (pass).
 fn gasWalk(g: u32, o: vec3f, d: vec3f, far: f32, mode: u32) -> Gas {
-  var r = Gas(FAR, g, vec3f(1.0), vec3f(0.0), 1.0); let lo = u.gasLo[g].xyz; let size = u.gasSize[g].xyz; let thick = u.gasLo[g].w; let dd = select(d, vec3f(1e-12), abs(d) < vec3f(1e-12)); let a = (lo - o) / dd; let b = (lo + size - o) / dd; let n3 = min(a, b); let f3 = max(a, b); var t = max(max(n3.x, n3.y), max(n3.z, 0.0)); let end = min(min(f3.x, f3.y), min(f3.z, far)); if (t >= end) { return r; }
+  var r = Gas(FAR, g, vec3f(1.0), vec3f(0.0), 1.0); let lo = u.gasLo[g].xyz; let size = u.gasSize[g].xyz; let thick = u.gasLo[g].w * select(1.0, (1.025 - 0.9 * u.gasB[g].w) * select(1.0, 0.4, lost > 1u), lost > 0u && u.gasB[g].z > 1.5); let dd = select(d, vec3f(1e-12), abs(d) < vec3f(1e-12)); let a = (lo - o) / dd; let b = (lo + size - o) / dd; let n3 = min(a, b); let f3 = max(a, b); var t = max(max(n3.x, n3.y), max(n3.z, 0.0)); let end = min(min(f3.x, f3.y), min(f3.z, far)); if (t >= end) { return r; }
   let cells = u.gasN3[g].xyz; let count = ceil(cells); let wide = size / cells; t += 1e-5 * length(size); var c = vec3i(clamp(floor((o + d * t - lo) / wide), vec3f(0.0), count - 1.0)); let st = vec3i(sign(dd)); let dt = abs(wide / dd); var nx = (lo + (vec3f(c) + select(vec3f(0.0), vec3f(1.0), dd > vec3f(0.0))) * wide - o) / dd; let last = vec3i(count) - 1;
   for (var i = 0; i < 512; i++) {
     let m = mostTex(g, c) * thick; let e = min(min(nx.x, min(nx.y, nx.z)), end);
@@ -282,7 +289,11 @@ fn gasWalk(g: u32, o: vec3f, d: vec3f, far: f32, mode: u32) -> Gas {
 }
 fn hg(c: f32, g: f32) -> f32 { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
 fn smokePhase(c: f32) -> f32 { return mix(hg(c, 0.7), hg(c, -0.15), 0.35); }
-fn samplePhase(d: vec3f) -> vec3f { let g = select(0.7, -0.15, rnd() < 0.35); let r = rnd2(); let s = (1.0 - g * g) / (1.0 - g + 2.0 * g * r.x); let c = (1.0 + g * g - s * s) / (2.0 * g); let k = sqrt(max(0.0, 1.0 - c * c)); let p = 2.0 * PI * r.y; return frame(d) * vec3f(k * cos(p), k * sin(p), c); }
+fn samplePhase(d: vec3f) -> vec3f { return turned(d, select(0.7, -0.15, rnd() < 0.35)); }
+/// Water drops of a cloud send most light on, a little back; smoke has its own rule.
+fn gasPhase(g: u32, c: f32) -> f32 { let f = u.gasB[g].w; if (lost > 0u) { return 0.0795775; } if (f <= 0.0) { return smokePhase(c); } return mix(hg(c, f), hg(c, -0.25), 0.1); }
+fn gasTurn(g: u32, d: vec3f) -> vec3f { let f = u.gasB[g].w; if (lost > 0u) { let r = rnd2(); let z = 1.0 - 2.0 * r.x; let w = sqrt(max(0.0, 1.0 - z * z)); return vec3f(w * cos(6.2831853 * r.y), z, w * sin(6.2831853 * r.y)); } if (f <= 0.0) { return samplePhase(d); } return turned(d, select(f, -0.25, rnd() < 0.1)); }
+fn turned(d: vec3f, g: f32) -> vec3f { let r = rnd2(); let s = (1.0 - g * g) / (1.0 - g + 2.0 * g * r.x); let c = (1.0 + g * g - s * s) / (2.0 * g); let k = sqrt(max(0.0, 1.0 - c * c)); let p = 2.0 * PI * r.y; return frame(d) * vec3f(k * cos(p), k * sin(p), c); }
 
 // ---------------------------------------------------------------- light that gets through to a point
 /// straight: also through liquids and glass, without bending (for places inside them).
@@ -402,7 +413,7 @@ fn name(at: u32, id: f32) { for (var i = 0u; i < 6u; i++) { let r = at + i / 2u;
   }
   d = normalize(d); beam = vec2f(0.0, u.lens2.w); mix_ = rnd(); var first = false; var who = 0xffffffffu; var where_ = vec3f(0.0); var all = vec3f(0.0); var thrown = vec3f(0.0); var let_ = vec3f(0.0); var caught = 0.0; var glowAt = 0.0; let d0 = d; let o0 = o; var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0; var seen = false; var gone = 0.0; var open = 0.0;
   let nk = max(kinds(), 1.0); if (u.band.y > 0u) { enter(&media, u.band.y - 1u); }
-  for (var seg = 0u; seg < 160u; seg++) {
+  for (var seg = 0u; seg < 900u; seg++) {
     let h = trace(o, d, FAR, select(16u, 2u, !seen), false); var end = h.t; let hit = h.inst != 0xffffffffu; let cap = select(u.clampAt, 1e9, !rough); let now = inner(&media, 0xffffffffu);
     // Inside a liquid: it takes light away by colour, and cloudy ones turn it aside.
     submerged = now >= 0 && u.band.z == u32(now) + 1u;
@@ -420,9 +431,9 @@ fn name(at: u32, id: f32) { for (var i = 0u; i < 6u; i++) { let r = at + i / 2u;
     if (u.gasN > 0u) {
       var e = Gas(FAR, 0u, vec3f(1.0), vec3f(0.0), 1.0); for (var g = 0u; g < u.gasN; g++) { let k = gasWalk(g, o, d, min(end, e.t), 0u); if (!fireSeen && lum(k.shine) > 0.0) { lamp = 1u; add(min(T * k.shine, vec3f(cap))); if (glowAt == 0.0) { glowAt = gone + min(k.t, max(length(u.gasLo[g].xyz + 0.5 * u.gasSize[g].xyz - o), 1e-3)); } } if (k.t < e.t) { e = k; } }
       if (e.t < end) {
-        o += d * e.t; T *= e.albedo; bounce += 1u; if (way == 0u) { way = 3u; } let l = pickLight(o); if (l.pdf > 0.0 && bounce <= u.bounces * 2u) { let f = smokePhase(dot(d, l.d)); let w = select(power(l.pdf, f), 1.0, l.point); let v = passes(o, l.d, l.far, false); add(min(T * l.L * v * f * w / l.pdf, vec3f(cap))); }
-        let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; beam.y = 0.3; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { seen = true; depth = gone + e.t; who = u.insts + e.g; where_ = o; } }
-        let p = clamp(max(T.x, max(T.y, T.z)), 0.02, 0.99); if (bounce > u.bounces * 6u || rnd() > p) { break; } T /= p; continue;
+        o += d * e.t; T *= e.albedo; bounce += 1u; if (way == 0u) { way = 3u; } let white = u.gasA[e.g].x > 0.98; lost = select(0u, 1u + u32(bounce > 60u), white && bounce > 20u); let some = select(1.0, 0.25, white && bounce > 6u); let l = pickLight(o); if (l.pdf > 0.0 && (bounce <= u.bounces * 2u || white) && (some == 1.0 || rnd() < some)) { let f = gasPhase(e.g, dot(d, l.d)); let w = select(power(l.pdf, f), 1.0, l.point); let v = passes(o, l.d, l.far, false); add(min(T * l.L * v * f * w / (l.pdf * some), vec3f(cap))); }
+        let nd = gasTurn(e.g, d); pdf = gasPhase(e.g, dot(d, nd)); d = nd; beam.y = 0.3; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { seen = true; depth = gone + e.t; who = u.insts + e.g; where_ = o; } if (u.gasB[e.g].z > 1.5) { let k = 6.0 / u.gasLo[e.g].w; let lo = u.gasLo[e.g].xyz; let sz = u.gasSize[e.g].xyz; let q = (o - lo) / sz; let ex = vec3f(k * 0.25) / sz; normal = -normalize(vec3f(gasTex(e.g, q + vec3f(ex.x, 0.0, 0.0)) - gasTex(e.g, q - vec3f(ex.x, 0.0, 0.0)), gasTex(e.g, q + vec3f(0.0, ex.y, 0.0)) - gasTex(e.g, q - vec3f(0.0, ex.y, 0.0)), gasTex(e.g, q + vec3f(0.0, 0.0, ex.z)) - gasTex(e.g, q - vec3f(0.0, 0.0, ex.z))) + vec3f(1e-6)); } }
+        let p = clamp(max(T.x, max(T.y, T.z)), 0.02, select(0.99, 0.998, white)); if (bounce > select(u.bounces * 6u, 800u, white) || rnd() > p) { break; } T /= p; continue;
       }
     }
     if (!hit) {

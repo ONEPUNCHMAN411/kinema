@@ -80,5 +80,29 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "traced-cloud",
+  "title": "A cloud to fly past or into",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "cloud",
+   "volume",
+   "sky",
+   "film"
+  ],
+  "summary": "cloud() grows a cumulus as a solid volume in <FilmCanvas>; light goes through all of it, so edges glow against the sun and bases are dark.",
+  "trigger": "The camera passes, enters or looks down on a cloud; far clouds stay in sky={{ clouds }}.",
+  "procedure": [
+   "scene.add(cloud({ size: [2200, 1300, 1900], seed: 5 })) in metres; the base stands at the object's place. towers, torn and thick change its kind.",
+   "Sizes are real: a small one is a kilometre wide. Set sky and light it with the sky's own sun.",
+   "8 to 25 s a picture at 1280x720 with 48 samples; inside or right beside it takes longest. Two volumes at most in one scene."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

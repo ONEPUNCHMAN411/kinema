@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { useEffect } from 'react';
 import { asFailure, Composition, continueRender, delayRender, failRender } from '../../src/index.ts';
+import { cloudData } from '../../src/three/cloud.ts';
 import { FilmTracer } from '../../src/three/film/film.ts';
 
 async function measure(): Promise<Record<string, number>> {
@@ -18,7 +19,9 @@ async function measure(): Promise<Record<string, number>> {
   // Tinted glass 1 thick that keeps half the light on the way, seen against white, two faces of Fresnel: (1-R)^2 x 0.5 / (1 - R^2 x 0.25), plus what is mirrored.
   await shoot('tint', one(P({ transmission: 1, thickness: 1, roughness: 0, ior: 1.5, attenuationColor: new THREE.Color(0.5, 0.5, 0.5), attenuationDistance: 1 }), new THREE.BoxGeometry(40, 40, 1)), white, 128, { part: 0.2 });
   // Even smoke that takes all light: what is left behind a metre of it at 1.2 a metre.
-  { const s = new THREE.Scene(); const g = new THREE.Group(); const n = 16; const d = { version: 1, n: [n, n, n] as [number, number, number], smoke: new Uint8Array(n ** 3).fill(255), fire: null, low: new THREE.Vector3(-0.5, -0.5, -0.5), size: new THREE.Vector3(1, 1, 1), thick: 1.2, albedo: new THREE.Color(0, 0, 0), glow: 0, hotter: 0, smokeTop: 1, flameTop: 0 }; g.userData.film = { gas: () => d }; s.add(g); await shoot('soot', s, white, 128, { part: 0.12 }); const w = { ...d, version: 2, albedo: new THREE.Color(1, 1, 1), thick: 6 }; g.userData.film = { gas: () => w }; await shoot('steam', s, white, 24, { part: 0.2, bounces: 60 }); }
+  { const s = new THREE.Scene(); const g = new THREE.Group(); const n = 16; const d = { version: 1, n: [n, n, n] as [number, number, number], smoke: new Uint8Array(n ** 3).fill(255), fire: null, low: new THREE.Vector3(-0.5, -0.5, -0.5), size: new THREE.Vector3(1, 1, 1), thick: 1.2, albedo: new THREE.Color(0, 0, 0), glow: 0, hotter: 0, smokeTop: 1, flameTop: 0 }; g.userData.film = { gas: () => d }; s.add(g); await shoot('soot', s, white, 128, { part: 0.12 }); const w = { ...d, version: 2, albedo: new THREE.Color(1, 1, 1), thick: 6 }; g.userData.film = { gas: () => w }; await shoot('steam', s, white, 128, { part: 0.2, bounces: 60 }); }
+  // A cloud loses nothing either: in white surroundings it cannot be seen.
+  { const s = new THREE.Scene(); const g = new THREE.Group(); const d = cloudData({ cells: 48, seed: 2 }); g.userData.film = { gas: () => d }; s.add(g); const c = new THREE.PerspectiveCamera(20, 1, 1, 1e5); c.position.set(0, 500, 6000); c.lookAt(0, 500, 0); c.updateMatrixWorld(); c.updateProjectionMatrix(); await shoot('cloud', s, white, 48, { camera: c, part: 0.12, bounces: 8 }); }
   // Sun through a flat pane onto a sheet, by photons: 0.5 x 3 / pi x (1-R)/(1+R).
   { const s = sheet(); const pane = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.1), P({ transmission: 1, thickness: 0.1, roughness: 0, ior: 1.5 })); pane.position.z = 1; s.add(pane); const l = new THREE.DirectionalLight(0xffffff, 3); l.position.set(0, 0, 5); s.add(l); const c = cam.clone(); c.position.set(0, 0, 0.8); c.updateMatrixWorld(); await shoot('caustic', s, null, 32, { bounces: 2, photons: 65536, camera: c }); }
   t.dispose(); return out;
