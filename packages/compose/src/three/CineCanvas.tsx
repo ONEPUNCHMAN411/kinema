@@ -37,6 +37,8 @@ import { figureInventory } from './figure.ts';
 import { isMotionSampleFrame } from '../render/motionManifest.ts';
 import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
+import type { Stage } from '../runtime/store.ts';
+import { byHand, handLens } from '../edit/hands.ts';
 
 /** The glitch amount for the motion manifest (only when on). */
 function glitchRecord(post: Partial<CinePost> | undefined): { finish?: { glitch: number } } {
@@ -172,7 +174,7 @@ function halton(i: number, base: number): number {
 
 interface Pipeline {
   /** Counts draws that waited for data. */
-  turn?: number;
+  turn?: number; stage?: Stage;
   spread?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   bend?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   sky?: { pass: SkyPass; target: THREE.WebGLRenderTarget };
@@ -289,7 +291,9 @@ export function CineCanvas(props: CineCanvasProps) {
     p.scene.background = new THREE.Color(latest.current.background);
     latest.current.setup(p.scene, p.renderer, p.camera);
     live.current = p;
+    p.stage = { scene: p.scene, camera: p.camera, canvas: p.renderer.domElement, frame, fps }; store.stages.add(p.stage);
     return () => {
+      if (p.stage) store.stages.delete(p.stage);
       p.finisher.dispose();
       p.sky?.pass.dispose();
       p.renderer.dispose();
@@ -320,11 +324,13 @@ export function CineCanvas(props: CineCanvasProps) {
     // In slow motion (TimeRemap) the shutter shrinks with the speed, as a high-speed camera's does.
     const shutter = ((props.shutter ?? 180) / 360) * speed;
     const { renderer, scene, camera } = p;
+    const posed = (c: CineContext) => { props.update(c); byHand(scene, camera, c.frame / fps); };
+    if (p.stage) p.stage.frame = frame;
 
     // The pose this frame is drawn around (the shutter centre, before any lens offset) is what the
     // motion manifest records, so CAMERA-JERK and the other camera checks can see a 3D camera.
     camera.clearViewOffset();
-    props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+    posed({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
     // Bakes only: how much of each 3D letter this frame shows, for TYPE-INK-HIDDEN.
     reportInk3D(store.preview === null && isMotionSampleFrame(frame, durationInFrames) ? { words: probeInk(renderer, scene, camera) } : null);
     // Bakes only: screen share of tier-tagged assets, for ASSET-TIER.
@@ -346,10 +352,10 @@ export function CineCanvas(props: CineCanvasProps) {
     for (let i = 0; i < n; i++) {
       const t = frame + shutter * ((i + 0.5) / n - 0.5);
       camera.clearViewOffset();
-      props.update({ scene, camera, renderer, frame: t, baseFrame: frame, sample: i, fps, width, height });
+      posed({ scene, camera, renderer, frame: t, baseFrame: frame, sample: i, fps, width, height });
       const basePose = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
       // Lens: move the eye across the aperture disc, aimed at the focus point.
-      const lens = props.lens?.(t);
+      const lens = handLens(props.lens?.(t), t / fps);
       if (lens !== undefined && lens.aperture > 0) {
         const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -449,7 +455,7 @@ export function CineCanvas(props: CineCanvasProps) {
     if (post.lightWrap > 0) {
       // The subject mask is drawn at the shutter centre, like the passes.
       camera.clearViewOffset();
-      props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+      posed({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       p.mask ??= new THREE.WebGLRenderTarget(p.sampleRT.width, p.sampleRT.height, { type: THREE.UnsignedByteType, depthBuffer: true });
@@ -460,7 +466,7 @@ export function CineCanvas(props: CineCanvasProps) {
     // Render passes for compositing (bakes with --aovs only): drawn at the shutter centre, no jitter.
     if (store.preview === null && store.aovs.length > 0) {
       camera.clearViewOffset();
-      props.update({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
+      posed({ scene, camera, renderer, frame, baseFrame: frame, sample: -1, fps, width, height });
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       for (const name of store.aovs) {
@@ -503,7 +509,7 @@ export function CineCanvas(props: CineCanvasProps) {
       if (data.length > 0) {
         const at = (f: number) => {
           camera.clearViewOffset();
-          props.update({ scene, camera, renderer, frame: f, baseFrame: frame, sample: -1, fps, width, height });
+          posed({ scene, camera, renderer, frame: f, baseFrame: frame, sample: -1, fps, width, height });
           camera.updateProjectionMatrix();
           return poseOf(scene, camera);
         };

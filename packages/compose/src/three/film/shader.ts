@@ -493,7 +493,7 @@ fn name(at: u32, id: f32) { for (var i = 0u; i < 6u; i++) { let r = at + i / 2u;
     if (bounce > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; }
   }
     let bad = any(lit != lit); if (bad) { lit = vec3f(0.0); } let row = ((id.y - u.more.y) * u.size.x + id.x) * u.more.x; film[row] += vec4f(lit, 1.0); film[row + 1u] += vec4f(albedo, open); film[row + 2u] += vec4f(normal, min(depth, 1e6)); if (bad) { return; }
-  if (u.more.z > 0u) { for (var i = 0u; i < 5u; i++) { film[row + u.more.z + i] += vec4f(part[i], 0.0); } }
+  if (u.more.z > 0u) { for (var i = 0u; i < 5u; i++) { film[row + u.more.z + i] += vec4f(part[i], select(0.0, lum(lit) * lum(lit), i == 0u)); } }
   if (u.more2.w > 0u) { for (var i = 0u; i < u.more3.y; i++) { film[row + u.more2.w + i] += vec4f(group[i], 0.0); } }
   if (u.more.w > 0u) { film[row + u.more.w] += vec4f(let_, caught); film[row + u.more.w + 1u] += vec4f(all, 0.0); film[row + u.more.w + 2u] += vec4f(thrown, 0.0); }
   let flat = dot(d0, normalize(u.ahead.xyz)); if (u.more2.x > 0u) { if (open < 0.5) { deep(row + u.more2.x, depth * flat, lit, 1.0); } else if (lum(lit) > 0.0 && glowAt > 0.0) { deep(row + u.more2.x, glowAt * flat, lit, 0.0); } }

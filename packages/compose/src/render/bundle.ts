@@ -4,6 +4,7 @@
  */
 
 import * as path from 'node:path';
+import { readKeys } from './keys.ts';
 import { KinemaComposeError } from '../errors.ts';
 
 const BOOT_SPECIFIER = 'kinema-boot:entry';
@@ -58,6 +59,7 @@ export async function bundleRuntime(entryAbsolute: string): Promise<string> {
   const packageDir = path.resolve(import.meta.dir, '..', '..');
   const runtimeFile = path.join(packageDir, 'src', 'runtime', 'browser.tsx');
   const boot = [
+    `globalThis.__KINEMA_KEYS__ = ${JSON.stringify(readKeys(entryAbsolute))};`,
     `import Root from ${JSON.stringify(entryAbsolute)};`,
     `import { mountRuntime } from ${JSON.stringify(runtimeFile)};`,
     'mountRuntime(Root);',

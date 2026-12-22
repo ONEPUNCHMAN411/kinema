@@ -13,9 +13,10 @@
  */
 
 import { videoFrame } from '../render/assetServer.ts';
-import { existsSync, mkdirSync, readdirSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { bundleRuntime } from '../render/bundle.ts';
+import { keyFile, keyFiles, readKeys } from '../render/keys.ts';
 import { loadEntry } from '../render/entry.ts';
 import { propsDigest, sourceDigest } from '../render/digest.ts';
 import { KinemaComposeError } from '../errors.ts';
@@ -136,6 +137,7 @@ function shell(config: unknown): string {
 #notebox .scope{color:var(--dim);font-size:12px;margin-bottom:4px}
 #compare{position:absolute;left:0;top:0;display:none;pointer-events:none}
 #scopes{position:absolute;left:10px;bottom:10px;display:none;background:#000c;border:1px solid var(--line);border-radius:4px}
+body.bare #bar{display:none}
 #scopelabel{position:absolute;left:16px;bottom:216px;display:none;font:11px ui-monospace,monospace;color:var(--dim)}
 </style></head><body>
 <div id="app">
@@ -156,9 +158,10 @@ function shell(config: unknown): string {
         <option value="full">Full (final quality)</option>
       </select>
       <button id="loop" title="P">Loop</button>
+      <button id="edit" title="E">Edit</button>
       <button id="note" title="N">Note</button>
       <button id="render" title="Enter">Render in-out</button>
-      <span id="help">Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference · V curves</span>
+      <span id="help">E edit by hand · Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference · V curves</span>
     </div>
     <canvas id="timeline"></canvas>
   </div>
@@ -167,6 +170,21 @@ function shell(config: unknown): string {
 <script src="/bundle.js"></script>
 <script src="/player.js"></script>
 </body></html>`;
+}
+
+/** One key to a line, so people and version control can read the changes. */
+export function keysText(file: unknown): string {
+  const f = file as { tracks: Record<string, { keys?: unknown[] }> }; const { tracks, ...rest } = f; const body = Object.entries(tracks).map(([n, t]) => { const { keys, ...o } = t; return `    ${JSON.stringify(n)}: {${Object.entries(o).map(([k, v]) => ` ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('')}${keys ? ` "keys": [\n${keys.map((k) => `      ${JSON.stringify(k)}`).join(',\n')}\n    ]` : ''} }`; });
+  return `{\n${Object.entries(rest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},\n`).join('')}  "tracks": {\n${body.join(',\n')}\n  }\n}`;
+}
+
+/** Two takes of the keys next to each other, one clock for both. */
+function comparePage(config: { comp: { fps: number; durationInFrames: number } }, takes: string[], q: URLSearchParams): string {
+  const all = [...new Set(['', ...takes])]; const [a, b] = [q.get('a') ?? '', q.get('b') ?? all.find((t) => t !== (q.get('a') ?? '')) ?? '']; const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`); const pick = (id: string, now: string) => `<select id="${id}">${all.map((t) => `<option value="${esc(t)}"${t === now ? ' selected' : ''}>${esc(t || 'first take')}</option>`).join('')}</select>`; const src = (t: string) => `/?bare=1&warm=0&take=${encodeURIComponent(t)}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Two takes</title><link rel="icon" href="data:,"><style>body{margin:0;background:#0d0e10;color:#d9dbde;font:13px system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:1fr auto}main{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-height:0}iframe{border:0;width:100%;height:100%}footer{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#16181b;border-top:1px solid #2a2d32}footer input{flex:1;accent-color:#e8a33d}select,button{background:#22252a;color:#d9dbde;border:1px solid #2a2d32;border-radius:4px;padding:4px 10px;font:inherit}output{font:12px ui-monospace,monospace;min-width:80px}</style></head><body><main><iframe id="l" src="${src(a)}"></iframe><iframe id="r" src="${src(b)}"></iframe></main><footer>${pick('a', a)}<button id="p">Play</button><input id="t" type="range" min="0" max="${config.comp.durationInFrames - 1}" value="0"><output id="o">0</output>${pick('b', b)}</footer><script>
+const [l,r]=[document.getElementById('l'),document.getElementById('r')],t=document.getElementById('t'),o=document.getElementById('o'),p=document.getElementById('p');const FPS=${config.comp.fps},N=${config.comp.durationInFrames};let on=false,at=0,from=0,clock=0;const say=(m)=>[l,r].forEach((f)=>f.contentWindow.postMessage({kinema:'go',...m},location.origin));const show=(f)=>{at=f;t.value=f;o.textContent=(f/FPS).toFixed(2)+' s';say({frame:f})};t.oninput=()=>{on=false;p.textContent='Play';show(Number(t.value))};
+const tick=()=>{if(!on)return;const f=Math.floor(from+(performance.now()-clock)/1000*FPS);if(f>=N){from=0;clock=performance.now()}else if(f!==at)show(f);requestAnimationFrame(tick)};p.onclick=()=>{on=!on;p.textContent=on?'Pause':'Play';from=at;clock=performance.now();tick()};for(const i of ['a','b'])document.getElementById(i).onchange=()=>{location.search='?a='+encodeURIComponent(document.getElementById('a').value)+'&b='+encodeURIComponent(document.getElementById('b').value)};window.addEventListener('keydown',(e)=>{if(e.key===' '){e.preventDefault();p.click()}if(e.key==='ArrowRight')show(Math.min(N-1,at+1));if(e.key==='ArrowLeft')show(Math.max(0,at-1))});
+</script></body></html>`;
 }
 
 export async function startPreview(options: PreviewOptions): Promise<PreviewServer> {
@@ -225,11 +243,17 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       send({ type: 'error', message: buildError });
     }
   };
+  let lastKeys = JSON.stringify(readKeys(entry)[comp.id] ?? {});
   const watchers: FSWatcher[] = [];
   try {
     watchers.push(
       watch(entryDir, { recursive: true }, (_event, file) => {
         const name = String(file ?? '');
+        if (name.endsWith('.keys.json')) {
+          // Keys changed by an agent or an editor go into the open page; what the page wrote itself is known.
+          setTimeout(() => { try { const now = JSON.stringify(readKeys(entry)[comp.id] ?? {}); if (now !== lastKeys) { lastKeys = now; void bundleRuntime(entry).then((b) => { bundle = b; }); send({ type: 'keys' }); } } catch (e) { send({ type: 'error', message: (e as Error).message }); } }, 60);
+          return;
+        }
         if (!/\.(tsx?|jsx?|json)$/.test(name) || name.split(/[\\/]/).includes('assets')) return;
         if (timer !== null) clearTimeout(timer);
         timer = setTimeout(() => void rebuild(), 250);
@@ -396,6 +420,24 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
         writeFileSync(path.join(dir, `${safe}.png`), Buffer.from(body.png.slice('data:image/png;base64,'.length), 'base64'));
         return json({ ok: true, name: `${safe}.png` });
       }
+      if (p === '/keys' && req.method === 'GET') {
+        const all = readKeys(entry)[comp.id] ?? {};
+        return json({ ok: true, takes: Object.keys(all), file: all[url.searchParams.get('take') ?? ''] ?? null, path: keyFile(entry, comp.id, url.searchParams.get('take') ?? '') });
+      }
+      if (p === '/keys' && req.method === 'PUT') {
+        const body = (await req.json()) as { take?: string; file?: { tracks?: unknown } };
+        const take = body.take ?? '';
+        if (!/^[\w-]{0,40}$/.test(take)) return new Response('a take is named with letters, digits, - and _', { status: 400 });
+        if (!body.file || typeof body.file.tracks !== 'object') return new Response('no tracks', { status: 400 });
+        const to = keyFile(entry, comp.id, take);
+        if (Object.keys(body.file.tracks as object).length === 0 && take === '') { if (existsSync(to)) unlinkSync(to); }
+        else { writeFileSync(`${to}.tmp`, `${keysText(body.file)}\n`); renameSync(`${to}.tmp`, to); }
+        lastKeys = JSON.stringify(readKeys(entry)[comp.id] ?? {});
+        bundle = await bundleRuntime(entry);
+        digest = short(await sourceDigest(entry)) + '-' + short(propsDigest(props));
+        return json({ ok: true, path: to });
+      }
+      if (p === '/compare') return new Response(comparePage(config, Object.keys(readKeys(entry)[comp.id] ?? {}), url.searchParams), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
       if (p === '/notes' && req.method === 'GET') {
         if (project === null) return json({ ok: true, requests: [] });
         const r = await runKin(['requests', 'list', '--project', project]);

@@ -7,6 +7,7 @@
  */
 
 import type { KinemaPageApi } from '../runtime/browser.tsx';
+import { createStage } from './stage.ts';
 
 interface PreviewConfig {
   comp: { id: string; fps: number; durationInFrames: number; width: number; height: number };
@@ -106,6 +107,9 @@ let showingCached = false;
 /** True while the load-time warm-up pass runs; Space (or any play) ends it early. */
 let warming = false;
 let warmCancel = false;
+
+/** The hands-on editor (key E), made once the film is loaded. */
+let hands: ReturnType<typeof createStage> | null = null;
 
 // ---------------------------------------------------------------- audio
 let ctx: AudioContext | null = null;
@@ -213,7 +217,7 @@ async function show(f: number): Promise<void> {
   if (playing && shown >= 0 && f > shown + 1) dropped += f - shown - 1;
   played++;
   const bmp = bitmaps.get(f);
-  if (cached.has(f) && bmp) {
+  if (cached.has(f) && bmp && !hands?.on) {
     const g = cachedCanvas.getContext('2d')!;
     g.drawImage(bmp, 0, 0, W, H);
     cachedCanvas.style.display = 'block';
@@ -231,6 +235,8 @@ async function show(f: number): Promise<void> {
   busy = false;
   prefetch(f + 1);
   drawOverlay();
+  hands?.paint();
+  parent !== window && parent.postMessage({ kinema: 'at', frame: f }, location.origin);
 }
 
 // ---------------------------------------------------------------- UI
@@ -254,8 +260,9 @@ function showBanner(text: string | null): void {
 }
 
 function fit(): void {
-  const s = Math.min(stage.clientWidth / W, stage.clientHeight / H);
-  const x = (stage.clientWidth - W * s) / 2;
+  const free = stage.clientWidth - (hands?.side() ?? 0);
+  const s = Math.min(free / W, stage.clientHeight / H);
+  const x = (free - W * s) / 2;
   const y = (stage.clientHeight - H * s) / 2;
   frameEl.style.transform = `translate(${x}px,${y}px) scale(${s})`;
   timeline.width = timeline.clientWidth * devicePixelRatio;
@@ -937,6 +944,7 @@ function listen(): void {
   es.onmessage = (m) => {
     const ev = JSON.parse(m.data) as { type: string; message?: string };
     if (ev.type === 'reload') setQuality(quality);
+    else if (ev.type === 'keys') void hands?.changed();
     else if (ev.type === 'error') showBanner(`build failed, still showing the last good version:\n${ev.message}`);
     else if (ev.type === 'render-done') void loadCache();
     else if (ev.type === 'render-error') showBanner(`render failed: ${ev.message}`);
@@ -995,7 +1003,11 @@ async function boot(): Promise<void> {
     return;
   }
   api = k;
-  api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]! });
+  api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]!, take: params.get('take') ?? '' });
+  hands = createStage({ api, comp: compId, fps, total, W, H, take: params.get('take') ?? '', stageEl: stage, frameEl, frame: () => Math.max(0, shown), seek: (f) => { if (playing) pause(); seekFrame(f); }, pause: () => { if (playing) pause(); }, say: (t) => { hud.textContent = t; }, fit, redraw: async () => { while (busy) await new Promise((r) => setTimeout(r, 2)); await show(Math.max(0, shown)); draw(); } });
+  document.getElementById('edit')!.addEventListener('click', () => void hands!.toggle());
+  if (params.get('bare') === '1') document.body.classList.add('bare');
+  window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.kinema !== 'go') return; if (typeof e.data.frame === 'number') { if (playing) pause(); seekFrame(e.data.frame); } if (e.data.play === true) play(1); if (e.data.play === false && playing) pause(); });
   window.addEventListener('resize', fit);
   fit();
   updateButtons();
@@ -1005,7 +1017,8 @@ async function boot(): Promise<void> {
   requestAnimationFrame(tick);
   // On by default since 2026-11-25 (A3): v7 warms in about 7 s, after which no frame of the first
   // 20 s went over the 16.7 ms budget (worst 11.6 ms, draft quality). ?warm=0 turns it off.
-  if (params.get('warm') !== '0') await warmUp();
+  if (params.get('warm') !== '0' && params.get('edit') !== '1') await warmUp();
+  if (params.get('edit') === '1') { await show(Math.floor(anchorT * fps + 1e-6)); await hands.toggle(true); }
 }
 
 void boot();

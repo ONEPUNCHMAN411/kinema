@@ -10,7 +10,7 @@ const half = (() => { const f = new Float32Array(1); const u = new Uint32Array(f
 const wide = (r: number, g: number, b: number, k: number) => M[k * 3]! * r + M[k * 3 + 1]! * g + M[k * 3 + 2]! * b;
 
 /** What the tracer has to keep for the layers a bake asked for. */
-export function filmWants(ask: ReadonlySet<string>, matte: Cryptomatte | null, open: boolean): FilmWants { return { kinds: ['diffuse', 'specular', 'emission'].some((k) => ask.has(k)), groups: ask.has('groups'), motion: ask.has('motion'), names: matte ? matte.idOf : undefined, deep: ask.has('deep') ? 8 : 0, open }; }
+export function filmWants(ask: ReadonlySet<string>, matte: Cryptomatte | null, open: boolean): FilmWants { return { kinds: ['diffuse', 'specular', 'emission', 'noise'].some((k) => ask.has(k)), groups: ask.has('groups'), motion: ask.has('motion'), names: matte ? matte.idOf : undefined, deep: ask.has('deep') ? 8 : 0, open }; }
 
 /** `clean`: takes the grain out of one layer. `whole`: the picture with its sky, when that was drawn afterwards. */
 export async function filmLayers(p: FilmPicture, o: { ask: ReadonlySet<string>; camera: THREE.PerspectiveCamera; matte: Cryptomatte | null; whole: Float32Array; clean: ((l: Float32Array) => Promise<Float32Array>) | null }): Promise<FloatFrame> {
@@ -19,13 +19,14 @@ export async function filmLayers(p: FilmPicture, o: { ask: ReadonlySet<string>; 
   const floats = (channels: string[], v: Float32Array) => out.layers.push({ channels, type: 'float', data: toBase64(v) });
   const tidy = async (v: Float32Array): Promise<[Float32Array, number]> => { if (!o.clean) return [v, 3]; let top = 0; const w = new Float32Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { w[i * 4 + c] = v[i * 3 + c]!; if (v[i * 3 + c]! > top) top = v[i * 3 + c]!; } return top > 0 ? [await o.clean(w), 4] : [v, 3]; };
   if (o.ask.has('beauty')) { colour('', o.whole, 4, filmCover(p)); }
-  if (L.kinds) {
+  if (L.kinds && ['diffuse', 'specular', 'emission'].some((k) => o.ask.has(k))) {
     // Whatever the layers do not hold (haze, a sky drawn later, what cleaning moved) goes to emission, so they add up to the picture.
     const rest = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) rest[i * 3 + c] = o.whole[i * 4 + c]!;
     for (const k of ['diffuse', 'specular', 'through', 'volume'] as const) { const [v, s] = await tidy(L.kinds[k]); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) rest[i * 3 + c]! -= v[i * s + c]!; if (o.ask.has(k) || (k !== 'diffuse' && k !== 'specular' && v.some((x) => x > 0))) colour(k, v, s); } if (o.ask.has('emission')) colour('emission', rest, 3);
   }
   if (L.groups) for (const [k, v] of Object.entries(L.groups)) { const [w, s] = await tidy(v); colour(`light_${k}`, w, s); }
   if (L.shade) { const v = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) v[i * 3 + c] = 1 - L.shade[i * 4 + 3]! * (1 - L.shade[i * 4 + c]!); floats(['shadow.R', 'shadow.G', 'shadow.B'], v); }
+  if (o.ask.has('noise') && L.noise) floats(['noise.Y'], L.noise);
   if (o.ask.has('albedo')) colour('albedo', p.albedo, 4);
   // Distance is along the ray in the tracer and along the view in the file.
   const tan = Math.tan((o.camera.getEffectiveFOV() * Math.PI) / 360); const ray = (i: number): [number, number] => [(((i % width) + 0.5) / width * 2 - 1) * tan * o.camera.aspect, (1 - ((Math.floor(i / width) + 0.5) / height) * 2) * tan];

@@ -38,7 +38,11 @@ export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; e
 
 export interface KinemaPageApi {
   /** `preview` is set only by the live preview player (`kc preview`); bakes never pass it. */
-  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[]; film?: 'pack' | 'traced' }): void;
+  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[]; film?: 'pack' | 'traced'; take?: string }): void;
+  /** The 3D canvases of the current frame, and the keys set by hand: read them, or put others in their place (drawn at the next seek). */
+  stages?(): import('./store.ts').Stage[];
+  keys?(compositionId: string, take?: string): import('../edit/hands.ts').KeysFile | null;
+  setKeys?(compositionId: string, take: string, file: import('../edit/hands.ts').KeysFile | null): void;
   /** The current frame's float passes (`kc render --exr`), or null when nothing drew them. */
   readExr?(): import('../three/passes.ts').FloatFrame | null;
   /** The current frame's render passes (`kc render --aovs`) as PNG data URLs; call after seek. */
@@ -72,6 +76,7 @@ declare global {
 /** Mount the entry root and expose `window.__kinema`. Called once by the bundle entry. */
 export function mountRuntime(Root: ComponentType, container?: HTMLElement): KinemaPageApi {
   const host = container ?? ensureHost();
+  store.keys = (globalThis as { __KINEMA_KEYS__?: typeof store.keys }).__KINEMA_KEYS__ ?? {};
   let captured: unknown;
   const reactRoot: Root = createRoot(host, {
     onUncaughtError: (error) => {
@@ -108,6 +113,17 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
       if (options.aovs !== undefined) store.aovs = options.aovs;
       if (options.exr !== undefined) store.exr = options.exr;
       if (options.film !== undefined) store.film = options.film;
+      if (options.take !== undefined) store.take = options.take;
+    },
+    stages() {
+      return [...store.stages];
+    },
+    keys(id, take) {
+      return store.keys?.[id]?.[take ?? store.take ?? ''] ?? null;
+    },
+    setKeys(id, take, file) {
+      const all = ((store.keys ??= {})[id] ??= {});
+      if (file) all[take] = file; else delete all[take];
     },
     readExr() {
       return store.exrFrame;

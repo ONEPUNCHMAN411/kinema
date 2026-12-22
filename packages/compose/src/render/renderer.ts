@@ -100,6 +100,8 @@ export interface RenderOptions {
   aovs?: string[];
   /** Float passes for one `exr/frame-N.exr` per frame, scene-linear ACEScg (see three/passes.ts). */
   exr?: string[];
+  /** Which take of the keys set by hand (edit/hands.ts); left out, the plain one. */
+  take?: string;
   /** Film pictures traced by `kin film trace` from what `packFrames` wrote into this folder. */
   traced?: string;
   /** Keep frames a stopped render already finished, when the source, props and settings are the same. */
@@ -119,7 +121,7 @@ export function compositionFrameFor(file: number, handles: number, durationInFra
 }
 
 /** Passes `--exr` takes (the list in three/passes.ts, repeated so the CLI does not load three). */
-export const EXR_PASS_NAMES = ['beauty', 'diffuse', 'specular', 'emission', 'groups', 'crypto', 'depth', 'normal', 'position', 'albedo', 'motion', 'deep'] as const;
+export const EXR_PASS_NAMES = ['beauty', 'diffuse', 'specular', 'emission', 'groups', 'crypto', 'depth', 'normal', 'position', 'albedo', 'motion', 'deep', 'noise'] as const;
 
 export interface StillOptions {
   transparent?: boolean;
@@ -540,6 +542,7 @@ async function renderOne(session: Session, options: RenderOptions, index: number
 async function configurePasses(session: Session, options: RenderOptions): Promise<void> {
   if (options.aovs?.length) await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
   if (options.exr?.length) await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ exr }), options.exr);
+  if (options.take) await session.page.evaluate((take: string) => window.__kinema!.configure({ take }), options.take);
   if (options.traced) { session.assets!.keep = path.resolve(options.traced); await session.page.evaluate(() => window.__kinema!.configure({ film: 'traced' })); }
 }
 
@@ -555,7 +558,7 @@ function browserDied(error: unknown): boolean {
  */
 async function renderAll(first: Session, options: RenderOptions): Promise<{ done: FrameDone[]; reused: number; restarts: number; problems: string[] }> {
   const dir = path.join(options.outDir, '.progress');
-  const key = sha256Hex(Buffer.from(JSON.stringify([VERSION, first.digests, first.config, options.handles ?? 0, options.transparent ?? false, options.aovs ?? [], options.exr ?? [], options.textManifest ?? false, first.gl.renderer])));
+  const key = sha256Hex(Buffer.from(JSON.stringify([VERSION, first.digests, first.config, options.take ?? '', options.handles ?? 0, options.transparent ?? false, options.aovs ?? [], options.exr ?? [], options.textManifest ?? false, first.gl.renderer])));
   const note = (i: number) => path.join(dir, `${frameFileName(i)}.json`);
   const done = new Map<number, FrameDone>();
   if (options.resume) {

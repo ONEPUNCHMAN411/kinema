@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { keyFiles } from './keys.ts';
 import { KinemaComposeError } from '../errors.ts';
 
 /** Sorted-key JSON, so the same props always produce the same bytes. */
@@ -52,6 +53,7 @@ export async function localImportGraph(entryAbsolute: string): Promise<string[]>
     files.add(absolute);
   }
   const entry = path.resolve(entryAbsolute);
+  for (const k of keyFiles(entry)) files.add(k.file);
   const rest = [...files].filter((f) => f !== entry).sort();
   return [entry, ...rest];
 }

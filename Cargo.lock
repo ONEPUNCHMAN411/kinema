@@ -806,6 +806,8 @@ name = "kinema-comp"
 version = "0.1.0"
 dependencies = [
  "kinema-color",
+ "kinema-nn",
+ "kinema-sim",
  "miniz_oxide 0.8.9",
  "serde_json",
 ]

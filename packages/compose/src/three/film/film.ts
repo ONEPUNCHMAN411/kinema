@@ -66,6 +66,8 @@ export interface FilmLens { aperture: number; focus: number; blades?: number; sq
 export interface FilmLayers {
   /** Light by what the eye met first: thrown back evenly, mirrored, through glass, in smoke, glowing. Three numbers a pixel; they add up to the picture. */
   kinds?: Record<'diffuse' | 'specular' | 'through' | 'volume' | 'emission', Float32Array>;
+  /** How far the mean light of a pixel may still be off (one standard deviation of its brightness). */
+  noise?: Float32Array;
   /** Light by lamp: `ambient`, `glow`, and each light's `userData.kinemaGroup`, else `rest`. They add up to the picture. */
   groups?: Record<string, Float32Array>;
   /** The shadow caught by `catcher` things: how much light is left, and in what share of the pixel. */
@@ -342,7 +344,7 @@ export class FilmTracer {
     const { width: W, height: H, from, to } = this; const R = plan.rows * 4; const n = W * (to - from); const all = W * H;
     const out: FilmPicture = into ?? { width: W, height: H, light: new Float32Array(all * 4), albedo: new Float32Array(all * 4), normal: new Float32Array(all * 4), samples: this.samples, layers: {} }; const L = out.layers; const at0 = from * W; const mean = (o: Float32Array, row: number, k: number) => { for (let i = 0; i < n; i++) { const j = i * R; const w = 1 / Math.max(1, f[j + 3]!); for (let c = 0; c < k; c++) o[(at0 + i) * k + c] = f[j + row * 4 + c]! * w; } };
     mean(out.light, 0, 4); mean(out.albedo, 1, 4); mean(out.normal, 2, 4); for (let i = 0; i < n; i++) out.light[(at0 + i) * 4 + 3] = 1; if (this.wants.open) for (let i = at0; i < at0 + n; i++) out.light[i * 4 + 3] = 1 - out.albedo[i * 4 + 3]!;
-    if (plan.kinds) { L.kinds ??= Object.fromEntries(['diffuse', 'specular', 'through', 'volume', 'emission'].map((k) => [k, new Float32Array(all * 3)])) as FilmLayers['kinds']; Object.values(L.kinds!).forEach((o, i) => mean(o, plan.kinds + i, 3)); }
+    if (plan.kinds) { L.noise ??= new Float32Array(all); for (let i = 0; i < n; i++) { const j = i * R; const N = Math.max(1, f[j + 3]!); const m = (0.2126 * f[j]! + 0.7152 * f[j + 1]! + 0.0722 * f[j + 2]!) / N; L.noise[at0 + i] = Math.sqrt(Math.max(0, f[j + plan.kinds * 4 + 3]! / N - m * m) / N); } L.kinds ??= Object.fromEntries(['diffuse', 'specular', 'through', 'volume', 'emission'].map((k) => [k, new Float32Array(all * 3)])) as FilmLayers['kinds']; Object.values(L.kinds!).forEach((o, i) => mean(o, plan.kinds + i, 3)); }
     if (plan.groups) { L.groups ??= Object.fromEntries(this.groupNames.map((k) => [k, new Float32Array(all * 3)])); Object.values(L.groups).forEach((o, i) => mean(o, plan.groups + i, 3)); }
     if (plan.shade) { mean((L.cast ??= new Float32Array(all * 4)), plan.shade + 2, 4); const o = (L.shade ??= new Float32Array(all * 4)); for (let i = 0; i < n; i++) { const j = i * R; const k = j + plan.shade * 4; const q = (at0 + i) * 4; for (let c = 0; c < 3; c++) o[q + c] = f[k + 4 + c]! > 1e-9 ? Math.min(1, f[k + c]! / f[k + 4 + c]!) : 1; o[q + 3] = f[k + 3]! / Math.max(1, f[j + 3]!); } }
     if (plan.motion) { const o = (L.motion ??= new Float32Array(all * 3)); for (let i = 0; i < n; i++) { const k = i * R + plan.motion * 4; const q = (at0 + i) * 3; o[q] = f[k]!; o[q + 1] = -f[k + 1]!; o[q + 2] = f[k + 2]!; } }

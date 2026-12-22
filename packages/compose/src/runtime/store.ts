@@ -18,6 +18,8 @@ export interface AudioPlacement {
   volume: number | ((localFrame: number) => number);
 }
 
+export interface Stage { scene: import('three').Scene; camera: import('three').PerspectiveCamera; canvas: HTMLCanvasElement; /** The frame of the canvas's own time. */ frame: number; fps: number }
+
 export interface RuntimeStore {
   /** Compositions seen during the most recent render of the entry root. */
   compositions: Map<string, VideoConfig>;
@@ -43,6 +45,11 @@ export interface RuntimeStore {
   exr: string[];
   /** Film pictures traced elsewhere: `pack` writes scenes for `kin film trace`, `traced` finishes what it made. */
   film?: 'pack' | 'traced';
+  /** Keys set by hand (edit/hands.ts), for each composition and take; the take in use, '' for the plain one. */
+  keys?: Record<string, Record<string, import('../edit/hands.ts').KeysFile>>;
+  take?: string;
+  /** 3D canvases on the page, for tools that work on the scene itself. */
+  stages: Set<Stage>;
   /** This frame's float passes, when a 3D canvas drew them. */
   exrFrame: import('../three/passes.ts').FloatFrame | null;
   /** The current frame's passes as PNG data URLs, filled by the canvas after it draws. */
@@ -68,6 +75,7 @@ export const store: RuntimeStore = {
   aovs: [],
   exr: [],
   exrFrame: null,
+  stages: new Set(),
   aovFrame: {},
 };
 

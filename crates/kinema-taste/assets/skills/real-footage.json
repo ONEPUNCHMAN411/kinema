@@ -129,5 +129,55 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "calm-traced-film",
+  "title": "Clean a traced film so that it does not swim",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "film",
+   "noise",
+   "denoise",
+   "exr"
+  ],
+  "summary": "kin film clean joins each traced picture with its neighbours along their movement before and after the cleaning network; 2.4 times less slow swimming than cleaning pictures alone.",
+  "trigger": "A FilmCanvas film rendered with few samples flickers or boils.",
+  "procedure": [
+   "Render with clean={false} and --exr beauty,albedo,normal,depth,motion,noise.",
+   "kin film clean out/exr/frame-%06d.exr --frames 0-119 -o clean/frame-%06d.exr [--reach 2] [--keep 0.1]; about 1.2 s a picture at 768x432, 8 s at 1920x1080.",
+   "Finish with kin comp or kin master. What a mirror shows is only joined where it did not change."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ },
+ {
+  "id": "edit-by-hand",
+  "title": "Move things in the preview, keys and curves, takes",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "preview",
+   "edit",
+   "keys",
+   "curves",
+   "camera"
+  ],
+  "summary": "kc preview, key E: click a thing and move, turn or size it; every change is a key in <entry>.<comp>.keys.json, which renders apply and agents can write as text.",
+  "trigger": "A person wants to place things, time a movement or try another version; or an agent wants to change a movement without touching the scene's code.",
+  "procedure": [
+   "Give things in the scene a name; `camera` is the camera. W E R move, turn, size; A keys what is picked; Ctrl-Z goes back.",
+   "Rows shows keys on rows, Curves shows them with handles. kc curves <file>.keys.json prints speed and acceleration for an agent.",
+   "The file: {\"tracks\": {\"box.position.x\": {\"keys\": [{\"t\": 0, \"v\": 1}]}}}, time in seconds, rotation in degrees; position, rotation, scale, look, color, intensity, visible, opacity, roughness, metalness, fov, focus, aperture. An open preview follows when the file changes.",
+   "New take makes <entry>.<comp>@name.keys.json; Side by side shows two takes with one clock; kc render ... --take name renders one."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

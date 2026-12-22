@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 108 done, 1 partly, 5 dropped, 10 to go of 124.
+**Progress, 2026-12-22:** 112 done, 1 partly, 5 dropped, 6 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -29,7 +29,7 @@ check, and a skill that teaches an agent when and how to use it.**
 12. **DONE** Fire, smoke and cloud volumes in the path tracer (new) [fire, smoke and steam were already followed by the tracer; now clouds too: grown as towers of billows on a flat base, small billows cut out finer than the cells, hundreds of turns of light, nothing lost in a white room]
 13. **DONE** Hair and fur rendering (new) [strands in the film renderer with the Chiang hair model, 13 cuts grown and combed natively]
 14. **DONE** Subdivision and displacement (new) [Catmull-Clark rounding and real relief in the film renderer, no cracks, cut by distance from the camera]
-15. Temporal denoiser that keeps detail (deepen)
+15. **DONE** Temporal denoiser that keeps detail (deepen) [kin film clean: neighbours in time joined along movement before the network, the colour of things kept apart, then settled again; against a 1024-sample film: 46.1 dB against 45.2, slow swimming 2.2 to 2.4 times lower]
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
 18. **DONE** Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen) [glass.ts, six characters, Lensfun reader]
@@ -136,11 +136,11 @@ check, and a skill that teaches an agent when and how to use it.**
 101. **DONE** Proxies (new) [540-line all-key copies made once for each file, used by every preview, never by a render]
 
 ## L. People and agents working together
-102. Direct manipulation in the preview: move objects, lights and cameras (new)
-103. Curve editor and dope sheet (new; graphs are view-only)
+102. **DONE** Direct manipulation in the preview: move objects, lights and cameras (new) [kc preview, key E: pick in the picture, handles for moving, turning and sizing, numbers for lamps, materials and the camera, undo; all as keys in a file renders follow]
+103. **DONE** Curve editor and dope sheet (new; graphs are view-only) [rows of keys and curves with free handles under the preview; keys can be dragged, copied into takes, eased]
 104. Phone as a virtual camera (new)
 105. Review with drawing on frames, versions and approvals (deepen; boxed notes today)
-106. Side-by-side takes and branches (new)
+106. **DONE** Side-by-side takes and branches (new) [takes of the keys as files, two takes side by side with one clock, renders by take]
 107. **DONE** USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK) [own USD writer and reader (text and binary, moving points, cameras, lights, copies, materials), own Alembic reader, FBX through three.js, MaterialX; each checked point by point against Blender]
 108. Every Kinema feature exposed as agent tools (verify first)
 109. Render scheduler across the laptop, the P100s and Kaggle (deepen)

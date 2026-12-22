@@ -27,7 +27,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc batch  <entry.tsx> --comp <id> --data <rows.csv|json> --out "out/{column}" [--still <n>] [--frames all] [--at-once 2] [--only 3,7]   (one clip or picture a row; columns are props)
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--take <name>] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
   kc pack   <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--exr ...]   (film scenes for \`kin film trace <dir>\`: no browser, any machine, several cards; then kc render ... --traced <dir>)
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
@@ -280,6 +280,7 @@ export async function main(argv: string[]): Promise<number> {
           ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
           resume: flags.has('resume'),
           ...(flags.get('traced') ? { traced: flags.get('traced')! } : {}),
+          ...(flags.get('take') ? { take: flags.get('take')! } : {}),
           workers: parseWorkers(flags.get('workers')),
           onProgress: ({ problems, ...p }) => { progress = { ...p, ...(problems.length ? { page_errors: problems } : {}) }; },
           ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}),

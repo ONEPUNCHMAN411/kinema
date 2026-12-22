@@ -8,5 +8,7 @@ repository.workspace = true
 
 [dependencies]
 kinema-color.workspace = true
+kinema-nn.workspace = true
+kinema-sim.workspace = true
 miniz_oxide = { version = "0.8", features = ["std"] }
 serde_json.workspace = true

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 export const LIGHT_PASSES = ['diffuse', 'specular', 'emission'] as const;
 export const DATA_PASSES = ['depth', 'normal', 'position', 'albedo', 'motion'] as const;
-export const EXR_PASSES = ['beauty', ...LIGHT_PASSES, 'groups', 'crypto', ...DATA_PASSES, 'deep'] as const;
+export const EXR_PASSES = ['beauty', ...LIGHT_PASSES, 'groups', 'crypto', ...DATA_PASSES, 'deep', 'noise'] as const;
 export type ExrPassName = (typeof EXR_PASSES)[number];
 export type DataPass = (typeof DATA_PASSES)[number];
 
