@@ -35,3 +35,7 @@ export { motionPath, layered, placeClip, type PathKey, type MotionPath, type Lay
 export { sampleCurve, curveSummary, curveTable, curveGraphSvg, showCurves, tracksFromKeyFile, type CurveSamples, type KeyFile, type TrackSpec, type GraphOptions } from './anim/graph.ts';
 export { FEELS, feelKeys, feelTrack, type Feel, type FeelSpec } from './anim/feel.ts';
 export { driver, aimAt, followPath, parentTo, limitDistance, inertialBounce } from './anim/constraints.ts';
+export * from './path/ops.ts';
+export * from './captions/captions.ts';
+export { Captions } from './captions/Captions.tsx';
+export * from './edit/index.ts';

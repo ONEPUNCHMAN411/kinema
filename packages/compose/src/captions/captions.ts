@@ -203,7 +203,8 @@ export function splitCues(c: Cue[], o: { maxChars?: number; maxLines?: number; m
       const lines = wrapCaption(text(a, b), { maxChars, maxLines });
       return lines.length <= maxLines && lines.every((l) => l.length <= maxChars) && units[b - 1]!.end - units[a]!.start <= maxSeconds + 1e-9;
     };
-    if (n === 0 || fits(0, n)) return [cue];
+    // Fits as it is: only break a line that is too long, and keep breaks somebody chose.
+    if (n === 0 || fits(0, n)) return [cue.text.split('\n').some((l) => l.length > maxChars) ? { ...cue, text: wrapCaption(cue.text, { maxChars, maxLines }).join('\n') } : cue];
     // Grow [a, b) word by word; when it overflows, cut at the latest sentence end, else comma, else before the newest word.
     const groups: Array<[number, number]> = [];
     let a = 0;
