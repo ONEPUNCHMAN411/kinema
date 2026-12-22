@@ -29,6 +29,10 @@ export class Pages {
   constructor(private device: GPUDevice, public most = 1024, private deepest = 256) { this.texture = this.make(1); this.layers = 1; this.fill(0); }
   private make(layers: number): GPUTexture { return this.device.createTexture({ size: [WHOLE * ACROSS, WHOLE * ACROSS, Math.max(2, layers)], format: 'rgba8unorm', usage: 7 }); }
   private fill(from: number) { for (let i = (from === 0 ? this.layers : this.layers) * LAYER - 1; i >= from * LAYER; i--) this.free.push(i); }
+  /** The table, and the sheets of pages, as bytes. */
+  entries(): Uint32Array { return this.table.slice(0, Math.max(4, this.used)); }
+  get count() { return this.layers; }
+  async layer(i: number): Promise<Uint8Array> { const side = WHOLE * ACROSS; const b = this.device.createBuffer({ size: side * side * 4, usage: 9 }); const e = this.device.createCommandEncoder(); e.copyTextureToBuffer({ texture: this.texture, origin: [0, 0, i] }, { buffer: b, bytesPerRow: side * 4 }, [side, side, 1]); this.device.queue.submit([e.finish()]); await b.mapAsync(1); const o = new Uint8Array(b.getMappedRange().slice(0)); b.unmap(); b.destroy(); return o; }
   /** Megabytes in use. */
   get size() { return (this.slots.length * WHOLE * WHOLE * 4) / 1048576; }
 

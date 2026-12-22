@@ -38,7 +38,7 @@ export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; e
 
 export interface KinemaPageApi {
   /** `preview` is set only by the live preview player (`kc preview`); bakes never pass it. */
-  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[] }): void;
+  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[]; film?: 'pack' | 'traced' }): void;
   /** The current frame's float passes (`kc render --exr`), or null when nothing drew them. */
   readExr?(): import('../three/passes.ts').FloatFrame | null;
   /** The current frame's render passes (`kc render --aovs`) as PNG data URLs; call after seek. */
@@ -107,6 +107,7 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
       if (options.preview !== undefined) store.preview = options.preview;
       if (options.aovs !== undefined) store.aovs = options.aovs;
       if (options.exr !== undefined) store.exr = options.exr;
+      if (options.film !== undefined) store.film = options.film;
     },
     readExr() {
       return store.exrFrame;

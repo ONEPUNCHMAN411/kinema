@@ -104,5 +104,30 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "trace-without-browser",
+  "title": "Trace film pictures natively, on several cards or another machine",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "film",
+   "render",
+   "gpu",
+   "farm"
+  ],
+  "summary": "kc pack writes the scene of each FilmCanvas frame, kin film trace traces it on every card there is without a browser, kc render --traced finishes it.",
+  "trigger": "Long traced renders, more than one graphics card, or a machine without a browser.",
+  "procedure": [
+   "kc pack film.tsx --comp shot --frames all --out scene/ [--exr all]. Parts frames share are written once.",
+   "kin film cards lists the cards. kin film trace scene/ [--samples 512] [--gpu 0,1]: strips go to whichever card is free; stop it any time, it goes on where it was.",
+   "kc render film.tsx --comp shot --frames all --traced scene/ --out frames/ cleans and finishes. The picture is the one the browser would have made.",
+   "A folder can be copied to another machine that only has kin."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

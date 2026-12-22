@@ -10,7 +10,8 @@
  */
 
 import { createServer, type Server } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { createWriteStream, createReadStream } from 'node:fs';
+import { mkdir, readFile, rename, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import { VideoFrames } from './video.ts';
 
@@ -26,6 +27,8 @@ export async function videoFrame(root: string, query: URLSearchParams): Promise<
 export interface AssetServer {
   /** Base URL with a trailing slash, for example http://127.0.0.1:50123/ */
   readonly base: string;
+  /** A folder pages may write to and read from under `__keep/`, for scenes on their way to `kin film trace`. */
+  keep: string | null;
   close(): Promise<void>;
 }
 
@@ -49,7 +52,14 @@ const TYPES: Record<string, string> = {
 /** Serve `root` read-only on 127.0.0.1. Resolves once the socket is listening. */
 export async function serveDirectory(root: string): Promise<AssetServer> {
   const rootAbs = path.resolve(root);
+  const shared: { keep: string | null } = { keep: null };
   const server: Server = createServer((request, response) => {
+    const kept = /^\/__keep\/([\w.-]+)$/.exec((request.url ?? '').split('?')[0]!);
+    if (kept) {
+      const cors = { 'Access-Control-Allow-Origin': '*' }; if (shared.keep === null || kept[1]!.startsWith('.')) { response.writeHead(404, cors).end(); return; } const file = path.join(shared.keep, kept[1]!); const fail = (e: unknown) => { response.writeHead(500, cors).end(e instanceof Error ? e.message : String(e)); };
+      if (request.method === 'POST') { const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`; mkdir(shared.keep, { recursive: true }).then(() => { const w = createWriteStream(tmp); request.pipe(w); w.on('error', fail); w.on('finish', () => { rename(tmp, file).then(() => response.writeHead(200, cors).end(), fail); }); }, fail); return; }
+      stat(file).then((s) => { response.writeHead(200, { ...cors, 'Content-Length': s.size, 'Content-Type': 'application/octet-stream' }); if (request.method === 'HEAD') response.end(); else createReadStream(file).pipe(response); }, () => response.writeHead(404, cors).end()); return;
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
@@ -102,6 +112,7 @@ export async function serveDirectory(root: string): Promise<AssetServer> {
     throw new Error('asset server did not bind a TCP port');
   }
   return {
+    get keep() { return shared.keep; }, set keep(v) { shared.keep = v; },
     base: `http://127.0.0.1:${address.port}/`,
     close: () =>
       new Promise<void>((resolve) => {

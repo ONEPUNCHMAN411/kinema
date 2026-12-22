@@ -1,9 +1,10 @@
 /** The film renderer against sums done by hand. Needs a browser with WebGPU; on a machine without one it says so. */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { renderStill } from '../src/render/renderer.ts';
+import { packFrames, renderFrames, renderStill } from '../src/render/renderer.ts';
 
 const said = async (file: string, id: string): Promise<Record<string, number> | null> => {
   if (process.platform === 'linux') process.env.KINEMA_ANGLE ??= 'vulkan'; const was = process.env.KINEMA_GL; delete process.env.KINEMA_GL; // the graphics card, not the software drawing other tests compare with
@@ -17,5 +18,14 @@ describe('film renderer', () => {
   }, 120_000);
   test('the layers of a picture add up to it, and shadows, movement and a bent lens are where they should be', async () => {
     const n = await said('parts', 'film-parts'); if (n) check(n, { kinds: [0, 1e-4], groups: [0, 1e-4], key: [1, 0], deep: [0, 1e-3], cover: [0, 1e-3], chalk: [1, 0], glass: [2, 0], smoke: [4, 0], motion: [1, 0.03], pieces: [0, 1e-5], count: [4, 0], wall: [0.5, 0.05], open: [1, 1e-4], clear: [0, 1e-6], bend: [1, 0.005], quarters: [1, 0], little: [1, 0], grey: [0.5, 0.01] });
+  }, 120_000);
+  test('kin film trace makes the same picture without a browser', async () => {
+    const root = path.join(import.meta.dir, '../../..'); const kin = ['quick', 'release', 'debug'].map((d) => path.join(root, 'target', d, process.platform === 'win32' ? 'kin.exe' : 'kin')).find(existsSync); if (!kin) { console.warn('kin is not built here: the native tracer was not checked'); return; }
+    if (process.platform === 'linux') process.env.KINEMA_ANGLE ??= 'vulkan'; const was = process.env.KINEMA_GL; delete process.env.KINEMA_GL; const dir = mkdtempSync(path.join(tmpdir(), 'film-')); const o = { entry: path.join(import.meta.dir, '../examples/film-lab/pack.tsx'), compositionId: 'film-pack', frames: [1], props: {} };
+    try {
+      await packFrames({ ...o, outDir: path.join(dir, 'scene') }).catch((e: unknown) => { if (/WebGPU/.test(String((e as Error).message))) { console.warn('no WebGPU here'); return null; } throw e; }).then(async (r) => { if (!r) return;
+        const t = spawnSync(kin, ['film', 'trace', path.join(dir, 'scene')], { encoding: 'utf8' }); expect(t.status).toBe(0); expect(readdirSync(path.join(dir, 'scene', '.parts'))).toEqual([]);
+        await renderFrames({ ...o, outDir: path.join(dir, 'a') }); await renderFrames({ ...o, outDir: path.join(dir, 'b'), traced: path.join(dir, 'scene') }); expect(readFileSync(path.join(dir, 'b/frame-000001.png')).equals(readFileSync(path.join(dir, 'a/frame-000001.png')))).toBe(true); });
+    } finally { if (was !== undefined) process.env.KINEMA_GL = was; rmSync(dir, { recursive: true, force: true }); }
   }, 120_000);
 });

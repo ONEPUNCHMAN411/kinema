@@ -41,6 +41,8 @@ export interface RuntimeStore {
   aovs: string[];
   /** Float passes a bake asked for (`kc render --exr`); empty otherwise. */
   exr: string[];
+  /** Film pictures traced elsewhere: `pack` writes scenes for `kin film trace`, `traced` finishes what it made. */
+  film?: 'pack' | 'traced';
   /** This frame's float passes, when a 3D canvas drew them. */
   exrFrame: import('../three/passes.ts').FloatFrame | null;
   /** The current frame's passes as PNG data URLs, filled by the canvas after it draws. */

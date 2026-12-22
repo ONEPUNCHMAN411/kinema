@@ -6,7 +6,7 @@
 import { VideoFrames } from '../render/video.ts';
 import { KinemaComposeError, toErrorJSON } from '../errors.ts';
 import { loadEntry } from '../render/entry.ts';
-import { EXR_PASS_NAMES, renderFrames, renderStill } from '../render/renderer.ts';
+import { EXR_PASS_NAMES, packFrames, renderFrames, renderStill } from '../render/renderer.ts';
 import { lintFiles } from '../lint/purity.ts';
 import { sourceDigest, propsDigest } from '../render/digest.ts';
 import { VERSION } from '../version.ts';
@@ -28,6 +28,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
   kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
+  kc pack   <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--exr ...]   (film scenes for \`kin film trace <dir>\`: no browser, any machine, several cards; then kc render ... --traced <dir>)
   kc info   <entry.tsx> --comp <id> [--props '{...}']
   kc lint   <files...>
   kc curves <keys.json> [--out graph.svg] [--fps 30] [--from s] [--to s] [--table]
@@ -278,6 +279,7 @@ export async function main(argv: string[]): Promise<number> {
           textManifest: flags.has('text-manifest'),
           ...(flags.get('aovs') ? { aovs: flags.get('aovs')!.split(',').map((a) => a.trim()).filter(Boolean) } : {}),
           resume: flags.has('resume'),
+          ...(flags.get('traced') ? { traced: flags.get('traced')! } : {}),
           workers: parseWorkers(flags.get('workers')),
           onProgress: ({ problems, ...p }) => { progress = { ...p, ...(problems.length ? { page_errors: problems } : {}) }; },
           ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}),
@@ -287,6 +289,10 @@ export async function main(argv: string[]): Promise<number> {
           `${JSON.stringify({ out: required(flags, 'out'), frames: manifest.frames.length, audio: manifest.audio.length, ...progress }, null, 2)}\n`,
         );
         return 0;
+      }
+      case 'pack': {
+        const entry = positional[1]; if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc pack needs an entry file'); const compositionId = required(flags, 'comp'); const loaded = await loadEntry(entry); const config = loaded.compositions.find((c) => c.id === compositionId); if (config === undefined) throw new KinemaComposeError('COMPOSITION_NOT_FOUND', `no composition with id "${compositionId}"`, { details: { available: loaded.compositions.map((c) => c.id) } });
+        const r = await packFrames({ entry, compositionId, frames: parseFrames(required(flags, 'frames'), config.durationInFrames), outDir: required(flags, 'out'), props: parseProps(flags.get('props')), ...(flags.has('exr') ? { exr: parseExrPasses(flags.get('exr')) } : {}), ...(parseTimeout(flags.get('timeout')) !== undefined ? { timeoutMs: parseTimeout(flags.get('timeout'))! } : {}) }); process.stdout.write(`${JSON.stringify({ out: required(flags, 'out'), ...r }, null, 2)}\n`); return 0;
       }
       case 'info': {
         const entry = positional[1];

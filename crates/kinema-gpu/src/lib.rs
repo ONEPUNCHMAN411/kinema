@@ -22,6 +22,7 @@
 //! # Ok::<(), kinema_gpu::GpuError>(())
 //! ```
 
+pub mod film;
 pub mod render;
 
 pub use render::{render_frame, render_pixels};

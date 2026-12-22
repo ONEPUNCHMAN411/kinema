@@ -100,6 +100,8 @@ export interface RenderOptions {
   aovs?: string[];
   /** Float passes for one `exr/frame-N.exr` per frame, scene-linear ACEScg (see three/passes.ts). */
   exr?: string[];
+  /** Film pictures traced by `kin film trace` from what `packFrames` wrote into this folder. */
+  traced?: string;
   /** Keep frames a stopped render already finished, when the source, props and settings are the same. */
   resume?: boolean;
   /** Browsers drawing at once. Default 1. */
@@ -538,6 +540,7 @@ async function renderOne(session: Session, options: RenderOptions, index: number
 async function configurePasses(session: Session, options: RenderOptions): Promise<void> {
   if (options.aovs?.length) await session.page.evaluate((aovs: string[]) => window.__kinema!.configure({ aovs }), options.aovs);
   if (options.exr?.length) await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ exr }), options.exr);
+  if (options.traced) { session.assets!.keep = path.resolve(options.traced); await session.page.evaluate(() => window.__kinema!.configure({ film: 'traced' })); }
 }
 
 /** A dead browser or page, as opposed to an error in the composition: worth a fresh start. */
@@ -611,6 +614,12 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   await Promise.all([worker(first), ...Array.from({ length: extra }, () => worker(null))]);
   if (failure !== undefined) throw failure;
   return { done: options.frames.map((f) => done.get(f)!), reused, restarts, problems: [...new Set(everyProblem.flatMap((s) => s.problems ?? []))].slice(0, 20) };
+}
+
+/** Writes the scenes of film frames for `kin film trace`: one list for each frame, and the parts they share. */
+export async function packFrames(options: Pick<RenderOptions, 'entry' | 'compositionId' | 'frames' | 'props' | 'timeoutMs' | 'outDir' | 'exr'>): Promise<{ frames: number; said: string[] }> {
+  const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, false);
+  try { session.assets!.keep = path.resolve(options.outDir); await mkdir(options.outDir, { recursive: true }); await session.page.evaluate((exr: string[]) => window.__kinema!.configure({ film: 'pack', exr }), options.exr ?? []); for (const f of options.frames) await seek(session, f); return { frames: options.frames.length, said: session.film ?? [] }; } finally { await closeSession(session); }
 }
 
 /** A composition open in the browser, for work that is not pictures: `seek` puts it at a frame. */

@@ -31,6 +31,7 @@ mod sound;
 mod story_cmd;
 mod blender;
 mod ext;
+mod film;
 mod footage;
 mod human;
 mod land;
@@ -194,6 +195,7 @@ fn dispatch(argv: &[String]) -> R {
         "look-banding" => look_banding::cmd(argv),
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
+        "film" => film::cmd(argv),
         "sim" => sim::cmd(argv),
         "footage" => footage::cmd(argv),
         "human" => human::cmd(argv),
