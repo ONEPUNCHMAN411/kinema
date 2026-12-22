@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 104 done, 3 partly, 5 dropped, 12 to go of 124.
+**Progress, 2026-12-22:** 106 done, 1 partly, 5 dropped, 12 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -33,8 +33,8 @@ check, and a skill that teaches an agent when and how to use it.**
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
 18. **DONE** Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen) [glass.ts, six characters, Lensfun reader]
-19. **PARTLY** Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists) [surfaces cut to pixel size by distance, trees of large meshes grown on 8 cores, light stand-ins for leaves in shadows, plants of 3000 trees; no texture streaming yet]
-20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; pictures made in pieces that fit the memory given, the same to the last bit; textures by need are left]
+19. **DONE** Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists) [surfaces cut to pixel size by distance, trees of large meshes grown on 8 cores, light stand-ins for leaves, and now pictures on things streamed: cut into pages at every size, a quick look finds the pages light needs and only those go to the card (material wall 42 MB in place of 700); colours averaged as light]
+20. **DONE** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers; pictures made in pieces that fit the memory given, the same to the last bit; pictures on things by need, with a limit in megabytes]
 
 ## C. Compositing
 21. **DONE** Node compositor in float (new; four fixed 8-bit operations today) [kin comp, 26 operations]

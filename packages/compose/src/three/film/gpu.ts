@@ -4,7 +4,7 @@ export type GPUTexture = { destroy(): void; createView(o?: { dimension?: string 
 export type GPUTextureFormat = string; export type GPUTextureSampleType = string; export type GPUBufferBindingType = string;
 export type GPUBindGroup = object; export type GPUBindGroupLayout = object; export type GPUComputePipeline = object; export type GPUBindGroupEntry = { binding: number; resource: unknown }; export type GPUBindGroupLayoutEntry = { binding: number; visibility: number; buffer?: { type: string }; texture?: { sampleType?: string; viewDimension?: string }; sampler?: object };
 interface Pass { setBindGroup(i: number, g: object): void; setPipeline(p: object): void; dispatchWorkgroups(x: number, y?: number, z?: number): void; end(): void }
-interface Encoder { clearBuffer(b: GPUBuffer): void; beginComputePass(): Pass; copyBufferToBuffer(a: GPUBuffer, i: number, b: GPUBuffer, j: number, n: number): void; finish(): object }
+interface Encoder { copyTextureToTexture(a: { texture: GPUTexture }, b: { texture: GPUTexture }, size: number[]): void; clearBuffer(b: GPUBuffer, at?: number, n?: number): void; beginComputePass(): Pass; copyBufferToBuffer(a: GPUBuffer, i: number, b: GPUBuffer, j: number, n: number): void; finish(): object }
 export interface GPUDevice {
   lost: Promise<{ message: string; reason: string }>; onuncapturederror: ((e: { error: { message: string } }) => void) | null;
   queue: { writeBuffer(b: GPUBuffer, at: number, d: ArrayBuffer, from?: number, n?: number): void; writeTexture(to: { texture: GPUTexture; origin?: number[] }, d: ArrayBufferView, l: { bytesPerRow: number; rowsPerImage?: number }, size: number[]): void; submit(c: object[]): void; onSubmittedWorkDone(): Promise<void> };
