@@ -92,7 +92,10 @@ export async function simCache(folder: string): Promise<SimSource> {
 interface Core { memory: WebAssembly.Memory; sim_room(n: number): number; sim_open(p: number, n: number): number; sim_advance(id: number, t: number): void; sim_frame(id: number): number; sim_out(): number; sim_out_len(): number; sim_close(id: number): void }
 let core: Promise<Core> | null = null;
 /** The Rust core, loaded once. */
-export function simCore(): Promise<Core> { return (core ??= (async () => { const raw = Uint8Array.from(atob(SIMCORE), (c) => c.charCodeAt(0)); const m = await WebAssembly.compile(await inflate(raw) as BufferSource); return (await WebAssembly.instantiate(m, {})).exports as unknown as Core; })()); }
+let compiled: Promise<WebAssembly.Module> | null = null;
+/** The simulation core, compiled; workers start their own from it. */
+export function simModule(): Promise<WebAssembly.Module> { return (compiled ??= (async () => { const raw = Uint8Array.from(atob(SIMCORE), (c) => c.charCodeAt(0)); return WebAssembly.compile(await inflate(raw) as BufferSource); })()); }
+export function simCore(): Promise<Core> { return (core ??= (async () => { const m = await simModule(); return (await WebAssembly.instantiate(m, {})).exports as unknown as Core; })()); }
 
 /**
  * Works a simulation out in the page, on one core: for quick looks and small scenes. A frame needs every

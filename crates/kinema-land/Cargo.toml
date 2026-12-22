@@ -1,0 +1,12 @@
+[package]
+name = "kinema-land"
+description = "Land worked out from uplift, rain and waves: mountains, valleys, rivers, lakes and coasts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-sim.workspace = true
+serde.workspace = true
+serde_json.workspace = true

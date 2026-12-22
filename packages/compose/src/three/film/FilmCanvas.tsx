@@ -16,7 +16,8 @@ import { isAudioPass, store } from '../../runtime/store.ts';
 import type { CineContext, CineLens } from '../CineCanvas.tsx';
 import { Finisher, resolveFinish, type FinishSettings } from '../finish.ts';
 import { skyEnvironment } from '../ocean.ts';
-import type { SkyState } from '../sky.ts';
+import { FilmAir } from './air.ts';
+import { skyLight, type SkyState } from '../sky.ts';
 import { handedOver } from '../usd.ts';
 import { FilmTracer } from './film.ts';
 
@@ -39,6 +40,7 @@ export interface FilmCanvasProps {
   background?: string;
   /** Light from all around: an equirectangular picture or a cube, in scene-linear light. */
   surroundings?: THREE.Texture; strength?: number;
+  /** The real sky: blue air, clouds, its sun (unless the scene has its own DirectionalLight), and haze over distance. */
   sky?: (frame: number) => SkyState;
   setup: (scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void;
   prepare?: (frame: number) => Promise<void>;
@@ -47,7 +49,7 @@ export interface FilmCanvasProps {
   post?: (frame: number) => Partial<FinishSettings>;
 }
 
-interface Live { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; finisher: Finisher; tracer: Promise<FilmTracer>; turn: number; env: string; w: number; h: number; tex: THREE.DataTexture }
+interface Live { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; finisher: Finisher; tracer: Promise<FilmTracer>; turn: number; env: string; w: number; h: number; tex: THREE.DataTexture; air?: FilmAir }
 
 /** The surroundings as floats, rows from the top down, with the plain ambient light added. */
 function around(renderer: THREE.WebGLRenderer, map: THREE.Texture | null, strength: number, amb: { sky: THREE.Color; ground: THREE.Color }, w: number): { width: number; height: number; data: Float32Array } {
@@ -64,7 +66,7 @@ export function FilmCanvas(props: FilmCanvasProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.toneMapping = THREE.NoToneMapping; renderer.domElement.style.cssText = `width:${width}px;height:${height}px;display:block`; el.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 6000); latest.current.setup(scene, renderer, camera); const tex = new THREE.DataTexture(new Float32Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.FloatType);
     live.current = { renderer, scene, camera, finisher: new Finisher(renderer, w, h), tracer: FilmTracer.create(), turn: 0, env: '', w, h, tex }; live.current.tracer.catch(() => {});
-    return () => { const l = live.current; live.current = null; void l?.tracer.then((t) => t.dispose(), () => {}); l?.finisher.dispose(); renderer.dispose(); renderer.domElement.remove(); };
+    return () => { const l = live.current; live.current = null; l?.air?.dispose(); void l?.tracer.then((t) => t.dispose(), () => {}); l?.finisher.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, [width, height]);
 
   useLayoutEffect(() => {
@@ -72,18 +74,19 @@ export function FilmCanvas(props: FilmCanvasProps) {
     const run = async () => {
       await p.prepare?.(frame); const t = await l.tracer; if (gone()) return; const { scene, camera, renderer } = l; const n = Math.max(1, store.preview?.samples ?? p.samples ?? 128); const open = ((p.shutter ?? 180) / 360) * speed; const parts = Math.min(n, open > 0 ? 8 : 1); const pose = (f: number, sample: number) => { p.update({ scene, camera, renderer, frame: f, baseFrame: frame, sample, fps, width, height }); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
       const start = performance.now(); pose(frame, -1); const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position); reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov }); if (handedOver(scene, camera, frame, fps, p.lens?.(frame))) return;
-      const half = (open / fps) * 0.5; t.begin(l.w, l.h); camera.updateMatrixWorld(); t.eye = { at: new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), pixel: (2 * Math.tan(((camera.getEffectiveFOV() / 2) * Math.PI) / 180)) / l.h }; const t0 = performance.now(); t.sync(scene, half, p.textureSize); const t1 = performance.now();
-      const state = p.sky?.(frame); const a = t.ambient; const key = JSON.stringify([state ?? null, p.surroundings?.uuid, p.surroundings?.version, p.strength, a.sky.toArray(), a.ground.toArray()]);
+      const half = (open / fps) * 0.5; t.begin(l.w, l.h); camera.updateMatrixWorld(); t.eye = { at: new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), pixel: (2 * Math.tan(((camera.getEffectiveFOV() / 2) * Math.PI) / 180)) / l.h, cone: new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)) }; const state = p.sky?.(frame); if (state) { let own = false; scene.traverseVisible((o) => { if ((o as THREE.DirectionalLight).isDirectionalLight && o.name !== 'sun of the sky') own = true; }); let sun = scene.getObjectByName('sun of the sky') as THREE.DirectionalLight | undefined; if (!own) { if (!sun) { sun = new THREE.DirectionalLight(); sun.name = 'sun of the sky'; scene.add(sun, sun.target); } const k = skyLight(state); sun.color.copy(k.sun); sun.intensity = k.sunIntensity * (p.strength ?? 1); sun.position.copy(k.direction).multiplyScalar(1000); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); } const [m, z] = [state.metres ?? 1, state.haze ?? 1]; const fog = state.fog?.density ?? 0; t.air = [5.8e-6 * m + 8.4e-6 * z * m + fog, 13.6e-6 * m + 8.4e-6 * z * m + fog, 33.1e-6 * m + 8.4e-6 * z * m + fog, (state.fog ? state.fog.height ?? 200 : 3000) / m]; } else t.air = [0, 0, 0, 0];
+      const t0 = performance.now(); t.spent = { cut: 0, trees: 0, send: 0, all: 0 }; await t.warm(scene, half, p.textureSize); if (gone()) return; t.sync(scene, half, p.textureSize); const t1 = performance.now();
+      const a = t.ambient; const key = JSON.stringify([state ?? null, p.surroundings?.uuid, p.surroundings?.version, p.strength, a.sky.toArray(), a.ground.toArray()]);
       if (key !== l.env) { l.env = key; const sky = state ? skyEnvironment(renderer, state, 512) : null; const map = sky ? sky.cube : p.surroundings ?? null; t.setEnv(map || a.sky.r + a.sky.g + a.sky.b + a.ground.r > 0 ? around(renderer, map, p.strength ?? 1, a, map ? 2048 : 64) : null, 1); sky?.dispose(); t.sync(scene, half, p.textureSize); }
       const back = p.background ? new THREE.Color(p.background) : null; const box = new THREE.Box3(); if (p.spread === undefined) scene.traverseVisible((o) => { if ((o.userData.film as { rank?: number } | undefined)?.rank !== undefined && (o as THREE.Mesh).isMesh) { const g = (o as THREE.Mesh).geometry; g.computeBoundingBox(); if (g.boundingBox && !g.boundingBox.isEmpty()) box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); const spread = p.spread ?? (box.isEmpty() ? 0.01 : box.getSize(new THREE.Vector3()).length() / 200); const began = performance.now(); const ready = began - start;
       for (let i = 0; i < n; i++) {
         // The exposure in slices: things are posed once a slice, and what flies by its own speed moves on with every sample.
         const part = Math.floor((i * parts) / n); const at = open * ((i + 0.5) / n - 0.5); const f = parts > 1 ? frame + open * ((part + 0.5) / parts - 0.5) : frame; if (parts > 1 && (i === 0 || Math.floor(((i - 1) * parts) / n) !== part)) { pose(f, i); t.sync(scene, half, p.textureSize, true, [(open / fps) * (part / parts - 0.5), (open / fps) * ((part + 1) / parts - 0.5)]); }
-        const lens = p.lens?.(f); t.pass(camera, { time: at / fps, lens: lens && lens.aperture > 0 ? { aperture: lens.aperture, focus: lens.focus, blades: lens.glass?.blades, squeeze: lens.glass?.squeeze, catEye: lens.glass?.catEye } : undefined, bounces: p.bounces ?? 8, photons: p.photons ?? 262144, spread, back, clamp: p.clamp ?? 30, seed: frame * 131 + 7 }); if (i % 2 === 1 || i === n - 1) { await t.settle(); if (gone()) return; }
+        const lens = p.lens?.(f); t.pass(camera, { time: at / fps, lens: lens && lens.aperture > 0 ? { aperture: lens.aperture, focus: lens.focus, blades: lens.glass?.blades, squeeze: lens.glass?.squeeze, catEye: lens.glass?.catEye } : undefined, bounces: p.bounces ?? 8, photons: p.photons ?? 262144, spread, back, clamp: p.clamp ?? 30, seed: frame * 131 + 7 }); if (i < 2 || i % 2 === 1 || i === n - 1) { const w = performance.now(); await t.settle(); if (gone()) return; if (i < 2) t.bands = Math.min(64, Math.max(t.bands, Math.ceil((performance.now() - w) / 400))); }
       }
-      const took = performance.now() - began; const pic = await t.read(); if (gone()) return; const mid = performance.now(); if (p.clean !== false) pic.light = await t.clean(pic, p.clean ?? 0); if (gone()) return; console.info(`film: scene in ${(ready / 1000).toFixed(1)} s (${((t1 - t0) / 1000).toFixed(1)} s of it shapes), ${n} samples in ${(took / 1000).toFixed(1)} s, cleaned in ${((performance.now() - mid) / 1000).toFixed(1)} s${t.notes.size ? `; ${[...t.notes].join('; ')}` : ''}`);
+      const took = performance.now() - began; const pic = await t.read(); if (gone()) return; const mid = performance.now(); if (p.clean !== false) pic.light = await t.clean(pic, p.clean ?? 0); if (gone()) return; console.info(`film: scene in ${(ready / 1000).toFixed(1)} s (${((t1 - t0) / 1000).toFixed(1)} s of it shapes: ${(t.spent.cut / 1000).toFixed(1)} cut, ${(t.spent.trees / 1000).toFixed(1)} trees, ${(t.spent.send / 1000).toFixed(1)} sent), ${n} samples in ${(took / 1000).toFixed(1)} s, cleaned in ${((performance.now() - mid) / 1000).toFixed(1)} s${t.notes.size ? `; ${[...t.notes].join('; ')}` : ''}`);
       // The first row of the picture is the top; a texture starts at the bottom.
-      const d = l.tex.image.data as Float32Array; for (let y = 0; y < l.h; y++) d.set(pic.light.subarray(y * l.w * 4, (y + 1) * l.w * 4), (l.h - 1 - y) * l.w * 4); l.tex.needsUpdate = true; pose(frame, -1); l.finisher.render(l.tex, 1, resolveFinish(p.post?.(frame)), frame, null, null);
+      const d = l.tex.image.data as Float32Array; for (let y = 0; y < l.h; y++) d.set(pic.light.subarray(y * l.w * 4, (y + 1) * l.w * 4), (l.h - 1 - y) * l.w * 4); l.tex.needsUpdate = true; pose(frame, -1); let shown: THREE.Texture = l.tex; if (state && !back) { l.air ??= new FilmAir(l.w, l.h); shown = l.air.over(renderer, camera, state, pic.light, pic.normal, pic.albedo); } l.finisher.render(shown, 1, resolveFinish(p.post?.(frame)), frame, null, null);
     };
     run().then(() => continueRender(held)).catch((e: unknown) => failRender(held, asFailure(e)));
   });

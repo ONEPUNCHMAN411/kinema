@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 92 done, 3 partly, 5 dropped, 24 to go of 124.
+**Progress, 2026-12-22:** 93 done, 4 partly, 5 dropped, 22 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -33,7 +33,7 @@ check, and a skill that teaches an agent when and how to use it.**
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
 18. **DONE** Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen) [glass.ts, six characters, Lensfun reader]
-19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)
+19. **PARTLY** Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists) [surfaces cut to pixel size by distance, trees of large meshes grown on 8 cores, light stand-ins for leaves in shadows, plants of 3000 trees; no texture streaming yet]
 20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; tiles for 8 GB not]
 
 ## C. Compositing
@@ -104,7 +104,7 @@ check, and a skill that teaches an agent when and how to use it.**
 75. **DONE** Weather: rain, snow, fog, wet surfaces, lightning as one system (deepen)
 76. **DONE** Trees, plants and grass with wind (new)
 77. **DONE** Biome scattering rules (deepen; rocks only)
-78. Rivers, hydraulic erosion, coastlines (deepen)
+78. **DONE** Rivers, hydraulic erosion, coastlines (deepen) [kinema-land: stream power erosion checked against its law, lakes, rivers with beds, beaches and cliffs, refracted swell; loadLand with rivers, lakes and breaking waves in the film renderer]
 79. City v2: street life, interiors behind windows, day and night (deepen)
 80. **DONE** Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
 81. Underwater: caustics, particles, light falloff (new)

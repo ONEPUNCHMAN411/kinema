@@ -1110,5 +1110,33 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "land",
+  "title": "Land, rivers and coasts",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "terrain",
+   "river",
+   "coast",
+   "sea",
+   "mountains",
+   "3d"
+  ],
+  "summary": "kin land make works out mountains, hills, canyons, coasts and islands from uplift, rain and waves; loadLand puts them in a scene with flowing rivers and swell that breaks on the beach.",
+  "trigger": "A scene needs a landscape, a river, a lake, a beach or an island.",
+  "procedure": [
+   "kin land make coast -o assets/land/coast --seed 4 --check map.jpg, then look at the map. A JSON spec sets size (metres), height, age, lakes, rain, layers, cliffs, swell {from, period, height}.",
+   "The answer names places with an eye and a look: beach, surf, underwater, river, lake, view. land.file.places has them too.",
+   "const land = await loadLand(url); scene.add(land.ground({ look: { snow: 900 } })); const w = land.water(); scene.add(w.object); w.update(t) every frame.",
+   "Plants: forest and grassField take land.growing (height, moisture, mask). The film renderer draws them as real leaves; give focus: [eye].",
+   "FilmCanvas sky={() => state} brings the sun, clouds and haze over distance; exposure: skyLight(state).exposure * 3 suits daylight."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

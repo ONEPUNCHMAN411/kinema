@@ -15,10 +15,12 @@ struct U {
   gasA: array<vec4f, 2>, gasB: array<vec4f, 2>,            // albedo + flame top; glow, hotter, has fire, coarse cells
   gasN3: array<vec4f, 2>,                                  // cells of the coarse grid; w: how many fine cells wide
   back: vec4f, blades: f32, seed: u32, wide: vec2f,        // back.w: 1 = plain colour behind the scene for the camera only
+  air: vec4f,                                              // light lost in clear air per metre at height 0, red green blue; w: metres to where it is a third as thick
+  band: vec4u,                                             // first row this run draws
 }
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 }
 struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32, flags: u32, at: u32, attr: u32, motion: u32, light: u32, tint: vec4f }
-// kind 0 triangles, 1 drops, 2 strands (two points with their radii; attrs hold the shade). flags: 1 stops every shadow ray, 2 hidden from the camera, 4 moves, 8 one tint per thing
+// kind 0 triangles, 1 drops, 2 strands (two points with their radii; attrs hold the shade). flags: 1 stops every shadow ray, 2 hidden from the camera, 4 moves, 8 one tint per thing, 16 there for the camera only
 
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> nodes: array<Node>;
@@ -81,7 +83,8 @@ fn descend(root: u32, o: vec3f, d: vec3f, best: ptr<function, Hit>, inst: u32, b
         if (me.kind == 0u) {
           let k = me.at + i * 3u; var p = tris[k].xyz; var a = tris[k + 1u].xyz; var b = tris[k + 2u].xyz;
           if ((me.flags & 4u) != 0u) { let m = me.motion + i * 9u; let v0 = vec3f(bitcast<f32>(attrs[m]), bitcast<f32>(attrs[m + 1u]), bitcast<f32>(attrs[m + 2u])); let v1 = vec3f(bitcast<f32>(attrs[m + 3u]), bitcast<f32>(attrs[m + 4u]), bitcast<f32>(attrs[m + 5u])); let v2 = vec3f(bitcast<f32>(attrs[m + 6u]), bitcast<f32>(attrs[m + 7u]), bitcast<f32>(attrs[m + 8u])); p += v0 * u.time; a += (v1 - v0) * u.time; b += (v2 - v0) * u.time; }
-          let h = cross(d, b); let det = dot(a, h); if (abs(det) < 1e-30) { continue; } let f = 1.0 / det; let s = o - p; let x = f * dot(s, h); if (x < 0.0 || x > 1.0) { continue; } let r = cross(s, a); let y = f * dot(d, r); if (y < 0.0 || x + y > 1.0) { continue; } let t = f * dot(b, r);
+          let h = cross(d, b); let det = dot(a, h); if (abs(det) < 1e-30) { continue; } let f = 1.0 / det; let rel = p - o; let far = dot(rel, d) / dot(d, d); let s = d * far - rel; // measured from next to the triangle: small ones keep their edges, far away and far from the origin
+          let x = f * dot(s, h); if (x < -1e-4 || x > 1.0001) { continue; } let r = cross(s, a); let y = f * dot(d, r); if (y < -1e-4 || x + y > 1.0001) { continue; } let t = far + f * dot(b, r);
           if (t > 0.0 && t < (*best).t) { *best = Hit(t, x, y, i, inst); if (any) { return; } }
         } else if (me.kind == 2u) {
           // A strand is a ribbon that always faces the ray: hit where the ray passes nearer than its radius.
@@ -150,7 +153,7 @@ fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
     let k = q.at + h.prim * 2u; let c = tris[k]; let v = tris[k + 1u]; let lp = vec4f(s.p, 1.0) * q.toLocal; let n = normalize(lp - (c.xyz + v.xyz * u.time)); s.ng = normalize((vec4f(n, 0.0) * q.toWorld)); s.n = s.ng; s.id = q.mat + u32(v.w); s.m = matAt(s.id, vec2f(0.0)); s.m.base *= 1.0 - fract(v.w);
   } else {
     let k = q.at + h.prim * 3u; var a = tris[k + 1u].xyz; var b = tris[k + 2u].xyz; let j = q.attr + h.prim * 6u; let w = vec3f(1.0 - h.u - h.v, h.u, h.v);
-    if ((q.flags & 4u) != 0u) { let m = q.motion + h.prim * 9u; let v0 = vec3f(bitcast<f32>(attrs[m]), bitcast<f32>(attrs[m + 1u]), bitcast<f32>(attrs[m + 2u])); let v1 = vec3f(bitcast<f32>(attrs[m + 3u]), bitcast<f32>(attrs[m + 4u]), bitcast<f32>(attrs[m + 5u])); let v2 = vec3f(bitcast<f32>(attrs[m + 6u]), bitcast<f32>(attrs[m + 7u]), bitcast<f32>(attrs[m + 8u])); a += (v1 - v0) * u.time; b += (v2 - v0) * u.time; }
+    if ((q.flags & 4u) != 0u) { let m = q.motion + h.prim * 9u; let v0 = vec3f(bitcast<f32>(attrs[m]), bitcast<f32>(attrs[m + 1u]), bitcast<f32>(attrs[m + 2u])); let v1 = vec3f(bitcast<f32>(attrs[m + 3u]), bitcast<f32>(attrs[m + 4u]), bitcast<f32>(attrs[m + 5u])); let v2 = vec3f(bitcast<f32>(attrs[m + 6u]), bitcast<f32>(attrs[m + 7u]), bitcast<f32>(attrs[m + 8u])); a += (v1 - v0) * u.time; b += (v2 - v0) * u.time; s.p = vec4f(tris[k].xyz + v0 * u.time + a * h.u + b * h.v, 1.0) * q.toWorld; } else { s.p = vec4f(tris[k].xyz + a * h.u + b * h.v, 1.0) * q.toWorld; }
     let ln = oct(attrs[j]) * w.x + oct(attrs[j + 1u]) * w.y + oct(attrs[j + 2u]) * w.z; let t0 = unpack2x16float(attrs[j + 3u]); let t1 = unpack2x16float(attrs[j + 4u]); let t2 = unpack2x16float(attrs[j + 5u]); s.uv = t0 * w.x + t1 * w.y + t2 * w.z;
     // Normals turn with the inverse transpose.
     let nm = q.toLocal; let up = cross(a, b); s.ng = normalize(vec3f(dot(up, vec3f(nm[0].x, nm[1].x, nm[2].x)), dot(up, vec3f(nm[0].y, nm[1].y, nm[2].y)), dot(up, vec3f(nm[0].z, nm[1].z, nm[2].z))));
@@ -264,7 +267,7 @@ fn samplePhase(d: vec3f) -> vec3f { let g = select(0.7, -0.15, rnd() < 0.35); le
 fn passes(o0: vec3f, d: vec3f, far: f32, straight: bool) -> vec3f {
   var o = o0; var left = far; var T = vec3f(1.0);
   for (var i = 0; i < 24; i++) {
-    let h = trace(o, d, left, 0u, true); if (h.inst == 0xffffffffu) { break; } let s = spotAt(o, d, h);
+    let h = trace(o, d, left, 16u, true); if (h.inst == 0xffffffffu) { break; } let s = spotAt(o, d, h);
     if (s.alpha > 0.5) {
       if (s.m.glass < 0.5) { return vec3f(0.0); }
       let c = abs(dot(d, s.n)); let F = fresnel(c, 1.0 / s.m.ior);
@@ -346,8 +349,8 @@ fn under(s: Spot, inst: u32) -> Out {
 fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.x), max(abs(p.y), abs(p.z)))) + 1e-6); }
 
 // ---------------------------------------------------------------- one path from the eye
-@compute @workgroup_size(8, 8) fn eye(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= u.size)) { return; } let px = id.y * u.size.x + id.x; seedP = mixu(px * 0x2545f491u + u.seed * 0x9e3779b9u); idxP = u.sample; dimP = 0u;
+@compute @workgroup_size(8, 8) fn eye(@builtin(global_invocation_id) at: vec3u) {
+  let id = vec3u(at.x, at.y + u.band.x, 0u); if (any(id.xy >= u.size)) { return; } let px = id.y * u.size.x + id.x; seedP = mixu(px * 0x2545f491u + u.seed * 0x9e3779b9u); idxP = u.sample; dimP = 0u;
   // Spread over the neighbours like a good film scan: a soft, slightly sharpening-free filter 1.5 pixels wide.
   let j = rnd2(); let g = vec2f(id.xy) + 0.5 + 0.95 * vec2f(sign(j.x - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.x - 1.0))), sign(j.y - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.y - 1.0)))); let q = g / vec2f(u.size) * 2.0 - 1.0;
   var o = u.eye.xyz; var d = u.ahead.xyz + u.right.xyz * q.x - u.up.xyz * q.y; var T = vec3f(1.0);
@@ -356,10 +359,10 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
     for (var i = 0; i < 6 && !ok; i++) { let r = rnd2(); let w = sqrt(r.x); let p = 2.0 * PI * r.y; a = w * vec2f(cos(p), sin(p)); ok = length(a + cat) <= 1.0; if (u.blades > 2.5) { let s = PI / u.blades; let e = (p + 100.0 * s) % (2.0 * s) - s; ok = ok && w * cos(e) <= cos(s) * 1.12; } }
     a.x /= u.lens.w; let f = o + d * u.lens.y; o += (normalize(u.right.xyz) * a.x + normalize(u.up.xyz) * a.y) * u.lens.x; d = f - o;
   }
-  d = normalize(d); var L = vec3f(0.0); var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0;
+  d = normalize(d); var L = vec3f(0.0); var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0; var seen = false; var gone = 0.0; var open = 0.0;
   let nk = max(kinds(), 1.0);
   for (var seg = 0u; seg < 160u; seg++) {
-    let h = trace(o, d, FAR, select(0u, 2u, seg == 0u), false); var end = h.t; let hit = h.inst != 0xffffffffu; let cap = select(u.clampAt, 1e9, !rough); let now = inner(&media, 0xffffffffu);
+    let h = trace(o, d, FAR, select(16u, 2u, !seen), false); var end = h.t; let hit = h.inst != 0xffffffffu; let cap = select(u.clampAt, 1e9, !rough); let now = inner(&media, 0xffffffffu);
     // Inside a liquid: it takes light away by colour, and cloudy ones turn it aside.
     if (now >= 0) {
       let m = matAt(u32(now), vec2f(0.0)); if (m.scatter > 0.0) { let t = -log(1.0 - rnd()) / m.scatter; if (t < end) {
@@ -367,28 +370,32 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
         if (bounce > u.bounces * 4u) { break; } if (bounce > 6u) { let p = min(max(T.x, max(T.y, T.z)), 0.97); if (rnd() > p) { break; } T /= p; } continue; } }
       T *= exp(-m.absorb * min(end, 1e4));
     }
+    // Air takes light from what is far away and puts the light of the sky low in that direction in its place.
+    if (hit && u.air.w > 0.0 && !rough && now < 0 && bounce + u32(seen) > 0u) { let y = max(0.0, o.y + d.y * end * 0.5); let gone = exp(-u.air.xyz * end * exp(-y / u.air.w)); let low = envAt(normalize(vec3f(d.x, max(d.y, 0.03), d.z))); L += T * low * (1.0 - gone); T *= gone; }
     // Smoke and fire on the way: the nearest event of all of them.
     if (u.gasN > 0u) {
       var e = Gas(FAR, 0u, vec3f(1.0), vec3f(0.0), 1.0); for (var g = 0u; g < u.gasN; g++) { let k = gasWalk(g, o, d, min(end, e.t), 0u); if (!fireSeen) { L += min(T * k.shine, vec3f(cap)); } if (k.t < e.t) { e = k; } }
       if (e.t < end) {
         o += d * e.t; T *= e.albedo; bounce += 1u; let l = pickLight(o); if (l.pdf > 0.0 && bounce <= u.bounces * 2u) { let f = smokePhase(dot(d, l.d)); let w = select(power(l.pdf, f), 1.0, l.point); let v = passes(o, l.d, l.far, false); L += min(T * l.L * v * f * w / l.pdf, vec3f(cap)); }
-        let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); depth = e.t; }
+        let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { seen = true; depth = gone + e.t; } }
         let p = clamp(max(T.x, max(T.y, T.z)), 0.02, 0.99); if (bounce > u.bounces * 6u || rnd() > p) { break; } T /= p; continue;
       }
     }
     if (!hit) {
+      // Open sky for the camera itself is drawn later, sharp, by the sky pass.
+      if (u.air.w > 0.0 && u.back.w < 0.5 && !seen && bounce == 0u) { guide = true; albedo = vec3f(1.0); depth = 0.0; open = 1.0; break; }
       if (u.back.w > 0.5 && !rough && seg < 12u) { L += T * u.back.xyz; } else if (u.env.x > 0.0) { let w = select(power(pdf, envPdf(d) / nk), 1.0, pdf < 0.0); L += min(T * envAt(d) * w, vec3f(cap)); }
       for (var i = 0u; i < u.lights; i++) { let k = u.atLights + i * 16u; let cs = data[k + 7u]; if (data[k] < 0.5 && cs < 0.9999999 && dot(d, vec3f(data[k + 8u], data[k + 9u], data[k + 10u])) > cs) { let sa = 2.0 * PI * (1.0 - cs); if (pdf < 0.0) { if (!(rough && u.photons > 0u)) { L += min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa, vec3f(select(cap, 400.0, !rough))); } } else { let q2 = 1.0 / (sa * nk * f32(u.lights)); L += min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa * power(pdf, q2), vec3f(cap)); } } }
-      if (!guide) { guide = true; albedo = vec3f(1.0); depth = 1e6; } break;
+      if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { depth = 1e6; } } break;
     }
     if (insts[h.inst].kind == 2u) {
       run = 0.0; let q = insts[h.inst]; let k = q.at + h.prim * 2u; let ax = normalize((vec4f(tris[k + 1u].xyz - tris[k].xyz, 0.0) * q.toWorld)); let rad = tris[k].w * length(vec3f(q.toWorld[0].x, q.toWorld[1].x, q.toWorld[2].x)); let sh = unpack2x16float(attrs[q.attr + h.prim]); let hm = matAt(q.mat, vec2f(0.0)); var col = pow(hm.base, vec3f(exp2(sh.x * 0.45))); col = mix(col, vec3f(0.62, 0.61, 0.59), sh.y);
-      let hp = o + d * h.t; let st = strandOf(ax, -d, h.u, col, hm.rough, 0.3); if (seg == 0u) { depth = h.t; normal = st.z; } if (!guide) { guide = true; albedo = sqrt(col); if (length(normal) < 0.5) { normal = st.z; } } hairs += 1u;
+      let hp = o + d * h.t; let st = strandOf(ax, -d, h.u, col, hm.rough, 0.3); if (!seen) { seen = true; depth = gone + h.t; normal = st.z; } if (!guide) { guide = true; albedo = sqrt(col); if (length(normal) < 0.5) { normal = st.z; } } hairs += 1u;
       let l = pickLight(hp); if (l.pdf > 0.0) { let e = hairEval(st, l.d); let v = passes(hp + l.d * rad * 2.5, l.d, l.far, false); let w = select(power(l.pdf, e.pdf), 1.0, l.point); L += min(T * e.f * l.L * v * w / l.pdf, vec3f(cap)); }
       let nd = hairSample(st); let e = hairEval(st, nd); if (e.pdf <= 1e-9 || hairs > 40u) { break; } T *= e.f / e.pdf; o = hp + nd * rad * 2.5; d = nd; pdf = e.pdf; rough = true; if (hairs > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.97); if (rnd() > p) { break; } T /= p; } continue;
     }
-    let s = spotAt(o, d, h); if (seg == 0u) { normal = s.n; depth = h.t; }
-    if (s.alpha < 0.5) { o = s.p + d * 1e-4; continue; }
+    let s = spotAt(o, d, h);
+    if (s.alpha < 0.5) { o = s.p + d * 1e-4; gone += h.t; continue; } if (!seen) { seen = true; normal = s.n; depth = gone + h.t; }
     if (any(s.m.glow > vec3f(0.0)) && (!s.inside || s.m.thin > 1.5)) { var w = 1.0; let e = insts[h.inst].light; if (pdf > 0.0 && e != 0u) { let k = u.atEmit + (e - 1u + h.prim) * 16u; let area = data[k + 15u]; let pl = data[k + 7u] / area * (run + h.t) * (run + h.t) / max(abs(dot(d, s.ng)), 1e-4) / nk; w = power(pdf, pl); } L += min(T * s.m.glow * w, vec3f(cap)); }
     if (s.m.glass > 0.5) {
       let b = throughGlass(s, d, &media); T *= b.w; let side = dot(b.d, s.ng); o = off(s.p, select(-s.ng, s.ng, side > 0.0)); if (s.m.thin > 0.5 && dot(b.d, d) > 0.99999) { run += h.t; } else { run = 0.0; pdf = -1.0; } d = b.d; if (s.m.thin < 0.5) { bounce += u32(bounce < 2u || (seg & 3u) == 0u); }
@@ -396,6 +403,14 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
     }
     run = 0.0; bounce += 1u; let fr = frame(s.n); let wo = -d * fr; if (!guide) { guide = true; albedo = mix(s.m.base, vec3f(1.0), 0.0) * (1.0 - s.m.metal * 0.0); if (length(normal) < 0.5) { normal = s.n; } }
     let p0 = off(s.p, s.ng);
+    if (s.m.thin > 3.5) {
+      // A leaf: it throws light back from the side it falls on and lets some through to the other.
+      let l = pickLight(p0); if (l.pdf > 0.0) { let c = dot(l.d, s.n); let side = dot(l.d, s.ng); if (side > 0.0 && c > 0.0) { let e = evalSurface(s.m, wo, l.d * fr); if (e.pdf > 0.0) { let v = passes(p0, l.d, l.far, false); let w = select(power(l.pdf, e.pdf * 0.6), 1.0, l.point); L += min(T * e.f * c * l.L * v * w / l.pdf, vec3f(cap)); } } else if (side < 0.0) { let v = passes(off(s.p, -s.ng), l.d, l.far, false); let q = abs(side); let w = select(power(l.pdf, 0.4 * q / PI), 1.0, l.point); L += min(T * s.m.absorb * s.m.base * q / PI * l.L * v * w / l.pdf, vec3f(cap)); } }
+      if (bounce >= u.bounces) { break; }
+      if (rnd() < 0.6) { let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } T *= e.f * wi.z / (e.pdf * 0.6); o = p0; d = nd; pdf = e.pdf * 0.6; }
+      else { let r = rnd2(); let q = sqrt(r.x); let nd = frame(-s.ng) * vec3f(q * cos(2.0 * PI * r.y), q * sin(2.0 * PI * r.y), sqrt(max(0.0, 1.0 - r.x))); T *= s.m.absorb * s.m.base / 0.4; o = off(s.p, -s.ng); d = nd; pdf = 0.4 * max(dot(nd, -s.ng), 1e-6) / PI; }
+      rough = true; fireSeen = u.fires > 0u; if (bounce > 2u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; } continue;
+    }
     if (u.photons > 0u && s.m.rough > 0.2 && bounce <= 2u) { L += min(T * s.m.base * (1.0 - s.m.metal) / PI * gather(s.p, s.ng), vec3f(max(cap, 200.0))); }
     if (s.m.thin > 2.5 && s.m.glass < 0.5 && !s.inside) {
       // Skin: a sheen on top, and light that went under and came out again.
@@ -416,7 +431,7 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
     if (bounce > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; }
   }
   if (any(L != L)) { L = vec3f(0.0); } let v = lum(L);
-  film[px * 3u] += vec4f(L, 1.0); film[px * 3u + 1u] += vec4f(albedo, v * v); film[px * 3u + 2u] += vec4f(normal, min(depth, 1e6));
+  film[px * 3u] += vec4f(L, 1.0); film[px * 3u + 1u] += vec4f(albedo, open); film[px * 3u + 2u] += vec4f(normal, min(depth, 1e6));
 }
 
 // ---------------------------------------------------------------- photons from sun and lamps, kept where they land after being bent
@@ -428,7 +443,7 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
   else { let e = c.xyz - q.xyz; let dist = length(e); let s = min(c.w / max(dist, 1e-6), 1.0); let cm = select(sqrt(1.0 - s * s), -1.0, dist <= c.w); d = cone(normalize(e), cm, r); o = q.xyz; F = col.xyz * 2.0 * PI * (1.0 - cm) / n; if (kind > 1.5) { let aim = d4(k + 12u); F *= smoothstep(aim.w, q.w, dot(d, aim.xyz)); } }
   var media: Media; var bent = false; let top = max(F.x, max(F.y, F.z));
   for (var i = 0; i < 24; i++) {
-    let h = trace(o, d, FAR, 0u, false); if (h.inst == 0xffffffffu) { return; } let now = inner(&media, 0xffffffffu); if (now >= 0) { F *= exp(-matAt(u32(now), vec2f(0.0)).absorb * h.t); if (matAt(u32(now), vec2f(0.0)).scatter * h.t > 3.0 * rnd()) { return; } }
+    let h = trace(o, d, FAR, 16u, false); if (h.inst == 0xffffffffu) { return; } let now = inner(&media, 0xffffffffu); if (now >= 0) { F *= exp(-matAt(u32(now), vec2f(0.0)).absorb * h.t); if (matAt(u32(now), vec2f(0.0)).scatter * h.t > 3.0 * rnd()) { return; } }
     if (insts[h.inst].kind == 2u) { return; }
     let s = spotAt(o, d, h); if (s.alpha < 0.5) { o = s.p + d * 1e-4; continue; }
     if (s.m.glass > 0.5) { let b = throughGlass(s, d, &media); if (s.m.thin < 0.5 || dot(b.d, d) < 0.999) { bent = true; } F *= b.w; o = off(s.p, select(-s.ng, s.ng, dot(b.d, s.ng) > 0.0)); d = b.d; if (max(F.x, max(F.y, F.z)) < top * 1e-3) { return; } continue; }

@@ -13,6 +13,7 @@
  * Everything is a pure function of the options and the time given to `update(t)`.
  */
 import * as THREE from 'three';
+import { barkMaterial, cutLeaves, leafMaterial, tuft } from './film/leaves.ts';
 
 export type Species = 'oak' | 'birch' | 'maple' | 'willow' | 'acacia' | 'pine' | 'spruce' | 'palm' | 'shrub';
 export type Season = 'spring' | 'summer' | 'autumn' | 'bare';
@@ -368,6 +369,9 @@ function depthTwin(own: Record<string, { value: unknown }>, shared: Shared, leaf
   return m;
 }
 
+/** How a plant bends in the film renderer: the whole of it, by a shear of its place. */
+const bent = (m: THREE.Matrix4, shared: Shared, tall: number, out: THREE.Matrix4): THREE.Matrix4 => { const w = shared.uWind.value; const e = m.elements; const [x, z] = [e[12]!, e[14]!]; const T = w.w; const n = (a: number, b: number) => 0.5 + 0.25 * (Math.sin(a * 1.7 + b * 1.1) + Math.sin(a * 0.6 - b * 2.3 + 1.3)); const q = [x - w.x * w.z * T * 0.8, z - w.y * w.z * T * 0.8] as const; const g = (1 - shared.uGust.value + shared.uGust.value * (0.35 + 1.6 * n(q[0] * 0.09, q[1] * 0.09))) * w.z; const push = Math.min(g * g * 0.0011 + g * 0.0035, 0.32) * (1 + 0.45 * Math.sin(T * (1.1 + 2.2 / Math.sqrt(tall)) + ((x * 12.9 + z * 7.3) % 6.28))) * 0.7; const s = new THREE.Matrix4().set(1, w.x * push, 0, 0, 0, 1, 0, 0, 0, w.y * push, 1, 0, 0, 0, 0, 1); out.copy(m).setPosition(0, 0, 0).premultiply(s); const o = out.elements; o[12] = x; o[13] = e[13]!; o[14] = z; return out; };
+
 interface Built { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry | null; cluster: number; leafCount: number; height: number; radius: number }
 const cache = new Map<string, Skeleton>();
 
@@ -391,6 +395,15 @@ function materials(o: TreeOptions, b: Built, shared: Shared) {
   return { wood, leaf, woodDepth: depthTwin(woodU, shared, false), leafDepth: depthTwin(leafU, shared, true) };
 }
 
+/** The same plants made of real leaves and bark, for the film renderer; made when it first asks. */
+function twin(parts: Array<{ b: Built; light?: Built; spots: THREE.Matrix4[] }>, o: TreeOptions, shared: Shared): () => THREE.Object3D {
+  let made: THREE.Group | null = null; let at = Number.NaN; const h = HABITS[o.species]; const moved = new THREE.Matrix4();
+  return () => {
+    if (!made) { made = new THREE.Group(); const bark = barkMaterial(h.barkKind, new THREE.Color(h.bark[0]), new THREE.Color(h.bark[1]), ['oak', 'maple', 'spruce'].includes(o.species) ? 0.7 : 0.2); const leaf = leafMaterial(h.leaf.kind); const cut = (b: Built) => (b.leaves ? cutLeaves(b.leaves, h.leaf.kind, b.cluster, b.leaves.attributes.position!.count / b.leaves.index!.count > 0.6) : null); for (const { b, light, spots } of parts) for (const [g, m, how] of [[b.wood, bark, {}], [cut(b), leaf, light ? { direct: true } : {}], [light ? cut(light) : null, leaf, { hidden: true }]] as const) { if (!g) continue; const x = new THREE.InstancedMesh(g, m, spots.length); x.userData = { spots, film: how }; made.add(x); } }
+    const t = shared.uWind.value.w; if (t !== at) { at = t; for (const x of made.children as THREE.InstancedMesh[]) (x.userData.spots as THREE.Matrix4[]).forEach((s, i) => x.setMatrixAt(i, shared.uWind.value.z > 0 ? bent(s, shared, h.height, moved) : s)); } return made;
+  };
+}
+
 export interface Plant { object: THREE.Object3D; height: number; radius: number; leaves: number; triangles: number; update(t: number): void }
 const tris = (g: THREE.BufferGeometry | null) => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
 
@@ -399,6 +412,7 @@ export function tree(o: TreeOptions): Plant {
   const shared = windUniforms(o.wind); const b = build(o, o.detail ?? 1); const m = materials(o, b, shared); const object = new THREE.Group(); object.name = o.species;
   const put = (g: THREE.BufferGeometry | null, mat: THREE.Material, depth: THREE.Material, name: string) => { if (!g) return; const x = new THREE.Mesh(g, mat); x.name = `${o.species}_${name}`; x.castShadow = x.receiveShadow = true; x.customDepthMaterial = depth; x.frustumCulled = false; object.add(x); };
   put(b.wood, m.wood, m.woodDepth, 'wood'); put(b.leaves, m.leaf, m.leafDepth, 'leaves');
+  object.userData.film = { instead: twin([{ b, light: b.leaves && (o.detail ?? 1) > 0.1 ? build(o, 0.05) : undefined, spots: [new THREE.Matrix4()] }], o, shared) };
   return { object, height: b.height, radius: b.radius, leaves: b.leafCount, triangles: tris(b.wood) + tris(b.leaves), update(t) { shared.uWind.value.w = t; } };
 }
 
@@ -419,15 +433,15 @@ export function forest(spots: Array<Pick<Spot, 'position'> & Partial<Spot>>, o: 
   const LEVELS = [{ to: 2, detail: 1 }, { to: 6, detail: 0.45 }, { to: 16, detail: 0.14 }, { to: 40, detail: 0.03 }, { to: Infinity, detail: 0.006 }];
   const bins = new Map<string, typeof spots>(); const pick = rng((o.seed ?? 1) * 17 + 9);
   for (const s of spots) { const v = s.variant === undefined ? Math.floor(pick() * variants) : s.variant % variants; const d = o.focus?.length ? Math.min(...o.focus.map((f) => f.distanceTo(s.position))) : 0; const l = LEVELS.findIndex((x) => d < x.to * H * q); const k = `${v}|${l}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(s); }
-  const m4 = new THREE.Matrix4(); const quat = new THREE.Quaternion(); const up = V(0, 1, 0); let leaves = 0; let triangles = 0; let height = 0; let radius = 0;
+  const film: Array<{ b: Built; light?: Built; spots: THREE.Matrix4[] }> = []; const m4 = new THREE.Matrix4(); const quat = new THREE.Quaternion(); const up = V(0, 1, 0); let leaves = 0; let triangles = 0; let height = 0; let radius = 0;
   for (const [k, list] of [...bins].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    const [v, l] = k.split('|').map(Number) as [number, number]; const opt = { ...o, seed: (o.seed ?? 1) * 101 + v }; const b = build(opt, LEVELS[l]!.detail); const m = materials(opt, b, shared); height = Math.max(height, b.height); radius = Math.max(radius, b.radius); leaves += b.leafCount * list.length; triangles += (tris(b.wood) + tris(b.leaves)) * list.length;
+    const [v, l] = k.split('|').map(Number) as [number, number]; const opt = { ...o, seed: (o.seed ?? 1) * 101 + v }; const b = build(opt, LEVELS[l]!.detail); const m = materials(opt, b, shared); height = Math.max(height, b.height); radius = Math.max(radius, b.radius); leaves += b.leafCount * list.length; film.push({ b, light: l < 3 && b.leaves ? build(opt, 0.05) : undefined, spots: list.map((s) => { const c = s.scale ?? 1; return new THREE.Matrix4().compose(s.position, new THREE.Quaternion().setFromAxisAngle(up, s.yaw ?? 0), V(c, c, c)); }) }); triangles += (tris(b.wood) + tris(b.leaves)) * list.length;
     for (const [g, mat, dep, n] of [[b.wood, m.wood, m.woodDepth, 'wood'], [b.leaves, m.leaf, m.leafDepth, 'leaves']] as const) {
       if (!g) continue; const x = new THREE.InstancedMesh(g, mat, list.length); x.name = `${o.species}_${n}_${v}_${l}`; x.castShadow = x.receiveShadow = true; x.customDepthMaterial = dep; x.frustumCulled = false;
       list.forEach((s, i) => { const c = s.scale ?? 1; x.setMatrixAt(i, m4.compose(s.position, quat.setFromAxisAngle(up, s.yaw ?? 0), V(c, c, c))); }); object.add(x);
     }
   }
-  return { object, height, radius, leaves, triangles, update(t) { shared.uWind.value.w = t; } };
+  object.userData.film = { instead: twin(film, o, shared) }; return { object, height, radius, leaves, triangles, update(t) { shared.uWind.value.w = t; } };
 }
 
 // ----------------------------------------------------------------------------- grass and ground plants
@@ -448,6 +462,18 @@ export interface GrassOptions {
   /** Most blades to make. Default 400,000. */
   max?: number;
   seed?: number;
+}
+
+/** Grass for the film renderer: a few squares of real blades, copied over the field and tilted with the ground. */
+function field(plan: Array<[number, number, number, number]>, o: GrassOptions, H: number, pal: THREE.Color[], shared: Shared, ground: (x: number, z: number) => number): () => THREE.Object3D {
+  let made: THREE.Group | null = null; let at = Number.NaN; return () => {
+    if (!made) {
+      made = new THREE.Group(); const cell = Math.max(0.5, Math.sqrt((o.size[0] * o.size[1]) / 40000)); const r = rng((o.seed ?? 1) * 71 + 5); const levels = [1, 0.35, 0.1, 0.03]; const bins = new Map<string, Array<[THREE.Matrix4, THREE.Color]>>(); const up = V(0, 1, 0);
+      for (const [x0, z0, , thin] of plan) { const x = x0 + (r() - 0.5) * cell * 0.3; const z = z0 + (r() - 0.5) * cell * 0.3; if (o.mask && r() > o.mask(x, z)) continue; const patch = noise2(x * 0.35, z * 0.35, 7); const l = thin < 1.8 ? 0 : thin < 6 ? 1 : thin < 30 ? 2 : 3; const e = cell * 0.5; const n = V(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize(); const s = 0.6 + 0.8 * patch; const m = new THREE.Matrix4().compose(V(x, ground(x, z) - 0.01, z), new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, Math.floor(r() * 4) * 1.5708)), V(1, s, 1)); const k = `${l}|${Math.floor(r() * 4)}`; const c = new THREE.Color(1, 1, 1).multiplyScalar(0.75 + 0.5 * r()); (bins.get(k) ?? bins.set(k, []).get(k)!).push([m, c]); }
+      const leaf = leafMaterial(0); leaf.roughness = 0.5; for (const [k, list] of bins) { const [l, v] = k.split('|').map(Number) as [number, number]; const side = cell * 1.25; const g = tuft(Math.max(6, Math.round((o.density ?? 1200) * levels[l]! * side * side)), H, pal, o.dry ?? 0.12, v * 7 + l + 1, side, l < 2 ? 3 : 2); const x = new THREE.InstancedMesh(g, leaf, list.length); list.forEach(([m, c], i) => { x.setMatrixAt(i, m); x.setColorAt(i, c); }); x.userData.spots = list.map((q) => q[0]); made.add(x); }
+    }
+    const t = shared.uWind.value.w; if (t !== at) { at = t; const q = new THREE.Matrix4(); const w = shared.uWind.value; const s = new THREE.Matrix4(); for (const x of made.children as THREE.InstancedMesh[]) (x.userData.spots as THREE.Matrix4[]).forEach((m, i) => { const [a, b] = [m.elements[12]!, m.elements[14]!]; const gust = (0.4 + 1.1 * noise2((a - w.x * w.z * t * 0.8) * 0.16, (b - w.y * w.z * t * 0.8) * 0.16, 3)) * w.z; const p = Math.min(gust * 0.05 + 0.003 * gust * gust, 1.2) * (1 + 0.15 * Math.sin(t * 4.1 + a * 3 + b * 5)); s.set(1, w.x * p, 0, 0, 0, 1 / Math.sqrt(1 + p * p * 0.6), 0, 0, 0, w.y * p, 1, 0, 0, 0, 0, 1); q.copy(m).setPosition(0, 0, 0).premultiply(s).setPosition(a, m.elements[13]!, b); x.setMatrixAt(i, q); }); } return made;
+  };
 }
 
 export function grassField(o: GrassOptions): { object: THREE.Mesh; blades: number; update(t: number): void } {
@@ -501,6 +527,7 @@ void RE_Direct_Blade(const in IncidentLight directLight, const in vec3 geometryP
   depth.onBeforeCompile = (s) => { Object.assign(s.uniforms, own, shared); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head}`).replace('#include <begin_vertex>', `vec3 transformed; ${VERT}`); };
   depth.customProgramCacheKey = () => 'plant-grass-depth';
   const object = new THREE.Mesh(g, mat); object.name = 'grass'; object.frustumCulled = false; object.receiveShadow = true; object.castShadow = true; object.customDepthMaterial = depth;
+  object.userData.film = { instead: field(plan, o, H, pal, shared, ground) };
   return { object, blades: g.instanceCount, update(t) { shared.uWind.value.w = t; } };
 }
 
