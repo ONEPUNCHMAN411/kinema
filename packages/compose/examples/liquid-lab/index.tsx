@@ -1,8 +1,7 @@
 /** Liquid test scenes: a dam break in a tank, a ball into a pool, a poured glass and honey. Bake them first with
  *  `kin sim run sims/<name>.json --out cache/<name>`. The `live` shot is worked out in the page. */
 import * as THREE from 'three';
-import { useEffect, useMemo, useState } from 'react';
-import { asFailure, Composition, continueRender, delayRender, failRender } from '../../src/index.ts';
+import { Composition, useLoaded } from '../../src/index.ts';
 import { CineCanvas, liquid, simCache, simLive, softShadow, thinGlass, type LiquidLook, type LiquidObject, type SimSource } from '../../src/three/index.ts';
 
 type Shot = 'dam' | 'crown' | 'pour' | 'honey' | 'live';
@@ -25,15 +24,16 @@ function room(scene: THREE.Scene, renderer: THREE.WebGLRenderer, k: number) {
   const wall = new THREE.Mesh(new THREE.SphereGeometry(14 * k, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 p; void main() { float h = normalize(p).y; gl_FragColor = vec4(mix(vec3(0.20, 0.21, 0.22), vec3(0.035, 0.045, 0.06), smoothstep(-0.02, 0.45, h)), 1.0); }' })); scene.add(wall); scene.fog = new THREE.Fog(0x7c7d7e, 4 * k, 15 * k);
 }
 
+// Made once in setup and used by every frame after it.
+let water: LiquidObject;
 function Lab({ shot = 'dam' as Shot, only }: { shot?: Shot; only?: 'skin' | 'flecks' }) {
-  const s = SHOTS[shot]; const [src, setSrc] = useState<SimSource | null>(null); const held = useMemo(() => delayRender('simulation'), []);
-  useEffect(() => {
+  const s = SHOTS[shot]; const src = useLoaded<SimSource>('simulation', () => {
     const spec = { kind: 'liquid', fps: 24, seconds: 2, low: [-0.8, 0, -0.3], size: [1.6, 0.9, 0.6], cell: 0.05, fill: [{ shape: { form: { box: { half: [0.25, 0.3, 0.3] } }, at: [-0.55, 0.3, 0] } }], solids: [{ form: { sphere: { r: 0.12 } }, at: [0.3, 0.12, 0] }] };
-    (shot === 'live' ? simLive(spec) : simCache(`cache/${shot}`)).then(setSrc).catch((e: unknown) => failRender(held, asFailure(e)));
-  }, [shot, held]);
+    return shot === 'live' ? simLive(spec) : simCache(`cache/${shot}`);
+  }, [shot]);
   if (!src) return null;
-  let water: LiquidObject;
-  return <CineCanvas samples={16} background="#15181c" prepare={async (f) => { await water.prepare(f / 24); continueRender(held); }} setup={(scene, renderer, camera) => {
+ 
+  return <CineCanvas samples={16} background="#15181c" prepare={(f) => water.prepare(f / 24)} setup={(scene, renderer, camera) => {
     water = liquid(src, { ...s.look, sample: 1 / 48 / 16 }); scene.add(water.object); scene.userData.water = water; water.skin.visible = only !== 'flecks'; if (only === 'skin') water.object.remove(water.flecks); if (only === 'flecks') water.object.remove(water.skin); room(scene, renderer, s.scale); camera.fov = s.fov; camera.near = 0.02 * s.scale; camera.far = 60 * s.scale; camera.updateProjectionMatrix();
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
     if (shot === 'dam') { add(new THREE.BoxGeometry(0.2, 1, 0.28), new THREE.MeshStandardMaterial({ color: 0xc4502a, roughness: 0.5 }), 0.45, 0.5, 0); const edge = new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.35, metalness: 0.6 }); for (const z of [-0.61, 0.61]) { add(new THREE.BoxGeometry(3.24, 0.025, 0.025), edge, 0, 0.0, z); } for (const x of [-1.61, 1.61]) add(new THREE.BoxGeometry(0.025, 0.025, 1.24), edge, x, 0, 0); const tank = add(new THREE.BoxGeometry(3.23, 1.62, 1.23), thinGlass(), 0, 0.81, 0); tank.castShadow = false; }

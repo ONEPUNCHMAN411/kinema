@@ -11,7 +11,7 @@ fn main() {
         let t = std::time::Instant::now(); let to = s.t + 1.0 / 24.0; Sim::advance(&mut s, to); run += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now(); let f = s.frame(); skin += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now(); let b = f.packed(); pack += t.elapsed().as_secs_f64(); n += 1;
-        if n % 6 == 0 { println!("t {:.2} steps {} drops {} flecks {} bytes {}", s.t, s.steps, s.count(), s.flecks.len(), b.len()); }
+        if n % 2 == 0 { println!("t {:.2} steps {} drops {} flecks {} bytes {}", s.t, s.steps, s.count(), s.flecks.len(), b.len()); }
     }
     let k = 1000.0 / n as f64;
     println!("a frame: run {:.0} ms, skin {:.0} ms, pack {:.0} ms; of a step: {:?} ms", run * k, skin * k, pack * k, s.clock.iter().map(|v| (v * 1000.0 / s.steps as f64).round()).collect::<Vec<_>>());

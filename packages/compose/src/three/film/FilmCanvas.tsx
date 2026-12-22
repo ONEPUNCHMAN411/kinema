@@ -4,7 +4,7 @@
  *
  *   <FilmCanvas samples={256} setup={(scene, renderer, camera) => ...} update={({ frame }) => ...} />
  *
- * It needs WebGPU (on Linux run kc with KINEMA_ANGLE=vulkan). Work with 32 samples, finish with 256 or more.
+ * It needs a browser with WebGPU and a graphics card. Work with 32 samples, finish with 256 or more.
  */
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';

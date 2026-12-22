@@ -14,7 +14,7 @@ pub mod surface;
 use serde_json::Value;
 
 /// Goes up when a change to the solvers changes results, so old caches are made again.
-pub const ROUND: u32 = 1;
+pub const ROUND: u32 = 2;
 
 /// Anything that moves forward in time and can say how it looks.
 pub trait Sim {

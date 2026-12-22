@@ -154,20 +154,22 @@ fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
 
 // ---------------------------------------------------------------- how surfaces scatter
 fn fresnel(c: f32, eta: f32) -> f32 { let s = eta * eta * (1.0 - c * c); if (s >= 1.0) { return 1.0; } let t = sqrt(1.0 - s); let a = (eta * c - t) / (eta * c + t); let b = (c - eta * t) / (c + eta * t); return 0.5 * (a * a + b * b); }
-fn schlick(f0: vec3f, c: f32) -> vec3f { let x = clamp(1.0 - c, 0.0, 1.0); let y = x * x; return f0 + (1.0 - f0) * y * y * x; }
+// Mirrors hardly there at the front (below 2%) do not appear at the rim either.
+fn schlick(f0: vec3f, c: f32) -> vec3f { let x = clamp(1.0 - c, 0.0, 1.0); let y = x * x; return f0 + (clamp(50.0 * f0, vec3f(0.0), vec3f(1.0)) - f0) * y * y * x; }
 fn ggxD(c: f32, a: f32) -> f32 { let k = c * c * (a * a - 1.0) + 1.0; return a * a / (PI * k * k); }
 fn ggxL(c: f32, a: f32) -> f32 { return 0.5 * (sqrt(1.0 + a * a * max(0.0, 1.0 / (c * c) - 1.0)) - 1.0); }
 fn vndf(v: vec3f, a: f32, r: vec2f) -> vec3f { let w = normalize(vec3f(a * v.xy, v.z)); let phi = 2.0 * PI * r.x; let z = (1.0 - r.y) * (1.0 + w.z) - w.z; let s = sqrt(clamp(1.0 - z * z, 0.0, 1.0)); let h = vec3f(s * cos(phi), s * sin(phi), z) + w; return normalize(vec3f(a * h.xy, max(0.0, h.z))); }
 
 /// What a rough mirror loses because light that bounces twice between its bumps is not counted: give it back (Turquin 2019).
-fn regain(f0: vec3f, rough: f32, c: f32) -> vec3f { let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04); let a = min(r.x * r.x, exp2(-9.28 * c)) * r.x + r.y; let e = vec2f(-1.04, 1.04) * a + r.zw; return 1.0 + f0 * (1.0 / clamp(e.x + e.y, 0.1, 1.0) - 1.0); }
+fn kept(rough: f32, c: f32) -> f32 { let x = clamp(c, 0.0, 1.0) * 15.0; let y = rough * 15.0; let i = min(u32(x), 14u); let j = min(u32(y), 14u); let k = u32(u.wide.x) + j * 16u + i; let f = vec2f(x - f32(i), y - f32(j)); return mix(mix(data[k], data[k + 1u], f.x), mix(data[k + 16u], data[k + 17u], f.x), f.y); }
+fn regain(f0: vec3f, rough: f32, c: f32) -> vec3f { return 1.0 + f0 * (1.0 / kept(rough, c) - 1.0); }
 struct Lobes { f: vec3f, pdf: f32 }
 fn alphaOf(r: f32) -> f32 { return max(r * r, 0.0009); }
 fn shares(m: Mat, c: f32) -> vec3f { // coat, mirror, diffuse
   let f0 = mix(vec3f(pow((m.ior - 1.0) / (m.ior + 1.0), 2.0)), m.base, m.metal); let s = lum(schlick(f0, c)); let dd = lum(m.base) * (1.0 - m.metal); let k = m.coat * (0.04 + 0.96 * pow(1.0 - c, 5.0)); let r = (1.0 - k) * vec2f(max(s, 0.02), dd * (1.0 - s)); let t = k + r.x + r.y; return vec3f(k, r) / max(t, 1e-6); }
 fn evalSurface(m: Mat, wo: vec3f, wi: vec3f) -> Lobes {
   if (wo.z <= 0.0 || wi.z <= 0.0) { return Lobes(vec3f(0.0), 0.0); } let h = normalize(wo + wi); let c = dot(wo, h); let a = alphaOf(m.rough); let f0 = mix(vec3f(pow((m.ior - 1.0) / (m.ior + 1.0), 2.0)), m.base, m.metal); let F = schlick(f0, c); let D = ggxD(h.z, a); let lo = ggxL(wo.z, a); let li = ggxL(wi.z, a); let sh = shares(m, wo.z);
-  let spec = regain(f0, m.rough, wo.z) * F * D / ((1.0 + lo + li) * 4.0 * wo.z * wi.z); let ds = vec3f(1.0) - schlick(f0, wo.z); let di = vec3f(1.0) - schlick(f0, wi.z); var f = spec + m.base * (1.0 - m.metal) / PI * ds * di * 1.05; if (m.sheen > 0.0) { f += vec3f(m.sheen) * m.base * pow(1.0 - c, 5.0) / PI; }
+  let spec = regain(f0, m.rough, wo.z) * F * D / ((1.0 + lo + li) * 4.0 * wo.z * wi.z); let ds = vec3f(1.0) - schlick(f0, wo.z); let di = vec3f(1.0) - schlick(f0, wi.z); var f = spec + m.base * (1.0 - m.metal) / PI * ds * di / max(0.05, 1.0 - lum(f0 + (clamp(50.0 * f0, vec3f(0.0), vec3f(1.0)) - f0) / 21.0)); if (m.sheen > 0.0) { f += vec3f(m.sheen) * m.base * pow(1.0 - c, 5.0) / PI; }
   var pdf = sh.y * D / (1.0 + lo) / (4.0 * wo.z) + sh.z * wi.z / PI;
   if (m.coat > 0.0) { let b = alphaOf(m.coatRough); let k = m.coat * (0.04 + 0.96 * pow(1.0 - c, 5.0)); let Dc = ggxD(h.z, b); let l2 = ggxL(wo.z, b); f = f * (1.0 - k) + vec3f(k * Dc / ((1.0 + l2 + ggxL(wi.z, b)) * 4.0 * wo.z * wi.z)); pdf += sh.x * Dc / (1.0 + l2) / (4.0 * wo.z); }
   return Lobes(f, pdf);

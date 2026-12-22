@@ -1,0 +1,7 @@
+{"kind": "gas", "fps": 24, "seconds": 1.75, "note": "A fuel explosion on open ground, fine.",
+ "low": [-8, 0, -8], "size": [16, 15, 16], "cell": 0.08, "detail": 2, "expand": 12, "burn": 2.6, "soot": 5, "weight": 0.25, "swirl": 0.6, "turbulence": 1.5, "cool": 0.35, "warmth": 1750, "glow": 0.9,
+ "sources": [
+  {"shape": {"form": {"sphere": {"r": 1.1}}, "at": [0, 1.0, 0]}, "fuel": 2.6, "heat": 1500, "to": 0.1, "uneven": 1, "patch": 0.5, "velocity": [0, 16, 0]},
+  {"shape": {"form": {"sphere": {"r": 0.7}}, "at": [1.1, 0.7, 0.4]}, "fuel": 2.6, "heat": 1500, "to": 0.09, "uneven": 1, "patch": 0.4, "velocity": [14, 9, 4]},
+  {"shape": {"form": {"sphere": {"r": 0.75}}, "at": [-1.0, 0.8, 0.5]}, "fuel": 2.6, "heat": 1500, "to": 0.12, "uneven": 1, "patch": 0.4, "velocity": [-11, 13, 5]},
+  {"shape": {"form": {"sphere": {"r": 0.6}}, "at": [0.1, 0.7, -1.0]}, "fuel": 2.6, "heat": 1500, "to": 0.09, "uneven": 1, "patch": 0.4, "velocity": [2, 10, -13]}]}

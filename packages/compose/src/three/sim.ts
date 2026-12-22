@@ -84,9 +84,9 @@ function source(kind: string, fps: number, frames: number, load: (i: number) => 
 export async function simCache(folder: string): Promise<SimSource> {
   const dir = /^[a-z]+:/i.test(folder) ? folder.replace(/\/$/, '') : assetUrl(folder.replace(/\/$/, '')); const r = await fetch(`${dir}/cache.json`).catch(() => null);
   if (!r?.ok) throw new Error(`${dir}/cache.json is not there: bake it with \`kin sim run <spec.json> --out <that folder>\``);
-  const c = await r.json() as { schema: string; kind: string; fps: number; frames: number };
+  const c = await r.json() as { schema: string; kind: string; fps: number; frames: number; done?: boolean };
   if (c.schema !== 'kinema.sim/1') throw new Error(`${dir}/cache.json is not a Kinema simulation`);
-  return source(c.kind, c.fps, c.frames, async (i) => { const f = await fetch(`${dir}/${String(i).padStart(4, '0')}.ksf`).catch(() => null); if (!f?.ok) throw new Error(`frame ${i} of ${dir} is missing: run the bake again`); return readSimFrame(await inflate(await f.arrayBuffer())); });
+  return source(c.kind, c.fps, c.frames, async (i) => { const f = await fetch(`${dir}/${String(i).padStart(4, '0')}.ksf`).catch(() => null); if (!f?.ok) throw new Error(`frame ${i} of ${dir} ${c.done === false ? 'is not baked yet: wait for kin sim to get there' : 'is missing: run the bake again'}`); return readSimFrame(await inflate(await f.arrayBuffer())); });
 }
 
 interface Core { memory: WebAssembly.Memory; sim_room(n: number): number; sim_open(p: number, n: number): number; sim_advance(id: number, t: number): void; sim_frame(id: number): number; sim_out(): number; sim_out_len(): number; sim_close(id: number): void }
@@ -146,9 +146,9 @@ export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: T
 const MOVE = { decl: 'attribute vec3 aVelocity; uniform float uAhead;\n', body: '\ntransformed += aVelocity * uAhead;' };
 
 /** Flecks as balls. Sizes are uneven as in nature: many fine, few large. */
-function drops(p: Float32Array, v: Float32Array, look: Uint8Array, grain: number, ahead: number) {
+function drops(p: Float32Array, v: Float32Array, look: Uint8Array, grain: number, ahead: number, own?: SimBlock) {
   const n = p.length / 3; const centres = new Float32Array(n * 3); const radii = new Float32Array(n); const kinds = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) centres[i * 3 + k] = p[i * 3 + k]! + v[i * 3 + k]! * ahead; const s = Math.sin(p[i * 3]! * 0 + i * 12.9898 + 78.233) * 43758.5453; const h = s - Math.floor(s); const kind = look[i * 3 + 1]!; kinds[i] = kind < 64 ? 0 : kind < 192 ? 1 : 2; radii[i] = grain * 0.22 * (1 + 3.2 * h * h * h * h) * Math.cbrt(look[i * 3]! / 255) * (kinds[i] === 0 ? 0.8 : 1.1); }
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) centres[i * 3 + k] = p[i * 3 + k]! + v[i * 3 + k]! * ahead; const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; const h = s - Math.floor(s); const kind = look[i * 3 + 1]!; kinds[i] = kind < 64 ? 0 : kind < 192 ? 1 : 2; radii[i] = grain * 0.22 * (1 + 3.2 * h * h * h * h) * Math.cbrt(look[i * 3]! / 255) * (kinds[i] === 0 ? 0.8 : 1.1); const known = own ? own.data[i]! : 0; if (known > 0) radii[i] = (known / 255) * own!.high[0]!; }
   return { centres, speeds: v, radii, kinds };
 }
 
@@ -201,7 +201,7 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
   const flecks = new THREE.Mesh(quad, white); flecks.frustumCulled = false; flecks.name = 'flecks'; flecks.receiveShadow = true;
   // For the film renderer: the skin moves with its own speed, and the flecks are real drops and bubbles.
   let kept: SimFrame | null = null; let count = 0; skin.userData.film = { velocity: 'aVelocity', ahead: () => ahead.value, rank: 1, scatter: look.cloud ?? opaque * 1500, milk: color };
-  flecks.userData.water = mat; flecks.userData.film = { drops: () => { const [p, v, l] = ['fleck.points', 'fleck.velocity', 'fleck.look'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { ...drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value), version: count } : null; } };
+  flecks.userData.water = mat; flecks.userData.film = { drops: () => { const [p, v, l, r] = ['fleck.points', 'fleck.velocity', 'fleck.look', 'fleck.radius'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { ...drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value, r), version: count } : null; } };
   const object = new THREE.Group(); object.add(skin, flecks); let shown = -1;
   const give = (g: THREE.BufferGeometry, f: SimFrame, name: string, as: string, make: (b: SimBlock) => THREE.BufferAttribute) => { const b = f.blocks[name]; if (b) g.setAttribute(as, make(b)); };
   return {

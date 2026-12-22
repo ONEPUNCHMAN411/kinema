@@ -95,13 +95,18 @@ fn run(argv: &[String], path: &str) -> R {
     let frames = (p.seconds * p.fps).round() as usize + 1;
     if !argv.iter().any(|a| a == "--again") {
         if let Some(old) = fs::read_to_string(&list).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
-            if old["mark"] == json!(p.mark) && (0..frames).all(|i| out.join(format!("{i:04}.ksf")).exists()) { return Ok(json!({"ok": true, "kept": true, "out": out, "frames": frames, "cache": old})); }
+            if old["mark"] == json!(p.mark) && old["done"] == true && (0..frames).all(|i| out.join(format!("{i:04}.ksf")).exists()) { return Ok(json!({"ok": true, "kept": true, "out": out, "frames": frames, "cache": old})); }
         }
     }
     let mut s = start(&p)?;
     fs::create_dir_all(&out).map_err(|e| io_err(&out, &e))?;
-    // The list is written last: a folder without it is an unfinished run.
-    if list.exists() { fs::remove_file(&list).map_err(|e| io_err(&list, &e))?; }
+    // The list is there from the start, marked unfinished: a scene can already show the frames that are done.
+    let about = |size: Value, done: bool| -> R {
+        let v = json!({"schema": "kinema.sim/1", "kind": p.spec["kind"], "fps": p.fps, "frames": frames, "done": done, "mark": p.mark, "size": size, "low": p.spec["low"], "extent": p.spec["size"], "cell": p.spec["cell"]});
+        fs::write(&list, format!("{v:#}\n")).map_err(|e| io_err(&list, &e))?;
+        Ok(v)
+    };
+    about(s.size(), false)?;
     let t = Instant::now();
     s.advance(p.warm as f32);
     // Packing and writing happen beside the simulation; at most three frames wait.
@@ -119,8 +124,7 @@ fn run(argv: &[String], path: &str) -> R {
     }
     drop(send);
     let (bytes, facts) = writer.join().map_err(|_| err("SIM-WRITE", "the writer stopped".into(), "check the disk"))?.map_err(|e| err("SIM-WRITE", e, "check the disk's free space"))?;
-    let v = json!({"schema": "kinema.sim/1", "kind": p.spec["kind"], "fps": p.fps, "frames": frames, "mark": p.mark, "size": s.size(), "low": p.spec["low"], "extent": p.spec["size"], "cell": p.spec["cell"]});
-    fs::write(&list, format!("{v:#}\n")).map_err(|e| io_err(&list, &e))?;
+    let v = about(s.size(), true)?;
     Ok(json!({"ok": true, "out": out, "frames": frames, "took_seconds": (t.elapsed().as_secs_f64() * 10.0).round() / 10.0, "megabytes": (bytes as f64 / 1e5).round() / 10.0, "last": facts, "cache": v}))
 }
 

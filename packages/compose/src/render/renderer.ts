@@ -212,11 +212,11 @@ export function gpuAngleBackend(platform: NodeJS.Platform = process.platform, en
 
 /** Chrome launch arguments for a GL mode. */
 export function glLaunchArgs(mode: ResolvedGlMode, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
-  if (mode === 'software') return [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  if (mode === 'software') return [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--disable-vulkan-surface'];
   const angle = gpuAngleBackend(platform, env);
   const extra = angle === 'vulkan' ? ['--enable-features=Vulkan', '--disable-vulkan-surface'] : [];
   // The film renderer computes on the card through WebGPU; Linux only offers it with Vulkan.
-  const compute = angle === 'vulkan' ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-vulkan-surface'] : ['--enable-unsafe-webgpu'];
+  const compute = angle === 'vulkan' || platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-vulkan-surface'] : ['--enable-unsafe-webgpu'];
   return [...COMMON_LAUNCH_ARGS, '--use-gl=angle', `--use-angle=${angle}`, ...extra, ...compute, '--enable-gpu-rasterization'];
 }
 

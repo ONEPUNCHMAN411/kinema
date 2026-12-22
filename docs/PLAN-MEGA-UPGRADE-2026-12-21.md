@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 27 done, 6 partly, 86 to go of 119.
+**Progress, 2026-12-21:** 34 done, 8 partly, 82 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -89,13 +89,13 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## G. Simulation
 64. **DONE** Rigid bodies with 3D fracture and debris (new)
-65. Fire and smoke v2: sparse, high resolution, up-res detail (deepen)
-66. Native liquids with splashes and foam (new; Blender-only today)
+65. **DONE** Fire and smoke v2: sparse, high resolution, up-res detail (deepen) [gas in kinema-sim, volume.ts]
+66. **DONE** Native liquids with splashes and foam (new; Blender-only today) [liquid in kinema-sim, sim.ts]
 67. Snow, sand and mud (new)
 68. **DONE** Ocean from a wave spectrum, with foam and spray (deepen; Gerstner waves today)
 69. Soft bodies (new)
 70. Vehicles: suspension, tyres, dust (new)
-71. Variant runs and simulation caches (new)
+71. **PARTLY** Variant runs and simulation caches (new) [finished runs are kept by their spec; variants to come]
 72. Art direction of simulations: guides, retiming, keyed targets (new)
 
 ## H. Worlds
@@ -170,4 +170,9 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## Added later
 
-119. Rust simulation core: move the rigid bodies, ocean transforms and other heavy loops from TypeScript to Rust, native for bakes and WebAssembly in the page (new). Measured 2026-12-21 on one 256x256 transform: TypeScript 4.2 ms, Rust 2.2 ms, C++ 2.3 ms.
+119. **PARTLY** Rust simulation core: move the rigid bodies, ocean transforms and other heavy loops from TypeScript to Rust, native for bakes and WebAssembly in the page (new). Measured 2026-12-21 on one 256x256 transform: TypeScript 4.2 ms, Rust 2.2 ms, C++ 2.3 ms. [liquids, gas, search trees; rigid bodies and ocean transforms still in TypeScript]
+120. **DONE** Film renderer: light traced through scenes and simulations on the graphics card, with caustics, volumes and a neural denoiser (new, owner 2026-12-21) [film/, FilmCanvas]
+121. **DONE** Finer simulations: millions of particles, smooth sheets (new) [5.5 million particles; skin after Yu and Turk]
+122. **DONE** Real spray, foam and bubbles (new) [drops of uneven size, foam shells, bubbles of air]
+123. **DONE** Film scenes with scanned materials and real lighting to judge by (new) [water-film, table-film, fire-film]
+124. **DONE** Renderer checked against sums by hand (new) [film.test.ts: 14 sums by hand]

@@ -405,5 +405,33 @@
   "props": {
    "shot": "wide"
   }
+ },
+ {
+  "name": "film-table",
+  "entry": "film-lab/index.tsx",
+  "comp": "film-lab",
+  "frame": 0,
+  "props": {
+   "shot": "table",
+   "samples": 48
+  }
+ },
+ {
+  "name": "liquid-live",
+  "entry": "liquid-lab/index.tsx",
+  "comp": "liquid-lab",
+  "frame": 14,
+  "props": {
+   "shot": "live"
+  }
+ },
+ {
+  "name": "gas-live",
+  "entry": "gas-lab/index.tsx",
+  "comp": "gas-lab",
+  "frame": 12,
+  "props": {
+   "shot": "live"
+  }
  }
 ]

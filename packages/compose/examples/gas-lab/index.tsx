@@ -1,8 +1,7 @@
 /** Fire and smoke test scenes: a campfire at night, a fuel explosion by day, steam in wind. Bake them first with
  *  `kin sim run sims/<name>.json --out cache/<name>`. The `live` shot is worked out in the page. */
 import * as THREE from 'three';
-import { useEffect, useMemo, useState } from 'react';
-import { asFailure, Composition, continueRender, delayRender, failRender } from '../../src/index.ts';
+import { Composition, useLoaded } from '../../src/index.ts';
 import { CineCanvas, gas, simCache, simLive, skyLight, softShadow, type GasLook, type GasObject, type SimSource, type SkyState } from '../../src/three/index.ts';
 
 type Shot = 'fire-fast' | 'campfire' | 'blast' | 'chimney' | 'live';
@@ -15,14 +14,15 @@ const SHOTS: Record<Shot, { look: GasLook; eye: [number, number, number]; at: [n
   live: { look: { smoke: 0x55504c, thick: 6, glow: 1.8, light: 3, sky: 0x223048, skyIntensity: 0.2 }, eye: [0.9, 0.85, 2.7], at: [0, 0.62, 0], fov: 36, day: false, ex: 1 },
 };
 
+// Made once in setup and used by every frame after it.
+let fire: GasObject;
 function Lab({ shot = 'campfire' as Shot }: { shot?: Shot }) {
-  const s = SHOTS[shot]; const [src, setSrc] = useState<SimSource | null>(null); const held = useMemo(() => delayRender('simulation'), []);
-  useEffect(() => {
+  const s = SHOTS[shot]; const src = useLoaded<SimSource>('simulation', () => {
     const spec = { kind: 'gas', fps: 24, seconds: 2, warm: 0.8, low: [-0.6, 0, -0.6], size: [1.2, 2.4, 1.2], cell: 0.05, detail: 2, sources: [{ shape: { form: { cylinder: { r: 0.2, half: 0.06 } }, at: [0, 0.08, 0] }, fuel: 0.9, uneven: 0.9, patch: 0.15 }] };
-    (shot === 'live' ? simLive(spec) : simCache(`cache/${shot}`)).then(setSrc).catch((e: unknown) => failRender(held, asFailure(e)));
-  }, [shot, held]);
-  if (!src) return null; let fire: GasObject; const l = skyLight(DAY);
-  return <CineCanvas samples={16} background={s.day ? '#000' : '#05070c'} sky={s.day ? () => DAY : undefined} prepare={async (f) => { await fire.prepare(f / 24); continueRender(held); }} setup={(scene, renderer, camera) => {
+    return shot === 'live' ? simLive(spec) : simCache(`cache/${shot}`);
+  }, [shot]);
+  if (!src) return null; const l = skyLight(DAY);
+  return <CineCanvas samples={16} background={s.day ? '#000' : '#05070c'} sky={s.day ? () => DAY : undefined} prepare={(f) => fire.prepare(f / 24)} setup={(scene, renderer, camera) => {
     renderer.shadowMap.enabled = true; const day = s.day; const sun = l.sun.clone().multiplyScalar(l.sunIntensity);
     fire = gas(src, { ...s.look, ...(day ? { sun: { direction: l.direction.toArray() as [number, number, number], color: sun, intensity: 1 }, sky: l.sky, skyIntensity: l.skyIntensity * 1.4 } : {}) }); scene.add(fire.object); scene.userData.fire = fire; camera.fov = s.fov; camera.near = 0.05; camera.far = 4000; camera.updateProjectionMatrix();
     const big = shot === 'blast' ? 14 : shot === 'chimney' ? 12 : 1.6; if (day) { const key = softShadow(new THREE.DirectionalLight(l.sun, l.sunIntensity), 0.6); key.position.copy(l.direction).multiplyScalar(40); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); const c = key.shadow.camera; c.left = c.bottom = -big; c.right = c.top = big; c.near = 1; c.far = 90; key.shadow.normalBias = 0.05; scene.add(key, new THREE.HemisphereLight(l.sky, 0x5a5348, l.skyIntensity * 2)); } else { scene.add(new THREE.HemisphereLight(0x2a3a58, 0x14100c, 1.1)); fire.lamp.castShadow = true; fire.lamp.shadow.mapSize.set(1024, 1024); fire.lamp.shadow.camera.near = 0.05; fire.lamp.shadow.radius = 6; }

@@ -2,8 +2,7 @@
  *  Bake first: kin sim run sims/dam.json --out cache/dam. Assets: kin assets pull polyhaven:<id>, see ASSETS. */
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { useEffect, useMemo, useState } from 'react';
-import { asFailure, Composition, continueRender, delayRender, failRender } from '../../src/index.ts';
+import { Composition, useLoaded } from '../../src/index.ts';
 import { assetUrl } from '../../src/three/studio.ts';
 import { FilmCanvas, liquid, simCache, type LiquidObject, type SimSource } from '../../src/three/index.ts';
 
@@ -11,12 +10,13 @@ export const ASSETS = ['machine_shop_02', 'concrete_floor_worn_001'];
 interface Kit { src: SimSource; sky: THREE.Texture; floor: Record<'diffuse' | 'normal' | 'roughness', THREE.Texture> }
 const pic = async (id: string, kind: string, srgb = false) => { const t = await new THREE.TextureLoader().loadAsync(assetUrl(`assets/polyhaven/${id}/${id}_${kind}.jpg`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 
+// Made once in setup and used by every frame after it.
+let water: LiquidObject;
 function Lab({ samples = 96, shot = 'wide' as 'wide' | 'close', shutter = 180, off = '' }: { samples?: number; shot?: 'wide' | 'close'; shutter?: number; off?: string }) {
-  const [kit, setKit] = useState<Kit | null>(null); const held = useMemo(() => delayRender('scene files', { timeoutInMilliseconds: 600000 }), []);
-  useEffect(() => { (async () => { const [src, sky, a, b, c] = await Promise.all([simCache('cache/dam'), new HDRLoader().setDataType(THREE.FloatType).loadAsync(assetUrl('assets/polyhaven/machine_shop_02/machine_shop_02.hdr')), pic('concrete_floor_worn_001', 'diffuse', true), pic('concrete_floor_worn_001', 'normal'), pic('concrete_floor_worn_001', 'roughness')]); sky.mapping = THREE.EquirectangularReflectionMapping; setKit({ src, sky, floor: { diffuse: a, normal: b, roughness: c } }); })().catch((e: unknown) => failRender(held, asFailure(e))); }, [held]);
-  if (!kit) return null; let water: LiquidObject;
-  return <FilmCanvas samples={samples} shutter={shutter} photons={off.includes('photons') ? 0 : undefined} bounces={8} surroundings={kit.sky} strength={1} prepare={async (f) => { await water.prepare(f / 24); continueRender(held); }} setup={(scene, _r, camera) => {
-    water = liquid(kit.src, { color: 0xb8dfe2, clear: 3.2, grain: 0.0052 }); scene.add(water.object); if (off.includes('drops')) water.flecks.userData.film = false; if (off.includes('skin')) water.skin.userData.film = false;
+   const kit = useLoaded<Kit>('scene files', async () => { const [src, sky, a, b, c] = await Promise.all([simCache('cache/dam2'), new HDRLoader().setDataType(THREE.FloatType).loadAsync(assetUrl('assets/polyhaven/machine_shop_02/machine_shop_02.hdr')), pic('concrete_floor_worn_001', 'diffuse', true), pic('concrete_floor_worn_001', 'normal'), pic('concrete_floor_worn_001', 'roughness')]); sky.mapping = THREE.EquirectangularReflectionMapping; return { src, sky, floor: { diffuse: a, normal: b, roughness: c } }; }, []);
+  if (!kit) return null;
+  return <FilmCanvas samples={samples} shutter={shutter} photons={off.includes('photons') ? 0 : undefined} bounces={8} surroundings={kit.sky} strength={1} prepare={(f) => water.prepare(f / 24)} setup={(scene, _r, camera) => {
+    water = liquid(kit.src, { color: 0xb8dfe2, clear: 3.2, grain: 0.0036 }); scene.add(water.object); if (off.includes('drops')) water.flecks.userData.film = false; if (off.includes('skin')) water.skin.userData.film = false;
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; };
     for (const t of Object.values(kit.floor)) { t.repeat.set(6, 6); t.needsUpdate = true; } add(new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: kit.floor.diffuse, normalMap: kit.floor.normal, roughnessMap: kit.floor.roughness, roughness: 1 }), 0, -0.09, 0);
     // The tank: 15 mm panes standing on a steel tray, edges framed.

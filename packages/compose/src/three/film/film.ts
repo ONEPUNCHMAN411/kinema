@@ -47,6 +47,15 @@ const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 /** Light of a glowing body at 610 nm against one at 1800 K. */
 const shine = (k: number) => Math.exp(-23586.9 * (1 / Math.max(600, k) - 1 / 1800));
 
+/** Share of light a mirror of a given roughness returns when only one bounce between its bumps is counted: 16 angles by 16 roughnesses. */
+const KEPT = (() => {
+  const out = new Float32Array(256); const L = (c: number, a: number) => 0.5 * (Math.sqrt(1 + a * a * Math.max(0, 1 / (c * c) - 1)) - 1); const n = 24;
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const a = Math.max((j / 15) ** 2, 0.0009); const c = Math.max(i / 15, 0.02); const v = [Math.sqrt(1 - c * c), 0, c] as const; let sum = 0;
+    for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) { const w = [a * v[0], 0, v[2]]; const l = Math.hypot(...w); const phi = (2 * Math.PI * (p + 0.5)) / n; const z = (1 - (q + 0.5) / n) * (1 + w[2]! / l) - w[2]! / l; const s = Math.sqrt(Math.max(0, 1 - z * z)); let h = [a * (s * Math.cos(phi) + w[0]! / l), a * s * Math.sin(phi), Math.max(0, z + w[2]! / l)]; const m = Math.hypot(...h); h = h.map((x) => x / m); const d = v[0] * h[0]! + v[2] * h[2]!; const oz = 2 * d * h[2]! - v[2]; if (oz > 0) sum += (1 + L(c, a)) / (1 + L(c, a) + L(oz, a)); }
+    out[j * 16 + i] = Math.max(0.2, sum / (n * n)); }
+  return out;
+})();
+
 export class FilmTracer {
   private core!: Awaited<ReturnType<typeof simCore>>; private device!: GPUDevice; private layout!: GPUBindGroupLayout; private pipes!: Record<'eye' | 'wipe' | 'shoot', GPUComputePipeline>;
   private buffers: Partial<Record<string, GPUBuffer>> = {}; private textures: Record<string, GPUTexture> = {}; private bind: GPUBindGroup | null = null; private uniform = new ArrayBuffer(384); private trees = new Map<string, Blas>(); private laid = ''; private maps: THREE.Texture[] = []; private mapKey = ''; private gasKey = ''; private envKey = ''; private envCdf = new Float32Array(0); private envSize: [number, number] = [0, 0]; private lost: string | null = null; readonly notes = new Set<string>(); private seedOf = 0;
@@ -54,7 +63,7 @@ export class FilmTracer {
 
   static async create(): Promise<FilmTracer> {
     const g = (navigator as Navigator & { gpu?: GPU }).gpu; const a = g ? await g.requestAdapter({ powerPreference: 'high-performance' }) : null;
-    if (!a) throw new Error('the film renderer needs WebGPU, and this browser offers none. Use Chrome 113 or newer with a graphics card; on Linux run kc with KINEMA_ANGLE=vulkan');
+    if (!a) throw new Error('the film renderer needs WebGPU, and this browser offers none. Use Chrome 113 or newer');
     const t = new FilmTracer(); t.core = await simCore(); const l = a.limits;
     t.device = await a.requestDevice({ requiredLimits: { maxBufferSize: l.maxBufferSize!, maxStorageBufferBindingSize: l.maxStorageBufferBindingSize!, maxTextureDimension3D: l.maxTextureDimension3D! } });
     t.device.lost.then((i) => { t.lost = i.message || i.reason; }).catch(() => {}); t.device.onuncapturederror = (e) => { t.lost ??= e.error.message; };
@@ -165,8 +174,8 @@ export class FilmTracer {
     const em: number[] = []; let sum = 0; const [v0, v1, v2] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; for (const { p, at } of emit) { I[at] = em.length / 16 + 1; const t = p.blas.tris; const g = p.mat * 32 + 8; for (let i = 0; i < p.blas.count; i++) { const k = i * 12; v0.set(t[k]!, t[k + 1]!, t[k + 2]!).applyMatrix4(p.matrix); v1.set(t[k]! + t[k + 4]!, t[k + 1]! + t[k + 5]!, t[k + 2]! + t[k + 6]!).applyMatrix4(p.matrix).sub(v0); v2.set(t[k]! + t[k + 8]!, t[k + 1]! + t[k + 9]!, t[k + 2]! + t[k + 10]!).applyMatrix4(p.matrix).sub(v0); const area = v1.clone().cross(v2).length() / 2; const w = Math.max(area * p.glow, 1e-12); em.push(v0.x, v0.y, v0.z, sum, v1.x, v1.y, v1.z, w, v2.x, v2.y, v2.z, mats[p.mat * 32 + 28] === 2 ? 1 : 0, mats[g]!, mats[g + 1]!, mats[g + 2]!, Math.max(area, 1e-12)); sum += w; } } for (let i = 0; i < em.length; i += 16) { em[i + 3] = em[i + 3]! / sum; em[i + 7] = em[i + 7]! / sum; } if (emit.length) this.put('insts', new Uint8Array(inst));
 
     const mk = `${textureSize}:${maps.map((m) => `${m.uuid}:${m.version}`).join()}`; if (mk !== this.mapKey) { this.mapKey = mk; this.setMaps(maps, maps.length ? textureSize : 1); }
-    const fires = this.gas(gases); const all = new Float32Array(mats.length + lights.length + em.length + this.envCdf.length + fires.length + 16); const at = { mats: 0, lights: mats.length, emit: mats.length + lights.length, env: mats.length + lights.length + em.length, fire: mats.length + lights.length + em.length + this.envCdf.length }; all.set(mats, 0); all.set(lights, at.lights); all.set(em, at.emit); all.set(this.envCdf, at.env); all.set(fires, at.fire); this.put('data', all);
-    const U = new Uint32Array(this.uniform); const G = new Float32Array(this.uniform); U.set([n, mats.length / 32, lights.length / 16, em.length / 16, at.mats, at.lights, at.emit, at.env], 24); G.set([this.envSize[0], this.envSize[1], 1, 0], 32); const ball = bends.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bends.getBoundingSphere(new THREE.Sphere()); G.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 40); U[44] = gases.length; U[45] = fires.length / 8; U[46] = at.fire; this.ambient = amb; this.canBend = ball.radius > 0 && lights.length > 0;
+    const fires = this.gas(gases); const all = new Float32Array(mats.length + lights.length + em.length + this.envCdf.length + fires.length + 256 + 16); const at = { mats: 0, lights: mats.length, emit: mats.length + lights.length, env: mats.length + lights.length + em.length, fire: mats.length + lights.length + em.length + this.envCdf.length }; all.set(mats, 0); all.set(lights, at.lights); all.set(em, at.emit); all.set(this.envCdf, at.env); all.set(fires, at.fire); const keptAt = at.fire + fires.length; all.set(KEPT, keptAt); this.put('data', all);
+    const U = new Uint32Array(this.uniform); const G = new Float32Array(this.uniform); U.set([n, mats.length / 32, lights.length / 16, em.length / 16, at.mats, at.lights, at.emit, at.env], 24); G.set([this.envSize[0], this.envSize[1], 1, 0], 32); const ball = bends.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bends.getBoundingSphere(new THREE.Sphere()); G.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 40); U[44] = gases.length; U[45] = fires.length / 8; U[46] = at.fire; G[94] = keptAt; this.ambient = amb; this.canBend = ball.radius > 0 && lights.length > 0;
   }
   /** Light the scene's hemisphere and ambient lights stand for; FilmCanvas adds it to the surroundings. */
   ambient = { sky: new THREE.Color(), ground: new THREE.Color() }; private canBend = false;

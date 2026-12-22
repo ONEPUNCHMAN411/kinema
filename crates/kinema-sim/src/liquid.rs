@@ -5,7 +5,7 @@
 use crate::grid::{Dim, Pressure, AIR, WALL, WET};
 use crate::par;
 use crate::shapes::{add, dot, len, mul, sub, Shape, V3};
-use crate::surface::{around, Mesh};
+use crate::surface::{skin, Mesh};
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -37,12 +37,15 @@ pub struct Liquid {
     #[serde(default)] pub seed: u32,
     /// Finer skin: grid of the surface in cells, 0.5 is twice as fine as the liquid.
     #[serde(default = "half")] pub skin: f32,
+    /// Passes that smooth the skin: more takes out ripples smaller than a cell, less keeps every drop's mark.
+    #[serde(default = "three")] pub calm: usize,
     /// How far the skin reaches into walls, in cells, so no gap shows: 0 for walls that are not drawn.
     #[serde(default = "quarter")] pub seat: f32,
 }
 fn lively() -> f32 { 0.92 }
 fn half() -> f32 { 0.5 }
 fn quarter() -> f32 { 0.25 }
+fn three() -> usize { 3 }
 
 /// A bit of foam: where, how it moves, how long it lives, and whether it flies, floats or rises.
 #[derive(Clone, Copy, Debug)]
@@ -52,7 +55,7 @@ pub const FOAM: u8 = 1;
 pub const BUBBLE: u8 = 2;
 
 #[derive(Clone, Copy)]
-struct Drop { at: V3, v: V3, c: [V3; 3] }
+struct Drop { at: V3, v: V3, c: [V3; 3], /** Stays the same for life, so what is drawn for it does too. */ id: u32 }
 
 /// One part of the motion, kept in the middle of the cells' faces.
 #[derive(Clone)]
@@ -60,7 +63,7 @@ pub(crate) struct Faces { pub d: Dim, pub v: Vec<f32>, pub ok: Vec<u8>, pub off:
 
 pub struct LiquidSim {
     pub spec: Liquid, d: Dim, drops: Vec<Drop>, first: Vec<u32>, faces: [Faces; 3], old: [Vec<f32>; 3], kind: Vec<u8>, phi: Vec<f32>, press: Pressure, q: Vec<f32>, wall: Vec<f32>, wall_t: f32, moving: bool,
-    pub t: f32, pub flecks: Vec<Fleck>, rnd: u32, open: [bool; 6], pub steps: usize,
+    pub t: f32, pub flecks: Vec<Fleck>, rnd: u32, born: u32, open: [bool; 6], pub steps: usize,
     /// Seconds spent in each part of a step.
     pub clock: [f64; 8],
 }
@@ -122,7 +125,7 @@ impl LiquidSim {
         let mut open = [false; 6];
         for o in &spec.open { let k = ["x-", "x+", "y-", "y+", "z-", "z+"].iter().position(|s| s == o).ok_or(format!("`open` has \"{o}\"; use x-, x+, y-, y+, z-, z+"))?; open[k] = true; }
         let moving = spec.solids.iter().any(Shape::moves);
-        let mut s = LiquidSim { d, drops: Vec::new(), first: vec![0; d.len() + 1], faces: [0, 1, 2].map(|a| Faces::new(d, a)), old: [vec![], vec![], vec![]], kind: vec![AIR; d.len()], phi: vec![0.0; d.len()], press: Pressure::new(d), q: vec![0.0; d.len()], wall: vec![1e9; d.len()], wall_t: -1.0, moving, t: 0.0, flecks: Vec::new(), rnd: spec.seed.wrapping_mul(7919) + 1, open, spec, steps: 0, clock: [0.0; 8] };
+        let mut s = LiquidSim { d, drops: Vec::new(), first: vec![0; d.len() + 1], faces: [0, 1, 2].map(|a| Faces::new(d, a)), old: [vec![], vec![], vec![]], kind: vec![AIR; d.len()], phi: vec![0.0; d.len()], press: Pressure::new(d), q: vec![0.0; d.len()], wall: vec![1e9; d.len()], wall_t: -1.0, moving, t: 0.0, flecks: Vec::new(), rnd: spec.seed.wrapping_mul(7919) + 1, open, spec, born: 0, steps: 0, clock: [0.0; 8] };
         s.walls();
         for p in s.spec.fill.clone() { s.pour(&p); }
         s.sort();
@@ -158,21 +161,47 @@ impl LiquidSim {
             self.rnd = self.rnd.wrapping_add(3);
             let j = [hash(self.rnd), hash(self.rnd + 1), hash(self.rnd + 2)];
             let at = self.world((x as f32 + 0.2 + 0.6 * j[0]) * 0.5, (y as f32 + 0.2 + 0.6 * j[1]) * 0.5, (z as f32 + 0.2 + 0.6 * j[2]) * 0.5);
-            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3] }); }
+            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.born += 1; self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3], id: self.born }); }
         } } }
     }
 
     fn cell_of(&self, p: V3) -> usize { let g = self.units(p); self.d.at((g[0].max(0.0) as usize).min(self.d.x - 1), (g[1].max(0.0) as usize).min(self.d.y - 1), (g[2].max(0.0) as usize).min(self.d.z - 1)) }
     /// Drops in the order of their cells: neighbours in space are neighbours in memory.
     fn sort(&mut self) {
-        let cells: Vec<u32> = { let mut c = vec![0u32; self.drops.len()]; par::chunks(&mut c, 16384, |k, o| for (i, v) in o.iter_mut().enumerate() { *v = self.cell_of(self.drops[k * 16384 + i].at) as u32; }); c };
-        self.first.fill(0);
-        for c in &cells { self.first[*c as usize + 1] += 1; }
-        for i in 1..self.first.len() { self.first[i] += self.first[i - 1]; }
-        let mut next = self.first.clone();
-        let mut out = vec![Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3] }; self.drops.len()];
-        for (d, c) in self.drops.iter().zip(&cells) { out[next[*c as usize] as usize] = *d; next[*c as usize] += 1; }
-        self.drops = out;
+        const PART: usize = 32768;
+        let (d, slab, n) = (self.d, self.d.slab(), self.drops.len());
+        let none = Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3], id: 0 };
+        // First into layers: every part counts its own, so the parts can move their drops side by side.
+        let me = &*self;
+        let parts: Vec<(Vec<u32>, Vec<u32>)> = par::map(n.div_ceil(PART), |k| { let mut h = vec![0u32; d.z]; let c: Vec<u32> = me.drops[k * PART..((k + 1) * PART).min(n)].iter().map(|p| { let c = me.cell_of(p.at); h[c / slab] += 1; c as u32 }).collect(); (c, h) });
+        let mut start = vec![0u32; d.z + 1];
+        for (_, h) in &parts { for (s, c) in start[1..].iter_mut().zip(h) { *s += c; } }
+        for z in 0..d.z { start[z + 1] += start[z]; }
+        let mut at: Vec<Vec<u32>> = Vec::with_capacity(parts.len());
+        let mut run = start[..d.z].to_vec();
+        for (_, h) in &parts { at.push(run.clone()); for (r, c) in run.iter_mut().zip(h) { *r += c; } }
+        let mut mid = vec![(0u32, 0u32); n];
+        let out = crate::grid::SharedSlice(mid.as_mut_ptr(), n);
+        par::run(parts.len(), |k| { let mut next = at[k].clone(); for (j, c) in parts[k].0.iter().enumerate() { let z = *c as usize / slab;
+            // SAFETY: each part has its own run of places in every layer.
+            unsafe { out.set(next[z] as usize, ((k * PART + j) as u32, *c)); } next[z] += 1; } });
+        // Then each layer by cell.
+        let mut sorted = vec![none; n];
+        let mut first = std::mem::take(&mut self.first);
+        first[d.len()] = n as u32;
+        let (o, f) = (crate::grid::SharedSlice(sorted.as_mut_ptr(), n), crate::grid::SharedSlice(first.as_mut_ptr(), d.len()));
+        let drops = &self.drops;
+        par::run(d.z, |z| {
+            let m = &mid[start[z] as usize..start[z + 1] as usize];
+            let mut h = vec![0u32; slab + 1];
+            for (_, c) in m { h[*c as usize - z * slab + 1] += 1; }
+            let mut s = start[z];
+            // SAFETY: a layer's cells and its run of drops belong to this worker alone.
+            for i in 0..slab { s += h[i]; h[i] = s; unsafe { f.set(z * slab + i, s); } }
+            for (i, c) in m { let q = &mut h[*c as usize - z * slab]; unsafe { o.set(*q as usize, drops[*i as usize]); } *q += 1; }
+        });
+        self.first = first;
+        self.drops = sorted;
     }
 
     /// Drops give their motion to the faces around them.
@@ -552,7 +581,7 @@ impl LiquidSim {
         let (c, d, low, step) = (self.spec.cell, f.d, f.low, f.step);
         let into = self.spec.seat * c;
         let top = add(self.spec.low, self.spec.size);
-        let old = crate::surface::Field { d, low, step, v: f.v.clone() };
+        let old = crate::surface::Field { d, low, step, v: f.v.clone(), calm: 1 };
         par::chunks(&mut f.v, d.slab(), |z, o| for (i, v) in o.iter_mut().enumerate() {
             let p: V3 = [low[0] + (i % d.x) as f32 * step, low[1] + (i / d.x) as f32 * step, low[2] + z as f32 * step];
             // Nearest wall: a solid, or a closed side of the space.
@@ -564,19 +593,24 @@ impl LiquidSim {
         });
     }
 
-    pub fn surface(&self) -> Mesh {
-        if self.drops.is_empty() { return Mesh::default(); }
+    pub fn surface(&self) -> Mesh { self.look().0 }
+    /// The skin, and which drops fly on their own.
+    fn look(&self) -> (Mesh, Vec<bool>) {
+        if self.drops.is_empty() { return (Mesh::default(), vec![]); }
         let c = self.spec.cell;
         let step = c * self.spec.skin.clamp(0.25, 1.0);
         let p = self.points();
         let (lo, hi) = p.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), v| (std::array::from_fn(|k| a[k].min(v[k])), std::array::from_fn(|k| b[k].max(v[k]))));
         // Always on the same grid lines, or the skin would shimmer as the box changes.
         let low: V3 = std::array::from_fn(|k| self.spec.low[k] + (((lo[k] - self.spec.low[k]) / step).floor() - 6.0) * step);
-        let mut f = around(&p, low, std::array::from_fn(|k| hi[k] + 5.0 * step), step, c * 0.5, 2);
+        let deep: Vec<bool> = p.iter().map(|q| self.phi[self.cell_of(*q)] <= -c).collect();
+        let (mut f, alone) = skin(&p, &deep, low, std::array::from_fn(|k| hi[k] + 5.0 * step), step, c * 0.5);
+        for _ in 0..self.spec.calm { f.soften(); }
+        f.calm = self.spec.calm;
         self.seat(&mut f);
         let mut m = f.mesh();
         m.velocity = m.points.iter().map(|q| self.flow(*q)).collect();
-        m
+        (m, alone)
     }
 }
 
@@ -584,7 +618,7 @@ impl crate::Sim for LiquidSim {
     fn advance(&mut self, to: f32) { LiquidSim::advance(self, to); }
     fn frame(&self) -> crate::cache::Frame {
         let mut f = crate::cache::Frame::default();
-        let m = self.surface();
+        let (m, alone) = self.look();
         f.points("skin.points", &m.points);
         f.unit("skin.normals", 3, m.normals.as_flattened());
         f.points("skin.velocity", &m.velocity);
@@ -594,10 +628,25 @@ impl crate::Sim for LiquidSim {
             let mut order: Vec<usize> = (0..self.flecks.len()).collect();
             order.sort_by_key(|i| self.cell_of(self.flecks[*i].at));
             let crowd = self.crowd();
-            f.points("fleck.points", &order.iter().map(|i| self.flecks[*i].at).collect::<Vec<_>>());
-            f.points("fleck.velocity", &order.iter().map(|i| self.flecks[*i].v).collect::<Vec<_>>());
+            let mut at: Vec<V3> = order.iter().map(|i| self.flecks[*i].at).collect();
+            let mut v: Vec<V3> = order.iter().map(|i| self.flecks[*i].v).collect();
             // Fades over its last third of a second; kind; and the company it has.
-            f.coarse("fleck.look", 3, &order.iter().flat_map(|i| { let p = &self.flecks[*i]; [(p.life * 3.0).min(1.0), f32::from(p.kind) / 2.0, crowd[*i]] }).collect::<Vec<_>>(), 1.0);
+            let mut look: Vec<f32> = order.iter().flat_map(|i| { let p = &self.flecks[*i]; [(p.life * 3.0).min(1.0), f32::from(p.kind) / 2.0, crowd[*i]] }).collect();
+            // Water that left the skin breaks into a few drops of uneven size, the same ones for as long as it flies.
+            let mut wide: Vec<f32> = vec![0.0; at.len()];
+            let own = 0.31 * self.spec.cell;
+            for (p, _) in self.drops.iter().zip(&alone).filter(|(_, a)| **a) {
+                let h = |k: u32| hash(p.id.wrapping_mul(2_654_435_761).wrapping_add(k * 97));
+                let n = 1 + (h(0) * h(0) * 7.0) as u32;
+                let part: Vec<f32> = (0..n).map(|k| 0.08 + h(k * 5 + 1).powi(3)).collect();
+                let all: f32 = part.iter().sum();
+                for (k, s) in part.iter().enumerate() { let k = k as u32; let o = [h(k * 5 + 2) - 0.5, h(k * 5 + 3) - 0.5, h(k * 5 + 4) - 0.5]; at.push(add(p.at, mul(o, if n > 1 { 1.1 * self.spec.cell } else { 0.0 }))); v.push(add(p.v, mul(o, 0.12 * len(p.v)))); look.extend([1.0, 0.0, 0.0]); wide.push(own * (s / all).cbrt()); }
+            }
+            f.points("fleck.points", &at);
+            f.points("fleck.velocity", &v);
+            f.coarse("fleck.look", 3, &look, 1.0);
+            // Radius where the size is known, else 0: the scene picks a size for foam and mist.
+            f.coarse("fleck.radius", 1, &wide, own);
         }
         f.facts.insert("drops".into(), self.drops.len().into());
         f
@@ -620,6 +669,25 @@ mod tests {
         println!("height {h:.3} -> {:.3}, mean speed {v:.3} m/s, {} steps", height(&s), s.steps);
         assert_eq!(s.count(), n);
         assert!((height(&s) - h).abs() < 0.03 && v < 0.06);
+    }
+
+    #[test]
+    fn calm_water_has_a_calm_skin() {
+        // A pool filled wall to wall and moving along evenly: no waves, so every ripple is a mark of particles.
+        for calm in [0, 1, 3, 5] {
+            let mut s = sim(&format!(r#"{{"low":[0,0,0],"size":[2,0.8,1],"cell":0.04,"calm":{calm},"foam":0,"fill":[{{"shape":{{"form":{{"box":{{"half":[1,0.2,0.5]}}}},"at":[1,0.2,0.5]}}}}]}}"#));
+            for d in &mut s.drops { d.v = [0.3 * (d.at[1] * 9.0).sin(), 0.0, 0.0]; }
+            s.advance(0.6);
+            let m = s.surface();
+            // How far each normal is from the mean of those within a cell: waves are longer than that, ripples of
+            // single particles are not. Looked at on the top, away from the walls.
+            let top: Vec<usize> = (0..m.points.len()).filter(|i| { let p = m.points[*i]; m.normals[*i][1] > 0.7 && p[0] > 0.2 && p[0] < 1.8 && p[2] > 0.2 && p[2] < 0.8 }).collect();
+            let (mut e, mut n) = (0.0f32, 0);
+            for i in top.iter().step_by(7) { let p = m.points[*i]; let mut mean = [0.0f32; 3]; for j in &top { let d = sub(m.points[*j], p); if dot(d, d) < 0.05 * 0.05 { mean = add(mean, m.normals[*j]); } } let d = sub(m.normals[*i], mul(mean, 1.0 / len(mean))); e += dot(d, d); n += 1; }
+            let bend = (e / n as f32).sqrt().to_degrees();
+            println!("calm {calm}: ripples of {bend:.2} degrees, volume {:.3} of 0.8", m.volume());
+            if calm == 3 { assert!(bend < 1.2 && (m.volume() / 0.8 - 1.0).abs() < 0.08); }
+        }
     }
 
     #[test]

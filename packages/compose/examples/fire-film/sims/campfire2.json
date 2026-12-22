@@ -1,0 +1,4 @@
+{"kind": "gas", "fps": 24, "seconds": 1.5, "warm": 1.2, "note": "A campfire at night, fine.",
+ "low": [-0.64, 0, -0.64], "size": [1.28, 2.24, 1.28], "cell": 0.0125, "detail": 2, "swirl": 0.35, "turbulence": 0.8,
+ "sources": [{"shape": {"form": {"cylinder": {"r": 0.19, "half": 0.04}}, "at": [0, 0.1, 0]}, "fuel": 1.5, "uneven": 0.95, "patch": 0.09}],
+ "solids": [{"form": {"cylinder": {"r": 0.036, "half": 0.31}}, "at": [0.05, 0.12, 0.02], "turn": [0.6163, 0, 0.1789, 0.7555]}, {"form": {"cylinder": {"r": 0.036, "half": 0.31}}, "at": [-0.05, 0.12, -0.02], "turn": [0.2006, 0, 0.662, 0.7222]}, {"form": {"cylinder": {"r": 0.036, "half": 0.31}}, "at": [-0.02, 0.09, 0.1], "turn": [0.0515, 0.4637, 0.7213, 0.5667]}]}

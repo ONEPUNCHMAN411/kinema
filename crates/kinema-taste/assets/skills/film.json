@@ -1,0 +1,361 @@
+[
+ {
+  "id": "film-renderer",
+  "title": "Traced light for final pictures (FilmCanvas)",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "3d",
+   "render",
+   "light",
+   "water",
+   "glass",
+   "fire",
+   "film"
+  ],
+  "summary": "Draw a scene by following light instead of game-style drawing: real glass, water, caustics, smoke and firelight, cleaned by a neural denoiser.",
+  "trigger": "A final 3D shot, or anything with water, glass, smoke, fire, soft light or close-ups where CineCanvas looks like a game.",
+  "procedure": [
+   "Write the scene for CineCanvas or start with FilmCanvas: setup and update are the same.",
+   "Give it real surroundings: `surroundings={hdr}` from `kin assets pull polyhaven:<id>`, or `sky={...}`. A grey room makes even good water look fake.",
+   "Use scanned materials (colour, normal, roughness) on every large surface, and give edges a bevel.",
+   "Work with samples 24 to 48; finish with 96 to 256. Read the `film` line kc prints: seconds, and what was left out.",
+   "Set a lens: aperture 0.002 to 0.015 m and focus on the subject. Splashes look best with shutter 60 to 90 degrees.",
+   "Look at the picture at full size next to a photo of the same thing before calling it done."
+  ],
+  "tables": [
+   {
+    "title": "Settings",
+    "columns": [
+     "Setting",
+     "Use",
+     "Usual"
+    ],
+    "rows": [
+     [
+      "samples",
+      "paths a pixel",
+      "32 look, 128 final"
+     ],
+     [
+      "bounces",
+      "turns by surfaces",
+      "8; 4 outdoors"
+     ],
+     [
+      "photons",
+      "light focused by water and glass",
+      "262144; 0 without them"
+     ],
+     [
+      "spread",
+      "blur of focused light, metres",
+      "1/200 of the water"
+     ],
+     [
+      "clamp",
+      "brightest scattered path",
+      "30; 20 with fire"
+     ],
+     [
+      "clean",
+      "grain left in",
+      "0; 0.1 for texture"
+     ]
+    ]
+   },
+   {
+    "title": "What takes part",
+    "columns": [
+     "Thing",
+     "How"
+    ],
+    "rows": [
+     [
+      "thick glass",
+      "transmission 1, thickness above 0"
+     ],
+     [
+      "tumbler without walls",
+      "thinGlass()"
+     ],
+     [
+      "lamp size, sun size",
+      "userData.film = { radius }"
+     ],
+     [
+      "leave an object out",
+      "userData.film = false"
+     ],
+     [
+      "ShaderMaterial",
+      "not drawn: use a standard material"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:film-renderer",
+    "why": "Refraction of a flat copy of the screen, one bounce of light and one lamp for a whole fire are what make 3D look dated; following light removes all three."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Flat grey background, boxes, checker floor",
+    "why": "nothing real to reflect, so it reads as a game",
+    "instead": "an HDR room or place and scanned floors"
+   },
+   {
+    "tell": "Ten times the samples to remove grain",
+    "why": "the denoiser does that at 64 to 128",
+    "instead": "raise samples only where detail is lost, or set clean 0.1"
+   },
+   {
+    "tell": "Custom shaders in the scene",
+    "why": "the tracer cannot follow them",
+    "instead": "MeshStandardMaterial or MeshPhysicalMaterial with maps"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Pharr, Jakob, Humphreys: Physically Based Rendering",
+    "url": "https://pbr-book.org/"
+   },
+   {
+    "title": "Intel Open Image Denoise",
+    "url": "https://www.openimagedenoise.org/"
+   },
+   {
+    "title": "Hachisuka and Jensen 2009: Stochastic progressive photon mapping",
+    "url": "https://doi.org/10.1145/1618452.1618487"
+   }
+  ]
+ },
+ {
+  "id": "simulate-liquid",
+  "title": "Water, honey and splashes (kin sim, liquid)",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "simulation",
+   "water",
+   "liquid",
+   "splash",
+   "foam",
+   "vfx"
+  ],
+  "summary": "Real liquid motion: pours, splashes, floods, honey. Baked by kin sim, shown with liquid(), best in FilmCanvas.",
+  "trigger": "Anything that pours, splashes, fills, drips or coils. For open sea use ocean().",
+  "procedure": [
+   "Write a spec in metres: low, size, cell, fill or taps, solids. Real sizes matter: a glass is 0.12 m, not 12.",
+   "`kin sim check spec.json` tells particles and rough time. Aim for 40 cells across the thing that matters.",
+   "`kin sim run spec.json --out cache/name`. The scene can show frames while the rest still bakes.",
+   "`const water = liquid(await simCache('cache/name'), look)`, pass `prepare`, call `water.set(t)`.",
+   "Build glass and floors where the solids are; the skin reaches a little into them (seat), so no air shows.",
+   "Check a calm frame and the busiest frame: calm water must look like glass, spray must have small and large drops."
+  ],
+  "tables": [
+   {
+    "title": "Cell size",
+    "columns": [
+     "Scene",
+     "Cell",
+     "Particles"
+    ],
+    "rows": [
+     [
+      "glass being filled",
+      "1.2 mm",
+      "0.5 million"
+     ],
+     [
+      "tank, sink",
+      "10 mm",
+      "5 million"
+     ],
+     [
+      "pool, street",
+      "40 mm",
+      "5 million"
+     ]
+    ]
+   },
+   {
+    "title": "Looks",
+    "columns": [
+     "Liquid",
+     "viscosity",
+     "look"
+    ],
+    "rows": [
+     [
+      "water",
+      "0",
+      "clear 1.5 to 3, colour nearly white"
+     ],
+     [
+      "oil",
+      "0.0001",
+      "ior 1.47, clear 0.05"
+     ],
+     [
+      "honey",
+      "0.008",
+      "ior 1.49, clear 0.011, cloud 12"
+     ],
+     [
+      "milk",
+      "0.000002",
+      "opaque 1"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:simulate-liquid",
+    "why": "The front of a breaking dam runs within 6 percent of the measured one, so weight and speed look right without tuning."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Blue or teal water in a glass",
+    "why": "water has no colour in small amounts",
+    "instead": "colour near white, clear over 1.5 m"
+   },
+   {
+    "tell": "Scenes in made-up units",
+    "why": "gravity then looks slow or fast",
+    "instead": "metres"
+   },
+   {
+    "tell": "A coarse cell with a close camera",
+    "why": "lumps instead of sheets",
+    "instead": "halve the cell; time grows about tenfold"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Zhu and Bridson 2005: Animating sand as a fluid",
+    "url": "https://doi.org/10.1145/1073204.1073298"
+   },
+   {
+    "title": "Ihmsen et al. 2012: Unified spray, foam and air bubbles",
+    "url": "https://doi.org/10.1007/s00371-012-0697-9"
+   },
+   {
+    "title": "Yu and Turk 2013: Reconstructing surfaces of particle-based fluids",
+    "url": "https://doi.org/10.1145/2421636.2421641"
+   }
+  ]
+ },
+ {
+  "id": "simulate-fire-smoke",
+  "title": "Fire, smoke, steam and explosions (kin sim, gas)",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "simulation",
+   "fire",
+   "smoke",
+   "explosion",
+   "steam",
+   "vfx"
+  ],
+  "summary": "Gas that burns, swells, rises and cools at real temperatures. Baked by kin sim, shown with gas(), best in FilmCanvas.",
+  "trigger": "Campfires, torches, chimneys, blasts, burning things, steam.",
+  "procedure": [
+   "Write a spec in metres with sources: fuel burns, smoke does not, heat is kelvins above the air.",
+   "Fires need cell about a thirtieth of the flame's width and detail 2. Give the source patches (uneven 0.9, patch a third of its size).",
+   "Run-up time matters: warm 1 to 2 seconds, so the first frame is a burning fire.",
+   "Bake, then `gas(source, { smoke, thick, glow })`. Night: expose for the flames' surroundings; the flames may burn out to white in the middle.",
+   "For a blast use several small sources thrown apart; one ball gives one ball.",
+   "Watch it move: a good fire necks in above the fuel and sheds pieces that go out."
+  ],
+  "tables": [
+   {
+    "title": "Starting points",
+    "columns": [
+     "Thing",
+     "Key numbers"
+    ],
+    "rows": [
+     [
+      "campfire",
+      "fuel 1.5, cell 0.0125, swirl 0.35"
+     ],
+     [
+      "fuel blast",
+      "fuel 2.6, expand 12, burn 2.6, soot 5, glow 0.9, cell 0.08"
+     ],
+     [
+      "steam in wind",
+      "smoke 1, heat 90, wind, fade 0.12"
+     ]
+    ]
+   },
+   {
+    "title": "Smoke colour",
+    "columns": [
+     "Smoke",
+     "Share of light it returns"
+    ],
+    "rows": [
+     [
+      "steam",
+      "0.9"
+     ],
+     [
+      "wood smoke",
+      "0.5"
+     ],
+     [
+      "burning fuel",
+      "0.12"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:simulate-fire-smoke",
+    "why": "Colour comes from Planck's law at the temperature found, and swelling, lift and cooling follow the physics, so scale reads right."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "One orange lamp and sprites",
+    "why": "flames have shape and light from all their volume",
+    "instead": "the fire lights the scene itself in FilmCanvas"
+   },
+   {
+    "tell": "A perfectly even source",
+    "why": "smooth, dead flames",
+    "instead": "uneven 0.9 with patches"
+   },
+   {
+    "tell": "Thin grey smoke for burning oil",
+    "why": "reads as mist",
+    "instead": "soot 5, thick 9, smoke 0.1 to 0.15"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Fedkiw, Stam and Jensen 2001: Visual simulation of smoke",
+    "url": "https://doi.org/10.1145/383259.383260"
+   },
+   {
+    "title": "Zehnder et al. 2018: An advection-reflection solver",
+    "url": "https://doi.org/10.1145/3197517.3201324"
+   },
+   {
+    "title": "Kim et al. 2008: Wavelet turbulence",
+    "url": "https://doi.org/10.1145/1360612.1360649"
+   }
+  ]
+ }
+]

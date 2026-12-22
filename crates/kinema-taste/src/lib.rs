@@ -165,7 +165,7 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 18] = [
+const BUNDLED: [&str; 19] = [
     include_str!("../assets/skills/craft.json"),
     include_str!("../assets/skills/motion-curves.json"),
     include_str!("../assets/skills/design.json"),
@@ -179,6 +179,7 @@ const BUNDLED: [&str; 18] = [
     include_str!("../assets/skills/finishing.json"),
     include_str!("../assets/skills/compositing.json"),
     include_str!("../assets/skills/worlds.json"),
+    include_str!("../assets/skills/film.json"),
     include_str!("../assets/skills/lighting.json"),
     include_str!("../assets/skills/keyframes.json"),
     include_str!("../assets/skills/video-teardown-1.json"),

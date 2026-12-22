@@ -8,7 +8,7 @@ use crate::shapes::{add, cross, mul, sub, unit, V3};
 #[derive(Default, Clone)]
 pub struct Mesh { pub points: Vec<V3>, pub normals: Vec<V3>, pub faces: Vec<u32>, /** Speed of the liquid at each point, for foam and blur. */ pub velocity: Vec<V3>, /** How much liquid lies behind each point, metres: what light has to cross. */ pub depth: Vec<f32> }
 
-pub struct Field { pub d: Dim, pub low: V3, pub step: f32, pub v: Vec<f32> }
+pub struct Field { pub d: Dim, pub low: V3, pub step: f32, pub v: Vec<f32>, /** Passes that take ripples out of the mesh. */ pub calm: usize }
 
 /// Distance to the skin of the liquid, on a grid of its own. `space` is the usual distance between particles.
 pub fn around(points: &[V3], low: V3, high: V3, step: f32, space: f32, smooth: usize) -> Field {
@@ -57,14 +57,112 @@ pub fn around(points: &[V3], low: V3, high: V3, step: f32, space: f32, smooth: u
             *o = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt() - r * (0.55 + 0.45 * full);
         }
     });
-    let mut f = Field { d, low, step, v };
+    let mut f = Field { d, low, step, v, calm: 1 };
     for _ in 0..smooth { f.soften(); }
     f
 }
 
+/// Lengths and directions of a cloud of points: eigenvalues of a symmetric 3x3, largest first, by Jacobi turns.
+fn axes(mut a: [[f32; 3]; 3]) -> (V3, [V3; 3]) {
+    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0f32]];
+    for _ in 0..6 { for (p, q) in [(0, 1), (0, 2), (1, 2)] {
+        if a[p][q].abs() < 1e-20 { continue; }
+        let t = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+        let t = t.signum() / (t.abs() + (t * t + 1.0).sqrt());
+        let c = 1.0 / (t * t + 1.0).sqrt(); let s = t * c;
+        for k in 0..3 { let (x, y) = (a[k][p], a[k][q]); a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+        for k in 0..3 { let (x, y) = (a[p][k], a[q][k]); a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+        for r in &mut v { let (x, y) = (r[p], r[q]); r[p] = c * x - s * y; r[q] = s * x + c * y; }
+    } }
+    let mut o = [0, 1, 2];
+    o.sort_by(|i, j| a[*j][*j].total_cmp(&a[*i][*i]));
+    (o.map(|i| a[i][i].max(0.0)), o.map(|i| [v[0][i], v[1][i], v[2][i]]))
+}
+
+/// The skin of a splash (after Yu and Turk 2013): every particle is stretched along the sheet or thread it is
+/// part of, so sheets come out smooth and thin, not as rows of bumps. `deep` marks particles far inside, which
+/// need no look at their neighbours. Also says which particles are on their own: those are drops, not skin.
+pub fn skin(points: &[V3], deep: &[bool], low: V3, high: V3, step: f32, space: f32) -> (Field, Vec<bool>) {
+    let reach = space * 4.0;
+    // Particles by buckets as wide as the reach.
+    let n: [usize; 3] = std::array::from_fn(|k| ((high[k] - low[k]) / reach).ceil() as usize + 1);
+    let of = |p: V3| -> [usize; 3] { std::array::from_fn(|k| (((p[k] - low[k]) / reach).max(0.0) as usize).min(n[k] - 1)) };
+    let at = |c: [usize; 3]| (c[2] * n[1] + c[1]) * n[0] + c[0];
+    let mut first = vec![0u32; n[0] * n[1] * n[2] + 1];
+    for p in points { first[at(of(*p)) + 1] += 1; }
+    for i in 1..first.len() { first[i] += first[i - 1]; }
+    let mut next = first.clone();
+    let mut sorted = vec![0u32; points.len()];
+    for (i, p) in points.iter().enumerate() { let c = at(of(*p)); sorted[next[c] as usize] = i as u32; next[c] += 1; }
+    let near: Vec<V3> = sorted.iter().map(|i| points[*i as usize]).collect();
+
+    // Each one's middle, and what turns a distance into a share of its own size: rows of a 3x3, then its peak.
+    let support = space * 2.5;
+    let mut form = vec![([0.0f32; 3], [[0.0f32; 3]; 3], 0.0f32, 0.0f32, false); points.len()];
+    let full = 0.15 * reach * reach;
+    par::chunks(&mut form, 2048, |k, o| for (j, f) in o.iter_mut().enumerate() {
+        let i = k * 2048 + j;
+        let p = points[i];
+        let round = |s: f32| (p, [[1.0 / (support * s), 0.0, 0.0], [0.0, 1.0 / (support * s), 0.0], [0.0, 0.0, 1.0 / (support * s)]], 1.0 / (s * s * s), s, false);
+        if deep[i] { *f = round(1.0); continue; }
+        let c = of(p);
+        let (mut w, mut m, mut count) = (0.0f32, [0.0f32; 3], 0);
+        let mut cov = [[0.0f32; 3]; 3];
+        for z in c[2].saturating_sub(1)..(c[2] + 2).min(n[2]) { for y in c[1].saturating_sub(1)..(c[1] + 2).min(n[1]) { let (a, b) = (at([c[0].saturating_sub(1), y, z]), at([(c[0] + 1).min(n[0] - 1), y, z])); for q in &near[first[a] as usize..first[b + 1] as usize] {
+            let e = sub(*q, p);
+            let l = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt() / reach;
+            if l >= 1.0 { continue; }
+            let g = 1.0 - l * l * l;
+            w += g; count += 1;
+            for r in 0..3 { m[r] += g * e[r]; for t in 0..3 { cov[r][t] += g * e[r] * e[t]; } }
+        } } }
+        let mean = mul(m, 1.0 / w);
+        if count < 14 { *f = round(0.8); f.4 = true; f.0 = add(p, mul(mean, 0.4)); continue; }
+        for r in 0..3 { for t in 0..3 { cov[r][t] = cov[r][t] / w - mean[r] * mean[t]; } }
+        let (l, v) = axes(cov);
+        let s0 = (l[0] / full).sqrt().clamp(0.6, 1.2);
+        let s: V3 = std::array::from_fn(|r| (l[r] / full).sqrt().clamp((s0 * 0.28).max(0.27), 1.2));
+        let mut g = [[0.0f32; 3]; 3];
+        for (r, row) in g.iter_mut().enumerate() { for (t, e) in row.iter_mut().enumerate() { for a in 0..3 { *e += v[a][r] * v[a][t] / (s[a] * support); } } }
+        *f = (add(p, mul(mean, 0.95)), g, 1.0 / (s[0] * s[1] * s[2]), s[0], false);
+    });
+
+    let nn: [usize; 3] = std::array::from_fn(|k| ((high[k] - low[k]) / step).ceil() as usize + 1);
+    let d = Dim { x: nn[0], y: nn[1], z: nn[2] };
+    let slab = d.slab();
+    const B: usize = 8;
+    let blocks = d.z.div_ceil(B);
+    let mut lists: Vec<Vec<u32>> = vec![Vec::new(); blocks];
+    for (i, f) in form.iter().enumerate() { let r = support * f.3; let a = ((f.0[2] - r - low[2]) / step).ceil().max(0.0) as usize; let b = ((f.0[2] + r - low[2]) / step).floor(); if b < 0.0 { continue; } for l in &mut lists[(a / B).min(blocks)..=((b as usize).min(d.z - 1) / B)] { l.push(i as u32); } }
+    // So that liquid at rest fills its space exactly once: a particle's own volume times the kernel's peak.
+    let peak = space.powi(3) * 315.0 / (64.0 * std::f32::consts::PI * support.powi(3));
+    let mut v = vec![0.0f32; d.len()];
+    par::chunks(&mut v, slab * B, |k, out| {
+        let layers = out.len() / slab;
+        for &i in &lists[k] {
+            let (p, g, tall, wide, _) = form[i as usize];
+            let c: V3 = std::array::from_fn(|a| (p[a] - low[a]) / step);
+            let w = support * wide / step;
+            let lo = |a: usize| (c[a] - w).ceil().max(0.0) as usize;
+            let hi = |a: usize| ((c[a] + w).floor().max(-1.0) as isize).min(nn[a] as isize - 1);
+            for z in lo(2).max(k * B) as isize..=hi(2).min((k * B + layers) as isize - 1) { for y in lo(1) as isize..=hi(1) { for x in lo(0) as isize..=hi(0) {
+                let e = [(x as f32 - c[0]) * step, (y as f32 - c[1]) * step, (z as f32 - c[2]) * step];
+                let q: f32 = g.iter().map(|r| { let s = r[0] * e[0] + r[1] * e[1] + r[2] * e[2]; s * s }).sum();
+                if q < 1.0 { let h = 1.0 - q; out[(z as usize - k * B) * slab + y as usize * d.x + x as usize] += peak * tall * h * h * h; }
+            } } }
+        }
+        // Half full is the skin; scaled so the numbers near it are about metres.
+        for o in out.iter_mut() { *o = (0.5 - *o).max(-1.0) * 2.0 * space; }
+    });
+    let f = Field { d, low, step, v, calm: 1 };
+    let mut alone = vec![false; points.len()];
+    par::chunks(&mut alone, 8192, |k, o| for (j, a) in o.iter_mut().enumerate() { let i = k * 8192 + j; *a = form[i].4 && f.at(points[i]) > 0.0; });
+    (f, alone)
+}
+
 impl Field {
     /// Evens out bumps. Thin sheets are kept: the result may not move further out than half a cell.
-    fn soften(&mut self) {
+    pub fn soften(&mut self) {
         let d = self.d;
         for axis in 0..3 {
             let old = self.v.clone();
@@ -145,16 +243,48 @@ impl Field {
         for _ in 0..3 { let mut s: Vec<(f32, f32)> = depth.iter().map(|d| (*d, 1.0)).collect(); for f in m.faces.chunks_exact(3) { for k in 0..3 { let (a, b) = (f[k] as usize, f[(k + 1) % 3] as usize); s[a].0 += depth[b]; s[a].1 += 1.0; } } for (d, (v, n)) in depth.iter_mut().zip(s) { *d = v / n; } }
         m.depth = depth;
         // Surface nets leave a little wobble from the grid; two gentle passes take it out without shrinking.
-        for w in [0.45f32, -0.47] { m.relax(w); }
+        m.relax(self.calm.max(1), 8 * self.calm);
+        // Which way it faces comes from the smoothed skin itself: taken from the field it would keep every bump.
+        m.normals = m.facing();
         m
     }
 }
 
 impl Mesh {
-    fn relax(&mut self, w: f32) {
-        let mut sum = vec![([0.0f32; 3], 0.0f32); self.points.len()];
-        for f in self.faces.chunks_exact(3) { for k in 0..3 { let (a, b) = (f[k] as usize, f[(k + 1) % 3] as usize); let (p, q) = (self.points[a], self.points[b]); sum[a].0 = add(sum[a].0, q); sum[a].1 += 1.0; sum[b].0 = add(sum[b].0, p); sum[b].1 += 1.0; } }
-        for (p, (s, n)) in self.points.iter_mut().zip(sum) { if n > 0.0 { *p = add(*p, mul(sub(mul(s, 1.0 / n), *p), w)); } }
+    /// Which way each point faces: the mean of the faces around it, by area.
+    fn facing(&self) -> Vec<V3> {
+        let mut n = vec![[0.0f32; 3]; self.points.len()];
+        for f in self.faces.chunks_exact(3) { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); let e = cross(sub(b, a), sub(c, a)); for i in f { n[*i as usize] = add(n[*i as usize], e); } }
+        n.into_iter().map(|v| if v == [0.0; 3] { [0.0, 1.0, 0.0] } else { unit(v) }).collect()
+    }
+    /// Takes out bumps without shrinking (Taubin 1995): `all` passes everywhere, `more` where the skin is nearly
+    /// flat, so calm water is glassy while drops, threads and crests stay sharp.
+    fn relax(&mut self, all: usize, more: usize) {
+        let n = self.points.len();
+        let mut first = vec![0u32; n + 1];
+        for i in &self.faces { first[*i as usize + 1] += 1; }
+        for i in 1..=n { first[i] += first[i - 1]; }
+        let mut next = first.clone();
+        let mut near = vec![0u32; self.faces.len()];
+        // Each face gives each of its points the one that follows: once round a closed skin that is all neighbours.
+        for f in self.faces.chunks_exact(3) { for k in 0..3 { let i = f[k] as usize; near[next[i] as usize] = f[(k + 1) % 3]; next[i] += 1; } }
+        let mean = |v: &[V3], i: usize| -> V3 { let r = &near[first[i] as usize..first[i + 1] as usize]; if r.is_empty() { return v[i]; } mul(r.iter().fold([0.0; 3], |a, j| add(a, v[*j as usize])), 1.0 / r.len() as f32) };
+        let pass = |p: &mut Vec<V3>, w: f32, calm: Option<&[f32]>| { let old = p.clone(); par::chunks(p, 8192, |k, o| for (j, v) in o.iter_mut().enumerate() { let i = k * 8192 + j; let w = w * calm.map_or(1.0, |c| c[i]); if w != 0.0 { *v = add(*v, mul(sub(mean(&old, i), *v), w)); } }); };
+        let mut p = std::mem::take(&mut self.points);
+        for _ in 0..all { pass(&mut p, 0.5, None); pass(&mut p, -0.53, None); }
+        if more > 0 {
+            self.points = p;
+            let facing = self.facing();
+            p = std::mem::take(&mut self.points);
+            // How much the skin turns within a few points.
+            let mut wide = facing.clone();
+            for _ in 0..6 { pass(&mut wide, 1.0, None); }
+            let mut calm: Vec<V3> = facing.iter().zip(&wide).map(|(a, b)| { let d = sub(*a, unit(*b)); let t = ((0.55 - (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()) / 0.3).clamp(0.0, 1.0); [t * t * (3.0 - 2.0 * t), 0.0, 0.0] }).collect();
+            for _ in 0..5 { pass(&mut calm, 1.0, None); }
+            let calm: Vec<f32> = calm.iter().map(|c| ((c[0] - 0.5) * 2.0).clamp(0.0, 1.0)).collect();
+            for _ in 0..more { pass(&mut p, 0.5, Some(&calm)); pass(&mut p, -0.53, Some(&calm)); }
+        }
+        self.points = p;
     }
     pub fn volume(&self) -> f32 { self.faces.chunks_exact(3).map(|f| { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); (a[0] * cross(b, c)[0] + a[1] * cross(b, c)[1] + a[2] * cross(b, c)[2]) / 6.0 }).sum() }
 }
@@ -162,6 +292,25 @@ impl Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thin_sheet_comes_out_flat_and_a_lone_drop_is_a_drop() {
+        // One layer of shaken particles 5 cm apart, and one particle far off.
+        let s = 0.05;
+        let mut p = Vec::new();
+        for x in 0..40 { for y in 0..40 { let r = |k: usize| crate::liquid::hash((x * 40 + y) as u32 * 3 + k as u32) - 0.5; p.push([(x as f32 + 0.5 * r(0)) * s, 0.35 * r(1) * s, (y as f32 + 0.5 * r(2)) * s]); } }
+        p.push([1.0, 0.5, 1.0]);
+        let deep = vec![false; p.len()];
+        let (f, alone) = skin(&p, &deep, [-0.3; 3], [2.3, 0.8, 2.3], 0.025, s);
+        // The far one, and at most the corners of the sheet, which have few neighbours.
+        assert!(alone[1600] && alone.iter().filter(|a| **a).count() <= 5);
+        let m = f.mesh();
+        let mid: Vec<&V3> = m.points.iter().filter(|q| q[0] > 0.3 && q[0] < 1.6 && q[2] > 0.3 && q[2] < 1.6 && q[1] > 0.0).collect();
+        let mean = mid.iter().map(|q| q[1]).sum::<f32>() / mid.len() as f32;
+        let rough = (mid.iter().map(|q| (q[1] - mean).powi(2)).sum::<f32>() / mid.len() as f32).sqrt();
+        println!("sheet {:.1} mm thick, uneven by {:.2} mm", mean * 2000.0, rough * 1000.0);
+        assert!(mean < 0.6 * s && rough < 0.08 * s);
+    }
 
     #[test]
     fn a_ball_of_particles_becomes_a_closed_ball() {
