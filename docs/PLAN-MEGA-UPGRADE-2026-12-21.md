@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 74 done, 3 partly, 5 dropped, 42 to go of 124.
+**Progress, 2026-12-22:** 75 done, 4 partly, 5 dropped, 40 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -75,8 +75,8 @@ check, and a skill that teaches an agent when and how to use it.**
 52. **DONE** Product UI kit: devices, cursors, screens that behave like real apps (new) [motion/ui.tsx]
 
 ## F. Characters and animation
-53. Full-body IK (deepen; two-bone today)
-54. Physics-assisted posing: balance, weight, follow-through (new)
+53. **DONE** Full-body IK (deepen; two-bone today) [reach(): hands, feet, head and hips as goals, all joints together within their limits]
+54. **PARTLY** Physics-assisted posing: balance, weight, follow-through (new) [balance over the feet, weight on one foot, leaning into speed; follow-through over a clip still to do]
 55. Motion library with matching and blending (new)
 56. Ragdolls that blend with animation (new)
 57. **DONE** Face rig on the standard FACS shapes (new) [52 standard face shapes and 14 mouth shapes on every person from kin human make, brows and lashes move with them]
