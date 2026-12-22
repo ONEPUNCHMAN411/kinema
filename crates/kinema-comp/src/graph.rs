@@ -26,6 +26,7 @@ const OPS: &[Op] = &[
     Op { name: "sum", inputs: &["in*"], params: &["gains"], about: "add light passes or light groups, each with its own gain (a number or [r, g, b])" },
     Op { name: "grade", inputs: &["in", "mask?"], params: &["exposure", "slope", "offset", "power", "saturation", "contrast", "pivot", "temperature", "tint", "cdl"], about: "exposure in stops, ASC CDL, contrast about a pivot, white balance" },
     Op { name: "qualify", inputs: &["in"], params: &["hue", "hue_width", "sat", "lum", "soft"], about: "a matte of the pixels in a hue, saturation and luminance range, for a secondary grade" },
+    Op { name: "hue_curves", inputs: &["in", "mask?"], params: &["hue_hue", "hue_sat", "hue_lum", "lum_sat", "sat_sat"], about: "change one colour and leave the rest: curves as [[x, y], ...]. Hue 0-360 (0 red, 120 green, 240 blue) to degrees of turn, to times saturation, to stops; lum_sat and sat_sat 0-1 to times saturation" },
     Op { name: "chroma_key", inputs: &["in", "garbage?", "core?"], params: &["screen", "color", "gain", "balance", "black", "white", "despill", "shrink", "soften"], about: "pull a green or blue screen; returns the subject, screen light removed, premultiplied" },
     Op { name: "luma_key", inputs: &["in"], params: &["low", "high", "invert"], about: "a matte from brightness" },
     Op { name: "difference_key", inputs: &["in", "clean"], params: &["low", "high"], about: "a matte of what differs from a clean plate" },
@@ -37,10 +38,12 @@ const OPS: &[Op] = &[
     Op { name: "glow", inputs: &["in"], params: &["threshold", "size", "strength", "tint"], about: "light spill around highlights, summed over five widths" },
     Op { name: "defocus", inputs: &["in", "depth"], params: &["focus", "blur", "max"], about: "depth of field from a depth layer, with round highlights" },
     Op { name: "transform", inputs: &["in"], params: &["x", "y", "scale", "scale_y", "rotate", "pivot", "size"], about: "move (pixels), scale, rotate (degrees) about a pivot" },
+    Op { name: "pin", inputs: &["in", "like?"], params: &["corners", "follow", "size"], about: "put a picture on four corners [[x, y] x 4] from top left clockwise, or on a surface from kin footage plane (`follow`)" },
     Op { name: "lens", inputs: &["in"], params: &["k1", "k2", "squeeze", "fringe", "undo"], about: "lens distortion, anamorphic squeeze and colour fringing; undo removes the same lens" },
     Op { name: "grain", inputs: &["in"], params: &["amount", "size", "color", "seed"], about: "film grain, strongest in the mid-tones" },
     Op { name: "convert", inputs: &["in"], params: &["from", "to"], about: "reinterpret colour: from one space to another" },
     Op { name: "lut", inputs: &["in"], params: &["path", "space", "mix"], about: "apply a .cube file in the space it was made for" },
+    Op { name: "film", inputs: &["in"], params: &["stock", "push", "exposure", "halation", "grain", "seed"], about: "scene light through a film stock and its print, for the final image: negative_500t, negative_250d, negative_50d, slide_100, bw_400, bw_ortho" },
     Op { name: "tone", inputs: &["in"], params: &["exposure"], about: "AgX-style view: scene light to display light, for the final image" },
     Op { name: "clamp", inputs: &["in"], params: &["low", "high"], about: "limit values" },
 ];
@@ -67,6 +70,35 @@ pub struct Graph {
     output: usize,
     size: Option<(usize, usize)>,
     pub warnings: Vec<Value>,
+}
+
+/// OKLab's angle for a hue as it is named on a colour wheel: red 0, yellow 60, green 120, cyan 180, blue 240, magenta 300.
+fn name_hue(h: f64) -> f64 { const K: [(f64, f64); 7] = [(29.2, 0.0), (109.8, 60.0), (142.5, 120.0), (194.8, 180.0), (264.1, 240.0), (328.4, 300.0), (389.2, 360.0)]; let h = (h - 29.2).rem_euclid(360.0) + 29.2; let i = K.iter().rposition(|k| k.0 <= h).unwrap_or(0).min(5); K[i].1 + (h - K[i].0) / (K[i + 1].0 - K[i].0) * 60.0 }
+
+/// A smooth curve through points that never swings past them; round for hues.
+struct Curve { p: Vec<[f64; 2]>, m: Vec<f64> }
+impl Curve {
+    fn new(mut p: Vec<[f64; 2]>, neutral: f64, round: bool) -> Curve {
+        p.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        p.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-9);
+        // One point pulls its surroundings, 60 degrees either way, and leaves the rest alone.
+        if round && p.len() == 1 { let q = p[0]; p = vec![[q[0] - 60.0, neutral], q, [q[0] + 60.0, neutral]]; p.push([q[0] + 180.0, neutral]); for k in &mut p { k[0] = k[0].rem_euclid(360.0); } p.sort_by(|a, b| a[0].total_cmp(&b[0])); }
+        if round { let (a, b) = (p[p.len() - 1], p[0]); p.insert(0, [a[0] - 360.0, a[1]]); p.push([b[0] + 360.0, b[1]]); }
+        let n = p.len();
+        let d: Vec<f64> = (0..n.saturating_sub(1)).map(|i| (p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0])).collect();
+        let m = (0..n).map(|i| if n == 1 { 0.0 } else if i == 0 { d[0] } else if i == n - 1 { d[n - 2] } else if d[i - 1] * d[i] <= 0.0 { 0.0 } else { 2.0 * d[i - 1] * d[i] / (d[i - 1] + d[i]) }).collect();
+        Curve { p, m }
+    }
+    fn at(&self, x: f64) -> f64 { let n = self.p.len(); let i = self.p.partition_point(|p| p[0] <= x); if i == 0 { return self.p[0][1]; } if i == n { return self.p[n - 1][1]; } let (a, b) = (self.p[i - 1], self.p[i]); let w = b[0] - a[0]; let t = (x - a[0]) / w; let (t2, t3) = (t * t, t * t * t); (2.0 * t3 - 3.0 * t2 + 1.0) * a[1] + (t3 - 2.0 * t2 + t) * w * self.m[i - 1] + (3.0 * t2 - 2.0 * t3) * b[1] + (t3 - t2) * w * self.m[i] }
+}
+
+/// The map that puts a picture of w by h on four corners.
+fn quad(w: f64, h: f64, q: [[f64; 2]; 4]) -> Option<[[f64; 3]; 3]> {
+    let (d1, d2, d3) = ([q[1][0] - q[2][0], q[1][1] - q[2][1]], [q[3][0] - q[2][0], q[3][1] - q[2][1]], [q[0][0] - q[1][0] + q[2][0] - q[3][0], q[0][1] - q[1][1] + q[2][1] - q[3][1]]);
+    let det = d1[0] * d2[1] - d2[0] * d1[1];
+    if det.abs() < 1e-9 { return None; }
+    let (g, k) = ((d3[0] * d2[1] - d2[0] * d3[1]) / det, (d1[0] * d3[1] - d3[0] * d1[1]) / det);
+    Some([[(q[1][0] - q[0][0] + g * q[1][0]) / w, (q[3][0] - q[0][0] + k * q[3][0]) / h, q[0][0]], [(q[1][1] - q[0][1] + g * q[1][1]) / w, (q[3][1] - q[0][1] + k * q[3][1]) / h, q[0][1]], [g / w, k / h, 1.0]])
 }
 
 /// The operations, as data an agent can read.
@@ -357,7 +389,7 @@ impl Call<'_> {
             }
             "roto" => {
                 let (w, h) = match get("like") { Some(l) => (l.w, l.h), None => self.canvas()? };
-                let shapes: Vec<roto::Shape> = self.p.get("shapes").and_then(Value::as_array).filter(|s| !s.is_empty()).ok_or("needs `shapes`")?.iter().map(roto::Shape::parse).collect::<Result<_, _>>()?;
+                let shapes: Vec<roto::Shape> = self.p.get("shapes").and_then(Value::as_array).filter(|s| !s.is_empty()).ok_or("needs `shapes`")?.iter().map(|s| roto::Shape::load(s, &|p| self.src.text(p))).collect::<Result<_, _>>()?;
                 roto::draw(&shapes, w, h, self.frame, self.num("shutter", 0.0)?)
             }
             "crypto" => self.crypto()?,
@@ -414,6 +446,7 @@ impl Call<'_> {
                     [k * p[3]; 4]
                 })
             }
+            "hue_curves" => Self::masked(i(), self.hue_curves(i())?, get("mask"))?,
             "chroma_key" => self.chroma_key(i(), get)?,
             "luma_key" => {
                 let (lo, hi, inv) = (self.num("low", 0.0)? as f32, self.num("high", 1.0)? as f32, self.flag("invert")?);
@@ -501,6 +534,30 @@ impl Call<'_> {
                 let (there, back) = (Convert::new(working(), s), Convert::new(s, working()));
                 i().on_colour(|v| { let o = back.rgb(cube.sample(there.rgb(v))); std::array::from_fn(|c| v[c] + (o[c] - v[c]) * mix) })
             }
+            "pin" => {
+                let (w, h) = match get("like") { Some(l) => (l.w, l.h), None => self.canvas()? };
+                let q = match (self.p.get("follow").and_then(Value::as_str), self.p.get("corners").and_then(Value::as_array)) {
+                    (Some(f), _) => roto::corners(&self.src.text(f)?, f, self.frame)?,
+                    (None, Some(c)) if c.len() == 4 => { let mut o = [[0.0; 2]; 4]; for (o, c) in o.iter_mut().zip(c) { for (k, v) in o.iter_mut().enumerate() { *v = self.value(&c[k], "corners")?; } } o }
+                    _ => return Err("needs `corners`, four [x, y], or `follow`, a file from kin footage plane".into()),
+                };
+                let (iw, ih) = (i().w as f64, i().h as f64);
+                let m = roto::undo(&quad(iw, ih, q).ok_or("the four corners do not make a surface")?);
+                let long = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+                let area = (iw / long(q[0], q[1]).min(long(q[3], q[2])).max(1.0)).max(ih / long(q[0], q[3]).min(long(q[1], q[2])).max(1.0));
+                i().warp(w, h, area.max(1.01), |x, y| { let w = m[2][0] * x + m[2][1] * y + m[2][2]; if w * m[2][2] <= 0.0 && w <= 0.0 { return (-1e6, -1e6); } let p = roto::send(&m, [x, y]); (p[0], p[1]) })
+            }
+            "film" => {
+                let id = self.word("stock", "negative_250d")?;
+                let s = crate::film::STOCKS.iter().find(|s| s.id == id).ok_or_else(|| format!("no film stock `{id}`: {}", crate::film::STOCKS.iter().map(|s| s.id).collect::<Vec<_>>().join(", ")))?;
+                let gain = self.num("exposure", 0.0)?.exp2();
+                let (halo, grains) = (self.num("halation", 1.0)?, self.num("grain", 1.0)?);
+                let develop = crate::film::develop(s, self.num("push", 0.0)?);
+                let (to, back) = (Convert::new(working(), space_named("linear-srgb")?), Convert::new(space_named("linear-srgb")?, working()));
+                let lit = crate::film::halo(i(), s.halo * halo);
+                let seen = lit.on_colour(|v| back.rgb(develop(to.rgb(v.map(|c| c * gain)))));
+                if grains > 0.0 { let k = i().w as f64 / 1920.0; grain(&seen, (s.grain * grains) as f32, s.grain_size * k.max(0.4), if id.starts_with("bw") { 0.0 } else { 0.35 }, self.num("seed", 1.0)? as u64, self.frame.round() as i64) } else { seen }
+            }
             "tone" => {
                 let gain = self.num("exposure", 0.0)?.exp2();
                 let (to, back) = (Convert::new(working(), space_named("linear-srgb")?), Convert::new(space_named("linear-srgb")?, working()));
@@ -509,6 +566,35 @@ impl Call<'_> {
             "clamp" => { let (lo, hi) = (self.num("low", 0.0)? as f32, self.num("high", 1.0)? as f32); i().map(|p| p.map(|v| v.max(lo).min(hi))) }
             _ => unreachable!("OPS lists every operation"),
         })
+    }
+
+    /// Curves over hue, brightness and saturation, in a space where hue is even (OKLab).
+    fn hue_curves(&self, i: &Image) -> Result<Image, String> {
+        let curve = |k: &str, neutral: f64, round: bool| -> Result<Option<Curve>, String> { match self.p.get(k) { None => Ok(None), Some(v) => { let p: Vec<[f64; 2]> = v.as_array().and_then(|a| a.iter().map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?])).collect::<Option<_>>()).filter(|p: &Vec<[f64; 2]>| !p.is_empty()).ok_or_else(|| format!("`{k}` is a curve: [[x, y], ...]"))?; Ok(Some(Curve::new(p, neutral, round))) } } };
+        let (hh, hs, hl, ls, ss) = (curve("hue_hue", 0.0, true)?, curve("hue_sat", 1.0, true)?, curve("hue_lum", 0.0, true)?, curve("lum_sat", 1.0, false)?, curve("sat_sat", 1.0, false)?);
+        let (to, back) = (Convert::new(working(), space_named("linear-srgb")?), Convert::new(space_named("linear-srgb")?, working()));
+        Ok(i.on_colour(|v| {
+            let c = to.rgb(v);
+            let l = [0.412_221_47 * c[0] + 0.536_332_54 * c[1] + 0.051_445_99 * c[2], 0.211_903_5 * c[0] + 0.680_699_55 * c[1] + 0.107_396_96 * c[2], 0.088_302_46 * c[0] + 0.281_718_84 * c[1] + 0.629_978_7 * c[2]].map(f64::cbrt);
+            let (mut y, a, b) = (0.210_454_26 * l[0] + 0.793_617_79 * l[1] - 0.004_072_05 * l[2], 1.977_998_5 * l[0] - 2.428_592_2 * l[1] + 0.450_593_71 * l[2], 0.025_904_04 * l[0] + 0.782_771_77 * l[1] - 0.808_675_77 * l[2]);
+            // Red at 0, green at 120, blue at 240, as people name them.
+            let mut h = b.atan2(a).to_degrees();
+            let mut k = a.hypot(b);
+            let named = name_hue(h);
+            // Greys have no hue: what is done to a hue fades out towards them.
+            let own = (k / 0.05).min(1.0);
+            let s = (k / 0.32).min(1.0);
+            let mut times = 1.0;
+            if let Some(q) = &hs { times *= 1.0 + (q.at(named) - 1.0) * own; }
+            if let Some(q) = &ls { times *= q.at(y.clamp(0.0, 1.0)); }
+            if let Some(q) = &ss { times *= q.at(s); }
+            if let Some(q) = &hl { y *= (q.at(named) * own / 3.0).exp2(); k *= (q.at(named) * own / 3.0).exp2(); }
+            if let Some(q) = &hh { h += q.at(named) * own; }
+            k *= times.max(0.0);
+            let (a, b) = (k * h.to_radians().cos(), k * h.to_radians().sin());
+            let l = [y + 0.396_337_78 * a + 0.215_803_76 * b, y - 0.105_561_35 * a - 0.063_854_17 * b, y - 0.089_484_18 * a - 1.291_485_5 * b].map(|v| v * v * v);
+            back.rgb([4.076_741_7 * l[0] - 3.307_711_6 * l[1] + 0.230_969_93 * l[2], -1.268_438 * l[0] + 2.609_757_4 * l[1] - 0.341_319_4 * l[2], -0.004_196_09 * l[0] - 0.703_418_6 * l[1] + 1.707_614_7 * l[2]])
+        }))
     }
 
     fn read(&self) -> Result<Image, String> {
@@ -1005,6 +1091,40 @@ mod tests {
         assert_ne!(a, draw(g(2), &none()).unwrap());
         let mean = a.px.iter().map(|p| f64::from(p[1])).sum::<f64>() / a.px.len() as f64;
         assert!((mean - 0.18).abs() < 0.004, "{mean}");
+    }
+
+    #[test]
+    fn one_colour_changes_and_the_rest_stays() {
+        let g = |c: [f64; 3], p: Value| { let mut n = json!({"id": "h", "op": "hue_curves", "in": "c"}); for (k, v) in p.as_object().unwrap() { n[k] = v.clone(); } draw(json!({"size": [4, 4], "nodes": [{"id": "c", "op": "constant", "color": c}, n]}), &none()).unwrap().px[0] };
+        let (red, blue, grey) = ([0.5, 0.06, 0.04], [0.05, 0.08, 0.5], [0.3, 0.3, 0.3]);
+        let p = json!({"hue_sat": [[0, 0.2]]});
+        let (r, b, q) = (g(red, p.clone()), g(blue, p.clone()), g(grey, p));
+        assert!(r[0] - r[2] < 0.25, "{r:?}");
+        for c in 0..3 { assert!((f64::from(b[c]) - blue[c]).abs() < 2e-3 && (f64::from(q[c]) - 0.3).abs() < 1e-4, "{b:?} {q:?}"); }
+        // Blue to cyan, and brighter by a stop.
+        let t = g(blue, json!({"hue_hue": [[240, -50]]}));
+        assert!(t[1] > 1.6 * 0.08, "{t:?}");
+        let l = g(blue, json!({"hue_lum": [[240, 1]]}));
+        assert!((f64::from(l[2]) / 0.5 - 2.0).abs() < 0.1, "{l:?}");
+        assert!((name_hue(29.2)).abs() < 1e-9 && (name_hue(-95.9) - 240.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_picture_sits_on_its_four_corners() {
+        let g = json!({"size": [100, 80], "nodes": [{"id": "c", "op": "ramp", "from": [0, 0], "to": [100, 0], "color0": [0, 0, 0], "color1": [1, 1, 1]}, {"id": "p", "op": "pin", "in": "c", "corners": [[20, 10], [80, 20], [70, 70], [25, 60]]}]});
+        let i = draw(g, &none()).unwrap();
+        assert!(i.at(5, 5)[3] == 0.0 && i.at(50, 40)[3] > 0.99 && i.at(24, 14)[0] < 0.12 && i.at(75, 28)[0] > 0.85, "{:?} {:?}", i.at(24, 14), i.at(75, 28));
+        let m = quad(100.0, 80.0, [[20.0, 10.0], [80.0, 20.0], [70.0, 70.0], [25.0, 60.0]]).unwrap();
+        let q = roto::send(&m, [100.0, 80.0]);
+        assert!((q[0] - 70.0).abs() < 1e-9 && (q[1] - 70.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn film_is_a_node() {
+        let g = |s: &str| draw(json!({"size": [64, 36], "nodes": [{"id": "c", "op": "constant", "color": [0.18, 0.18, 0.18]}, {"id": "f", "op": "film", "in": "c", "stock": s, "grain": 0}]}), &none());
+        let a = g("negative_500t").unwrap().px[0];
+        assert!((a[0] - a[2]).abs() < 0.004 && a[1] > 0.08 && a[1] < 0.14, "{a:?}");
+        assert!(g("kodachrome").unwrap_err().contains("slide_100"));
     }
 
     #[test]

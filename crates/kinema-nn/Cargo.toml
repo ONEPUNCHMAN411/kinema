@@ -1,0 +1,12 @@
+[package]
+name = "kinema-nn"
+description = "Small neural networks on the processor: reads open weights and works them out, no other runtime needed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-sim.workspace = true
+matrixmultiply = "0.3"
+serde_json.workspace = true

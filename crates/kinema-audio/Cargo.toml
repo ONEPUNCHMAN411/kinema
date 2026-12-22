@@ -8,6 +8,6 @@ repository.workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
-matrixmultiply = "0.3"
+kinema-nn.workspace = true
 kinema-sim = { path = "../kinema-sim" }
 png.workspace = true

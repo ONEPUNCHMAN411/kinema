@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 58 done, 5 partly, 5 dropped, 56 to go of 124.
+**Progress, 2026-12-22:** 72 done, 3 partly, 5 dropped, 44 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -40,24 +40,24 @@ check, and a skill that teaches an agent when and how to use it.**
 21. **DONE** Node compositor in float (new; four fixed 8-bit operations today) [kin comp, 26 operations]
 22. **DONE** Chroma, luma and difference keyers with spill removal (new) [no spill replacement yet]
 23. **DONE** Animated roto shapes with feather and motion blur (new) [roto node]
-24. Paint, clone and wire removal (new)
-25. Point and planar tracking (new)
-26. 3D camera solve from real footage (new)
-27. Optical flow: smooth slow motion, added motion blur, flow-based repair (new)
-28. Stabiliser (new)
+24. **DONE** Paint, clone and wire removal (new) [kin footage clone and remove; shapes that follow]
+25. **DONE** Point and planar tracking (new) [kin footage track and plane: to about 0.02 px, back after being hidden]
+26. **DONE** 3D camera solve from real footage (new) [kin footage camera: 0.1 to 0.4 px on real shots, tripod and lens doubt noticed]
+27. **DONE** Optical flow: smooth slow motion, added motion blur, flow-based repair (new) [kin footage slow and blur]
+28. **DONE** Stabiliser (new) [kin footage steady]
 29. **DONE** Lens undistort and redistort (new) [lens node plus kin comp lens-solve]
-30. **PARTLY** Grain analysis and matching (new) [grain node; no matching to footage]
-31. Clean plates and inpainting (new)
-32. Depth and surface normals from ordinary footage (new)
+30. **DONE** Grain analysis and matching (new) [grain node plus kin footage grain]
+31. **DONE** Clean plates and inpainting (new) [kin footage plate and remove (other frames first, then made up)]
+32. **DONE** Depth and surface normals from ordinary footage (new) [kin footage depth: Depth Anything V2 small worked out natively, metres with a solved camera, normals]
 33. Deep compositing for volumes (new)
-34. Upscaling (new)
+34. **DONE** Upscaling (new) [kin footage larger: Real-ESRGAN compact worked out natively]
 
 ## D. Colour grading
-35. **PARTLY** Node grade with qualifiers (pick a colour range, change only that) (new) [qualify node plus masked grade]
-36. Power windows that follow tracked objects (new)
-37. Hue/saturation/luma curves (new)
-38. Automatic shot matching across a whole edit (deepen; look-match does pairs)
-39. Film-stock library: negative and print response, halation, grain by stock (deepen)
+35. **DONE** Node grade with qualifiers (pick a colour range, change only that) (new) [qualify node, masked grade, hue curves]
+36. **DONE** Power windows that follow tracked objects (new) [roto shapes with follow]
+37. **DONE** Hue/saturation/luma curves (new) [hue_curves node]
+38. **DONE** Automatic shot matching across a whole edit (deepen; look-match does pairs) [kin footage match]
+39. **DONE** Film-stock library: negative and print response, halation, grain by stock (deepen) [film node: 6 stocks, halation, grain]
 40. **DONE** CDL and LUT export for other software (new) [kin color cdl|lut]
 
 ## E. Motion design

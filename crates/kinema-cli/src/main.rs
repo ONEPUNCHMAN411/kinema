@@ -31,6 +31,7 @@ mod sound;
 mod story_cmd;
 mod blender;
 mod ext;
+mod footage;
 mod asset_check;
 mod asset_library;
 mod blender_tools;
@@ -188,6 +189,7 @@ fn dispatch(argv: &[String]) -> R {
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
         "sim" => sim::cmd(argv),
+        "footage" => footage::cmd(argv),
         "master" => master::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),

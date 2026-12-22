@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
     "crates/kinema-sim",
+    "crates/kinema-footage",
+    "crates/kinema-nn",
     "crates/kinema-comp",
     "crates/kinema-color",
     "crates/kinema-time",
@@ -34,6 +36,8 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 kinema-color = { path = "crates/kinema-color" }
+kinema-nn = { path = "crates/kinema-nn" }
+kinema-footage = { path = "crates/kinema-footage" }
 kinema-sim = { path = "crates/kinema-sim" }
 kinema-comp = { path = "crates/kinema-comp" }
 kinema-time = { path = "crates/kinema-time" }
@@ -76,6 +80,12 @@ opt-level = 3
 opt-level = 3
 
 # Per-pixel float work; unoptimised it dominates test time.
+[profile.dev.package.kinema-nn]
+opt-level = 3
+
+[profile.dev.package.kinema-footage]
+opt-level = 3
+
 [profile.dev.package.kinema-sim]
 opt-level = 3
 
@@ -85,3 +95,11 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.miniz_oxide]
 opt-level = 3
+
+# For trying things out: a quarter of the build time of release, nearly as fast.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 64
+incremental = true
+opt-level = 2

@@ -8,6 +8,7 @@
 //! loops and unused nodes are named, with what is accepted instead.
 
 pub mod exr;
+pub mod film;
 pub mod graph;
 pub mod image;
 pub mod lens;

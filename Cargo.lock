@@ -737,8 +737,8 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 name = "kinema-audio"
 version = "0.1.0"
 dependencies = [
+ "kinema-nn",
  "kinema-sim",
- "matrixmultiply",
  "png",
  "serde",
  "serde_json",
@@ -773,10 +773,12 @@ dependencies = [
  "kinema-doc",
  "kinema-encode",
  "kinema-expr",
+ "kinema-footage",
  "kinema-gpu",
  "kinema-media",
  "kinema-moves",
  "kinema-net",
+ "kinema-nn",
  "kinema-palette",
  "kinema-raster",
  "kinema-ref",
@@ -839,6 +841,17 @@ name = "kinema-expr"
 version = "0.1.0"
 
 [[package]]
+name = "kinema-footage"
+version = "0.1.0"
+dependencies = [
+ "kinema-color",
+ "kinema-nn",
+ "kinema-sim",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kinema-gpu"
 version = "0.1.0"
 dependencies = [
@@ -880,6 +893,15 @@ name = "kinema-net"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-nn"
+version = "0.1.0"
+dependencies = [
+ "kinema-sim",
+ "matrixmultiply",
  "serde_json",
 ]
 

@@ -1,0 +1,14 @@
+[package]
+name = "kinema-footage"
+description = "Work on real footage: tracking, camera solving, optical flow, slow motion, steadying, removing and matching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-sim.workspace = true
+kinema-nn.workspace = true
+kinema-color.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true

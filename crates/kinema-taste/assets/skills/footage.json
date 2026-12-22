@@ -1,0 +1,90 @@
+[
+ {
+  "id": "real-footage",
+  "title": "Working on real shots",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "footage",
+   "compositing",
+   "tracking"
+  ],
+  "summary": "`kin footage`: camera solve, tracking, steadying, slow motion, removal, depth, enlarging, matching looks and grain.",
+  "trigger": "A job starts from filmed material, or something drawn has to sit in it.",
+  "procedure": [
+   "A shot is a video or a folder of pictures; `--from a --to b` picks frames (whole 1080p shots are held in memory: work in parts of about 1000 frames).",
+   "Put 3D into a shot: `kin footage camera shot.mp4 -o camera.json --check check.png`. Look at the check: boxes must stay on the same stones. `footageCamera('camera.json')` drives the scene; its floor is y = 0. Read `judge`: when the shot does not tell its lens, give `--fov`. Mask people and cars with `--without shapes.json`.",
+   "Take something out: `track` it, draw a shape round it with `\"follow\": \"track.json\", \"on\": <frame>`, then `remove --shape`. What another frame shows is real; `largest_made_up_share` says how much was invented. A wire is a thin shape along it.",
+   "A sign or a screen: `plane --quad`, then the compositor's `pin` node with `follow`.",
+   "`steady --calm 0.7` for hand-held, `--lock` for a tripod look; `slow --speed \"0:1,1.5:0.2,3:1\" --shutter 180`; `blur` for footage from a fast shutter. `least_sure` names the frame to look at.",
+   "`depth --camera camera.json` gives metres for fog and focus; without it nearness only. `larger --times 2` for low-resolution shots.",
+   "An edit from many cameras: `match a.mp4 b.mp4 --hero hero.mp4 -o grades`, look at the sheet, use the .cc files in grade nodes. `grain shot.mp4` gives the node that puts the same grain on what you add."
+  ],
+  "tables": [
+   {
+    "title": "Shapes",
+    "columns": [
+     "Field",
+     "Means"
+    ],
+    "rows": [
+     [
+      "points",
+      "[[x, y], ...] in pixels"
+     ],
+     [
+      "keys",
+      "[{frame, points}] instead of points, for a shape that changes"
+     ],
+     [
+      "follow, on",
+      "a file from track or plane, and the frame the shape was drawn on"
+     ],
+     [
+      "feather, mode",
+      "soft edge in pixels; add or subtract"
+     ]
+    ]
+   }
+  ],
+  "asserts": [],
+  "anti_patterns": [
+   {
+    "tell": "One fixed box over the whole shot for something that moves",
+    "why": "no frame then shows what was behind it",
+    "instead": "let the shape follow a track"
+   }
+  ],
+  "sources": []
+ },
+ {
+  "id": "colour-one-thing",
+  "title": "Windows, hue curves and film stock in the compositor",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "compositing",
+   "colour",
+   "grade"
+  ],
+  "summary": "Grade nodes for part of a picture, one hue, or a whole film response.",
+  "trigger": "One colour or one area has to change, or a shot should look like film.",
+  "procedure": [
+   "`qualify` or `roto` makes a matte, `grade` takes it as `mask`. A roto shape with `follow` is a window that rides on a face or a car.",
+   "`hue_curves`: `\"hue_sat\": [[120, 0.6]]` calms greens only; `hue_lum` in stops, `hue_hue` in degrees. Hue 0 red, 120 green, 240 blue.",
+   "`film` goes last and replaces the view: run with `--view plain`. negative_250d for day, negative_500t for night, slide_100 for hard colour, bw_400, bw_ortho. `push` adds contrast; `halation` and `grain` scale its own."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [
+   {
+    "tell": "The film node and then another view on top",
+    "why": "contrast is applied twice",
+    "instead": "`--view plain` after film"
+   }
+  ],
+  "sources": []
+ }
+]

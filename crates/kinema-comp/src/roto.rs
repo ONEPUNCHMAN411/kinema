@@ -41,12 +41,52 @@ fn parse_points(v: &Value) -> Result<Vec<Point>, String> {
         .collect()
 }
 
+/// Where a followed point or surface was, frame by frame.
+struct Track { rows: Vec<(f64, [[f64; 3]; 3])> }
+impl Track {
+    /// What `kin footage track` and `kin footage plane` write.
+    fn parse(text: &str, name: &str) -> Result<Self, String> {
+        let v: Value = serde_json::from_str(text).map_err(|e| format!("{name}: {e}"))?;
+        let keys = v["keys"].as_array().ok_or_else(|| format!("{name} has no keys: it is not a track"))?;
+        let rows = keys.iter().filter_map(|k| {
+            if let Some(a) = k.as_array() { let (f, x, y) = (a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?); return Some((f, [[1.0, 0.0, x], [0.0, 1.0, y], [0.0, 0.0, 1.0]])); }
+            let m = k["map"].as_array()?;
+            let mut o = [[0.0; 3]; 3];
+            for (r, row) in o.iter_mut().enumerate() { for (c, v) in row.iter_mut().enumerate() { *v = m.get(r)?.get(c)?.as_f64()?; } }
+            Some((k["frame"].as_f64()?, o))
+        }).collect::<Vec<_>>();
+        if rows.is_empty() { Err(format!("{name} has no frames")) } else { Ok(Track { rows }) }
+    }
+    fn at(&self, f: f64) -> [[f64; 3]; 3] { let i = self.rows.partition_point(|r| r.0 < f).min(self.rows.len() - 1); if i > 0 && (self.rows[i - 1].0 - f).abs() < (self.rows[i].0 - f).abs() { self.rows[i - 1].1 } else { self.rows[i].1 } }
+}
+pub(crate) fn undo(a: &[[f64; 3]; 3]) -> [[f64; 3]; 3] { let c = |i: usize, j: usize| { let (p, q) = ((i + 1) % 3, (i + 2) % 3); let (r, s) = ((j + 1) % 3, (j + 2) % 3); a[p][r] * a[q][s] - a[p][s] * a[q][r] }; let d = a[0][0] * c(0, 0) + a[0][1] * c(0, 1) + a[0][2] * c(0, 2); std::array::from_fn(|i| std::array::from_fn(|j| c(j, i) / d)) }
+pub(crate) fn send(m: &[[f64; 3]; 3], p: V2) -> V2 { let w = m[2][0] * p[0] + m[2][1] * p[1] + m[2][2]; [(m[0][0] * p[0] + m[0][1] * p[1] + m[0][2]) / w, (m[1][0] * p[0] + m[1][1] * p[1] + m[1][2]) / w] }
+/// The four corners of a followed surface at a frame.
+pub(crate) fn corners(text: &str, name: &str, frame: f64) -> Result<[V2; 4], String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("{name}: {e}"))?;
+    let keys: Vec<(f64, [V2; 4])> = v["keys"].as_array().map(|k| k.iter().filter_map(|k| { let c = k["corners"].as_array()?; let p = |i: usize| Some([c.get(i)?.get(0)?.as_f64()?, c.get(i)?.get(1)?.as_f64()?]); Some((k["frame"].as_f64()?, [p(0)?, p(1)?, p(2)?, p(3)?])) }).collect()).unwrap_or_default();
+    keys.iter().min_by(|a, b| (a.0 - frame).abs().total_cmp(&(b.0 - frame).abs())).map(|k| k.1).ok_or_else(|| format!("{name} has no corners: kin footage plane writes them"))
+}
+
 impl Shape {
+    /// `text` reads a file named by `follow`: the shape then rides on what was tracked. `on` is the frame it was drawn on.
+    pub fn load(v: &Value, text: &dyn Fn(&str) -> Result<String, String>) -> Result<Self, String> {
+        let mut plain = v.clone();
+        let (follow, on) = match plain.as_object_mut() { Some(o) => (o.remove("follow"), o.remove("on")), None => (None, None) };
+        let mut s = Self::parse(&plain)?;
+        let Some(f) = follow else { return Ok(s) };
+        let name = f.as_str().ok_or("`follow` names a file from kin footage track or plane")?;
+        let t = Track::parse(&text(name)?, name)?;
+        let on = on.map_or(Ok(t.rows[0].0), |v| number(&v))?;
+        let home = undo(&t.at(on));
+        s.keys = t.rows.iter().map(|(f, m)| (*f, s.at(*f).iter().map(|p| { let go = |q: V2| send(m, send(&home, q)); Point { at: go(p.at), enter: go(p.enter), leave: go(p.leave) } }).collect())).collect();
+        Ok(s)
+    }
     pub fn parse(v: &Value) -> Result<Self, String> {
         let o = v.as_object().ok_or("a roto shape is an object")?;
         for k in o.keys() {
             if !["points", "keys", "mode", "opacity", "feather", "name"].contains(&k.as_str()) {
-                return Err(format!("roto shape has no field `{k}` (use points or keys, mode, opacity, feather, name)"));
+                return Err(format!("roto shape has no field `{k}` (use points or keys, follow, on, mode, opacity, feather, name)"));
             }
         }
         let mut keys = match (o.get("points"), o.get("keys").and_then(Value::as_array)) {
@@ -192,6 +232,20 @@ pub fn draw(shapes: &[Shape], w: usize, h: usize, frame: f64, shutter: f64) -> I
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shape_rides_on_a_track() {
+        let track = r#"{"keys": [[10, 100, 50, 1], [11, 104, 52, 1], [12, 110, 49, 1]]}"#;
+        let s = Shape::load(&serde_json::json!({"points": [[90, 40], [110, 40], [100, 60]], "follow": "t.json", "on": 11}), &|_| Ok(track.into())).unwrap();
+        assert_eq!(s.at(11.0)[0].at, [90.0, 40.0]);
+        assert_eq!(s.at(10.0)[0].at, [86.0, 38.0]);
+        assert_eq!(s.at(12.0)[2].at, [106.0, 57.0]);
+        let plane = r#"{"keys": [{"frame": 0, "corners": [[0,0],[10,0],[10,10],[0,10]], "map": [[1,0,0],[0,1,0],[0,0,1]]}, {"frame": 1, "corners": [[5,0],[25,0],[25,20],[5,20]], "map": [[2,0,5],[0,2,0],[0,0,1]]}]}"#;
+        let s = Shape::load(&serde_json::json!({"points": [[1, 1], [2, 1], [2, 2]], "follow": "p.json"}), &|_| Ok(plane.into())).unwrap();
+        assert_eq!(s.at(1.0)[1].at, [9.0, 2.0]);
+        assert_eq!(corners(plane, "p", 1.0).unwrap()[2], [25.0, 20.0]);
+        assert!(Shape::load(&serde_json::json!({"points": [[1, 1], [2, 1], [2, 2]], "follow": "x"}), &|_| Ok("{}".into())).unwrap_err().contains("not a track"));
+    }
     use serde_json::json;
 
     fn area(i: &Image) -> f64 {

@@ -6,11 +6,10 @@
 //! alignment heads), then move to the nearest quiet spot so a cut does not clip a sound.
 
 use crate::{AudioError, Wav};
+use kinema_nn::{gelu, mul, softmax, Attn, Lin, Mat, Norm, Weights};
 use kinema_sim::par;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 const RATE: usize = 16_000;
@@ -18,63 +17,6 @@ const CHUNK: usize = 3000;
 
 fn bad(m: String) -> AudioError { AudioError::new("speech-model", m, "kin audio transcribe fetches the weights with --fetch, or names their folder with --model") }
 
-/// Rows times columns, by rows.
-#[derive(Clone, Default)]
-struct Mat { r: usize, c: usize, v: Vec<f32> }
-impl Mat {
-    fn new(r: usize, c: usize) -> Mat { Mat { r, c, v: vec![0.0; r * c] } }
-    fn row(&self, i: usize) -> &[f32] { &self.v[i * self.c..(i + 1) * self.c] }
-}
-/// a times b (or b turned), split over the cores by rows of a.
-fn mul(a: &Mat, b: &Mat, turned: bool) -> Mat {
-    let (inner, cols) = if turned { (b.c, b.r) } else { (b.r, b.c) };
-    assert_eq!(a.c, inner);
-    let mut out = Mat::new(a.r, cols);
-    if a.r == 0 || cols == 0 { return out; }
-    // A few rows against a wide matrix split by columns, many rows by rows.
-    let jobs = par::cores().max(1);
-    if a.r >= jobs {
-        let step = a.r.div_ceil(jobs).max(4);
-        par::chunks(&mut out.v, step * cols, |k, o| { let rows = o.len() / cols; unsafe { matrixmultiply::sgemm(rows, inner, cols, 1.0, a.v.as_ptr().add(k * step * a.c), a.c as isize, 1, b.v.as_ptr(), if turned { 1 } else { b.c as isize }, if turned { b.c as isize } else { 1 }, 0.0, o.as_mut_ptr(), cols as isize, 1) } });
-    } else {
-        let step = cols.div_ceil(jobs).max(64);
-        let parts = par::map(cols.div_ceil(step), |k| { let n = step.min(cols - k * step); let mut o = vec![0.0f32; a.r * n]; unsafe { matrixmultiply::sgemm(a.r, inner, n, 1.0, a.v.as_ptr(), a.c as isize, 1, b.v.as_ptr().add(if turned { k * step * b.c } else { k * step }), if turned { 1 } else { b.c as isize }, if turned { b.c as isize } else { 1 }, 0.0, o.as_mut_ptr(), n as isize, 1) }; o });
-        for (k, p) in parts.iter().enumerate() { let n = step.min(cols - k * step); for i in 0..a.r { out.v[i * cols + k * step..i * cols + k * step + n].copy_from_slice(&p[i * n..(i + 1) * n]); } }
-    }
-    out
-}
-fn softmax(x: &mut [f32]) { let m = x.iter().copied().fold(f32::MIN, f32::max); let mut s = 0.0; for v in x.iter_mut() { *v = (*v - m).exp(); s += *v; } for v in x { *v /= s; } }
-fn gelu(x: &mut Mat) { let n = x.c * 8; par::chunks(&mut x.v, n, |_, o| for v in o { let z = f64::from(*v); *v = (0.5 * z * (1.0 + erf(z / std::f64::consts::SQRT_2))) as f32; }); }
-/// Abramowitz and Stegun 7.1.26 is not enough for matching weights; this one is good to 1e-7 (W. J. Cody's form by Numerical Recipes).
-fn erf(x: f64) -> f64 { let t = 1.0 / (1.0 + 0.5 * x.abs()); let y = t * (-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))).exp(); if x >= 0.0 { 1.0 - y } else { y - 1.0 } }
-
-struct Lin { w: Mat, b: Vec<f32> }
-impl Lin { fn go(&self, x: &Mat) -> Mat { let mut y = mul(x, &self.w, true); if !self.b.is_empty() { for r in y.v.chunks_exact_mut(self.b.len()) { for (a, b) in r.iter_mut().zip(&self.b) { *a += b; } } } y } }
-struct Norm { w: Vec<f32>, b: Vec<f32> }
-impl Norm { fn go(&self, x: &Mat) -> Mat { let mut y = x.clone(); let n = self.w.len(); for r in y.v.chunks_exact_mut(n) { let m = r.iter().sum::<f32>() / n as f32; let s = (r.iter().map(|v| (v - m) * (v - m)).sum::<f32>() / n as f32 + 1e-5).sqrt(); for (k, v) in r.iter_mut().enumerate() { *v = (*v - m) / s * self.w[k] + self.b[k]; } } y } }
-struct Attn { q: Lin, k: Lin, v: Lin, o: Lin, heads: usize }
-impl Attn {
-    /// `past`: keys and values already known. `after`: the row number of the first query, to hide what comes later.
-    /// Gives the answer and, when asked, how much each query listened to each key, head by head.
-    fn go(&self, x: &Mat, k: &Mat, v: &Mat, after: Option<usize>, tell: bool) -> (Mat, Vec<Mat>) {
-        let q = self.q.go(x);
-        let d = q.c / self.heads;
-        let scale = 1.0 / (d as f32).sqrt();
-        let parts = par::map(self.heads, |h| {
-            let cut = |m: &Mat| { let mut o = Mat::new(m.r, d); for i in 0..m.r { o.v[i * d..(i + 1) * d].copy_from_slice(&m.row(i)[h * d..(h + 1) * d]); } o };
-            let (q, k, v) = (cut(&q), cut(k), cut(v));
-            let mut w = Mat::new(q.r, k.r);
-            unsafe { matrixmultiply::sgemm(q.r, d, k.r, scale, q.v.as_ptr(), d as isize, 1, k.v.as_ptr(), 1, d as isize, 0.0, w.v.as_mut_ptr(), k.r as isize, 1) };
-            for (i, r) in w.v.chunks_exact_mut(k.r).enumerate() { if let Some(a) = after { for v in r.iter_mut().skip(a + i + 1) { *v = f32::MIN; } } softmax(r); }
-            let mut o = Mat::new(q.r, d);
-            unsafe { matrixmultiply::sgemm(q.r, k.r, d, 1.0, w.v.as_ptr(), k.r as isize, 1, v.v.as_ptr(), d as isize, 1, 0.0, o.v.as_mut_ptr(), d as isize, 1) };
-            (o, if tell { w } else { Mat::default() })
-        });
-        let mut all = Mat::new(q.r, q.c);
-        for (h, (p, _)) in parts.iter().enumerate() { for i in 0..q.r { all.v[i * q.c + h * d..i * q.c + (h + 1) * d].copy_from_slice(p.row(i)); } }
-        (self.o.go(&all), parts.into_iter().map(|p| p.1).collect())
-    }
-}
 struct Block { n1: Norm, own: Attn, cross: Option<(Norm, Attn)>, n2: Norm, up: Lin, down: Lin }
 impl Block { fn feed(&self, x: &mut Mat) { let mut h = self.up.go(&self.n2.go(x)); gelu(&mut h); let y = self.down.go(&h); for (a, b) in x.v.iter_mut().zip(y.v) { *a += b; } } }
 
@@ -96,28 +38,12 @@ impl Speech {
         let text = |n: &str| -> Result<Value, AudioError> { let p = dir.join(n); serde_json::from_str(&std::fs::read_to_string(&p).map_err(|e| bad(format!("{}: {e}", p.display())))?).map_err(|e| bad(format!("{}: {e}", p.display()))) };
         let (config, gen, vocab) = (text("config.json")?, text("generation_config.json")?, text("vocab.json")?);
         let added = text("added_tokens.json").unwrap_or(Value::Null);
-        let p = dir.join("model.safetensors");
-        let mut f = File::open(&p).map_err(|e| bad(format!("{}: {e}", p.display())))?;
-        let mut n = [0u8; 8];
-        f.read_exact(&mut n).map_err(|e| bad(e.to_string()))?;
-        let n = u64::from_le_bytes(n);
-        if n > 50_000_000 { return Err(bad(format!("{} is not a safetensors file", p.display()))); }
-        let mut h = vec![0u8; n as usize];
-        f.read_exact(&mut h).map_err(|e| bad(e.to_string()))?;
-        let head: Value = serde_json::from_slice(&h).map_err(|e| bad(e.to_string()))?;
-        let mut get = |name: &str| -> Result<Mat, AudioError> {
-            let t = &head[format!("model.{name}")];
-            let o: Vec<u64> = t["data_offsets"].as_array().ok_or_else(|| bad(format!("the weights have no {name}")))?.iter().filter_map(Value::as_u64).collect();
-            let mut b = vec![0u8; (o[1] - o[0]) as usize];
-            f.seek(SeekFrom::Start(8 + n + o[0])).and_then(|_| f.read_exact(&mut b)).map_err(|e| bad(e.to_string()))?;
-            let v: Vec<f32> = match t["dtype"].as_str() { Some("F32") => b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(), Some("F16") => b.chunks_exact(2).map(|c| half(u16::from_le_bytes([c[0], c[1]]))).collect(), d => return Err(bad(format!("{name} is stored as {d:?}"))) };
-            let s: Vec<usize> = t["shape"].as_array().map(|a| a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect()).unwrap_or_default();
-            let r = s.first().copied().unwrap_or(1);
-            Ok(Mat { r, c: v.len() / r.max(1), v })
-        };
+        let mut f = Weights::open(&dir.join("model.safetensors")).map_err(bad)?;
+        f.under = "model.".into();
+        let mut get = |name: &str| f.get(name).map_err(bad);
         let num = |k: &str| config[k].as_u64().map(|v| v as usize).ok_or_else(|| bad(format!("config.json has no {k}")));
         let attn = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String, heads: usize| -> Result<Attn, AudioError> { let mut l = |n: &str, b: bool| -> Result<Lin, AudioError> { Ok(Lin { w: get(&format!("{p}.{n}.weight"))?, b: if b { get(&format!("{p}.{n}.bias"))?.v } else { vec![] } }) }; Ok(Attn { q: l("q_proj", true)?, k: l("k_proj", false)?, v: l("v_proj", true)?, o: l("out_proj", true)?, heads }) };
-        fn norm(get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String) -> Result<Norm, AudioError> { Ok(Norm { w: get(&format!("{p}.weight"))?.v, b: get(&format!("{p}.bias"))?.v }) }
+        fn norm(get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String) -> Result<Norm, AudioError> { Ok(Norm { w: get(&format!("{p}.weight"))?.v, b: get(&format!("{p}.bias"))?.v, least: 1e-5 }) }
         fn lin(get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String) -> Result<Lin, AudioError> { Ok(Lin { w: get(&format!("{p}.weight"))?, b: get(&format!("{p}.bias"))?.v }) }
         let stack = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, side: &str, layers: usize, heads: usize, cross: bool| -> Result<Vec<Block>, AudioError> {
             (0..layers).map(|i| { let p = format!("{side}.layers.{i}"); Ok(Block { n1: norm(get, format!("{p}.self_attn_layer_norm"))?, own: attn(get, format!("{p}.self_attn"), heads)?, cross: if cross { Some((norm(get, format!("{p}.encoder_attn_layer_norm"))?, attn(get, format!("{p}.encoder_attn"), heads)?)) } else { None }, n2: norm(get, format!("{p}.final_layer_norm"))?, up: lin(get, format!("{p}.fc1"))?, down: lin(get, format!("{p}.fc2"))? }) }).collect()
@@ -376,7 +302,6 @@ fn settle(w: &mut [Word], loud: &[f32], end: f64) {
     }
 }
 
-fn half(h: u16) -> f32 { let (s, e, m) = (u32::from(h >> 15) << 31, u32::from(h >> 10 & 31), u32::from(h & 1023)); if e == 0 { let v = m as f32 / 16_777_216.0; if s != 0 { -v } else { v } } else if e == 31 { f32::from_bits(s | 0x7F80_0000 | m << 13) } else { f32::from_bits(s | (e + 112) << 23 | m << 13) } }
 
 /// Loudness by pitch as the ear spaces it, log10, one row every 10 ms.
 fn mel(x: &[f32], bands: usize) -> Mat {
@@ -409,17 +334,6 @@ pub fn from_json(v: &Value) -> Option<Vec<Word>> { v.get("words").unwrap_or(v).a
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn products_agree_with_sums() {
-        let f = |n: usize| (0..n).map(|i| ((i * 37 + 11) % 101) as f32 / 50.0 - 1.0).collect::<Vec<_>>();
-        for (r, k, c) in [(3usize, 5usize, 700usize), (90, 40, 7), (1, 64, 300)] {
-            let a = Mat { r, c: k, v: f(r * k) };
-            let b = Mat { r: k, c, v: f(k * c) };
-            let t = Mat { r: c, c: k, v: (0..c * k).map(|i| b.v[(i % k) * c + i / k]).collect() };
-            for y in [mul(&a, &b, false), mul(&a, &t, true)] { for (i, j) in [(0, 0), (r - 1, c - 1), (r / 2, c / 3)] { let w: f32 = (0..k).map(|q| a.v[i * k + q] * b.v[q * c + j]).sum(); assert!((y.v[i * c + j] - w).abs() < 1e-3); } }
-        }
-        assert!((erf(0.5) - 0.520_499_877_8).abs() < 2e-7 && (half(0x3C00) - 1.0).abs() < 1e-9 && (half(0xC100) + 2.5).abs() < 1e-9);
-    }
     #[test]
     fn a_tone_lands_in_its_band() { let x: Vec<f32> = (0..16000).map(|i| (std::f32::consts::TAU * 1000.0 * i as f32 / 16000.0).sin()).collect(); let m = mel(&x, 80); let r = m.row(50); let b = (0..80).max_by(|a, b| r[*a].total_cmp(&r[*b])).unwrap(); assert!((25..=28).contains(&b), "{b}"); }
     #[test]
