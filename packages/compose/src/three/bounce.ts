@@ -98,7 +98,11 @@ vec3 giNext, giTint; float giShine; // where a polished hit sends the ray, what 
 vec3 giTrace(vec3 o, vec3 d, float lod, out float dist) { giShine = 0.0;
   uvec4 f; vec3 fn, b; float side, t; if (!bvhIntersectFirstHit(uGiTree, o, d, f, fn, b, side, t)) { dist = 1e9; return giOutside(d, lod); }
   vec4 s0 = giSkin(f.x, 0), s1 = giSkin(f.y, 0), s2 = giSkin(f.z, 0); vec3 n = normalize(s0.xyz * b.x + s1.xyz * b.y + s2.xyz * b.z); if (side < 0.0) { if (s0.w > 0.5) n = -n; else { dist = -t; return vec3(0.0); } }
-  dist = t; vec4 c4 = giSkin(f.x, 1) * b.x + giSkin(f.y, 1) * b.y + giSkin(f.z, 1) * b.z; vec3 c = c4.rgb; if (c4.a > 0.0) { giShine = c4.a; giTint = c; giNext = reflect(d, n); } return giShade(o + d * t, n, c, giSkin(f.x, 2).rgb);
+  dist = t; vec4 c4 = giSkin(f.x, 1) * b.x + giSkin(f.y, 1) * b.y + giSkin(f.z, 1) * b.z; vec3 c = c4.rgb; if (c4.a > 0.0) { giShine = c4.a; giTint = c; giNext = reflect(d, n); } vec4 glow = giSkin(f.x, 2);
+#ifdef RAYS
+  glow.rgb *= 1.0 - glow.a; // probes: the lamp behind this face already gives this light
+#endif
+  return giShade(o + d * t, n, c, glow.rgb);
 }`;
 
 /** three.js's loop over the lights, with a ray to each lamp that casts shadows. */
@@ -121,7 +125,7 @@ const QUAD = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 function average(map: THREE.Texture | null): THREE.Color {
   const c = new THREE.Color(1, 1, 1); const img = map?.image as CanvasImageSource & { data?: ArrayLike<number>; width?: number } | undefined; if (!img || typeof document === 'undefined') return c;
   if (map!.userData.kinemaMean) return (map!.userData.kinemaMean as THREE.Color).clone();
-  try { let px: ArrayLike<number>; if (img.data) px = img.data; else { const v = document.createElement('canvas'); v.width = v.height = 16; const g = v.getContext('2d')!; g.drawImage(img, 0, 0, 16, 16); px = g.getImageData(0, 0, 16, 16).data; } let [r, g2, b, n] = [0, 0, 0, 0]; const one = new THREE.Color(); const step = Math.max(4, Math.floor(px.length / 4096) * 4); for (let i = 0; i < px.length; i += step) { one.setRGB(px[i]! / 255, px[i + 1]! / 255, px[i + 2]! / 255, map!.colorSpace === THREE.SRGBColorSpace ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace); r += one.r; g2 += one.g; b += one.b; n++; } c.setRGB(r / n, g2 / n, b / n); } catch { /* a picture from another site: leave it white */ }
+  try { const type = img.data ? map!.type : THREE.UnsignedByteType; const read = (v: number) => (type === THREE.HalfFloatType ? THREE.DataUtils.fromHalfFloat(v) : type === THREE.FloatType ? v : v / 255); let px: ArrayLike<number>; if (img.data) px = img.data; else { const v = document.createElement('canvas'); v.width = v.height = 16; const g = v.getContext('2d')!; g.drawImage(img, 0, 0, 16, 16); px = g.getImageData(0, 0, 16, 16).data; } let [r, g2, b, n] = [0, 0, 0, 0]; const one = new THREE.Color(); const step = Math.max(4, Math.floor(px.length / 4096) * 4); for (let i = 0; i < px.length; i += step) { one.setRGB(read(px[i]!), read(px[i + 1]!), read(px[i + 2]!), map!.colorSpace === THREE.SRGBColorSpace ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace); r += one.r; g2 += one.g; b += one.b; n++; } c.setRGB(r / n, g2 / n, b / n); } catch { /* a picture from another site: leave it white */ }
   map!.userData.kinemaMean = c.clone(); return c;
 }
 
@@ -174,7 +178,7 @@ void main() { ivec2 px = ivec2(gl_FragCoord.xy), tile = px / ${side}; int id = t
   const paint = (p: Part) => {
     const list = Array.isArray(p.mesh.material) ? p.mesh.material : [p.mesh.material]; const g = p.mesh.geometry; const idx = p.pick ? null : g.index; const n = p.pick ? p.pick.vertex.length : idx ? idx.count : g.getAttribute('position').count; const own = (g.getAttribute('aLeaf') ?? (list[0] as THREE.MeshStandardMaterial).vertexColors ? g.getAttribute('aLeaf') ?? g.getAttribute('color') : null) as THREE.BufferAttribute | null; const lit = list.map((x) => { const m = x as THREE.MeshStandardMaterial; const base = m.color.clone().multiply(average(m.map ?? null)); const glow = new THREE.Color(0, 0, 0); if ((m as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial) { glow.copy(base); base.setRGB(0, 0, 0); } else if (m.emissive) glow.copy(m.emissive).multiplyScalar(m.emissiveIntensity ?? 1).multiply(average(m.emissiveMap ?? null)); return { base, glow, shine: Math.max(0, (m.metalness ?? 0) - 0.3) / 0.7 * Math.max(0, 1 - (m.roughness ?? 1) / 0.35), both: m.side === THREE.DoubleSide ? 1 : 0 }; });
     const group = (i: number) => { if (lit.length === 1) return lit[0]!; for (const q of g.groups) if (i >= q.start && i < q.start + q.count) return lit[q.materialIndex ?? 0] ?? lit[0]!; return lit[0]!; }; const flatN = !g.getAttribute('normal');
-    for (let c = 0; c < p.copies; c++) for (let i = 0; i < n; i++) { const at = (p.from + c * n + i) * 12; const l = group(i); const k = p.pick ? p.pick.vertex[i]! : idx ? idx.getX(i) : i; if (flatN) skin[at + 1] = 1; skin[at + 3] = l.both; skin[at + 4] = Math.min(0.95, l.base.r * (own ? own.getX(k) : 1)); skin[at + 5] = Math.min(0.95, l.base.g * (own ? own.getY(k) : 1)); skin[at + 6] = Math.min(0.95, l.base.b * (own ? own.getZ(k) : 1)); skin[at + 7] = l.shine; skin[at + 8] = l.glow.r; skin[at + 9] = l.glow.g; skin[at + 10] = l.glow.b; }
+    for (let c = 0; c < p.copies; c++) for (let i = 0; i < n; i++) { const at = (p.from + c * n + i) * 12; const l = group(i); const k = p.pick ? p.pick.vertex[i]! : idx ? idx.getX(i) : i; if (flatN) skin[at + 1] = 1; skin[at + 3] = l.both; skin[at + 4] = Math.min(0.95, l.base.r * (own ? own.getX(k) : 1)); skin[at + 5] = Math.min(0.95, l.base.g * (own ? own.getY(k) : 1)); skin[at + 6] = Math.min(0.95, l.base.b * (own ? own.getZ(k) : 1)); skin[at + 7] = l.shine; skin[at + 11] = p.mesh.userData.kinemaLampFace ? 1 : 0; skin[at + 8] = l.glow.r; skin[at + 9] = l.glow.g; skin[at + 10] = l.glow.b; }
   };
   const readLights = (): string => {
     const all: THREE.Light[] = []; const up = new THREE.Vector3(); const down = new THREE.Vector3(); const add = (v: THREE.Vector3, c: THREE.Color, k: number) => v.add(new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(k / Math.PI));
