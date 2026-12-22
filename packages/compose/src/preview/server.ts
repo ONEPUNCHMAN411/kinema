@@ -19,6 +19,7 @@ import { bundleRuntime } from '../render/bundle.ts';
 import { keyFile, keyFiles, readKeys } from '../render/keys.ts';
 import { loadEntry } from '../render/entry.ts';
 import { propsDigest, sourceDigest } from '../render/digest.ts';
+import { openPhone } from './phone.ts';
 import { KinemaComposeError } from '../errors.ts';
 
 export interface PreviewOptions {
@@ -32,12 +33,16 @@ export interface PreviewOptions {
   asset?: string;
   port?: number;
   props?: Record<string, unknown>;
+  /** Also open a page on the local network that makes a phone the camera (phone.ts). */
+  phone?: boolean;
   /** Path to the `kin` binary used for notes. */
   kin?: string;
 }
 
 export interface PreviewServer {
   url: string;
+  /** The phone's address and its code for a terminal, when asked for. */
+  phone?: { url: string; text: string };
   stop(): void;
 }
 
@@ -138,6 +143,7 @@ function shell(config: unknown): string {
 #compare{position:absolute;left:0;top:0;display:none;pointer-events:none}
 #scopes{position:absolute;left:10px;bottom:10px;display:none;background:#000c;border:1px solid var(--line);border-radius:4px}
 body.bare #bar{display:none}
+#code{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px;width:320px;text-align:center;z-index:9;overflow-wrap:anywhere}#code svg{width:100%;border-radius:6px}
 #scopelabel{position:absolute;left:16px;bottom:216px;display:none;font:11px ui-monospace,monospace;color:var(--dim)}
 </style></head><body>
 <div id="app">
@@ -159,6 +165,7 @@ body.bare #bar{display:none}
       </select>
       <button id="loop" title="P">Loop</button>
       <button id="edit" title="E">Edit</button>
+      ${(config as { phone?: boolean }).phone ? '<button id="phone" title="Use a phone as the camera">Phone</button>' : ''}
       <button id="note" title="N">Note</button>
       <button id="render" title="Enter">Render in-out</button>
       <span id="help">E edit by hand · Space play · J K L shuttle · ←/→ frame · Shift ±1 s · I/O in-out · X clear · N note · Enter render · F full screen · S scopes · C compare · G grab reference · V curves</span>
@@ -166,6 +173,7 @@ body.bare #bar{display:none}
     <canvas id="timeline"></canvas>
   </div>
 </div>
+<div id="code"></div>
 <script>window.__KC_PREVIEW__=${JSON.stringify(config)};</script>
 <script src="/bundle.js"></script>
 <script src="/player.js"></script>
@@ -304,7 +312,9 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     }
   };
 
+  const phone = options.phone ? await openPhone() : null;
   const config = {
+    phone: phone !== null,
     comp: { id: comp.id, fps: comp.fps, durationInFrames: comp.durationInFrames, width: comp.width, height: comp.height },
     audio: audio !== null,
     project: project !== null,
@@ -314,7 +324,8 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     hostname: '127.0.0.1',
     port: options.port ?? 0,
     idleTimeout: 0,
-    async fetch(req) {
+    websocket: { open(w) { phone?.host.open(w); }, message(_w, m) { phone?.host.message(m); }, close() { phone?.host.close(); } },
+    async fetch(req, self) {
       const url = new URL(req.url);
       const p = url.pathname;
       if (p === '/' || p === '/index.html') {
@@ -420,6 +431,8 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
         writeFileSync(path.join(dir, `${safe}.png`), Buffer.from(body.png.slice('data:image/png;base64,'.length), 'base64'));
         return json({ ok: true, name: `${safe}.png` });
       }
+      if (p === '/phone/host') return phone !== null && (req.headers.get('origin') ?? url.origin) === url.origin && self.upgrade(req, { data: undefined }) ? undefined : new Response('no phone here', { status: 404 });
+      if (p === '/phone') return phone === null ? json({ error: 'start kc preview with --phone' }, 404) : json({ url: phone.url, svg: phone.svg });
       if (p === '/keys' && req.method === 'GET') {
         const all = readKeys(entry)[comp.id] ?? {};
         return json({ ok: true, takes: Object.keys(all), file: all[url.searchParams.get('take') ?? ''] ?? null, path: keyFile(entry, comp.id, url.searchParams.get('take') ?? '') });
@@ -477,7 +490,9 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
 
   return {
     url: `http://127.0.0.1:${server.port}/`,
+    ...(phone !== null ? { phone: { url: phone.url, text: phone.text } } : {}),
     stop() {
+      phone?.stop();
       for (const w of watchers) w.close();
       job?.proc.kill();
       server.stop(true);

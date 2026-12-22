@@ -13,6 +13,7 @@ import { VERSION } from '../version.ts';
 import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
 import { batch } from './batch.ts';
+import { addVersion, answer, decide, openReview, told } from '../preview/review.ts';
 import { writeStage } from './stage.ts';
 import { exportScene } from './export.ts';
 import { writeMotions } from './motion.ts';
@@ -33,7 +34,9 @@ export const USAGE = `kc: Kinema composition runtime
   kc lint   <files...>
   kc curves <keys.json> [--out graph.svg] [--fps 30] [--from s] [--to s] [--table]
              value, speed and acceleration of each keyed track, keys marked, plus motion checks (O11, O12)
-  kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}']
+  kc review add <folder> <film.mp4|frames/> [--name n] [--note ...] | open <folder> | list <folder> | answer <folder> <note> --text ... [--done] | approve|changes <folder> <version> [--note ...] [--by name]
+             versions of a film: watch, compare, draw on frames, decide; \`list\` is what an agent reads
+  kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}'] [--phone]
              plays the composition live in a browser; prints the URL and runs until stopped (Ctrl+C)
 
 frames: "a-b" is inclusive on both ends, "a" is one frame, "all" is the whole composition.
@@ -45,7 +48,7 @@ interface Parsed {
 }
 
 /** Flags that take no value: `--transparent` never swallows the next token. */
-const BOOLEAN_FLAGS = new Set(['resume', 'transparent', 'help', 'text-manifest']);
+const BOOLEAN_FLAGS = new Set(['done', 'phone', 'resume', 'transparent', 'help', 'text-manifest']);
 
 export function parseArgs(argv: string[]): Parsed {
   const positional: string[] = [];
@@ -328,6 +331,15 @@ export async function main(argv: string[]): Promise<number> {
         process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, findings }, null, 2)}\n`);
         return findings.length === 0 ? 0 : 1;
       }
+      case 'review': {
+        const [, act, dir, ...rest] = positional; if (!act || !dir) throw new KinemaComposeError('BAD_ARGS', 'kc review add|open|list|answer|approve|changes <folder> ...'); const say = (v: unknown) => { process.stdout.write(`${JSON.stringify(v, null, 2)}\n`); return 0; }; const o = { ...(flags.get('by') ? { by: flags.get('by')! } : {}), ...(flags.get('note') ? { note: flags.get('note')! } : {}) };
+        if (act === 'list') return say(told(dir));
+        if (act === 'add') { if (!rest[0]) throw new KinemaComposeError('BAD_ARGS', 'kc review add <folder> <film.mp4 or folder of frames>'); return say(addVersion(dir, rest[0], { ...o, ...(flags.get('name') ? { name: flags.get('name')! } : {}), ...(flags.get('fps') ? { fps: Number(flags.get('fps')) } : {}) })); }
+        if (act === 'answer') { if (!rest[0]) throw new KinemaComposeError('BAD_ARGS', 'kc review answer <folder> <note> --text "..." [--done]'); return say(answer(dir, rest[0], flags.get('text'), flags.has('done'))); }
+        if (act === 'approve' || act === 'changes') { if (!rest[0]) throw new KinemaComposeError('BAD_ARGS', `kc review ${act} <folder> <version>`); return say(decide(dir, rest[0], act === 'approve' ? 'approved' : 'changes', { ...o, ...(o.note ? { why: o.note } : {}) })); }
+        if (act === 'open') { const r = await openReview(dir, Number(flags.get('port') ?? 0)); process.stdout.write(`${JSON.stringify({ ok: true, url: r.url, note: 'open it in a browser; Ctrl+C stops it' }, null, 2)}\n`); await new Promise(() => {}); return 0; }
+        throw new KinemaComposeError('BAD_ARGS', `kc review has no "${act}"`, { hint: 'add, open, list, answer, approve, changes' });
+      }
       case 'preview': {
         const entry = positional[1];
         if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc preview needs an entry file');
@@ -341,9 +353,10 @@ export async function main(argv: string[]): Promise<number> {
           port: portRaw === undefined ? undefined : Number(portRaw),
           props: parseProps(flags.get('props')),
           kin: flags.get('kin'),
+          phone: flags.has('phone'),
         });
-        process.stdout.write(`${JSON.stringify({ ok: true, url: server.url, stop: 'Ctrl+C' })}
-`);
+        process.stdout.write(`${JSON.stringify({ ok: true, url: server.url, ...(server.phone ? { phone: server.phone.url } : {}), stop: 'Ctrl+C' })}\n`);
+        if (server.phone && process.stdout.isTTY) process.stdout.write(`${server.phone.text}\n`);
         await new Promise<void>((resolve) => {
           const done = (): void => {
             server.stop();

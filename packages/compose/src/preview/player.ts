@@ -7,12 +7,14 @@
  */
 
 import type { KinemaPageApi } from '../runtime/browser.tsx';
+import { phoneCamera } from './phoneCamera.ts';
 import { createStage } from './stage.ts';
 
 interface PreviewConfig {
   comp: { id: string; fps: number; durationInFrames: number; width: number; height: number };
   audio: boolean;
   project: boolean;
+  phone?: boolean;
 }
 
 interface NoteBox {
@@ -1006,6 +1008,11 @@ async function boot(): Promise<void> {
   api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]!, take: params.get('take') ?? '' });
   hands = createStage({ api, comp: compId, fps, total, W, H, take: params.get('take') ?? '', stageEl: stage, frameEl, frame: () => Math.max(0, shown), seek: (f) => { if (playing) pause(); seekFrame(f); }, pause: () => { if (playing) pause(); }, say: (t) => { hud.textContent = t; }, fit, redraw: async () => { while (busy) await new Promise((r) => setTimeout(r, 2)); await show(Math.max(0, shown)); draw(); } });
   document.getElementById('edit')!.addEventListener('click', () => void hands!.toggle());
+  if (cfg.phone) {
+    const file = ((await (await fetch(`/keys?take=${encodeURIComponent(params.get('take') ?? '')}`)).json()) as { file: import('../edit/hands.ts').KeysFile | null }).file ?? { schema: 'kinema.keys/1' as const, tracks: {} };
+    phoneCamera({ api, comp: compId, fps, total, take: params.get('take') ?? '', canvas: () => currentSource(), frame: () => Math.max(0, shown), redraw: async () => { while (busy) await new Promise((r) => setTimeout(r, 1)); await show(Math.max(0, shown)); }, play: (f) => { seekFrame(f); play(1); }, pause: () => { if (playing) pause(); }, playing: () => playing, say: (t) => { hud.textContent = t; }, file: () => file });
+    const code = document.getElementById('code')!; document.getElementById('phone')!.addEventListener('click', async () => { if (code.style.display === 'block') { code.style.display = 'none'; return; } const j = (await (await fetch('/phone')).json()) as { url: string; svg: string }; code.innerHTML = j.svg; const p = document.createElement('p'); p.textContent = `Scan this with the phone, on the same network. The phone warns about the certificate, because this computer made it itself: go on anyway. ${j.url}`; code.append(p); code.style.display = 'block'; });
+  }
   if (params.get('bare') === '1') document.body.classList.add('bare');
   window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.kinema !== 'go') return; if (typeof e.data.frame === 'number') { if (playing) pause(); seekFrame(e.data.frame); } if (e.data.play === true) play(1); if (e.data.play === false && playing) pause(); });
   window.addEventListener('resize', fit);

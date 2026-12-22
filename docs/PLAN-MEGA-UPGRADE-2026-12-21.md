@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 112 done, 1 partly, 5 dropped, 6 to go of 124.
+**Progress, 2026-12-22:** 114 done, 1 partly, 5 dropped, 4 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -138,8 +138,8 @@ check, and a skill that teaches an agent when and how to use it.**
 ## L. People and agents working together
 102. **DONE** Direct manipulation in the preview: move objects, lights and cameras (new) [kc preview, key E: pick in the picture, handles for moving, turning and sizing, numbers for lamps, materials and the camera, undo; all as keys in a file renders follow]
 103. **DONE** Curve editor and dope sheet (new; graphs are view-only) [rows of keys and curves with free handles under the preview; keys can be dragged, copied into takes, eased]
-104. Phone as a virtual camera (new)
-105. Review with drawing on frames, versions and approvals (deepen; boxed notes today)
+104. **DONE** Phone as a virtual camera (new) [kc preview --phone: a page with its own certificate and scannable code, motion sensors or room tracking, live picture on the phone, smoothing, takes as editable keys; tried with a made-up phone in a browser, not yet with a real one]
+105. **DONE** Review with drawing on frames, versions and approvals (deepen; boxed notes today) [kc review: versions, playing frame by frame, one, two, wipe and difference, drawing on frames, notes with length, answers, approvals; a list agents read with a picture of every drawing]
 106. **DONE** Side-by-side takes and branches (new) [takes of the keys as files, two takes side by side with one clock, renders by take]
 107. **DONE** USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK) [own USD writer and reader (text and binary, moving points, cameras, lights, copies, materials), own Alembic reader, FBX through three.js, MaterialX; each checked point by point against Blender]
 108. Every Kinema feature exposed as agent tools (verify first)

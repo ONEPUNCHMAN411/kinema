@@ -179,5 +179,54 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "review-versions",
+  "title": "Versions, notes drawn on frames, approvals",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "review",
+   "versions",
+   "notes",
+   "approval"
+  ],
+  "summary": "kc review keeps the versions of a film in a folder; a person watches, compares, draws and decides; an agent reads what is left to do, with a picture of each drawing.",
+  "trigger": "A film or shot goes to a person for an opinion, or a person has left notes to work on.",
+  "procedure": [
+   "kc review add <folder> film.mp4 --name 'second cut' (a film file or a folder of frames). kc review open <folder> prints an address; the person opens it.",
+   "One, Two, Wipe and Difference compare two versions; pens draw on a frame; Approve and Ask for changes decide.",
+   "kc review list <folder>: versions with their state and open notes with frames, text, what was drawn where, and look_at, a picture of the frame with the drawing. Look at it.",
+   "After a change: add the new version, kc review answer <folder> n3 --text 'darker now, see v4' --done."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ },
+ {
+  "id": "phone-camera",
+  "title": "A phone as the camera",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "camera",
+   "phone",
+   "preview",
+   "handheld"
+  ],
+  "summary": "kc preview --phone shows a code; a phone on the same network that scans it becomes the scene's camera and records takes.",
+  "trigger": "A shot should feel held by a person.",
+  "procedure": [
+   "kc preview film.tsx --comp shot --phone, button Phone, scan the code. The phone warns about the certificate this computer made itself; go on.",
+   "Turning the phone turns the camera; the left pad walks, the right one lifts and zooms. Phones with room tracking (Android with AR) walk by walking.",
+   "Record plays the shot from the start and keeps the movement as take phone-1: smoothed, few keys, editable as curves. Render with kc render ... --take phone-1."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]
