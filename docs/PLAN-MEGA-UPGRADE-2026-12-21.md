@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 84 done, 3 partly, 5 dropped, 32 to go of 124.
+**Progress, 2026-12-22:** 86 done, 3 partly, 5 dropped, 30 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -111,8 +111,8 @@ check, and a skill that teaches an agent when and how to use it.**
 82. Photos to 3D place (new; splats can only be displayed today)
 
 ## I. Modelling and materials
-83. SDF modelling: smooth blends, carving, organic forms (new)
-84. Native remeshing and UV unwrapping (new; Blender-only today)
+83. **DONE** SDF modelling: smooth blends, carving, organic forms (new) [kin shape: twelve parts, soft joints, carving, repeats, bends, roughness; dual contouring keeps sharp edges]
+84. **DONE** Native remeshing and UV unwrapping (new; Blender-only today) [even remeshing, simplification, as-rigid-as-possible unwrapping, packing, and baking of colour, bumps and shade]
 85. Procedural geometry graph (new)
 86. Layered node materials with MaterialX exchange (new)
 87. Procedural texture generator and baking (deepen)

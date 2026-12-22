@@ -1009,5 +1009,31 @@
     "url": "https://opentimelineio.readthedocs.io/"
    }
   ]
+ },
+ {
+  "id": "shapes",
+  "title": "Shapes from numbers, and clean meshes",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "modelling",
+   "mesh",
+   "uv",
+   "3d"
+  ],
+  "summary": "kin shape make builds solids from a JSON form; kin shape tidy cleans, unwraps and bakes any still model.",
+  "trigger": "A scene needs a thing no library has, or a model is too heavy, badly unwrapped or full of slivers.",
+  "procedure": [
+   "A form is one part with changes: ball r, box [x,y,z], egg [rx,ry,rz], rod [r,h], cone [r1,r2,h], ring [R,r], tube [[x,y,z,r],...], slab [outline, depth], turned outline, or a group: all, cut (first less the rest), common. Metres, y up.",
+   "Changes: at, turn (degrees), size, round, soft (how far parts melt together), shell, mirror \"xz\", repeat [nx,ny,nz] with step, around n, twist and bend (degrees a metre), rough [height, size, sharpness], colour (linear light; parts keep their own). gloss and metal on the outermost.",
+   "kin shape make x.json -o x.glb --cells 400 --faces 20000 --bake 2048 puts detail finer than the mesh in a normal map. --even 0.01 gives triangles of one size, for cloth or bending.",
+   "kin shape tidy scan.glb -o clean.glb --faces 30000 --bake 4096 for scans and downloads.",
+   "Animals and limbs: tubes for legs, neck and tail in one soft group, small things in a group of their own with less soft."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

@@ -777,6 +777,7 @@ dependencies = [
  "kinema-gpu",
  "kinema-human",
  "kinema-media",
+ "kinema-mesh",
  "kinema-moves",
  "kinema-net",
  "kinema-nn",
@@ -890,6 +891,15 @@ dependencies = [
  "symphonia",
  "windows",
  "zune-jpeg",
+]
+
+[[package]]
+name = "kinema-mesh"
+version = "0.1.0"
+dependencies = [
+ "kinema-sim",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
