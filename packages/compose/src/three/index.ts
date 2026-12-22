@@ -272,3 +272,6 @@ export { attachCar, drive, dustSpec, tyreMarks, type CarPose, type CarSpec, type
 export { between, country, distance, fit, geoPath, globeLand, globeRoute, graticule, greatCircle, onGlobe, projection, readGeo, world, type Lon, type Projection, type ProjectionName, type Shape as GeoShape } from '../motion/geo.ts';
 export { chart3d, label3d, niceTicks, shortNumber, type Chart3D, type ChartSpec } from '../motion/chart3d.ts';
 export { footageCamera, readFootageCamera, type FootageCamera } from './footage.ts';
+export { UsdStage, loadModel, type StageOptions } from './usd.ts';
+export { loadAlembic, readAlembic, type AlembicCache } from './alembic.ts';
+export { loadUsd, readUsd, type UsdScene } from './usdread.ts';

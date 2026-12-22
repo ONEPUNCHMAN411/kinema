@@ -1059,5 +1059,30 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "exchange",
+  "title": "Scenes to and from other programs",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "usd",
+   "alembic",
+   "fbx",
+   "blender",
+   "3d"
+  ],
+  "summary": "kc export writes any 3D scene with its movement as .usdz; USD, Alembic, FBX and glTF are read.",
+  "trigger": "A scene goes to Blender, Maya, Houdini or Unreal, or comes from there.",
+  "procedure": [
+   "Out: kc export scene.tsx --comp shot --frames 0-120 --out shot.usdz. Skinned people, crowds, hair, camera and lights go along as they stand at each frame. --strands 20000 limits hair.",
+   "In: loadModel(url) for .glb, .usdz, .usda, .usdc and .fbx models. loadUsd(url) for shots that move: pose(t), cameras, notes on what was left out. loadAlembic(url) for .abc caches of cloth, water and crowds.",
+   "Blender drops the material of hair curves on import, also of its own files: set it again there. Its suns come in four times too strong."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

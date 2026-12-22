@@ -13,6 +13,7 @@ import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
 import { batch } from './batch.ts';
 import { writeStage } from './stage.ts';
+import { exportScene } from './export.ts';
 import { writeMotions } from './motion.ts';
 import * as path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -165,6 +166,11 @@ export async function main(argv: string[]): Promise<number> {
       }
       case 'motion': {
         process.stdout.write(`${JSON.stringify(await writeMotions(positional.slice(1), flags), null, 2)}\n`);
+        return 0;
+      }
+      case 'export': {
+        if (positional[1] === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc export needs an entry file');
+        process.stdout.write(`${JSON.stringify(await exportScene(positional[1], flags), null, 2)}\n`);
         return 0;
       }
       case 'stage': {

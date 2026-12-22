@@ -612,6 +612,16 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   return { done: options.frames.map((f) => done.get(f)!), reused, restarts, problems: [...new Set(everyProblem.flatMap((s) => s.problems ?? []))].slice(0, 20) };
 }
 
+/** A composition open in the browser, for work that is not pictures: `seek` puts it at a frame. */
+export async function withPage<T>(entry: string, compositionId: string, props: Record<string, unknown>, work: (page: Page, seek: (frame: number) => Promise<void>) => Promise<T>): Promise<T> {
+  const session = await openSession(entry, compositionId, props, undefined, false);
+  try {
+    return await work(session.page, (frame) => seek(session, frame));
+  } finally {
+    await closeSession(session);
+  }
+}
+
 /** Render the given frames of one composition into `outDir`, and write manifest.json. */
 export async function renderFrames(options: RenderOptions): Promise<Manifest> {
   const session = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);

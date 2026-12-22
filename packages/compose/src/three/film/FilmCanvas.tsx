@@ -17,6 +17,7 @@ import type { CineContext, CineLens } from '../CineCanvas.tsx';
 import { Finisher, resolveFinish, type FinishSettings } from '../finish.ts';
 import { skyEnvironment } from '../ocean.ts';
 import type { SkyState } from '../sky.ts';
+import { handedOver } from '../usd.ts';
 import { FilmTracer } from './film.ts';
 
 export interface FilmCanvasProps {
@@ -70,7 +71,7 @@ export function FilmCanvas(props: FilmCanvasProps) {
     const l = live.current; if (l === null || isAudioPass()) return; const p = latest.current; const turn = ++l.turn; const held = delayRender(`film frame ${frame}`, { timeoutInMilliseconds: 60 * 60 * 1000 }); const gone = () => live.current !== l || l.turn !== turn;
     const run = async () => {
       await p.prepare?.(frame); const t = await l.tracer; if (gone()) return; const { scene, camera, renderer } = l; const n = Math.max(1, store.preview?.samples ?? p.samples ?? 128); const open = ((p.shutter ?? 180) / 360) * speed; const parts = Math.min(n, open > 0 ? 8 : 1); const pose = (f: number, sample: number) => { p.update({ scene, camera, renderer, frame: f, baseFrame: frame, sample, fps, width, height }); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
-      const start = performance.now(); pose(frame, -1); const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position); reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
+      const start = performance.now(); pose(frame, -1); const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position); reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov }); if (handedOver(scene, camera, frame, fps, p.lens?.(frame))) return;
       const half = (open / fps) * 0.5; t.begin(l.w, l.h); t.sync(scene, half, p.textureSize);
       const state = p.sky?.(frame); const a = t.ambient; const key = JSON.stringify([state ?? null, p.surroundings?.uuid, p.surroundings?.version, p.strength, a.sky.toArray(), a.ground.toArray()]);
       if (key !== l.env) { l.env = key; const sky = state ? skyEnvironment(renderer, state, 512) : null; const map = sky ? sky.cube : p.surroundings ?? null; t.setEnv(map || a.sky.r + a.sky.g + a.sky.b + a.ground.r > 0 ? around(renderer, map, p.strength ?? 1, a, map ? 2048 : 64) : null, 1); sky?.dispose(); t.sync(scene, half, p.textureSize); }

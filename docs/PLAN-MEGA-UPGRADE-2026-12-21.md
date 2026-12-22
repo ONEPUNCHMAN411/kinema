@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 89 done, 3 partly, 5 dropped, 27 to go of 124.
+**Progress, 2026-12-22:** 90 done, 3 partly, 5 dropped, 26 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -141,7 +141,7 @@ check, and a skill that teaches an agent when and how to use it.**
 104. Phone as a virtual camera (new)
 105. Review with drawing on frames, versions and approvals (deepen; boxed notes today)
 106. Side-by-side takes and branches (new)
-107. USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK)
+107. **DONE** USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK) [own USD writer and reader (text and binary, moving points, cameras, lights, copies, materials), own Alembic reader, FBX through three.js, MaterialX; each checked point by point against Blender]
 108. Every Kinema feature exposed as agent tools (verify first)
 109. Render scheduler across the laptop, the P100s and Kaggle (deepen)
 

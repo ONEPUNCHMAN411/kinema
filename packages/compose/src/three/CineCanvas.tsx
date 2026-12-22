@@ -14,6 +14,7 @@
  * frame; there is no clock and no randomness that is not seeded by the frame.
  */
 
+import { handedOver } from './usd.ts';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { apertureAt, bendMaterial, breathing, overscan, spreadMaterial, type Glass } from './glass.ts';
@@ -332,6 +333,7 @@ export function CineCanvas(props: CineCanvasProps) {
       const look = new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion).add(camera.position);
       reportCamera({ eye: [camera.position.x, camera.position.y, camera.position.z], look: [look.x, look.y, look.z], fov: camera.fov });
     }
+    if (handedOver(scene, camera, frame, fps)) return;
 
     // Every pass that must line up with the picture is drawn with these same samples.
     const accumulate = (light: LightPass | null, crypto: { matte: Cryptomatte; target: THREE.WebGLRenderTarget } | null): THREE.WebGLRenderTarget => {

@@ -1,0 +1,9 @@
+/** `kc export <entry> --comp id --frames a-b --out shot.usdz`: a 3D scene with its movement, for other programs. */
+import { writeFile } from 'node:fs/promises';
+import { KinemaComposeError } from '../errors.ts';
+import { withPage } from '../render/renderer.ts';
+
+export async function exportScene(entry: string, flags: Map<string, string>): Promise<Record<string, unknown>> {
+  const out = flags.get('out'); const comp = flags.get('comp'); if (!out || !comp) throw new KinemaComposeError('BAD_ARGS', 'kc export needs --comp and --out', { hint: 'kc export scene.tsx --comp shot --frames 0-48 --out shot.usdz' }); if (!/\.usdz$/i.test(out)) throw new KinemaComposeError('BAD_ARGS', '--out ends in .usdz'); const m = /^(\d+)(?:-(\d+))?$/.exec(flags.get('frames') ?? '0'); if (!m) throw new KinemaComposeError('BAD_ARGS', '--frames is a number or a-b'); const [a, b] = [Number(m[1]), Number(m[2] ?? m[1])]; const step = Math.max(1, Number(flags.get('step') ?? 1)); const began = performance.now();
+  return withPage(entry, comp, JSON.parse(flags.get('props') ?? '{}') as Record<string, unknown>, async (page, seek) => { await page.evaluate((s: number) => { (globalThis as { __kinemaTaking?: unknown }).__kinemaTaking = { fps: 24, ...(s ? { strands: s } : {}) }; }, Number(flags.get('strands') ?? 0)); let n = 0; for (let f = a; f <= b; f += step) { await seek(f); n++; } const got = (await page.evaluate(() => { const f = (globalThis as { __kinemaTaken?: () => Promise<string> }).__kinemaTaken; return f ? f() : null; })) as string | null; if (!got) throw new KinemaComposeError('BAD_ARGS', 'this composition has no 3D canvas to export'); const r = JSON.parse(got) as { notes: string[]; data: string }; const bytes = Buffer.from(r.data, 'base64'); await writeFile(out, bytes); return { ok: true, file: out, bytes: bytes.length, frames: n, notes: r.notes, took_seconds: Math.round((performance.now() - began) / 100) / 10 }; });
+}
