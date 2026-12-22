@@ -1,0 +1,466 @@
+[
+ {
+  "id": "morph-and-warp",
+  "title": "Morphing shapes, bending pictures",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "motion",
+   "shape",
+   "morph",
+   "text",
+   "warp"
+  ],
+  "summary": "Any outline into any other, words included; pictures and paths bent by pins, grids or ready bends.",
+  "trigger": "A logo that becomes another, letters that change, a character that waves, a flag, text on an arc.",
+  "procedure": [
+   "`const go = morph(a, b)` once, then `<path d={go(p)} />` with an eased p. Paths of text come from textPath(font, 'WORD', size); make the font file with tools/type/letters.py.",
+   "Two shapes with the same number of parts change best. For words, morph letter by letter when they line up.",
+   "Pins: `puppet([{at, to}, ...])`. Put pins where the body does not move too (feet, hips), or everything floats.",
+   "`<WarpedImage src warp bleed />` for pictures, `warpPath(d, warp)` for vectors.",
+   "Hold the finished shape longer than the change: 8 to 14 frames of change, 30 or more of rest."
+  ],
+  "tables": [
+   {
+    "title": "Bends",
+    "columns": [
+     "bend(kind)",
+     "Looks like"
+    ],
+    "rows": [
+     [
+      "arc",
+      "text on a circle"
+     ],
+     [
+      "flag",
+      "cloth in wind; move phase with time"
+     ],
+     [
+      "bulge",
+      "a lens"
+     ],
+     [
+      "twist",
+      "a whirl"
+     ],
+     [
+      "fish",
+      "a wide lens"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:morph-and-warp",
+    "why": "Corners are held to corners and mirrored shapes stay mirrored, so the in-betweens look drawn."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Cross-fading two shapes",
+    "why": "reads as a slide change",
+    "instead": "morph"
+   },
+   {
+    "tell": "A morph with linear time",
+    "why": "dead",
+    "instead": "ease in and out, with a small overshoot of scale"
+   },
+   {
+    "tell": "Long words into long words at once",
+    "why": "a tangle in the middle",
+    "instead": "stagger the letters by 2 frames"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Schaefer et al. 2006: Image deformation using moving least squares",
+    "url": "https://doi.org/10.1145/1141911.1141920"
+   }
+  ]
+ },
+ {
+  "id": "animate-text-ranges",
+  "title": "Text by letter, word and line",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "motion",
+   "text",
+   "typography",
+   "kinetic"
+  ],
+  "summary": "Range selectors like a motion design program: letters rise, blur, turn, change weight or shuffle, with kerning kept.",
+  "trigger": "Titles that arrive, words that light up in turn, a wave through a line, a variable font that breathes.",
+  "procedure": [
+   "`<AnimatedText text by animators={[{ range: { offset, shape }, y, opacity, blur }]} />`; animate only `offset`, from -1 to 1.",
+   "ramp-up: letters arrive one after the other. smooth or triangle: a wave that passes. square: a hard highlight.",
+   "Move 0.4 to 1.2 times the letter height; blur 6 to 14 px; never more than three changes at once.",
+   "Variable fonts: `axes` on the text for rest, `axes` in an animator for the chosen letters ({ wght: 900 }).",
+   "Check a frame in the middle: is it readable within half a second?"
+  ],
+  "tables": [
+   {
+    "title": "Good first tries",
+    "columns": [
+     "Feel",
+     "Animator"
+    ],
+    "rows": [
+     [
+      "calm",
+      "y 0.5 em, opacity 0, blur 8, ramp-up, easeHigh 0.6"
+     ],
+     [
+      "lively",
+      "y 0.8 em, rotate 10, scale 0.8, shuffle"
+     ],
+     [
+      "serious",
+      "opacity 0, tracking 0.15, by word"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:animate-text-ranges",
+    "why": "One moving range gives even, overlapping starts; separate delays per letter drift apart when text changes."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "All letters at once",
+    "why": "no order for the eye",
+    "instead": "a ramp over 15 to 30 frames"
+   },
+   {
+    "tell": "A different effect on every line",
+    "why": "noise",
+    "instead": "one idea, repeated"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Adobe: Animating text with range selectors",
+    "url": "https://helpx.adobe.com/after-effects/using/animating-text.html"
+   }
+  ]
+ },
+ {
+  "id": "lottie-and-layers",
+  "title": "Lottie, Photoshop and SVG artwork",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "motion",
+   "lottie",
+   "psd",
+   "svg",
+   "import",
+   "export"
+  ],
+  "summary": "Play Lottie files, write them, and move the layers of a .psd or .svg one by one.",
+  "trigger": "Someone hands over a Lottie, Photoshop, Illustrator or Figma file, or wants a small animation for an app.",
+  "procedure": [
+   "Lottie in: `lottieGaps(json)` first; tell the person what it cannot show. Then `<Lottie data />`.",
+   "Lottie out: `toLottie({ layers }, parsePath)`; anything may be a function of the frame.",
+   "Artwork: `<Layers src='hero.psd' width pose={(name) => ...} />`. Print the names once and ask for clear layer names.",
+   "Depth: far layers move 1 part, near ones 4 to 8 parts, and near ones grow a little."
+  ],
+  "tables": [
+   {
+    "title": "What is read",
+    "columns": [
+     "File",
+     "Read",
+     "Not read"
+    ],
+    "rows": [
+     [
+      "psd, psb",
+      "pixel layers, masks, groups, blend modes, opacity",
+      "effects, adjustment layers: flatten those"
+     ],
+     [
+      "svg",
+      "groups and shapes with a name",
+      "scripts, animations"
+     ],
+     [
+      "lottie",
+      "shapes, mattes, masks, text, images",
+      "effects, expressions beyond their baked value"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:lottie-and-layers",
+    "why": "Working on the designer's own layers keeps the design; redrawing it loses it."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Every layer drifting its own way",
+    "why": "no camera, no depth",
+    "instead": "one camera move shared by all, scaled by distance"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Lottie animation format",
+    "url": "https://lottie.github.io/lottie-spec/"
+   },
+   {
+    "title": "Adobe Photoshop file format",
+    "url": "https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/"
+   }
+  ]
+ },
+ {
+  "id": "charts-and-maps",
+  "title": "3D charts, maps and globes from data",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "data",
+   "chart",
+   "map",
+   "globe",
+   "3d"
+  ],
+  "summary": "Charts from CSV with round axes that build up, world maps in six projections, routes and globes with raised land.",
+  "trigger": "Numbers, places or journeys: results, growth, shipping, travel, where something is.",
+  "procedure": [
+   "`chart3d(readTable(csv), { kind, x, y })`, add `.object`, call `.set(progress)`; `.at(row)` is where to point a camera or a callout.",
+   "One message a chart: name it in a title, colour that column, grey the rest.",
+   "Map: `fit(projection('natural'), world(), box)` and `geoPath`. Routes: `greatCircle(a, b, 0, p)`.",
+   "Globe: globeLand(world()) on a sphere, globeRoute for flights; turn it so the start faces the camera.",
+   "Check the numbers in the picture against the file."
+  ],
+  "tables": [
+   {
+    "title": "Projection",
+    "columns": [
+     "Use",
+     "Name"
+    ],
+    "rows": [
+     [
+      "world, looks",
+      "natural"
+     ],
+     [
+      "compare areas",
+      "equal"
+     ],
+     [
+      "one continent",
+      "conic with center"
+     ],
+     [
+      "from space",
+      "globe"
+     ],
+     [
+      "streets",
+      "mercator"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:charts-and-maps",
+    "why": "Depth sells, but only if every value can still be read off."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Mercator for the world",
+    "why": "Greenland as large as Africa",
+    "instead": "natural or equal"
+   },
+   {
+    "tell": "Tall columns in front",
+    "why": "small ones vanish",
+    "instead": "default order: low in front"
+   },
+   {
+    "tell": "Pie with more than six slices",
+    "why": "cannot be read",
+    "instead": "columns, sorted"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Natural Earth",
+    "url": "https://www.naturalearthdata.com/"
+   },
+   {
+    "title": "Savric, Patterson, Jenny 2019: The Equal Earth map projection",
+    "url": "https://doi.org/10.1080/13658816.2018.1504949"
+   }
+  ]
+ },
+ {
+  "id": "product-screens",
+  "title": "App and website shots",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "ui",
+   "product",
+   "app",
+   "device",
+   "cursor",
+   "demo"
+  ],
+  "summary": "Phones, laptops and browser windows with screens that scroll, type, toggle and answer, and a cursor that moves like a hand.",
+  "trigger": "Showing an app, a site or a feature: launch films, tutorials, store previews.",
+  "procedure": [
+   "Build the real screen in HTML at its real size, then put it in <Phone>, <Laptop> or <Browser>.",
+   "`cursorPath([{ at, x, y, click }])`: leave reachTime(distance) frames; clicks land 3 frames after arrival. Start the answer of the screen on `path.clicks[i].at`.",
+   "Type with <Typed>, scroll with <Scroller flicks>, answer with <Chat>, <Sheet>, <Notification>, <Toggle>.",
+   "Push in on what matters: the part being used should fill a third of the frame.",
+   "Use believable content: real names, uneven numbers, no lorem ipsum."
+  ],
+  "tables": [
+   {
+    "title": "Timing at 30 fps",
+    "columns": [
+     "Thing",
+     "Frames"
+    ],
+    "rows": [
+     [
+      "cursor across the window",
+      "18 to 28"
+     ],
+     [
+      "pause before a click",
+      "3"
+     ],
+     [
+      "screen answers",
+      "within 4"
+     ],
+     [
+      "reading a short line",
+      "30 to 45"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:product-screens",
+    "why": "Viewers judge an app by how it answers; springs and hand timing are what they recognise."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Cursor at constant speed in straight lines",
+    "why": "robot",
+    "instead": "cursorPath"
+   },
+   {
+    "tell": "Everything on screen moving",
+    "why": "nothing to look at",
+    "instead": "one change at a time"
+   },
+   {
+    "tell": "A tiny full page",
+    "why": "unreadable",
+    "instead": "zoom in"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Flash and Hogan 1985: The coordination of arm movements",
+    "url": "https://doi.org/10.1523/JNEUROSCI.05-07-01688.1985"
+   },
+   {
+    "title": "Fitts 1954: The information capacity of the human motor system",
+    "url": "https://doi.org/10.1037/h0055392"
+   }
+  ]
+ },
+ {
+  "id": "versions-from-a-table",
+  "title": "Many versions from one template",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "batch",
+   "template",
+   "data",
+   "localisation"
+  ],
+  "summary": "One clip or picture for every row of a CSV: names, prices, languages, sizes.",
+  "trigger": "The same video for 20 shops, 6 languages or every product.",
+  "procedure": [
+   "Make every changing thing a prop with a sensible default.",
+   "CSV column names are props; `style.color` and `items.0.title` reach inside.",
+   "`kc batch promo.tsx --comp promo --data rows.csv --out \"out/{shop}\" --still 40` first: look at every still.",
+   "Longest and shortest text first: those break layouts. Then render all with --at-once 2."
+  ],
+  "tables": [
+   {
+    "title": "Check before the full run",
+    "columns": [
+     "Row",
+     "Why"
+    ],
+    "rows": [
+     [
+      "longest name",
+      "does it fit?"
+     ],
+     [
+      "empty cell",
+      "falls back to the default"
+     ],
+     [
+      "other script",
+      "does the font have it?"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:versions-from-a-table",
+    "why": "A table is where such changes already live; editing it needs nobody who codes."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Fixed font size for all names",
+    "why": "long ones spill",
+    "instead": "measure and shrink, or wrap"
+   },
+   {
+    "tell": "Rendering all before looking",
+    "why": "all wrong at once",
+    "instead": "stills first"
+   }
+  ],
+  "sources": [
+   {
+    "title": "W3C: Model for tabular data",
+    "url": "https://www.w3.org/TR/tabular-data-model/"
+   }
+  ]
+ }
+]

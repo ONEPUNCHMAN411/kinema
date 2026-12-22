@@ -142,7 +142,7 @@ fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
     // Normals turn with the inverse transpose.
     let nm = q.toLocal; let up = cross(a, b); s.ng = normalize(vec3f(dot(up, vec3f(nm[0].x, nm[1].x, nm[2].x)), dot(up, vec3f(nm[0].y, nm[1].y, nm[2].y)), dot(up, vec3f(nm[0].z, nm[1].z, nm[2].z))));
     s.n = normalize(vec3f(dot(ln, vec3f(nm[0].x, nm[1].x, nm[2].x)), dot(ln, vec3f(nm[0].y, nm[1].y, nm[2].y)), dot(ln, vec3f(nm[0].z, nm[1].z, nm[2].z)))); if (dot(s.n, s.ng) < 0.0) { s.ng = -s.ng; }
-    s.id = q.mat; s.m = matAt(s.id, s.uv); s.m.base *= q.tint.xyz; let r = u.atMats + s.id * 32u; let nmap = data[r + 18u]; let uvs = d4(r + 20u);
+    s.id = q.mat; s.m = matAt(s.id, s.uv); s.m.base *= q.tint.xyz; let paint = bitcast<u32>(q.tint.w); if (paint > 0u) { let c = unpack4x8unorm(attrs[paint - 1u + h.prim * 3u]).xyz; let c1 = unpack4x8unorm(attrs[paint + h.prim * 3u]).xyz; let c2 = unpack4x8unorm(attrs[paint + 1u + h.prim * 3u]).xyz; s.m.base *= c * c * w.x + c1 * c1 * w.y + c2 * c2 * w.z; } let r = u.atMats + s.id * 32u; let nmap = data[r + 18u]; let uvs = d4(r + 20u);
     if (nmap >= 0.0) { let du = (t1 - t0) * uvs.xy; let dv = (t2 - t0) * uvs.xy; let det = du.x * dv.y - du.y * dv.x; if (abs(det) > 1e-12) { let tw = normalize(vec4f(a * dv.y - b * du.y, 0.0) * q.toWorld) * sign(det); let e = mapAt(nmap, s.uv * uvs.xy + uvs.zw).xyz * 2.0 - 1.0; let k2 = data[r + 30u]; let tt = normalize(tw - s.n * dot(tw, s.n)); let bt = cross(s.n, tt) * select(-1.0, 1.0, det > 0.0); s.n = normalize(tt * e.x * k2 + bt * e.y * k2 + s.n * e.z); } }
     let cutAt = data[r + 31u]; if (cutAt >= 0.0) { let c = data[r + 16u]; s.alpha = select(1.0, 0.0, c >= 0.0 && mapAt(c, s.uv * uvs.xy + uvs.zw).a < cutAt); }
   }

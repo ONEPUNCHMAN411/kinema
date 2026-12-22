@@ -1,0 +1,19 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useLoaded } from '../async/useLoaded.ts';
+import { store } from '../runtime/store.ts';
+import type { Warp } from './warp.ts';
+
+/**
+ * A picture bent by a warp: `<WarpedImage src="cat.png" width={600} height={400} warp={puppet(pins)} />`.
+ * The warp works in pixels of the picture's box; `bleed` is room around it for parts that move out.
+ */
+export function WarpedImage({ src, width, height, warp, bleed = 0, cells = 40, style }: { src: string | CanvasImageSource; width: number; height: number; warp: Warp; bleed?: number; cells?: number; style?: React.CSSProperties }) {
+  const ref = useRef<HTMLCanvasElement>(null); const picture = useLoaded<CanvasImageSource>(typeof src === 'string' ? `picture ${src}` : 'picture', async () => { if (typeof src !== 'string') return src; const i = new Image(); i.crossOrigin = 'anonymous'; i.src = /^(data|blob|https?|file):/.test(src) ? src : new URL(src, store.assetBase ?? document.baseURI).href; await i.decode(); return i; }, [src]); const [gl] = useState<{ g?: WebGLRenderingContext; tex?: CanvasImageSource; count: number }>({ count: 0 });
+  useLayoutEffect(() => {
+    const c = ref.current; if (!c || !picture) return; const [W, H] = [width + 2 * bleed, height + 2 * bleed]; const g = gl.g ?? (gl.g = c.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true })!);
+    if (gl.count === 0) { const sh = (t: number, s: string) => { const o = g.createShader(t)!; g.shaderSource(o, s); g.compileShader(o); return o; }; const p = g.createProgram()!; g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec4 a; varying vec2 v; void main() { v = a.zw; gl_Position = vec4(a.xy, 0.0, 1.0); }')); g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, v); }')); g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 4, g.FLOAT, false, 0, 0); }
+    if (gl.tex !== picture) { gl.tex = picture; const k = 2; const q = document.createElement('canvas'); q.width = width * k; q.height = height * k; const x = q.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(picture, 0, 0, q.width, q.height); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, q); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); }
+    const n = Math.max(2, cells); const m = Math.max(2, Math.round((cells * height) / width)); const v = new Float32Array((n + 1) * (m + 1) * 4); for (let j = 0, k = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const [u, w] = [i / n, j / m]; const [x, y] = warp(u * width, w * height); v[k++] = ((x + bleed) / W) * 2 - 1; v[k++] = 1 - ((y + bleed) / H) * 2; v[k++] = u; v[k++] = w; } const idx = new Uint16Array(n * m * 6); for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], k); k += 6; } g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.bufferData(g.ARRAY_BUFFER, v, g.DYNAMIC_DRAW); g.bufferData(g.ELEMENT_ARRAY_BUFFER, idx, g.DYNAMIC_DRAW); g.drawElements(g.TRIANGLES, idx.length, g.UNSIGNED_SHORT, 0); gl.count++;
+  });
+  return <canvas ref={ref} width={(width + 2 * bleed) * 2} height={(height + 2 * bleed) * 2} style={{ position: 'absolute', left: -bleed, top: -bleed, width: width + 2 * bleed, height: height + 2 * bleed, ...style }} />;
+}

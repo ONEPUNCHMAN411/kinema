@@ -1,0 +1,18 @@
+import { useMemo, type CSSProperties } from 'react';
+import { useLoaded } from '../async/useLoaded.ts';
+import { store } from '../runtime/store.ts';
+import { readPsd, splitSvg, type SvgPart } from './psd.ts';
+
+export interface LayerPose { x?: number; y?: number; scale?: number; rotate?: number; opacity?: number; /** Point it turns around, in the artwork; default its middle. */ around?: [number, number]; style?: CSSProperties }
+export interface LayersProps { /** A .psd, .psb or .svg file. */ src: string; width: number; /** How a layer stands now, by its name. Return null to hide it. */ pose?: (name: string, index: number, groups: string[]) => LayerPose | null | undefined; style?: CSSProperties }
+const get = async (src: string) => { const base = store.assetServer ?? store.assetBase ?? document.baseURI; const r = await fetch(/^(data|blob|https?):/.test(src) ? src : new URL(src, base).href); if (!r.ok) throw new Error(`${src} could not be read`); return r; };
+
+/**
+ * Artwork from Photoshop, Illustrator, Figma or Inkscape with every layer free to move:
+ * `<Layers src="hero.psd" width={1920} pose={(name) => name === 'moon' ? { y: -40 * p } : {}} />`
+ */
+export function Layers({ src, width, pose, style }: LayersProps) {
+  const art = useLoaded(`layers of ${src}`, async () => { const r = await get(src); if (/\.svg(\?|$)/i.test(src) || src.startsWith('data:image/svg')) { const s = splitSvg(await r.text()); return { kind: 'svg' as const, w: s.viewBox[2], h: s.viewBox[3], x: s.viewBox[0], y: s.viewBox[1], defs: s.defs, parts: s.parts }; } const p = readPsd(new Uint8Array(await r.arrayBuffer())); return { kind: 'psd' as const, w: p.width, h: p.height, layers: await Promise.all(p.layers.filter((l) => l.visible).map(async (l) => { const c = new OffscreenCanvas(l.width, l.height); c.getContext('2d')!.putImageData(new ImageData(l.pixels as Uint8ClampedArray<ArrayBuffer>, l.width, l.height), 0, 0); const url = URL.createObjectURL(await c.convertToBlob({ type: 'image/png' })); const i = new Image(); i.src = url; await i.decode(); return { ...l, url }; })) }; }, [src]);
+  const k = art ? width / art.w : 1; const css = (p: LayerPose, cx: number, cy: number): CSSProperties => ({ transformOrigin: `${(p.around?.[0] ?? cx) * k}px ${(p.around?.[1] ?? cy) * k}px`, transform: `translate(${p.x ?? 0}px, ${p.y ?? 0}px) rotate(${p.rotate ?? 0}deg) scale(${p.scale ?? 1})`, opacity: p.opacity, ...p.style }); const defs = useMemo(() => (art?.kind === 'svg' ? { __html: art.defs } : null), [art]);
+  if (!art) return null; return <div style={{ position: 'relative', width, height: art.h * k, overflow: 'hidden', isolation: 'isolate', ...style }}>{art.kind === 'psd' ? art.layers.map((l, i) => { const p = pose?.(l.name, i, l.groups); if (p === null) return null; const s = css(p ?? {}, l.x + l.width / 2, l.y + l.height / 2); return <div key={i} style={{ position: 'absolute', inset: 0, mixBlendMode: l.blend as CSSProperties['mixBlendMode'], ...s, opacity: l.opacity * (p?.opacity ?? 1) }}><img src={l.url} alt="" style={{ position: 'absolute', left: l.x * k, top: l.y * k, width: l.width * k, height: l.height * k }} /></div>; }) : <>{defs && <svg width={0} height={0} style={{ position: 'absolute' }} dangerouslySetInnerHTML={defs} />}{art.parts.map((l: SvgPart, i: number) => { const p = pose?.(l.id, i, []); if (p === null) return null; return <svg key={i} viewBox={`${art.x} ${art.y} ${art.w} ${art.h}`} width={width} height={art.h * k} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible', ...css(p ?? {}, l.box.x - art.x + l.box.width / 2, l.box.y - art.y + l.box.height / 2) }} dangerouslySetInnerHTML={{ __html: l.markup }} />; })}</>}</div>;
+}

@@ -433,5 +433,50 @@
   "props": {
    "shot": "live"
   }
+ },
+ {
+  "name": "morph",
+  "entry": "motion-lab/index.tsx",
+  "comp": "motion-lab",
+  "frame": 0,
+  "props": {
+   "shot": "morph"
+  }
+ },
+ {
+  "name": "puppet",
+  "entry": "motion-lab/index.tsx",
+  "comp": "motion-lab",
+  "frame": 0,
+  "props": {
+   "shot": "puppet"
+  }
+ },
+ {
+  "name": "world-map",
+  "entry": "motion-lab/index.tsx",
+  "comp": "motion-lab",
+  "frame": 30,
+  "props": {
+   "shot": "map"
+  }
+ },
+ {
+  "name": "phones",
+  "entry": "motion-lab/index.tsx",
+  "comp": "motion-lab",
+  "frame": 44,
+  "props": {
+   "shot": "phone"
+  }
+ },
+ {
+  "name": "chart3d",
+  "entry": "motion-lab/index.tsx",
+  "comp": "motion-lab",
+  "frame": 44,
+  "props": {
+   "shot": "chart"
+  }
  }
 ]

@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 39 done, 7 partly, 78 to go of 124.
+**Progress, 2026-12-21:** 49 done, 7 partly, 68 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -62,17 +62,17 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## E. Motion design
 41. **DONE** Path operators: trim, offset, repeat, wiggle, round (new)
-42. True shape morphing between any two shapes or words (new)
-43. Text animators with range selectors by letter, word and line (deepen)
-44. Variable-font animation (deepen; axes are only read when converting type)
-45. Mesh warp and puppet pins (new)
-46. Lottie import and export (new)
-47. Layered SVG and PSD import (deepen; path data only)
-48. 3D charts driven by CSV or JSON (new)
-49. Maps, routes and globes from geographic data (new)
-50. Responsive templates and batch versions from a data table (deepen)
+42. **DONE** True shape morphing between any two shapes or words (new) [motion/morph.ts]
+43. **DONE** Text animators with range selectors by letter, word and line (deepen) [AnimatedText]
+44. **DONE** Variable-font animation (deepen; axes are only read when converting type) [axes in AnimatedText]
+45. **DONE** Mesh warp and puppet pins (new) [motion/warp.ts, WarpedImage]
+46. **DONE** Lottie import and export (new) [motion/lottie.tsx]
+47. **DONE** Layered SVG and PSD import (deepen; path data only) [Layers, readPsd, splitSvg]
+48. **DONE** 3D charts driven by CSV or JSON (new) [chart3d]
+49. **DONE** Maps, routes and globes from geographic data (new) [motion/geo.ts]
+50. **DONE** Responsive templates and batch versions from a data table (deepen) [kc batch]
 51. **DONE** Caption files and styled word-by-word captions (new)
-52. Product UI kit: devices, cursors, screens that behave like real apps (new)
+52. **DONE** Product UI kit: devices, cursors, screens that behave like real apps (new) [motion/ui.tsx]
 
 ## F. Characters and animation
 53. Full-body IK (deepen; two-bone today)

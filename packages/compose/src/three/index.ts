@@ -271,3 +271,5 @@ export { gas, glowing, type GasLook, type GasObject, type VolumeLayer } from './
 export { FilmCanvas, type FilmCanvasProps } from './film/FilmCanvas.tsx';
 export { FilmTracer, type FilmHint, type FilmPicture } from './film/film.ts';
 export { attachCar, drive, dustSpec, tyreMarks, type CarPose, type CarSpec, type DriveRun, type DriveSpec } from './vehicle.ts';
+export { between, country, distance, fit, geoPath, globeLand, globeRoute, graticule, greatCircle, onGlobe, projection, readGeo, world, type Lon, type Projection, type ProjectionName, type Shape as GeoShape } from '../motion/geo.ts';
+export { chart3d, label3d, niceTicks, shortNumber, type Chart3D, type ChartSpec } from '../motion/chart3d.ts';

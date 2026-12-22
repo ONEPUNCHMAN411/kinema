@@ -11,6 +11,7 @@ import { sourceDigest, propsDigest } from '../render/digest.ts';
 import { VERSION } from '../version.ts';
 import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
+import { batch } from './batch.ts';
 import * as path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { curveGraphSvg, curveSummary, curveTable, sampleCurve, tracksFromKeyFile, type KeyFile } from '../anim/graph.ts';
@@ -19,6 +20,7 @@ import { checkMotion } from '../anim/analyze.ts';
 export const USAGE = `kc: Kinema composition runtime
 
   kc list   <entry.tsx>
+  kc batch  <entry.tsx> --comp <id> --data <rows.csv|json> --out "out/{column}" [--still <n>] [--frames all] [--at-once 2] [--only 3,7]   (one clip or picture a row; columns are props)
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
   kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
@@ -151,6 +153,13 @@ export async function main(argv: string[]): Promise<number> {
         const loaded = await loadEntry(entry);
         process.stdout.write(`${JSON.stringify({ entry: loaded.absolutePath, compositions: loaded.compositions }, null, 2)}\n`);
         return 0;
+      }
+      case 'batch': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc batch needs an entry file');
+        const done = await batch(entry, flags);
+        process.stdout.write(`${JSON.stringify(done, null, 2)}\n`);
+        return done.ok ? 0 : 1;
       }
       case 'turntable': {
         const model = positional[1];
