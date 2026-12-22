@@ -37,9 +37,12 @@ pub struct Liquid {
     #[serde(default)] pub seed: u32,
     /// Finer skin: grid of the surface in cells, 0.5 is twice as fine as the liquid.
     #[serde(default = "half")] pub skin: f32,
+    /// How far the skin reaches into walls, in cells, so no gap shows: 0 for walls that are not drawn.
+    #[serde(default = "quarter")] pub seat: f32,
 }
 fn lively() -> f32 { 0.92 }
 fn half() -> f32 { 0.5 }
+fn quarter() -> f32 { 0.25 }
 
 /// A bit of foam: where, how it moves, how long it lives, and whether it flies, floats or rises.
 #[derive(Clone, Copy, Debug)]
@@ -543,6 +546,24 @@ impl LiquidSim {
         self.flecks.iter().map(|f| (n[&key(f.at)] as f32 / 24.0).min(1.0)).collect()
     }
 
+    /// Bring the skin up to walls and a little into them. Drops stop short of a wall; the thin gap they leave
+    /// would show as a film of air between water and glass.
+    fn seat(&self, f: &mut crate::surface::Field) {
+        let (c, d, low, step) = (self.spec.cell, f.d, f.low, f.step);
+        let into = self.spec.seat * c;
+        let top = add(self.spec.low, self.spec.size);
+        let old = crate::surface::Field { d, low, step, v: f.v.clone() };
+        par::chunks(&mut f.v, d.slab(), |z, o| for (i, v) in o.iter_mut().enumerate() {
+            let p: V3 = [low[0] + (i % d.x) as f32 * step, low[1] + (i / d.x) as f32 * step, low[2] + z as f32 * step];
+            // Nearest wall: a solid, or a closed side of the space.
+            let (mut near, mut out) = (1e9f32, [0.0f32; 3]);
+            for k in 0..3 { for (j, e) in [(0, p[k] - self.spec.low[k]), (1, top[k] - p[k])] { if !self.open[k * 2 + j] && e < near { near = e; out = [0.0; 3]; out[k] = if j == 0 { 1.0 } else { -1.0 }; } } }
+            for s in &self.spec.solids { let e = s.distance(p, self.t); if e < near { near = e; out = if e < 1.2 * c { s.normal(p, self.t, 0.25 * c) } else { [0.0; 3] }; } }
+            if near < 0.9 * c { *v = v.min(old.at(add(p, mul(out, 0.9 * c - near)))); }
+            *v = v.max(-near - into);
+        });
+    }
+
     pub fn surface(&self) -> Mesh {
         if self.drops.is_empty() { return Mesh::default(); }
         let c = self.spec.cell;
@@ -551,7 +572,9 @@ impl LiquidSim {
         let (lo, hi) = p.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), v| (std::array::from_fn(|k| a[k].min(v[k])), std::array::from_fn(|k| b[k].max(v[k]))));
         // Always on the same grid lines, or the skin would shimmer as the box changes.
         let low: V3 = std::array::from_fn(|k| self.spec.low[k] + (((lo[k] - self.spec.low[k]) / step).floor() - 6.0) * step);
-        let mut m = around(&p, low, std::array::from_fn(|k| hi[k] + 5.0 * step), step, c * 0.5, 2).mesh();
+        let mut f = around(&p, low, std::array::from_fn(|k| hi[k] + 5.0 * step), step, c * 0.5, 2);
+        self.seat(&mut f);
+        let mut m = f.mesh();
         m.velocity = m.points.iter().map(|q| self.flow(*q)).collect();
         m
     }

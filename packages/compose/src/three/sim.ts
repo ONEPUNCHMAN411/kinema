@@ -121,6 +121,8 @@ export interface LiquidLook {
   foam?: THREE.ColorRepresentation;
   /** Width of a foam bubble and a drop of spray, metres. Default from the cell of the simulation. */
   grain?: number;
+  /** Light scattered inside, turns per metre: apple juice 5, honey 30, milk 2000. Film renderer only; the other one uses `opaque`. */
+  cloud?: number;
   /** Seconds one sample of the canvas stands for: shutter / fps / samples. Default 1 / 2 / 24 / 12. */
   sample?: number;
 }
@@ -135,12 +137,20 @@ export function thinGlass(tint: THREE.ColorRepresentation = 0xe8f4f0, roughness 
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
     float edge = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 5.0); float mirror = 0.04 + 0.96 * edge; vec3 seen = totalSpecular; float wall = 0.03 + 0.22 * edge;
     gl_FragColor = vec4(seen + totalDiffuse * wall * 0.35, clamp(mirror * 0.6 + wall, 0.0, 1.0));`).replace('#include <premultiplied_alpha_fragment>', ''); };
+  m.userData.film = { thin: true };
   return m;
 }
 
 export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: THREE.Mesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
 
 const MOVE = { decl: 'attribute vec3 aVelocity; uniform float uAhead;\n', body: '\ntransformed += aVelocity * uAhead;' };
+
+/** Flecks as balls. Sizes are uneven as in nature: many fine, few large. */
+function drops(p: Float32Array, v: Float32Array, look: Uint8Array, grain: number, ahead: number) {
+  const n = p.length / 3; const centres = new Float32Array(n * 3); const radii = new Float32Array(n); const kinds = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) centres[i * 3 + k] = p[i * 3 + k]! + v[i * 3 + k]! * ahead; const s = Math.sin(p[i * 3]! * 0 + i * 12.9898 + 78.233) * 43758.5453; const h = s - Math.floor(s); const kind = look[i * 3 + 1]!; kinds[i] = kind < 64 ? 0 : kind < 192 ? 1 : 2; radii[i] = grain * 0.22 * (1 + 3.2 * h * h * h * h) * Math.cbrt(look[i * 3]! / 255) * (kinds[i] === 0 ? 0.8 : 1.1); }
+  return { centres, speeds: v, radii, kinds };
+}
 
 /** The skin of a liquid with its foam, spray and bubbles. Lit by the scene like any other object. */
 export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
@@ -189,13 +199,16 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.18 * (reflectedLight.indirectDiffuse / max(vec3(1e-4), diffuseColor.rgb));\n#include <opaque_fragment>');
   };
   const flecks = new THREE.Mesh(quad, white); flecks.frustumCulled = false; flecks.name = 'flecks'; flecks.receiveShadow = true;
+  // For the film renderer: the skin moves with its own speed, and the flecks are real drops and bubbles.
+  let kept: SimFrame | null = null; let count = 0; skin.userData.film = { velocity: 'aVelocity', ahead: () => ahead.value, rank: 1, scatter: look.cloud ?? opaque * 1500, milk: color };
+  flecks.userData.water = mat; flecks.userData.film = { drops: () => { const [p, v, l] = ['fleck.points', 'fleck.velocity', 'fleck.look'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { ...drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value), version: count } : null; } };
   const object = new THREE.Group(); object.add(skin, flecks); let shown = -1;
   const give = (g: THREE.BufferGeometry, f: SimFrame, name: string, as: string, make: (b: SimBlock) => THREE.BufferAttribute) => { const b = f.blocks[name]; if (b) g.setAttribute(as, make(b)); };
   return {
     object, skin, flecks, prepare: (t) => src.prepare(t),
     set(t) {
       const { frame, index, ahead: a } = src.near(t); ahead.value = a; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
-      if (index === shown) return; shown = index;
+      if (index === shown) return; shown = index; kept = frame; count++;
       skin.geometry.dispose(); const g = skin.geometry = new THREE.BufferGeometry(); const plain = (b: SimBlock) => new THREE.BufferAttribute(b.data, b.width);
       give(g, frame, 'skin.points', 'position', plain); give(g, frame, 'skin.normals', 'normal', (b) => new THREE.BufferAttribute(b.data, 3, true)); give(g, frame, 'skin.velocity', 'aVelocity', plain); give(g, frame, 'skin.depth', 'aDepth', plain);
       const faces = frame.blocks['skin.faces']; if (faces) g.setIndex(new THREE.BufferAttribute(faces.data, 1)); skin.visible = (faces?.data.length ?? 0) > 0;

@@ -10,7 +10,10 @@
  * the scene. `object` also holds a lamp that lights the scene as strongly as the flames shine.
  */
 import * as THREE from 'three';
+import type { GasData } from './film/film.ts';
 import type { SimFrame, SimSource } from './sim.ts';
+
+let versions = 0;
 
 export interface GasLook {
   /** Share of light smoke gives back: 0.9 steam, 0.6 grey, 0.15 black oil smoke. Default grey. */
@@ -125,13 +128,15 @@ export function gas(src: SimSource, look: GasLook = {}): GasObject {
       shared.uSeed!.value = sample; const u = draw.uniforms; u.tDepth!.value = depth; u.uUnproject!.value.copy(camera.projectionMatrix).invert(); u.uWorld!.value.copy(camera.matrixWorld); u.uEye!.value.setFromMatrixPosition(camera.matrixWorld); quad.material = draw; r.setRenderTarget(target); r.render(stage, eye);
     },
   };
-  object.userData.kinemaVolume = layer;
+  object.userData.kinemaVolume = layer; lamp.userData.film = false; cage.userData.film = false;
+  let data: GasData | null = null; object.userData.film = { gas: () => (empty ? null : data) };
   const free = () => { for (const k of ['tSmoke', 'tFire', 'tMotion']) { const t = shared[k]!.value as THREE.Texture; if (t !== nothing) t.dispose(); shared[k]!.value = nothing; } };
   const show = (f: SimFrame) => {
-    free(); const s = f.blocks.smoke; empty = !s; layer.on = !empty; lamp.intensity = 0; cage.visible = !empty; if (!s) return;
+    free(); data = null; const s = f.blocks.smoke; empty = !s; layer.on = !empty; lamp.intensity = 0; cage.visible = !empty; if (!s) return;
     const n = s.shape as [number, number, number]; const [lo, hi] = f.facts['smoke.box'] as [[number, number, number], [number, number, number]]; const low = shared.uLow!.value as THREE.Vector3; const size = shared.uSize!.value as THREE.Vector3; low.set(...lo); size.set(...hi).sub(low); layer.centre.copy(low).addScaledVector(size, 0.5); cage.position.copy(layer.centre); cage.scale.copy(size); cage.updateMatrixWorld();
     shared.tSmoke!.value = box3(n, s.data as Uint8Array, THREE.RedFormat, true); shared.uSmokeTop!.value = s.high[0]; const [fl, he] = [f.blocks.flame, f.blocks.heat]; shared.uHasFire!.value = fl && he ? 1 : 0;
-    if (fl && he) { const both = new Uint8Array(fl.data.length * 2); for (let i = 0; i < fl.data.length; i++) { both[i * 2] = fl.data[i]!; both[i * 2 + 1] = he.data[i]!; } shared.tFire!.value = box3(n, both, THREE.RGFormat, true); shared.uFlameTop!.value = fl.high[0]; }
+    data = { version: ++versions, n, smoke: s.data as Uint8Array, fire: null, low: low.clone(), size: size.clone(), thick: shared.uThick!.value as number, albedo: draw.uniforms.uAlbedo!.value as THREE.Color, glow: shared.uGlow!.value as number, hotter: shared.uHotter!.value as number, smokeTop: s.high[0]!, flameTop: fl?.high[0] ?? 0 };
+    if (fl && he) { const both = data.fire = new Uint8Array(fl.data.length * 2); for (let i = 0; i < fl.data.length; i++) { both[i * 2] = fl.data[i]!; both[i * 2 + 1] = he.data[i]!; } shared.tFire!.value = box3(n, both, THREE.RGFormat, true); shared.uFlameTop!.value = fl.high[0]; }
     const m = f.blocks.motion; shared.uMotionTop!.value = 0; if (m) { const q = new Uint8Array((m.data.length / 3) * 4); for (let i = 0; i < m.data.length / 3; i++) for (let k = 0; k < 3; k++) q[i * 4 + k] = m.data[i * 3 + k]! + 128; shared.tMotion!.value = box3(m.shape as [number, number, number], q, THREE.RGBAFormat, false); shared.uMotionTop!.value = f.facts['motion.top'] as number; }
     const fire = f.facts.fire as { power: number; at: [number, number, number]; tall: number; kelvin: number } | undefined; if (fire) { const c = glowing(fire.kelvin + (look.hotter ?? 0)); lamp.position.set(fire.at[0], fire.at[1] + fire.tall, fire.at[2]); lamp.color.setRGB(1, c[1] / c[0], c[2] / c[0]); lamp.intensity = fire.power * (shared.uGlow!.value as number) * (look.light ?? 1); }
   };

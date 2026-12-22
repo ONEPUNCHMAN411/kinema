@@ -1,6 +1,7 @@
 //! Kinema's simulation core. The same code runs on all cores for a bake (`kin sim`) and as WebAssembly in
 //! the page for previews, and gives the same result to the bit whatever the number of cores.
 
+pub mod bvh;
 pub mod cache;
 pub mod gas;
 pub mod grid;

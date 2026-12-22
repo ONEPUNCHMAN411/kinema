@@ -390,7 +390,10 @@ fn polyhaven_formats(kind: &str) -> &'static [&'static str] {
     }
 }
 
-/// The files for one asset at one resolution and format. A texture pulls its diffuse map only;
+/// The other maps of a scanned material and the names they get: what makes it look real under a light.
+const TEXTURE_MAPS: [(&str, &str); 5] = [("nor_gl", "normal"), ("Rough", "roughness"), ("Displacement", "height"), ("Metal", "metal"), ("AO", "ao")];
+
+/// The files for one asset at one resolution and format. A texture pulls its colour and every map it has;
 /// a model pulls its main file and every file it includes, so the scene still loads.
 pub(crate) fn polyhaven_pick(
     files: &Value,
@@ -437,6 +440,13 @@ pub(crate) fn polyhaven_pick(
         url,
         name: main_name,
     }];
+    if kind == "texture" {
+        for (key, name) in TEXTURE_MAPS {
+            let Some(at) = files.get(key).and_then(|t| t.get(res)) else { continue };
+            let Some((ext, u)) = [format, "jpg", "png"].iter().find_map(|f| at.get(f).and_then(|n| n.get("url")).and_then(Value::as_str).map(|u| (*f, u))) else { continue };
+            out.push(Download { url: u.to_string(), name: format!("{id}_{name}.{ext}") });
+        }
+    }
     if kind == "model" {
         if let Some(include) = node.get("include").and_then(Value::as_object) {
             for (path, info) in include {
@@ -466,6 +476,7 @@ pub(crate) fn polyhaven_other_maps(files: &Value, res: &str) -> Vec<String> {
             o.iter()
                 .filter(|(k, v)| {
                     k.as_str() != "Diffuse"
+                        && !TEXTURE_MAPS.iter().any(|(m, _)| m == k)
                         && v.get(res)
                             .map(|r| r.get("jpg").is_some() || r.get("png").is_some())
                             .unwrap_or(false)
@@ -892,7 +903,7 @@ fn policy(provider: &str) -> Value {
 
 fn provider_note(provider: &str) -> &'static str {
     match provider {
-        "polyhaven" => "a texture pull takes the diffuse map only; other maps are named in the output",
+        "polyhaven" => "a texture pull takes colour, normal, roughness, height, metal and ao maps where there are any",
         "sketchfab" => "search needs no token; a pull does, and the token is sent as a header only",
         _ => "NASA logos, insignia and emblems are not covered by the public-domain licence",
     }
@@ -1031,7 +1042,8 @@ fn pull_polyhaven(
     let files = fetch_json(argv, &format!("https://api.polyhaven.com/files/{id}"), &[])?;
     let kind: &'static str = if files.get("hdri").is_some() {
         "hdri"
-    } else if files.get("gltf").is_some() {
+    } else if files.get("gltf").is_some() && info.get("type").and_then(Value::as_i64) != Some(1) {
+        // Materials come as gltf samples too since 2026; type 1 says it is a material.
         "model"
     } else if files.get("Diffuse").is_some() {
         "texture"
@@ -1367,12 +1379,12 @@ mod tests {
     }
 
     #[test]
-    fn polyhaven_texture_pulls_diffuse_and_names_the_other_maps() {
+    fn polyhaven_texture_pulls_every_map() {
         let files = fixture(POLY_FILES);
         let picks = polyhaven_pick(&files, "wood", "texture", "2k", "jpg").expect("diffuse");
-        assert_eq!(picks.len(), 1);
-        assert_eq!(picks[0].name, "wood_diffuse.jpg");
-        assert_eq!(polyhaven_other_maps(&files, "2k"), vec!["nor_gl".to_string()]);
+        let names: Vec<&str> = picks.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["wood_diffuse.jpg", "wood_normal.jpg"]);
+        assert!(polyhaven_other_maps(&files, "2k").is_empty());
     }
 
     #[test]

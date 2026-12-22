@@ -10,7 +10,7 @@ import { createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { VideoConfig } from '../context.ts';
-import { clearDelays, waitForDelays, DEFAULT_DELAY_TIMEOUT_MS } from '../async/delay.ts';
+import { clearDelays, waitForDelays } from '../async/delay.ts';
 import { KinemaComposeError, toErrorJSON, type KinemaErrorJSON } from '../errors.ts';
 import { store, type AudioPlacement, type PreviewQuality } from './store.ts';
 import { readText, type TextSample } from './text.ts';
@@ -183,7 +183,7 @@ async function seekInternal(request: SeekRequest, render: () => void): Promise<v
   store.frame = request.frame;
   store.props = request.props ?? {};
   render();
-  await waitForDelays(request.timeoutMs ?? DEFAULT_DELAY_TIMEOUT_MS);
+  await waitForDelays(request.timeoutMs);
 }
 
 async function collectInternal(compositionId: string, render: () => void, props?: Record<string, unknown>): Promise<AudioSamples[]> {

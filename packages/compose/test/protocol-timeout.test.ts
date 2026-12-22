@@ -3,9 +3,9 @@ import { protocolTimeoutMs } from '../src/render/renderer.ts';
 import { KinemaComposeError } from '../src/errors.ts';
 
 describe('protocolTimeoutMs', () => {
-  test('defaults to 120 s when the variable is unset or empty', () => {
-    expect(protocolTimeoutMs({})).toBe(120_000);
-    expect(protocolTimeoutMs({ KINEMA_PROTOCOL_TIMEOUT_MS: '' })).toBe(120_000);
+  test('defaults to 30 minutes when the variable is unset or empty', () => {
+    expect(protocolTimeoutMs({})).toBe(1_800_000);
+    expect(protocolTimeoutMs({ KINEMA_PROTOCOL_TIMEOUT_MS: '' })).toBe(1_800_000);
   });
 
   test('reads a positive integer of milliseconds', () => {

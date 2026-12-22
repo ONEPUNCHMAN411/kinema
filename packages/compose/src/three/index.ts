@@ -268,3 +268,5 @@ export { gobo, goboImage, lamp, linkLights, panelLight, readIes, type Gobo, type
 export { apertureAt, bend, breathing, fromLensfun, LENSES, overscan, unbend, type Glass, type LensLook, type LensName } from './glass.ts';
 export { liquid, readSimFrame, simCache, simCore, simLive, thinGlass, type LiquidLook, type LiquidObject, type SimFrame, type SimSource } from './sim.ts';
 export { gas, glowing, type GasLook, type GasObject, type VolumeLayer } from './volume.ts';
+export { FilmCanvas, type FilmCanvasProps } from './film/FilmCanvas.tsx';
+export { FilmTracer, type FilmHint, type FilmPicture } from './film/film.ts';

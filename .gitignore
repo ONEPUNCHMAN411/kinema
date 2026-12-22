@@ -40,3 +40,6 @@ packages/compose/examples/type-lab/*.json
 
 # Baked simulations (kin sim run): made again from the specs beside them
 packages/compose/examples/*/cache/
+
+# Free scanned materials and lighting, fetched with kin assets pull
+packages/compose/examples/*-film/assets

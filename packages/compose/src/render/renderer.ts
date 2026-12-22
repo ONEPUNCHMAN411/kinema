@@ -143,6 +143,8 @@ interface Session {
   timeoutMs: number | undefined;
   /** Page errors and console errors seen so far (reported with every still and render). */
   problems?: string[];
+  /** What the film renderer said about each frame: samples, times, things it left out. */
+  film?: string[];
   transparent: boolean;
   digests: { source: string; props: string };
   gl: { requested: GlMode; mode: ResolvedGlMode; renderer: string };
@@ -213,12 +215,14 @@ export function glLaunchArgs(mode: ResolvedGlMode, platform: NodeJS.Platform = p
   if (mode === 'software') return [...COMMON_LAUNCH_ARGS, '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   const angle = gpuAngleBackend(platform, env);
   const extra = angle === 'vulkan' ? ['--enable-features=Vulkan', '--disable-vulkan-surface'] : [];
-  return [...COMMON_LAUNCH_ARGS, '--use-gl=angle', `--use-angle=${angle}`, ...extra, '--enable-gpu-rasterization'];
+  // The film renderer computes on the card through WebGPU; Linux only offers it with Vulkan.
+  const compute = angle === 'vulkan' ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-vulkan-surface'] : ['--enable-unsafe-webgpu'];
+  return [...COMMON_LAUNCH_ARGS, '--use-gl=angle', `--use-angle=${angle}`, ...extra, ...compute, '--enable-gpu-rasterization'];
 }
 
 const BOOT_TIMEOUT_MS = 60_000;
-/** Default per-call protocol timeout. Heavy asset loads can exceed it; KINEMA_PROTOCOL_TIMEOUT_MS overrides it. */
-const DEFAULT_PROTOCOL_TIMEOUT_MS = 120_000;
+/** Per-call protocol timeout: a last resort, long enough for a traced frame. The page's own deadlines are shorter and name what is late; KINEMA_PROTOCOL_TIMEOUT_MS overrides it. */
+const DEFAULT_PROTOCOL_TIMEOUT_MS = 1_800_000;
 
 /** The protocol timeout for one page call, from KINEMA_PROTOCOL_TIMEOUT_MS (milliseconds) or the default. */
 export function protocolTimeoutMs(env: NodeJS.ProcessEnv): number {
@@ -368,6 +372,7 @@ async function openSession(
     session.problems = problems;
     page.on('pageerror', (error) => problems.push(String((error as Error).message ?? error)));
     page.on('console', (message) => {
+      if (message.type() === 'info' && message.text().startsWith('film: ')) (session.film ??= []).push(message.text().slice(6));
       // The browser only warns when the graphics card refuses a draw, but then something is missing from the picture.
       const refused = /GL_INVALID|WebGL: INVALID|OUT_OF_MEMORY|CONTEXT_LOST/.test(message.text());
       if ((message.type() === 'error' || refused) && problems.length < 200) problems.push(message.text());
@@ -725,7 +730,7 @@ export async function renderStill(options: StillOptions): Promise<{ file: string
     await writeFile(options.outFile, bytes);
     // Errors in the page (a throw in setup leaves a blank frame) are reported, not swallowed.
     const pageErrors = session.problems?.length ? { page_errors: session.problems.slice(0, 20) } : {};
-    return { file: path.resolve(options.outFile), bytes: bytes.byteLength, sha256: sha256Hex(bytes), ...pageErrors };
+    return { file: path.resolve(options.outFile), bytes: bytes.byteLength, sha256: sha256Hex(bytes), ...(session.film ? { film: session.film } : {}), ...pageErrors };
   } finally {
     await closeSession(session);
   }

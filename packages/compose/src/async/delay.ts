@@ -27,6 +27,8 @@ interface PendingDelay {
   timer: ReturnType<typeof setTimeout> | undefined;
   timedOut: boolean;
   error: KinemaComposeError | undefined;
+  /** How long this handle asked for, ms. */
+  limit: number;
 }
 
 const pending = new Map<number, PendingDelay>();
@@ -46,7 +48,7 @@ export function delayRender(label: string, options: DelayRenderOptions = {}): De
     });
   }
   const id = nextId++;
-  const entry: PendingDelay = { label, timer: undefined, timedOut: false, error: undefined };
+  const entry: PendingDelay = { label, timer: undefined, timedOut: false, error: undefined, limit: timeout };
   entry.timer = setTimeout(() => {
     entry.timedOut = true;
   }, timeout);
@@ -93,7 +95,8 @@ export function openDelayLabels(): string[] {
  * Resolve once every open handle has been continued. Rejects with the handle's own error
  * if it failed, or with RENDER_TIMEOUT naming the labels still open.
  */
-export async function waitForDelays(deadlineMs: number): Promise<void> {
+/** `deadlineMs` left out: 30 s, or longer when an open handle asked for longer (a traced frame may take minutes). */
+export async function waitForDelays(deadlineMs?: number): Promise<void> {
   const started = performance.now();
   for (;;) {
     for (const entry of pending.values()) {
@@ -105,7 +108,7 @@ export async function waitForDelays(deadlineMs: number): Promise<void> {
       throw timeoutError(timedOut);
     }
     if (open.length === 0) return;
-    if (performance.now() - started > deadlineMs) {
+    if (performance.now() - started > (deadlineMs ?? Math.max(DEFAULT_DELAY_TIMEOUT_MS, ...open.map((e) => e.limit)))) {
       throw timeoutError(open.map((entry) => entry.label));
     }
     await new Promise((resolve) => setTimeout(resolve, 5));

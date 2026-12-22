@@ -1,0 +1,14 @@
+/** Checks of the film renderer: a white room that must stay white, and a table with glass, metal and paint. */
+import * as THREE from 'three';
+import { Composition } from '../../src/index.ts';
+import { FilmCanvas } from '../../src/three/index.ts';
+
+type Shot = 'furnace' | 'table';
+function Lab({ shot = 'table' as Shot, samples = 64 }: { shot?: Shot; samples?: number }) {
+  return <FilmCanvas samples={samples} setup={(scene, _r, camera) => {
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; }; const ball = new THREE.SphereGeometry(0.5, 128, 96);
+    if (shot === 'furnace') { scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); const m = (o: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(o); add(ball, m({ color: 0xffffff, roughness: 1 }), -1.8, 0.6, 0); add(ball, m({ color: 0xffffff, metalness: 1, roughness: 0.3 }), -0.6, 0.6, 0); add(ball, m({ color: 0xffffff, transmission: 1, thickness: 1, roughness: 0 }), 0.6, 0.6, 0); add(ball, m({ color: 0xffffff, transmission: 1, thickness: 1, roughness: 0.4 }), 1.8, 0.6, 0); add(ball, m({ color: 0xffffff, roughness: 0.2 }), -1.8, -0.6, 0); add(ball, m({ color: 0xffffff, metalness: 1, roughness: 0.8 }), -0.6, -0.6, 0); add(ball, m({ color: 0xffffff, transmission: 1, roughness: 0 }), 0.6, -0.6, 0); add(ball, m({ color: 0xffffff, roughness: 0.5, clearcoat: 1 }), 1.8, -0.6, 0); camera.position.set(0, 0, 7); camera.fov = 28; }
+    else { scene.add(new THREE.HemisphereLight(0x8fb0e0, 0x504030, 1)); const sun = new THREE.DirectionalLight(0xfff0dd, 5); sun.position.set(-3, 5, 2); scene.add(sun); add(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9ada0, roughness: 0.6 }), 0, 0, 0); add(ball, new THREE.MeshPhysicalMaterial({ transmission: 1, thickness: 1, roughness: 0, ior: 1.5, attenuationColor: new THREE.Color(0.6, 0.9, 0.8), attenuationDistance: 1.5 }), -0.6, 0.5, 0.4); add(ball, new THREE.MeshPhysicalMaterial({ color: 0xc23a1e, roughness: 0.4, clearcoat: 1 }), 0.7, 0.5, 0); add(ball, new THREE.MeshStandardMaterial({ color: 0xffd08a, metalness: 1, roughness: 0.18 }), 1.9, 0.5, -0.6); const lamp = add(new THREE.SphereGeometry(0.12, 32, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(18, 9, 3) }), 0.1, 0.12, 1.1); lamp.name = 'lamp'; camera.position.set(0.4, 1.7, 5.2); camera.fov = 32; camera.lookAt(0.5, 0.4, 0); }
+  }} update={() => {}} post={() => ({ toneCurve: 'aces2', exposure: shot === 'furnace' ? 0.5 : 1, bloomStrength: 0, grain: 0, vignette: 0, chromaticAberration: 0 })} />;
+}
+export default function Root() { return <Composition id="film-lab" component={Lab} width={960} height={540} fps={24} durationInFrames={48} defaultProps={{}} />; }

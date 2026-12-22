@@ -1,0 +1,214 @@
+/**
+ * The film renderer: traces light through a three.js scene on the graphics card (WebGPU compute).
+ *
+ * It reads ordinary meshes, instances, skinned figures, standard and physical materials, lights and an
+ * environment, plus Kinema's liquids, drops, smoke and fire, and follows light through all of them: bent by
+ * water and glass, coloured by depth, scattered in smoke, thrown by flames, focused into caustics by a photon
+ * pass. Use it through <FilmCanvas>. Raster-only materials (ShaderMaterial) are left out, with a note.
+ */
+import * as THREE from 'three';
+import { simCore } from '../sim.ts';
+import type { GPU, GPUBindGroup, GPUBindGroupEntry, GPUBindGroupLayout, GPUBindGroupLayoutEntry, GPUBuffer, GPUBufferBindingType, GPUComputePipeline, GPUDevice, GPUTexture, GPUTextureFormat, GPUTextureSampleType } from './gpu.ts';
+import { FILM_WGSL } from './shader.ts';
+import { Denoiser } from './denoise.ts';
+import { DENOISE_WEIGHTS } from './denoiseWeights.ts';
+
+/** What an object may say about itself in `userData.film`; `false` leaves it out. */
+export interface FilmHint {
+  /** Attribute with the speed of each point, metres a second, and how far the stored points lie behind. */
+  velocity?: string; ahead?: () => number;
+  /** Walls without thickness: a tumbler, a window, a soap bubble. */
+  thin?: boolean;
+  /** Which of two things that fill the same place wins, the higher one. Glass 5, liquids 1, air bubbles 10. */
+  rank?: number;
+  /** Light turned aside in the material, per metre, and the share that survives each turn. */
+  scatter?: number; milk?: THREE.Color;
+  /** Drops: centres, speeds, radii and kind (0 water drop, 1 foam bubble, 2 bubble of air in the liquid). */
+  drops?: () => { centres: Float32Array; speeds: Float32Array; radii: Float32Array; kinds: Uint8Array; version: number } | null;
+  /** Smoke and fire. */
+  gas?: () => GasData | null;
+  /** Not seen by the camera directly, but there for light. */
+  hidden?: boolean;
+  /** Size of a lamp in metres, or half the angle of a sun in radians. */
+  radius?: number;
+}
+export interface GasData { version: number; n: [number, number, number]; smoke: Uint8Array; fire: Uint8Array | null; low: THREE.Vector3; size: THREE.Vector3; thick: number; albedo: THREE.Color; glow: number; hotter: number; smokeTop: number; flameTop: number }
+export interface FilmLens { aperture: number; focus: number; blades?: number; squeeze?: number; catEye?: number }
+export interface FilmPicture { width: number; height: number; light: Float32Array; albedo: Float32Array; normal: Float32Array; samples: number }
+
+interface Tree { nodes: Uint32Array; order: Uint32Array }
+interface Blas { nodes: Uint32Array; tris: Float32Array; attrs: Uint32Array; motion: Uint32Array | null; kind: number; count: number; box: THREE.Box3; key: string; points: Float32Array | null; at: { node: number; tri: number; attr: number; motion: number } }
+interface Placed { blas: Blas; matrix: THREE.Matrix4; mat: number; flags: number; tint: THREE.Color; glow: number }
+
+const f32 = new Float32Array(1); const u32 = new Uint32Array(f32.buffer);
+const half = (v: number) => { f32[0] = v; const x = u32[0]!; const s = (x >>> 16) & 0x8000; let e = ((x >>> 23) & 255) - 112; const m = x & 0x7fffff; if (e <= 0) { if (e < -10) return s; return s | ((m | 0x800000) >> (14 - e)); } if (e > 30) return s | 0x7bff; return s | (e << 10) | (m >> 13); };
+const packOct = (x: number, y: number, z: number) => { const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let a = x / l; let b = y / l; if (z < 0) { const c = (1 - Math.abs(b)) * (a >= 0 ? 1 : -1); b = (1 - Math.abs(a)) * (b >= 0 ? 1 : -1); a = c; } const q = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 32767) & 0xffff; return (q(a) | (q(b) << 16)) >>> 0; };
+const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** Light of a glowing body at 610 nm against one at 1800 K. */
+const shine = (k: number) => Math.exp(-23586.9 * (1 / Math.max(600, k) - 1 / 1800));
+
+export class FilmTracer {
+  private core!: Awaited<ReturnType<typeof simCore>>; private device!: GPUDevice; private layout!: GPUBindGroupLayout; private pipes!: Record<'eye' | 'wipe' | 'shoot', GPUComputePipeline>;
+  private buffers: Partial<Record<string, GPUBuffer>> = {}; private textures: Record<string, GPUTexture> = {}; private bind: GPUBindGroup | null = null; private uniform = new ArrayBuffer(384); private trees = new Map<string, Blas>(); private laid = ''; private maps: THREE.Texture[] = []; private mapKey = ''; private gasKey = ''; private envKey = ''; private envCdf = new Float32Array(0); private envSize: [number, number] = [0, 0]; private lost: string | null = null; readonly notes = new Set<string>(); private seedOf = 0;
+  width = 0; height = 0; samples = 0;
+
+  static async create(): Promise<FilmTracer> {
+    const g = (navigator as Navigator & { gpu?: GPU }).gpu; const a = g ? await g.requestAdapter({ powerPreference: 'high-performance' }) : null;
+    if (!a) throw new Error('the film renderer needs WebGPU, and this browser offers none. Use Chrome 113 or newer with a graphics card; on Linux run kc with KINEMA_ANGLE=vulkan');
+    const t = new FilmTracer(); t.core = await simCore(); const l = a.limits;
+    t.device = await a.requestDevice({ requiredLimits: { maxBufferSize: l.maxBufferSize!, maxStorageBufferBindingSize: l.maxStorageBufferBindingSize!, maxTextureDimension3D: l.maxTextureDimension3D! } });
+    t.device.lost.then((i) => { t.lost = i.message || i.reason; }).catch(() => {}); t.device.onuncapturederror = (e) => { t.lost ??= e.error.message; };
+    const V = 4; const buf = (binding: number, type: GPUBufferBindingType): GPUBindGroupLayoutEntry => ({ binding, visibility: V, buffer: { type } }); const vol = (binding: number, sampleType: GPUTextureSampleType = 'float'): GPUBindGroupLayoutEntry => ({ binding, visibility: V, texture: { sampleType, viewDimension: '3d' } });
+    t.layout = t.device.createBindGroupLayout({ entries: [buf(0, 'uniform'), ...[1, 2, 3, 4, 5].map((i) => buf(i, 'read-only-storage')), ...[6, 7, 8].map((i) => buf(i, 'storage')), { binding: 9, visibility: V, texture: { sampleType: 'unfilterable-float' } }, { binding: 10, visibility: V, texture: { viewDimension: '2d-array' } }, { binding: 11, visibility: V, sampler: {} }, { binding: 12, visibility: V, sampler: {} }, vol(13), vol(14), vol(15, 'unfilterable-float'), vol(16), vol(17), vol(18, 'unfilterable-float')] });
+    const module = t.device.createShaderModule({ code: FILM_WGSL }); const bad = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error'); if (bad.length) throw new Error(`film shader: ${bad.slice(0, 4).map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join('; ')}`);
+    const layout = t.device.createPipelineLayout({ bindGroupLayouts: [t.layout] }); const make = (entryPoint: string) => t.device.createComputePipelineAsync({ layout, compute: { module, entryPoint } }); const [eye, wipe, shoot] = await Promise.all([make('eye'), make('wipe'), make('shoot')]); t.pipes = { eye: eye!, wipe: wipe!, shoot: shoot! };
+    t.buffer('u', 384, 0x48); t.buffer('heads', 1048576 * 4, 0x80); t.buffer('photons', 64, 0x80); for (const n of ['smoke0', 'fire0', 'most0', 'smoke1', 'fire1', 'most1']) t.volume(n, [1, 1, 1], n.startsWith('smoke') ? 'r8unorm' : n.startsWith('fire') ? 'rg8unorm' : 'r32float', new Uint8Array(4)); t.setEnv(null, 1); t.setMaps([], 1); return t;
+  }
+
+  private buffer(name: string, size: number, usage: number): GPUBuffer { const s = Math.max(16, Math.ceil(size / 16) * 16); const old = this.buffers[name]; if (old && old.size >= s) return old; old?.destroy(); this.bind = null; return (this.buffers[name] = this.device.createBuffer({ size: old ? Math.ceil((s * 1.2) / 16) * 16 : s, usage })); }
+  private put(name: string, v: ArrayBufferView, at = 0) { const b = this.buffer(name, at + v.byteLength, 0x88); this.device.queue.writeBuffer(b, at, v.buffer as ArrayBuffer, v.byteOffset, v.byteLength); }
+  private volume(name: string, n: [number, number, number], format: GPUTextureFormat, data: Uint8Array | Float32Array) {
+    this.textures[name]?.destroy(); const t = this.device.createTexture({ size: n, dimension: '3d', format, usage: 6 }); const b = format === 'r8unorm' ? 1 : format === 'rg8unorm' ? 2 : 4; this.device.queue.writeTexture({ texture: t }, data, { bytesPerRow: n[0] * b, rowsPerImage: n[1] }, n); this.textures[name] = t; this.bind = null;
+  }
+
+  /** Light from all around: rows from the top down, RGBA floats. */
+  setEnv(env: { width: number; height: number; data: Float32Array } | null, _strength: number) {
+    const e = env ?? { width: 1, height: 1, data: new Float32Array(4) }; const [w, h] = [e.width, e.height]; this.textures.env?.destroy(); const t = this.device.createTexture({ size: [w, h], format: 'rgba32float', usage: 6 }); this.device.queue.writeTexture({ texture: t }, e.data, { bytesPerRow: w * 16 }, [w, h]); this.textures.env = t; this.bind = null;
+    this.envSize = env ? [w, h] : [0, 0]; const cdf = new Float32Array(env ? h + 1 + h * (w + 1) : 0); this.envCdf = cdf; if (!env) return; let total = 0; const rows = new Float64Array(h);
+    for (let y = 0; y < h; y++) { const s = Math.sin(((y + 0.5) / h) * Math.PI); let sum = 0; const at = h + 1 + y * (w + 1); const row = new Float64Array(w); for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const v = Math.max(1e-6, 0.2126 * e.data[i]! + 0.7152 * e.data[i + 1]! + 0.0722 * e.data[i + 2]!); row[x] = v; sum += v; } let a = 0; for (let x = 0; x < w; x++) { cdf[at + x] = a / sum; a += row[x]!; } cdf[at + w] = 1; rows[y] = sum * s; total += sum * s; }
+    let a = 0; for (let y = 0; y < h; y++) { cdf[y] = a / total; a += rows[y]!; } cdf[h] = 1;
+  }
+
+  private setMaps(list: THREE.Texture[], size: number) {
+    this.textures.maps?.destroy(); const n = Math.max(1, list.length); const t = this.device.createTexture({ size: [size, size, Math.max(n, 2)], format: 'rgba8unorm', usage: 0x16 }); this.textures.maps = t; this.bind = null; this.maps = list; const c = new OffscreenCanvas(size, size); const g = c.getContext('2d', { willReadFrequently: true })!;
+    list.forEach((m, i) => { const im = m.image as CanvasImageSource & { data?: ArrayBufferView; width: number; height: number }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size); if (im.data && !(im instanceof ImageData)) { const q = new OffscreenCanvas(im.width, im.height); const px = new Uint8ClampedArray(im.width * im.height * 4); const d = im.data as Uint8Array; const k = d.length / (im.width * im.height); for (let j = 0; j < im.width * im.height; j++) for (let v = 0; v < 4; v++) px[j * 4 + v] = v < k ? d[j * k + v]! : 255; q.getContext('2d')!.putImageData(new ImageData(px, im.width, im.height), 0, 0); if (!m.flipY) { g.translate(0, size); g.scale(1, -1); g.drawImage(q, 0, 0, size, size); } else g.drawImage(q, 0, 0, size, size); } else { if (!m.flipY) { g.translate(0, size); g.scale(1, -1); } g.drawImage(im, 0, 0, size, size); }
+      // Row 0 in the texture is v = 0, the bottom of the picture.
+      const px = g.getImageData(0, 0, size, size).data; const up = new Uint8Array(px.length); for (let y = 0; y < size; y++) up.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4); this.device.queue.writeTexture({ texture: t, origin: [0, 0, i] }, up, { bytesPerRow: size * 4 }, [size, size, 1]); });
+  }
+
+  private hold(a: Float32Array | Uint32Array): [number, number] { const p = (this.core as unknown as { sim_hold(n: number): number }).sim_hold(a.byteLength); (a instanceof Float32Array ? new Float32Array(this.core.memory.buffer, p, a.length) : new Uint32Array(this.core.memory.buffer, p, a.length)).set(a as never); return [p, a.byteLength]; }
+  private tree(kind: 'faces' | 'boxes', a: Float32Array, faces?: Uint32Array, v?: Float32Array, time = 0, leaf = 4): Tree {
+    const c = this.core as unknown as { sim_drop(p: number, n: number): void; tree_faces(p: number, n: number, f: number, m: number, v: number, t: number, leaf: number): number; tree_boxes(p: number, n: number, leaf: number): number; sim_out(): number }; const held: Array<[number, number]> = []; const h = (x: Float32Array | Uint32Array) => { const r = this.hold(x); held.push(r); return r[0]; };
+    if (kind === 'faces') { const [p, f, q] = [h(a), h(faces!), v ? h(v) : 0]; c.tree_faces(p, a.length / 3, f, faces!.length / 3, q, time, leaf); } else c.tree_boxes(h(a), a.length / 6, leaf); for (const [p, n] of held) c.sim_drop(p, n);
+    const at = c.sim_out(); const m = this.core.memory.buffer; const n = new DataView(m).getUint32(at, true); const raw = new Uint8Array(m); return { nodes: new Uint32Array(raw.slice(at + 4, at + 4 + n * 32).buffer), order: new Uint32Array(raw.slice(at + 4 + n * 32, at + this.core.sim_out_len()).buffer) };
+  }
+
+  private faces(mesh: THREE.Mesh, hint: FilmHint, shutter: number): Blas | null {
+    const g = mesh.geometry; const last = hint.velocity && this.again ? this.lastOf.get(mesh.uuid) : undefined; if (last) return last; const pos = g.attributes.position; if (!pos || pos.count === 0) return null; const skin = (mesh as THREE.SkinnedMesh).isSkinnedMesh || (g.morphAttributes.position?.length ?? 0) > 0; const ahead = hint.velocity ? hint.ahead?.() ?? 0 : 0;
+    const ver = (a?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null) => (a ? (a as THREE.BufferAttribute).version ?? 0 : 0); const key = `${g.uuid}:${ver(pos as THREE.BufferAttribute)}:${ver(g.index)}:${hint.velocity ? `${ahead.toFixed(6)}:${shutter.toFixed(5)}` : ''}:${skin ? this.seedOf : ''}`; const old = this.trees.get(key); if (old) return old; const mine = hint.velocity ? mesh.uuid : '';
+    const n = pos.count; let p = new Float32Array(n * 3); const vel = hint.velocity ? g.attributes[hint.velocity] : undefined; const v = vel ? (vel.array as Float32Array) : null;
+    if (skin) { const q = new THREE.Vector3(); for (let i = 0; i < n; i++) { mesh.getVertexPosition(i, q); p.set([q.x, q.y, q.z], i * 3); } } else if ((pos as THREE.BufferAttribute).array instanceof Float32Array && !(pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) p.set((pos as THREE.BufferAttribute).array.subarray(0, n * 3) as Float32Array); else for (let i = 0; i < n; i++) p.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
+    if (v && ahead) for (let i = 0; i < n * 3; i++) p[i] = p[i]! + v[i]! * ahead; let f: Uint32Array; const range = g.drawRange; if (g.index) f = Uint32Array.from(g.index.array); else { f = new Uint32Array(n - (n % 3)); for (let i = 0; i < f.length; i++) f[i] = i; } if (range.count !== Infinity) f = f.slice(range.start, range.start + range.count); if (f.length < 3) return null;
+    let nrm = g.attributes.normal; if (!nrm || skin) { const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.BufferAttribute(p, 3)); t.setIndex(new THREE.BufferAttribute(f, 1)); t.computeVertexNormals(); nrm = t.attributes.normal!; } const uv = g.attributes.uv; const t = this.tree('faces', p, f, v ?? undefined, shutter); const m = t.order.length; const tris = new Float32Array(m * 12); const attrs = new Uint32Array(m * 6); const motion = v ? new Float32Array(m * 9) : null; const oct = new Uint32Array(n); for (let i = 0; i < n; i++) oct[i] = packOct(nrm.getX(i), nrm.getY(i), nrm.getZ(i)); const uvs = new Uint32Array(n); if (uv) for (let i = 0; i < n; i++) uvs[i] = (half(uv.getX(i)) | (half(uv.getY(i)) << 16)) >>> 0;
+    const box = new THREE.Box3(); box.min.fromArray(new Float32Array(t.nodes.buffer, 0, 3)); box.max.fromArray(new Float32Array(t.nodes.buffer, 16, 3));
+    for (let i = 0; i < m; i++) { const j = t.order[i]! * 3; const [a, b, c] = [f[j]! * 3, f[j + 1]! * 3, f[j + 2]! * 3]; const o = i * 12; for (let k = 0; k < 3; k++) { tris[o + k] = p[a + k]!; tris[o + 4 + k] = p[b + k]! - p[a + k]!; tris[o + 8 + k] = p[c + k]! - p[a + k]!; if (motion) { motion[i * 9 + k] = v![a + k]!; motion[i * 9 + 3 + k] = v![b + k]!; motion[i * 9 + 6 + k] = v![c + k]!; } } const q = i * 6; attrs[q] = oct[a / 3]!; attrs[q + 1] = oct[b / 3]!; attrs[q + 2] = oct[c / 3]!; attrs[q + 3] = uvs[a / 3]!; attrs[q + 4] = uvs[b / 3]!; attrs[q + 5] = uvs[c / 3]!; }
+    return this.keep({ nodes: t.nodes, tris, attrs, motion: motion ? new Uint32Array(motion.buffer) : null, kind: 0, count: m, box, key, points: null, at: { node: 0, tri: 0, attr: 0, motion: 0 } }, mine);
+  }
+  private drops(uuid: string, d: NonNullable<ReturnType<NonNullable<FilmHint['drops']>>>, slice: [number, number]): Blas {
+    // Boxes only as long as a drop flies in this slice of the exposure: fast spray would else be one tangle.
+    const [t0, t1] = slice; const key = `${uuid}:${d.version}:${t0.toFixed(6)}:${t1.toFixed(6)}`; const old = this.trees.get(key); if (old) return old; const n = d.radii.length; const b = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const [c, r, v] = [d.centres[i * 3 + k]!, d.radii[i]!, d.speeds[i * 3 + k]!]; b[i * 6 + k] = c - r + Math.min(v * t0, v * t1); b[i * 6 + 3 + k] = c + r + Math.max(v * t0, v * t1); }
+    const t = this.tree('boxes', b); const tris = new Float32Array(n * 8); for (let i = 0; i < n; i++) { const j = t.order[i]!; tris.set([d.centres[j * 3]!, d.centres[j * 3 + 1]!, d.centres[j * 3 + 2]!, d.radii[j]!, d.speeds[j * 3]!, d.speeds[j * 3 + 1]!, d.speeds[j * 3 + 2]!, d.kinds[j]!], i * 8); }
+    const box = new THREE.Box3(); box.min.fromArray(new Float32Array(t.nodes.buffer, 0, 3)); box.max.fromArray(new Float32Array(t.nodes.buffer, 16, 3)); return this.keep({ nodes: t.nodes, tris, attrs: new Uint32Array(0), motion: null, kind: 1, count: n, box, key, points: null, at: { node: 0, tri: 0, attr: 0, motion: 0 } }, uuid);
+  }
+  private keep(b: Blas, of = ''): Blas { this.trees.set(b.key, b); if (of) this.lastOf.set(of, b); return b; }
+
+  private again = false; private lastOf = new Map<string, Blas>(); private dropsOf = new Map<string, NonNullable<ReturnType<NonNullable<FilmHint['drops']>>>>();
+  /** Take in the scene as it stands. `shutter`: seconds the shutter is open to either side of the frame. */
+  sync(scene: THREE.Scene, shutter: number, textureSize = 2048, again = false, slice: [number, number] = [-shutter, shutter]) {
+    // Again: another moment of the same shutter. What moves by its own speeds is already in place for all of it.
+    this.again = again;
+    this.seedOf++; scene.updateMatrixWorld(true); const placed: Placed[] = []; const mats: number[] = []; const matOf = new Map<string, number>(); const maps: THREE.Texture[] = []; const lights: number[] = []; const gases: GasData[] = []; const bends = new THREE.Box3(); const used = new Set<string>(); const say = (s: string) => { this.notes.add(s); }; const black = new THREE.Color(0, 0, 0);
+    const mapIndex = (t: THREE.Texture | null | undefined): number => { const im = t?.image as { width?: number; height?: number } | undefined; if (!t || !im?.width) return -1; let i = maps.indexOf(t); if (i < 0) { i = maps.length; maps.push(t); } return i; };
+    const row = (o: { base?: THREE.Color; rough?: number; metal?: number; ior?: number; glass?: number; coat?: number; glow?: THREE.Color; coatRough?: number; absorb?: [number, number, number]; scatter?: number; maps?: [number, number, number, number]; uv?: [number, number, number, number]; milk?: THREE.Color; sheen?: number; thin?: number; rank?: number; bump?: number; cut?: number }) => { const b = o.base ?? new THREE.Color(1, 1, 1); const g = o.glow ?? black; const m = o.milk ?? b; mats.push(b.r, b.g, b.b, o.rough ?? 0, o.metal ?? 0, o.ior ?? 1.5, o.glass ?? 0, o.coat ?? 0, g.r, g.g, g.b, o.coatRough ?? 0, ...(o.absorb ?? [0, 0, 0]), o.scatter ?? 0, ...(o.maps ?? [-1, -1, -1, -1]), ...(o.uv ?? [1, 1, 0, 0]), m.r, m.g, m.b, o.sheen ?? 0, o.thin ?? 0, o.rank ?? 2, o.bump ?? 1, o.cut ?? -1); return mats.length / 32 - 1; };
+    const absorbOf = (c: THREE.Color, d: number): [number, number, number] => (Number.isFinite(d) && d > 0 ? [c.r, c.g, c.b].map((v) => -Math.log(Math.max(1e-4, Math.min(1, v))) / d) as [number, number, number] : [0, 0, 0]);
+    const material = (m: THREE.Material, h: FilmHint): number => {
+      const key = `${m.uuid}:${h.thin ?? ''}:${h.rank ?? ''}`; const old = matOf.get(key); if (old !== undefined) return old; const p = m as THREE.MeshPhysicalMaterial & { emissiveMap?: THREE.Texture | null }; let id: number; const t = p.map ?? p.normalMap ?? p.roughnessMap ?? null; const uv: [number, number, number, number] = t ? [t.repeat.x, t.repeat.y, t.offset.x, t.offset.y] : [1, 1, 0, 0];
+      if ((m as THREE.MeshBasicMaterial).isMeshBasicMaterial) { const e = p.color; id = row({ base: black, rough: 1, glow: e, maps: [-1, -1, -1, mapIndex(p.map)], uv, thin: m.side === THREE.DoubleSide ? 2 : 0 }); }
+      else if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.MeshPhongMaterial).isMeshPhongMaterial) {
+        const glass = (p.transmission ?? 0) > 0.5 || h.thin ? 1 : 0; const thin = h.thin || (glass && !(p.thickness > 0) && h.rank === undefined) ? 1 : 0; const glow = new THREE.Color().copy(p.emissive ?? black).multiplyScalar(p.emissiveIntensity ?? 1);
+        id = row({ base: p.color, rough: p.roughness ?? 1, metal: p.metalness ?? 0, ior: p.ior ?? 1.5, glass, coat: p.clearcoat ?? 0, coatRough: p.clearcoatRoughness ?? 0, glow, absorb: glass && !thin ? absorbOf(p.attenuationColor ?? new THREE.Color(1, 1, 1), p.attenuationDistance ?? Infinity) : [0, 0, 0], scatter: h.scatter ?? 0, milk: h.milk ?? p.color, maps: [mapIndex(p.map), mapIndex(p.roughnessMap ?? p.metalnessMap), mapIndex(p.normalMap), mapIndex(p.emissiveMap)], uv, sheen: p.sheen ?? 0, thin: thin || (lum(glow) > 0 && m.side === THREE.DoubleSide ? 2 : 0), rank: h.rank ?? (glass ? 5 : 2), bump: p.normalScale?.x ?? 1, cut: m.alphaTest > 0 ? m.alphaTest : -1 });
+      } else { say(`${m.type} has no film version; the object is left out`); id = -1; }
+      matOf.set(key, id); return id;
+    };
+    const amb = { sky: new THREE.Color(0, 0, 0), ground: new THREE.Color(0, 0, 0) }; const place = new THREE.Vector3(); const aim = new THREE.Vector3(); const suns: number[][] = [];
+    scene.traverseVisible((o) => {
+      if (o.userData.film === false) return; const mh = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.film as FilmHint | false | undefined; if (mh === false) return; const h = { ...mh, ...(o.userData.film as FilmHint | undefined) } as FilmHint; if (h.gas) { const g = h.gas(); if (g) { if (gases.length < 2) gases.push(g); else say('more than two gases at once: the others are left out'); } return; }
+      if (h.drops) {
+        const d = this.again ? this.dropsOf.get(o.uuid) : h.drops(); if (!d || d.radii.length === 0) return; this.dropsOf.set(o.uuid, d); const id = mats.length / 32; const w = (o as THREE.Mesh).userData.water as THREE.MeshPhysicalMaterial | undefined; const c = w ? absorbOf(w.attenuationColor, w.attenuationDistance) : [0, 0, 0] as [number, number, number]; row({ ior: w?.ior ?? 1.333, glass: 1, absorb: c, rank: 0.5 }); row({ ior: w?.ior ?? 1.333, glass: 1, thin: 1 }); row({ ior: 1.0001, glass: 1, rank: 10 });
+        const b = this.drops(o.uuid, d, slice); used.add(b.key); placed.push({ blas: b, matrix: o.matrixWorld.clone(), mat: id, flags: 0, tint: new THREE.Color(1, 1, 1), glow: 0 }); return;
+      }
+      const l = o as THREE.Light; if (l.isLight) {
+        const c = l.color.clone().multiplyScalar(l.intensity); if (lum(c) <= 0) return; place.setFromMatrixPosition(o.matrixWorld);
+        if ((l as THREE.DirectionalLight).isDirectionalLight) { aim.setFromMatrixPosition((l as THREE.DirectionalLight).target.matrixWorld); const dist = place.distanceTo(aim); const d = place.clone().sub(aim).normalize(); const r = h.radius ?? (o.userData.kinemaSoftRadius ? (o.userData.kinemaSoftRadius as number) / dist : 0.00465); suns.push([0, 0, 0, 0, c.r, c.g, c.b, Math.cos(Math.max(0.002, r)), d.x, d.y, d.z, 0, 0, 0, 0, 0]); }
+        else if ((l as THREE.SpotLight).isSpotLight) { const s = l as THREE.SpotLight; aim.setFromMatrixPosition(s.target.matrixWorld); const d = aim.clone().sub(place).normalize(); lights.push(2, 0, 0, 0, c.r, c.g, c.b, h.radius ?? (o.userData.kinemaSoftRadius as number | undefined) ?? 0.02, place.x, place.y, place.z, Math.cos(s.angle * (1 - s.penumbra)), d.x, d.y, d.z, Math.cos(s.angle)); }
+        else if ((l as THREE.PointLight).isPointLight) lights.push(1, 0, 0, 0, c.r, c.g, c.b, h.radius ?? (o.userData.kinemaSoftRadius as number | undefined) ?? 0.02, place.x, place.y, place.z, 0, 0, 0, 0, 0);
+        else if ((l as THREE.HemisphereLight).isHemisphereLight) { amb.sky.add(c); amb.ground.add((l as THREE.HemisphereLight).groundColor.clone().multiplyScalar(l.intensity)); } else if ((l as THREE.AmbientLight).isAmbientLight) { amb.sky.add(c); amb.ground.add(c); }
+        else if ((l as THREE.RectAreaLight).isRectAreaLight) { const r = l as THREE.RectAreaLight; const g = ((r.userData.filmPlane as THREE.PlaneGeometry | undefined) ?? (r.userData.filmPlane = new THREE.PlaneGeometry(r.width, r.height).rotateY(Math.PI))) as THREE.PlaneGeometry; const b = this.faces(new THREE.Mesh(g), {}, 0)!; used.add(b.key); placed.push({ blas: b, matrix: o.matrixWorld.clone(), mat: row({ base: black, rough: 1, glow: c }), flags: 2, tint: new THREE.Color(1, 1, 1), glow: lum(c) }); }
+        return;
+      }
+      const m = o as THREE.Mesh; if (!m.isMesh) { if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) say(`${o.type} is not drawn by the film renderer`); return; }
+      const mm = Array.isArray(m.material) ? m.material[0]! : m.material; if (Array.isArray(m.material) && m.material.length > 1) say(`${o.name || 'a mesh'} has several materials; the first is used`); const id = material(mm, h); if (id < 0) return; const b = this.faces(m, h, shutter); if (!b) return; used.add(b.key); const k = id * 32; const glass = mats[k + 6]! > 0.5; const thin = mats[k + 28] === 1; const glow = 0.2126 * mats[k + 8]! + 0.7152 * mats[k + 9]! + 0.0722 * mats[k + 10]!; const flags = (glass || mats[k + 31]! >= 0 ? 0 : 1) | (h.hidden ? 2 : 0) | (b.motion ? 4 : 0);
+      const put = (matrix: THREE.Matrix4, tint: THREE.Color) => { placed.push({ blas: b, matrix, mat: id, flags, tint, glow }); if (glass && !thin) bends.union(b.box.clone().applyMatrix4(matrix)); }; const im = o as THREE.InstancedMesh; if (im.isInstancedMesh) { const t = new THREE.Matrix4(); const c = new THREE.Color(); for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, t); if (im.instanceColor) im.getColorAt(i, c); else c.setRGB(1, 1, 1); if (Math.abs(t.determinant()) < 1e-18) continue; put(o.matrixWorld.clone().multiply(t), c.clone()); } } else if (Math.abs(o.matrixWorld.determinant()) > 1e-18) put(o.matrixWorld.clone(), new THREE.Color(1, 1, 1));
+    });
+    for (const s of suns) lights.unshift(...s); for (const k of [...this.trees.keys()]) if (!used.has(k)) this.trees.delete(k);
+
+    // One list of nodes: the tree over objects first, then each object's own.
+    const list = [...new Set(placed.map((p) => p.blas))]; const room = placed.length * 2 + 1; const laid = `${room}|${list.map((b) => b.key).join('|')}`;
+    if (laid !== this.laid) {
+      let [n, t, a] = [room, 0, 0]; for (const b of list) { b.at = { node: n, tri: t, attr: a, motion: a + b.attrs.length }; n += b.nodes.length / 8; t += b.tris.length / 4; a += b.attrs.length + (b.motion?.length ?? 0); } this.buffer('nodes', n * 32, 0x88); this.buffer('tris', t * 16, 0x88); this.buffer('attrs', a * 4, 0x88);
+      for (const b of list) { const q = b.nodes.slice(); for (let i = 0; i < q.length; i += 8) if (q[i + 7] === 0) q[i + 3] = q[i + 3]! + b.at.node; this.put('nodes', q, b.at.node * 32); this.put('tris', b.tris, b.at.tri * 16); if (b.attrs.length) this.put('attrs', b.attrs, b.at.attr * 4); if (b.motion) this.put('attrs', b.motion, b.at.motion * 4); } this.laid = laid;
+    }
+    const n = placed.length; const boxes = new Float32Array(Math.max(1, n) * 6); placed.forEach((p, i) => { const b = p.blas.box.clone().applyMatrix4(p.matrix); boxes.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); }); const top = n ? this.tree('boxes', boxes, undefined, undefined, 0, 1) : { nodes: new Uint32Array(8), order: new Uint32Array(0) }; this.put('nodes', top.nodes);
+    const inst = new ArrayBuffer(Math.max(1, n) * 144); const F = new Float32Array(inst); const I = new Uint32Array(inst); const inv = new THREE.Matrix4(); const emit: Array<{ p: Placed; at: number }> = [];
+    top.order.forEach((j, i) => { const p = placed[j]!; const o = i * 36; inv.copy(p.matrix).invert(); const [a, b] = [inv.elements, p.matrix.elements]; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { F[o + r * 4 + c] = a[c * 4 + r]!; F[o + 12 + r * 4 + c] = b[c * 4 + r]!; } I.set([p.blas.at.node, p.blas.kind, p.mat, p.flags, p.blas.at.tri, p.blas.at.attr, p.blas.at.motion, 0], o + 24); F.set([p.tint.r, p.tint.g, p.tint.b, 1], o + 32); if (p.glow > 0 && p.blas.kind === 0) { if (p.blas.count <= 20000) emit.push({ p, at: o + 31 }); else say('a glowing object with over 20,000 faces lights the scene only where light happens to reach it'); } }); this.put('insts', new Uint8Array(inst));
+    const em: number[] = []; let sum = 0; const [v0, v1, v2] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; for (const { p, at } of emit) { I[at] = em.length / 16 + 1; const t = p.blas.tris; const g = p.mat * 32 + 8; for (let i = 0; i < p.blas.count; i++) { const k = i * 12; v0.set(t[k]!, t[k + 1]!, t[k + 2]!).applyMatrix4(p.matrix); v1.set(t[k]! + t[k + 4]!, t[k + 1]! + t[k + 5]!, t[k + 2]! + t[k + 6]!).applyMatrix4(p.matrix).sub(v0); v2.set(t[k]! + t[k + 8]!, t[k + 1]! + t[k + 9]!, t[k + 2]! + t[k + 10]!).applyMatrix4(p.matrix).sub(v0); const area = v1.clone().cross(v2).length() / 2; const w = Math.max(area * p.glow, 1e-12); em.push(v0.x, v0.y, v0.z, sum, v1.x, v1.y, v1.z, w, v2.x, v2.y, v2.z, mats[p.mat * 32 + 28] === 2 ? 1 : 0, mats[g]!, mats[g + 1]!, mats[g + 2]!, Math.max(area, 1e-12)); sum += w; } } for (let i = 0; i < em.length; i += 16) { em[i + 3] = em[i + 3]! / sum; em[i + 7] = em[i + 7]! / sum; } if (emit.length) this.put('insts', new Uint8Array(inst));
+
+    const mk = `${textureSize}:${maps.map((m) => `${m.uuid}:${m.version}`).join()}`; if (mk !== this.mapKey) { this.mapKey = mk; this.setMaps(maps, maps.length ? textureSize : 1); }
+    const fires = this.gas(gases); const all = new Float32Array(mats.length + lights.length + em.length + this.envCdf.length + fires.length + 16); const at = { mats: 0, lights: mats.length, emit: mats.length + lights.length, env: mats.length + lights.length + em.length, fire: mats.length + lights.length + em.length + this.envCdf.length }; all.set(mats, 0); all.set(lights, at.lights); all.set(em, at.emit); all.set(this.envCdf, at.env); all.set(fires, at.fire); this.put('data', all);
+    const U = new Uint32Array(this.uniform); const G = new Float32Array(this.uniform); U.set([n, mats.length / 32, lights.length / 16, em.length / 16, at.mats, at.lights, at.emit, at.env], 24); G.set([this.envSize[0], this.envSize[1], 1, 0], 32); const ball = bends.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bends.getBoundingSphere(new THREE.Sphere()); G.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 40); U[44] = gases.length; U[45] = fires.length / 8; U[46] = at.fire; this.ambient = amb; this.canBend = ball.radius > 0 && lights.length > 0;
+  }
+  /** Light the scene's hemisphere and ambient lights stand for; FilmCanvas adds it to the surroundings. */
+  ambient = { sky: new THREE.Color(), ground: new THREE.Color() }; private canBend = false;
+
+  private gas(list: GasData[]): Float32Array {
+    const G = new Float32Array(this.uniform); const key = list.map((g) => g.version).join(); const fresh = key !== this.gasKey; this.gasKey = key; const rows: number[] = [];
+    list.forEach((g, i) => {
+      const c = 8; const n = g.n; const m = n.map((v) => Math.ceil(v / c)) as [number, number, number]; G.set([g.low.x, g.low.y, g.low.z, g.thick], 48 + i * 4); G.set([g.size.x, g.size.y, g.size.z, g.smokeTop], 56 + i * 4); G.set([g.albedo.r, g.albedo.g, g.albedo.b, g.flameTop], 64 + i * 4); G.set([g.glow, g.hotter, g.fire ? 1 : 0, 0], 72 + i * 4);
+      // Coarse cells are whole numbers of fine ones, so the last may reach past the box: stretch by that.
+      G.set([n[0] / c, n[1] / c, n[2] / c, c], 80 + i * 4); if (!fresh) return;
+      const most = new Float32Array(m[0] * m[1] * m[2]); const power = new Float64Array(most.length); const [sx, sy] = [n[0], n[0] * n[1]]; const s2 = (g.smokeTop / 255) ** 2; const f2 = (g.flameTop / 255) ** 2;
+      const heat = new Float64Array(256).map((_, h) => shine((h / 255) * 2600 + 293 + g.hotter));
+      for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0, p = z * sy + y * sx; x < n[0]; x++, p++) { const a = g.smoke[p]!; const f = g.fire ? g.fire[p * 2]! : 0; if (a === 0 && f === 0) continue; const v = a * a * s2 + f * f * f2 * 0.35; const j = ((z >> 3) * m[1] + (y >> 3)) * m[0] + (x >> 3); if (v > most[j]!) most[j] = v; if (f) power[j] = power[j]! + f * f * f2 * heat[g.fire![p * 2 + 1]!]!;
+        // Reading between cells reaches one cell over the edge.
+        const [ex, ey, ez] = [(x & 7) === 0 && x > 0 ? -1 : (x & 7) === 7 && x + 1 < n[0] ? 1 : 0, (y & 7) === 0 && y > 0 ? -1 : (y & 7) === 7 && y + 1 < n[1] ? 1 : 0, (z & 7) === 0 && z > 0 ? -1 : (z & 7) === 7 && z + 1 < n[2] ? 1 : 0]; if (ex || ey || ez) for (let q = 1; q < 8; q++) { const [bx, by, bz] = [q & 1 ? ex : 0, q & 2 ? ey : 0, q & 4 ? ez : 0]; if ((q & 1 && !ex) || (q & 2 && !ey) || (q & 4 && !ez)) continue; const k = j + bx + by * m[0] + bz * m[0] * m[1]; if (v > most[k]!) most[k] = v; } }
+      this.volume(`smoke${i}`, n, 'r8unorm', g.smoke); this.volume(`fire${i}`, g.fire ? n : [1, 1, 1], 'rg8unorm', g.fire ?? new Uint8Array(2)); this.volume(`most${i}`, m, 'r32float', most);
+      if (g.fire) { const w = [0, 1, 2].map((k) => (g.size.getComponent(k) / n[k]!) * c); let sum = 0; const some: number[] = []; const floor = Math.max(...power) * 1e-4; for (let j = 0; j < power.length; j++) if (power[j]! > floor && power[j]! > 0) { some.push(j); sum += power[j]!; } let a = 0; for (const j of some) { const [x, y, z] = [j % m[0], Math.floor(j / m[0]) % m[1], Math.floor(j / (m[0] * m[1]))]; rows.push(g.low.x + x * w[0]!, g.low.y + y * w[1]!, g.low.z + z * w[2]!, a / sum, w[0]!, w[1]!, w[2]!, i); a += power[j]!; } }
+    });
+    if (fresh) this.fireRows = Float32Array.from(rows); return this.fireRows;
+  }
+  private fireRows = new Float32Array(0);
+
+  /** A clean sheet for a new picture. */
+  begin(width: number, height: number) { this.width = width; this.height = height; this.samples = 0; const b = this.buffer('film', width * height * 48, 0x84 | 0x8); const e = this.device.createCommandEncoder(); e.clearBuffer(b); this.device.queue.submit([e.finish()]); }
+
+  /** One more sample for every pixel. `time`: seconds from the middle of the shutter. */
+  pass(camera: THREE.PerspectiveCamera, o: { time: number; lens?: FilmLens; bounces: number; photons: number; spread: number; back: THREE.Color | null; clamp: number; seed: number }) {
+    if (this.lost) throw new Error(`the graphics card stopped: ${this.lost}`); const G = new Float32Array(this.uniform); const U = new Uint32Array(this.uniform); const m = camera.matrixWorld.elements; const p = camera.projectionMatrix.elements; const [tx, ty] = [1 / p[0]!, 1 / p[5]!]; const at = (i: number, s: number) => [m[i]! * s, m[i + 1]! * s, m[i + 2]! * s, 0]; G.set([m[12]!, m[13]!, m[14]!, 0], 0); G.set(at(0, tx), 4); G.set(at(4, ty), 8); const mid = [p[8]! * tx, p[9]! * ty]; G.set([-m[8]! + m[0]! * mid[0]! + m[4]! * mid[1]!, -m[9]! + m[1]! * mid[0]! + m[5]! * mid[1]!, -m[10]! + m[2]! * mid[0]! + m[6]! * mid[1]!, 0], 12);
+    G.set([o.lens?.aperture ?? 0, o.lens?.focus ?? 1, o.lens?.catEye ?? 0, o.lens?.squeeze ?? 1], 16); U.set([this.width, this.height, this.samples, o.bounces], 20); const photons = this.canBend ? o.photons : 0; const r = Math.max(1e-5, o.spread * (this.samples + 1) ** -0.17); G[36] = o.time; U[37] = photons; G[38] = r; G[39] = r * 2; G[47] = o.clamp; G.set([o.back?.r ?? 0, o.back?.g ?? 0, o.back?.b ?? 0, o.back ? 1 : 0], 88); G[92] = o.lens?.blades ?? 0; U[93] = o.seed;
+    this.buffer('photons', photons * 32, 0x80); this.device.queue.writeBuffer(this.buffers.u!, 0, this.uniform); const b = this.buffers; const t = this.textures;
+    if (!this.bind) { const lin = this.device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' }); const box = this.device.createSampler({ magFilter: 'linear', minFilter: 'linear' }); this.bind = this.device.createBindGroup({ layout: this.layout, entries: [b.u!, b.nodes!, b.tris!, b.attrs!, b.insts!, b.data!, b.film!, b.photons!, b.heads!].map((buffer, binding) => ({ binding, resource: { buffer } } as GPUBindGroupEntry)).concat([{ binding: 9, resource: t.env!.createView() }, { binding: 10, resource: t.maps!.createView({ dimension: '2d-array' }) }, { binding: 11, resource: lin }, { binding: 12, resource: box }, ...['smoke0', 'fire0', 'most0', 'smoke1', 'fire1', 'most1'].map((n, i) => ({ binding: 13 + i, resource: t[n]!.createView() }))]) }); }
+    const e = this.device.createCommandEncoder(); const c = e.beginComputePass(); c.setBindGroup(0, this.bind); if (photons > 0) { c.setPipeline(this.pipes.wipe); c.dispatchWorkgroups(4096); c.setPipeline(this.pipes.shoot); c.dispatchWorkgroups(Math.ceil(photons / 256)); } c.setPipeline(this.pipes.eye); c.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8)); c.end(); this.device.queue.submit([e.finish()]); this.samples++;
+  }
+  /** Wait until the card has done what it was given. */
+  async settle() { await this.device.queue.onSubmittedWorkDone(); if (this.lost) throw new Error(`the graphics card stopped: ${this.lost}`); }
+
+  async read(): Promise<FilmPicture> {
+    const n = this.width * this.height; const s = this.device.createBuffer({ size: n * 48, usage: 9 }); const e = this.device.createCommandEncoder(); e.copyBufferToBuffer(this.buffers.film!, 0, s, 0, n * 48); this.device.queue.submit([e.finish()]); await s.mapAsync(1); const f = new Float32Array(s.getMappedRange()); const out: FilmPicture = { width: this.width, height: this.height, light: new Float32Array(n * 4), albedo: new Float32Array(n * 4), normal: new Float32Array(n * 4), samples: this.samples };
+    for (let i = 0; i < n; i++) { const k = i * 12; const w = 1 / Math.max(1, f[k + 3]!); for (let c = 0; c < 4; c++) { out.light[i * 4 + c] = c < 3 ? f[k + c]! * w : 1; out.albedo[i * 4 + c] = f[k + 4 + c]! * w; out.normal[i * 4 + c] = f[k + 8 + c]! * w; } } s.unmap(); s.destroy(); if (this.lost) throw new Error(`the graphics card stopped: ${this.lost}`); return out;
+  }
+  private cleaner: Promise<Denoiser> | null = null;
+  /** The light of a picture without its grain; `keep` leaves a share of it in. */
+  async clean(p: FilmPicture, keep = 0): Promise<Float32Array> { this.cleaner ??= (async () => { const z = Uint8Array.from(atob(DENOISE_WEIGHTS), (c) => c.charCodeAt(0)); return Denoiser.create(this.device, new Uint8Array(await new Response(new Response(z).body!.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())); })(); const r = await (await this.cleaner).clean(p, keep); if (this.lost) throw new Error(`the graphics card stopped: ${this.lost}`); return r; }
+  dispose() { for (const b of Object.values(this.buffers)) b?.destroy(); for (const t of Object.values(this.textures)) t.destroy(); this.device.destroy(); }
+}
