@@ -53,8 +53,8 @@ pub struct Thing {
     #[serde(default)] pub at: Value,
     #[serde(default)] pub file: Option<String>,
     #[serde(default)] pub from: f64, #[serde(default)] pub to: Option<f64>, #[serde(default)] pub trim: f64, #[serde(default)] pub r#loop: bool,
-    /// Loudness of the recording 1 m away, LUFS. A voice about -20, a car -5, thunder far above.
-    #[serde(default = "m20")] pub level: f64,
+    /// Loudness of the recording 1 m away, LUFS. A voice about -20, a car -5, thunder far above. null: as recorded.
+    #[serde(default = "usual")] pub level: Option<f64>,
     /// Width of the thing in metres: a wide one does not shrink to a point close by.
     #[serde(default = "small")] pub size: f64,
     #[serde(default)] pub chain: Value,
@@ -69,7 +69,7 @@ pub struct Thing {
     /// Recordings for hits by what they are made of: {"wood": ["a.wav", ...], "any": [...]}.
     #[serde(default)] pub kit: BTreeMap<String, Vec<String>>,
 }
-fn m20() -> f64 { -20.0 } fn small() -> f64 { 0.3 }
+fn usual() -> Option<f64> { Some(-20.0) } fn small() -> f64 { 0.3 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -80,6 +80,9 @@ pub struct Layer {
     /// The value at which the recording was made: it plays faster above and slower below. 0: pitch stays.
     #[serde(default)] pub pitch_at: f64,
     #[serde(default)] pub level: f64,
+    /// The recording is a motor revving up or down, and the followed number is its speed: this many beats a turn
+    /// (half the cylinders: 4 for a V8, 2 for four in a row), the number in turns a minute. Any speed comes out.
+    #[serde(default)] pub beats: f64,
     /// Another number that also sets how loud this layer is, 0 to 1 (engine load).
     #[serde(default)] pub also: Option<String>,
 }
@@ -139,7 +142,7 @@ fn voice(th: &Thing, n: usize, rate: f64, load: &mut Load, notes: &mut Vec<Strin
         x.drain(..((th.trim * rate) as usize).min(x.len()));
         if th.r#loop && x.len() > 1000 { x = round(&x, rate); }
         if !x.is_empty() {
-            level(&mut x, rate, th.level);
+            if let Some(l) = th.level { level(&mut x, rate, l); }
             let (a, b) = ((th.from * rate) as usize, th.to.map_or(n, |t| ((t * rate) as usize).min(n)));
             let b = if th.r#loop { b } else { b.min(a + x.len()) };
             let edge = (0.005 * rate) as usize;
@@ -155,7 +158,17 @@ fn voice(th: &Thing, n: usize, rate: f64, load: &mut Load, notes: &mut Vec<Strin
         if by.rows.is_empty() { continue; }
         let mut x = mono(&load(&l.file)?, rate);
         if x.len() < rate as usize / 4 { notes.push(format!("{}: {} is too short to loop", th.name, l.file)); continue; }
-        level(&mut x, rate, th.level + l.level);
+        level(&mut x, rate, th.level.unwrap_or(-20.0) + l.level);
+        if l.beats > 0.0 {
+            let e = crate::revs::Engine::new(&x, rate);
+            let Some((lo, hi)) = e.span() else { notes.push(format!("{}: no beat of a motor is heard in {}", th.name, l.file)); continue };
+            let turn = |b: f64| (b * 60.0 / l.beats / 10.0).round() * 10.0;
+            notes.push(format!("{}: {} holds {} to {} turns a minute", th.name, l.file, turn(lo), turn(hi)));
+            let y = e.run(n, &|t| by.at(t)[0] / 60.0 * l.beats);
+            let mut g = 0.0;
+            for (i, (o, v)) in out.iter_mut().zip(y).enumerate() { if i % 64 == 0 { g = also.as_ref().map_or(1.0, |a| a.at(i as f64 / rate)[0].clamp(0.0, 1.0)); } *o += v * g; }
+            continue;
+        }
         let x = round(&x, rate);
         let (mut p, mut g) = (0.0, 0.0);
         let (mut g0, mut speed) = (0.0, 1.0);
@@ -226,6 +239,8 @@ pub fn render(s: &Stage, rate: f64, load: &mut Load) -> Result<Done, AudioError>
     let mut notes = Vec::new();
     let mut said = Vec::new();
     let mut objects = Vec::new();
+    // For the object master: everything that is not an object.
+    let mut bed: Planes = vec![vec![0.0; n]; 6];
     let shape = match &s.room { Some(Around::Made(r)) => Some((Shape::new(r).map_err(bad)?, r)), _ => None };
     let given = match &s.room { Some(Around::File { ir, wet }) => Some((chain::planes(&crate::import::to_rate(&load(ir)?, rate as u32)), *wet)), _ => None };
     let ears_at = Ears { layout, path: &path, room: shape.as_ref().map(|s| &s.0) };
@@ -299,11 +314,14 @@ pub fn render(s: &Stage, rate: f64, load: &mut Load) -> Result<Done, AudioError>
                 if set.len() > 1 && last.get(&key) == Some(&pick) { pick = (pick + 1) % set.len(); }
                 last.insert(key.clone(), pick);
                 // Loud as its energy (1 J at `level`), deep as its mass, bright as its speed.
-                let g = gain(th.level + 10.0 * energy.max(1e-7).log10().clamp(-5.0, 3.5));
+                let loud = th.level.unwrap_or(-20.0) + 10.0 * energy.max(1e-7).log10().clamp(-5.0, 3.5);
                 let pitch = (1.0 / h.mass.max(1e-3)).powf(0.09).clamp(0.72, 1.45) * (0.96 + 0.08 * r(2));
                 let bright = (2200.0 * (1.0 + h.speed).powf(1.4)).clamp(1500.0, 19_000.0);
                 let src = &set[pick];
-                let mut y: Vec<f64> = (0..(src.len() as f64 / pitch) as usize).map(|i| read(src, i as f64 * pitch, false) * g).collect();
+                let mut y: Vec<f64> = (0..(src.len() as f64 / pitch) as usize).map(|i| read(src, i as f64 * pitch, false)).collect();
+                // A pebble has no boom, whatever the library put under it: the lighter, the higher it begins.
+                for _ in 0..2 { Biquad::high_pass(rate, (150.0 * h.mass.max(1e-3).powf(-0.34)).clamp(28.0, 900.0), 0.6).run(&mut y); }
+                level(&mut y, rate, loud);
                 if bright < 18_000.0 { Biquad::low_pass(rate, bright, 0.6).run(&mut y); }
                 let at = h.at.unwrap_or_else(|| place.place(h.t));
                 let (w, d) = ears_at.way(at, h.t, th.size);
@@ -317,7 +335,7 @@ pub fn render(s: &Stage, rate: f64, load: &mut Load) -> Result<Done, AudioError>
                     let start = ((h.t.max(0.0) + w.delay + if head { w.gain[2 + c] } else { 0.0 }) * rate).round() as usize;
                     let mut sh = 0.0;
                     let k = 1.0 - (-2.0 * std::f64::consts::PI * 624.0 / rate).exp();
-                    for (i, v) in y.iter().enumerate() { let v = if head { sh += (v - sh) * k; sh + (v - sh) * w.shade[c] } else { *v }; if let Some(o) = mix[c].get_mut(start + i) { *o += v * w.gain[c]; top = top.max((v * w.gain[c]).abs()); } }
+                    for (i, v) in y.iter().enumerate() { let v = if head { sh += (v - sh) * k; sh + (v - sh) * w.shade[c] } else { *v }; if let Some(o) = mix[c].get_mut(start + i) { *o += v * w.gain[c]; top = top.max((v * w.gain[c]).abs()); if layout == Layout::Five { bed[c][start + i] += v * w.gain[c]; } } }
                 }
                 played += 1;
             }
@@ -327,7 +345,6 @@ pub fn render(s: &Stage, rate: f64, load: &mut Load) -> Result<Done, AudioError>
     }
     // The room answers.
     let mut rooms_said = Vec::new();
-    let mut bed: Planes = vec![vec![0.0; n]; 6];
     let mid = path.at(s.seconds / 2.0);
     let (ear, look) = ([mid[0], mid[1], mid[2]], [mid[3], mid[4], mid[5]]);
     for (at, x) in &rooms {

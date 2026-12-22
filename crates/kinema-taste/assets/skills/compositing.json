@@ -1,589 +1,589 @@
 [
-  {
-    "id": "float-passes",
-    "title": "Render once, decide the light later: float EXR passes",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "exr",
-      "passes",
-      "aov",
-      "render",
-      "relight",
-      "cryptomatte",
-      "3d"
+ {
+  "id": "float-passes",
+  "title": "Render once, decide the light later: float EXR passes",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "exr",
+   "passes",
+   "aov",
+   "render",
+   "relight",
+   "cryptomatte",
+   "3d"
+  ],
+  "summary": "Render a 3D shot as one scene-linear EXR per frame with light passes that add up to the picture, light groups, object mattes, depth and motion, so exposure, light balance, focus and per-object grades are changed in seconds instead of re-rendering.",
+  "trigger": "Read before the final render of any 3D shot that will be graded, relit, defocused or combined with other layers, and before any HDR master. Not for quick looks: use `kc still`.",
+  "procedure": [
+   "Name every object you may want to touch: set `mesh.name` or `userData.kinemaId`. Cryptomatte picks by these names.",
+   "Tag lights with `light.userData.kinemaGroup` ('key', 'rim', 'practical'). Untagged lights share the group `rest`; ambient and environment light become `ambient`.",
+   "Render with `kc render <entry> --comp <id> --frames all --out <dir> --exr beauty,groups,emission,crypto,depth`. Use `--exr all` only when you need every pass: each light pass or group is another full draw.",
+   "Rebuild the picture in `kin comp` as light groups + emission (or diffuse + specular + emission). Either sum equals the beauty; if yours does not, a pass is missing.",
+   "Change the light balance with gains on `sum`, never by grading the finished picture."
+  ],
+  "tables": [
+   {
+    "title": "What each pass costs",
+    "columns": [
+     "pass",
+     "extra draws",
+     "use it for"
     ],
-    "summary": "Render a 3D shot as one scene-linear EXR per frame with light passes that add up to the picture, light groups, object mattes, depth and motion, so exposure, light balance, focus and per-object grades are changed in seconds instead of re-rendering.",
-    "trigger": "Read before the final render of any 3D shot that will be graded, relit, defocused or combined with other layers, and before any HDR master. Not for quick looks: use `kc still`.",
-    "procedure": [
-      "Name every object you may want to touch: set `mesh.name` or `userData.kinemaId`. Cryptomatte picks by these names.",
-      "Tag lights with `light.userData.kinemaGroup` ('key', 'rim', 'practical'). Untagged lights share the group `rest`; ambient and environment light become `ambient`.",
-      "Render with `kc render <entry> --comp <id> --frames all --out <dir> --exr beauty,groups,emission,crypto,depth`. Use `--exr all` only when you need every pass: each light pass or group is another full draw.",
-      "Rebuild the picture in `kin comp` as light groups + emission (or diffuse + specular + emission). Either sum equals the beauty; if yours does not, a pass is missing.",
-      "Change the light balance with gains on `sum`, never by grading the finished picture."
-    ],
-    "tables": [
-      {
-        "title": "What each pass costs",
-        "columns": [
-          "pass",
-          "extra draws",
-          "use it for"
-        ],
-        "rows": [
-          [
-            "beauty",
-            "1",
-            "HDR masters, simple comps"
-          ],
-          [
-            "diffuse, specular, emission",
-            "3",
-            "taming highlights, glow from emitters only"
-          ],
-          [
-            "groups",
-            "1 per group",
-            "rebalancing lights"
-          ],
-          [
-            "crypto",
-            "1",
-            "per-object grades"
-          ],
-          [
-            "depth, normal, position, albedo, motion",
-            "1 each, no samples",
-            "focus, relighting, fog, retiming"
-          ]
-        ]
-      }
-    ],
-    "anti_patterns": [
-      {
-        "tell": "The shot is re-rendered to make one light warmer",
-        "why": "Only the beauty was rendered",
-        "instead": "Render groups once and set the gain in the comp"
-      },
-      {
-        "tell": "A matte has a hard, jagged edge",
-        "why": "It was cut from an 8-bit id picture",
-        "instead": "Use the `crypto` node: it holds true coverage through motion blur and defocus"
-      },
-      {
-        "tell": "Fog or background appears two or three times",
-        "why": "Passes were added on top of the beauty",
-        "instead": "Add the passes together instead of the beauty"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:float-passes",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "Cryptomatte specification",
-        "url": "https://github.com/Psyop/Cryptomatte"
-      }
+    "rows": [
+     [
+      "beauty",
+      "1",
+      "HDR masters, simple comps"
+     ],
+     [
+      "diffuse, specular, emission",
+      "3",
+      "taming highlights, glow from emitters only"
+     ],
+     [
+      "groups",
+      "1 per group",
+      "rebalancing lights"
+     ],
+     [
+      "crypto",
+      "1",
+      "per-object grades"
+     ],
+     [
+      "depth, normal, position, albedo, motion",
+      "1 each, no samples",
+      "focus, relighting, fog, retiming"
+     ]
     ]
-  },
-  {
-    "id": "node-compositing",
-    "title": "Composite in light, not in pixels",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "comp",
-      "compositing",
-      "nodes",
-      "merge",
-      "integration",
-      "grade"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "The shot is re-rendered to make one light warmer",
+    "why": "Only the beauty was rendered",
+    "instead": "Render groups once and set the gain in the comp"
+   },
+   {
+    "tell": "A matte has a hard, jagged edge",
+    "why": "It was cut from an 8-bit id picture",
+    "instead": "Use the `crypto` node: it holds true coverage through motion blur and defocus"
+   },
+   {
+    "tell": "Fog or background appears two or three times",
+    "why": "Passes were added on top of the beauty",
+    "instead": "Add the passes together instead of the beauty"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:float-passes",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Cryptomatte specification",
+    "url": "https://github.com/Psyop/Cryptomatte"
+   }
+  ]
+ },
+ {
+  "id": "node-compositing",
+  "title": "Composite in light, not in pixels",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "comp",
+   "compositing",
+   "nodes",
+   "merge",
+   "integration",
+   "grade"
+  ],
+  "summary": "Build a shot in `kin comp` as a graph in scene-linear float, in the order a senior compositor works: rebuild, balance, integrate, focus, lens, grain.",
+  "trigger": "Read before writing a `kin comp` graph, or when separate layers do not look like they were shot together. Not for flat motion graphics that live in one composition.",
+  "procedure": [
+   "Run `kin comp ops` once: it lists every operation, its parameters and an example.",
+   "Order: rebuild from passes, light balance, per-object grades through mattes, merges, defocus, glow, lens distortion, grain. Lens and grain go last because in a camera they happen to the whole picture.",
+   "Match layers in this order: black level, then brightness, then colour, then sharpness, then grain. A layer that is only colour-matched still looks pasted on.",
+   "Add light with `plus`, cover with `over`. Fire, sparks and glow are light, so they are `plus`.",
+   "Run `kin comp check` before a long run, then draw three frames (first, middle, last) and look at them.",
+   "Leave the view to `--view agx` at the end. Do not put a `tone` node in the middle of the graph."
+  ],
+  "tables": [],
+  "anti_patterns": [
+   {
+    "tell": "Dark or bright outline around a layer",
+    "why": "Colour was graded after the matte was multiplied in, or a key left screen light at the edge",
+    "instead": "Grade before `matte`, or shrink and soften the matte by about a pixel"
+   },
+   {
+    "tell": "Glow looks like fog",
+    "why": "The threshold is below white, so everything glows",
+    "instead": "Threshold 1 or more: only light brighter than white spills"
+   },
+   {
+    "tell": "A layer is perfectly clean beside grainy footage",
+    "why": "Grain was added to one layer only",
+    "instead": "One `grain` node, last, over the whole picture"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:node-compositing",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Porter and Duff 1984: Compositing Digital Images",
+    "url": "https://doi.org/10.1145/800031.808606"
+   }
+  ]
+ },
+ {
+  "id": "green-screen",
+  "title": "Pull a key that keeps hair and motion blur",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "keying",
+   "greenscreen",
+   "bluescreen",
+   "matte",
+   "despill",
+   "footage"
+  ],
+  "summary": "Key a green or blue screen with separate mattes for the solid body and the soft edge, screen light removed, and the spill gone without turning skin grey.",
+  "trigger": "Read when footage has a green or blue screen, or a subject must be lifted from a plain coloured background. Not for objects from a Kinema render: use Cryptomatte.",
+  "procedure": [
+   "Set `space` on the read node to what the camera recorded (kin color spaces). Keying log footage as if it were sRGB gives grey, half-solid mattes.",
+   "Start with `chroma_key` at its defaults. It measures the screen colour itself; set `color` only if it picks wrong.",
+   "Add a `core` matte (roto or a shrunken harder key) inside the subject instead of raising `white` until hair disappears.",
+   "Add a `garbage` matte around the subject so lights, rigs and screen edges are never keyed.",
+   "Tune `black` until the background is clean, then `white` until the body is solid, and stop. Look at the matte alone, then over mid grey, then over the real background.",
+   "Merge over a background that has light where the screen was bright: a dark new background behind a bright edge always looks wrong."
+  ],
+  "tables": [],
+  "anti_patterns": [
+   {
+    "tell": "Hair ends in a hard line",
+    "why": "`white` was lowered to fix holes in the body",
+    "instead": "Fix holes with `core` and leave the edge alone"
+   },
+   {
+    "tell": "Skin goes grey or magenta",
+    "why": "Too much despill",
+    "instead": "Lower `despill` to 0.6-0.8, or change `balance`"
+   },
+   {
+    "tell": "The edge shimmers from frame to frame",
+    "why": "Noise in the footage is being keyed",
+    "instead": "`soften` by 0.5-1 px, or key a slightly blurred copy"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:green-screen",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Smith and Blinn 1996: Blue Screen Matting",
+    "url": "https://doi.org/10.1145/237170.237263"
+   }
+  ]
+ },
+ {
+  "id": "roto-that-holds",
+  "title": "Roto with few keys that never chatters",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "roto",
+   "rotoscope",
+   "matte",
+   "mask",
+   "animation"
+  ],
+  "summary": "Cut a moving shape out by hand with overlapping simple shapes keyed at extremes, so the edge is steady and follows the motion.",
+  "trigger": "Read before writing shapes for the `roto` node, for hold-outs, garbage mattes and isolating things that have no key or Cryptomatte.",
+  "procedure": [
+   "Split the subject into simple overlapping shapes that each move rigidly: head, chest, upper arm, forearm. One outline for a whole person always chatters.",
+   "Key the extremes first: where the motion starts, stops or turns. Then halve the gaps only where the edge drifts. Points move on smooth curves between keys.",
+   "Keep the same points on the same features on every key. A point that slides along the edge makes it boil.",
+   "Set `shutter` to the shot's own (0.5 for 180 degrees), so the matte blurs with the subject, and `feather` to match the lens: 1-2 px sharp, more when out of focus.",
+   "Check the matte at full speed over mid grey, not frame by frame: chatter is only visible in motion."
+  ],
+  "tables": [],
+  "anti_patterns": [
+   {
+    "tell": "The edge wobbles like jelly",
+    "why": "A key on every frame, each with tiny errors",
+    "instead": "Delete keys until only extremes and real changes remain"
+   },
+   {
+    "tell": "The subject has a cut-out look",
+    "why": "No feather or motion blur",
+    "instead": "Match both to the footage"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:roto-that-holds",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Agarwala et al. 2004: Keyframe-based tracking for rotoscoping",
+    "url": "https://doi.org/10.1145/1015706.1015764"
+   }
+  ]
+ },
+ {
+  "id": "scene-linear-colour",
+  "title": "Say what every colour means",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "colour",
+   "color",
+   "aces",
+   "log",
+   "linear",
+   "lut",
+   "cdl",
+   "space"
+  ],
+  "summary": "Keep one working space (scene-linear ACEScg), tag every input with its real space, and apply the look once at the end, so footage, renders and graphics agree.",
+  "trigger": "Read when a project mixes sources (camera log, HDRIs, sRGB textures, renders), when colours shift between tools, or when exporting a look. Not needed for a single flat composition.",
+  "procedure": [
+   "List the spaces with `kin color spaces`. Tag inputs: phone and web pictures `srgb`, HDRIs `linear-srgb`, camera files their log space.",
+   "Check a tag with a number: a grey card should come out near 0.18. `kin color convert <r,g,b> --from <space> --to acescg`.",
+   "Never tag data (normals, roughness, depth, mattes) as colour.",
+   "Grade in `acescg` for exposure and light, in `acescct` for contrast curves and LUTs.",
+   "Hand a look over as numbers when you can (`kin color cdl`) and as a LUT when you must (`kin color lut`), and always say which space the LUT expects."
+  ],
+  "tables": [
+   {
+    "title": "Mid grey (0.18) in each log space",
+    "columns": [
+     "space",
+     "code value"
     ],
-    "summary": "Build a shot in `kin comp` as a graph in scene-linear float, in the order a senior compositor works: rebuild, balance, integrate, focus, lens, grain.",
-    "trigger": "Read before writing a `kin comp` graph, or when separate layers do not look like they were shot together. Not for flat motion graphics that live in one composition.",
-    "procedure": [
-      "Run `kin comp ops` once: it lists every operation, its parameters and an example.",
-      "Order: rebuild from passes, light balance, per-object grades through mattes, merges, defocus, glow, lens distortion, grain. Lens and grain go last because in a camera they happen to the whole picture.",
-      "Match layers in this order: black level, then brightness, then colour, then sharpness, then grain. A layer that is only colour-matched still looks pasted on.",
-      "Add light with `plus`, cover with `over`. Fire, sparks and glow are light, so they are `plus`.",
-      "Run `kin comp check` before a long run, then draw three frames (first, middle, last) and look at them.",
-      "Leave the view to `--view agx` at the end. Do not put a `tone` node in the middle of the graph."
-    ],
-    "tables": [],
-    "anti_patterns": [
-      {
-        "tell": "Dark or bright outline around a layer",
-        "why": "Colour was graded after the matte was multiplied in, or a key left screen light at the edge",
-        "instead": "Grade before `matte`, or shrink and soften the matte by about a pixel"
-      },
-      {
-        "tell": "Glow looks like fog",
-        "why": "The threshold is below white, so everything glows",
-        "instead": "Threshold 1 or more: only light brighter than white spills"
-      },
-      {
-        "tell": "A layer is perfectly clean beside grainy footage",
-        "why": "Grain was added to one layer only",
-        "instead": "One `grain` node, last, over the whole picture"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:node-compositing",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "Porter and Duff 1984: Compositing Digital Images",
-        "url": "https://doi.org/10.1145/800031.808606"
-      }
+    "rows": [
+     [
+      "acescct",
+      "0.414"
+     ],
+     [
+      "arri-logc3",
+      "0.391"
+     ],
+     [
+      "arri-logc4",
+      "0.278"
+     ],
+     [
+      "sony-slog3",
+      "0.411"
+     ],
+     [
+      "panasonic-vlog",
+      "0.423"
+     ],
+     [
+      "red-log3g10",
+      "0.333"
+     ],
+     [
+      "davinci-intermediate",
+      "0.336"
+     ],
+     [
+      "apple-log",
+      "0.488"
+     ]
     ]
-  },
-  {
-    "id": "green-screen",
-    "title": "Pull a key that keeps hair and motion blur",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "keying",
-      "greenscreen",
-      "bluescreen",
-      "matte",
-      "despill",
-      "footage"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Footage looks flat and milky in the comp",
+    "why": "Log footage was read as sRGB",
+    "instead": "Set `space` on the read node"
+   },
+   {
+    "tell": "A LUT crushes everything to black or white",
+    "why": "It was fed the wrong space",
+    "instead": "Bake and apply it in the same space; `acescct` is the default"
+   },
+   {
+    "tell": "Colours clip in saturated neon or fire",
+    "why": "The working space was sRGB",
+    "instead": "Work in ACEScg and let the view roll it off"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:scene-linear-colour",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "ACES documentation",
+    "url": "https://docs.acescentral.com/"
+   }
+  ]
+ },
+ {
+  "id": "hdr-mastering",
+  "title": "HDR that looks real, not radioactive",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "hdr",
+   "hdr10",
+   "pq",
+   "hlg",
+   "delivery",
+   "master",
+   "10-bit"
+  ],
+  "summary": "Master HDR10 or HLG from float frames with diffuse white at 203 cd/m2 and only real light sources above it, plus an SDR version from the same frames.",
+  "trigger": "Read before `kin master` with an HDR format, or when choosing 8 or 10 bits. Needs EXR frames: 8-bit pictures have no highlights to show.",
+  "procedure": [
+   "Render `--exr beauty` (or run the comp with `--exr`). Then `kin master <exr pattern> --format pq` for streaming and phones, `hlg` for broadcast.",
+   "Keep faces, walls and white titles at or below 1.0 in the scene, which is 203 cd/m2. Only the sun, fire, neon, sparks and glints go above.",
+   "Aim for a small bright area: a frame averaging over about 400 cd/m2 is uncomfortable and many screens dim it. The report's light levels show this.",
+   "Make the SDR version from the same EXR frames with `--format sdr10`, not from the HDR file.",
+   "Use `sdr10` instead of `sdr8` whenever there are skies, fog or slow gradients."
+  ],
+  "tables": [
+   {
+    "title": "Levels in cd/m2",
+    "columns": [
+     "thing",
+     "PQ level",
+     "scene value"
     ],
-    "summary": "Key a green or blue screen with separate mattes for the solid body and the soft edge, screen light removed, and the spill gone without turning skin grey.",
-    "trigger": "Read when footage has a green or blue screen, or a subject must be lifted from a plain coloured background. Not for objects from a Kinema render: use Cryptomatte.",
-    "procedure": [
-      "Set `space` on the read node to what the camera recorded (kin color spaces). Keying log footage as if it were sRGB gives grey, half-solid mattes.",
-      "Start with `chroma_key` at its defaults. It measures the screen colour itself; set `color` only if it picks wrong.",
-      "Add a `core` matte (roto or a shrunken harder key) inside the subject instead of raising `white` until hair disappears.",
-      "Add a `garbage` matte around the subject so lights, rigs and screen edges are never keyed.",
-      "Tune `black` until the background is clean, then `white` until the body is solid, and stop. Look at the matte alone, then over mid grey, then over the real background.",
-      "Merge over a background that has light where the screen was bright: a dark new background behind a bright edge always looks wrong."
-    ],
-    "tables": [],
-    "anti_patterns": [
-      {
-        "tell": "Hair ends in a hard line",
-        "why": "`white` was lowered to fix holes in the body",
-        "instead": "Fix holes with `core` and leave the edge alone"
-      },
-      {
-        "tell": "Skin goes grey or magenta",
-        "why": "Too much despill",
-        "instead": "Lower `despill` to 0.6-0.8, or change `balance`"
-      },
-      {
-        "tell": "The edge shimmers from frame to frame",
-        "why": "Noise in the footage is being keyed",
-        "instead": "`soften` by 0.5-1 px, or key a slightly blurred copy"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:green-screen",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "Smith and Blinn 1996: Blue Screen Matting",
-        "url": "https://doi.org/10.1145/237170.237263"
-      }
+    "rows": [
+     [
+      "mid grey",
+      "37",
+      "0.18"
+     ],
+     [
+      "white paper, titles",
+      "203",
+      "1.0"
+     ],
+     [
+      "lamps, neon",
+      "400-700",
+      "2-4"
+     ],
+     [
+      "sun, sparks, glints",
+      "1000 (peak)",
+      "10 or more"
+     ]
     ]
-  },
-  {
-    "id": "roto-that-holds",
-    "title": "Roto with few keys that never chatters",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "roto",
-      "rotoscope",
-      "matte",
-      "mask",
-      "animation"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "The whole picture is bright and tiring",
+    "why": "Exposure was raised for HDR",
+    "instead": "Leave the exposure alone; HDR adds highlights, not brightness"
+   },
+   {
+    "tell": "White titles are blinding",
+    "why": "Titles were set above 1.0",
+    "instead": "Titles at 0.8-1.0"
+   },
+   {
+    "tell": "HDR looks the same as SDR",
+    "why": "The frames were 8-bit PNG",
+    "instead": "Master from EXR"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:hdr-mastering",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "ITU-R BT.2408: HDR production guidance",
+    "url": "https://www.itu.int/pub/R-REP-BT.2408"
+   }
+  ]
+ },
+ {
+  "id": "long-renders",
+  "title": "Finish a long render on an ordinary computer",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "render",
+   "resume",
+   "performance",
+   "workers",
+   "crash"
+  ],
+  "summary": "Run long bakes so that a crash, a hot laptop or a closed lid costs seconds, and use several browsers where the machine allows it.",
+  "trigger": "Read before rendering more than about 100 frames, or on a laptop. Not for single stills.",
+  "procedure": [
+   "Draw first, middle and last as stills, and look at them, before starting the whole range.",
+   "Start with `kc render ... --resume` every time. It keeps finished frames when nothing that decides their pixels has changed, and draws the rest.",
+   "Try `--workers 2`, then 4. More workers help until graphics memory or the GPU is full; the pixels are identical either way.",
+   "On a laptop use one worker, and render in parts (`--frames 0-119`, then `120-239`) with a pause between them.",
+   "If the report shows `restarts` above 0, the browser died and was replaced: the frames are good, but lower the workers or the texture sizes."
+  ],
+  "tables": [],
+  "anti_patterns": [
+   {
+    "tell": "A six-hour render starts again from frame 0",
+    "why": "Rendered without --resume",
+    "instead": "Always pass --resume"
+   },
+   {
+    "tell": "Rendering slows down with more workers",
+    "why": "Graphics memory is full and spilling",
+    "instead": "Fewer workers, smaller textures"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:long-renders",
+    "why": "Judged on stills beside the untouched frame"
+   }
+  ],
+  "sources": [
+   {
+    "title": "WebGL specification: context loss",
+    "url": "https://registry.khronos.org/webgl/specs/latest/1.0/"
+   }
+  ]
+ },
+ {
+  "id": "real-skies",
+  "title": "Skies, distance and clouds that follow the real sun",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "sky",
+   "clouds",
+   "atmosphere",
+   "sunset",
+   "outdoor",
+   "landscape",
+   "flight",
+   "space",
+   "3d",
+   "weather"
+  ],
+  "summary": "Light an outdoor or aerial shot from one sun position: the sky, distance haze, clouds, the scene's own lights and the exposure all come from it, on the ground, inside cloud and in orbit.",
+  "trigger": "Read before any 3D shot that shows sky, distance beyond a few hundred metres, flight, or a planet's edge. Not for studio or interior shots.",
+  "procedure": [
+   "Choose the sun first: `sky={() => ({ sun: { elevation, azimuth } })}`. For a real place and time, take it from `solarPosition`.",
+   "Light the scene with `skyLight(state)`: a DirectionalLight (sun, sunIntensity, direction) and a HemisphereLight (sky, ground, skyIntensity). Never set outdoor light colours by hand.",
+   "Start `post.exposure` from `skyLight(state).exposure`, use toneCurve 'agx', then adjust by eye. Sunrise and dusk need several stops more than noon.",
+   "Set the scale: `metres` per scene unit, and `altitude` of y = 0. Distance haze and cloud size are wrong if the scale is wrong. Raise `camera.far` to at least 50 km in scene units.",
+   "Put the sun beside or behind the subject for shape; put it near the frame edge, low, behind cloud for drama. Noon sun is flat.",
+   "Clouds: coverage 0.3-0.5 fair, 0.6-0.8 dramatic, 0.95 with type 0.2 overcast. Move them with `drift` (metres) at 5-20 m/s and `evolve` slowly.",
+   "Fly past cloud, not only over it: 50-300 m from an edge gives speed. Keep the subject readable by leaving cloud behind it, not in front.",
+   "Render clouds with 16 or more samples. Fewer samples show as grain in the clouds first."
+  ],
+  "tables": [
+   {
+    "title": "Sun elevation and mood",
+    "columns": [
+     "degrees",
+     "look",
+     "exposure needed"
     ],
-    "summary": "Cut a moving shape out by hand with overlapping simple shapes keyed at extremes, so the edge is steady and follows the motion.",
-    "trigger": "Read before writing shapes for the `roto` node, for hold-outs, garbage mattes and isolating things that have no key or Cryptomatte.",
-    "procedure": [
-      "Split the subject into simple overlapping shapes that each move rigidly: head, chest, upper arm, forearm. One outline for a whole person always chatters.",
-      "Key the extremes first: where the motion starts, stops or turns. Then halve the gaps only where the edge drifts. Points move on smooth curves between keys.",
-      "Keep the same points on the same features on every key. A point that slides along the edge makes it boil.",
-      "Set `shutter` to the shot's own (0.5 for 180 degrees), so the matte blurs with the subject, and `feather` to match the lens: 1-2 px sharp, more when out of focus.",
-      "Check the matte at full speed over mid grey, not frame by frame: chatter is only visible in motion."
-    ],
-    "tables": [],
-    "anti_patterns": [
-      {
-        "tell": "The edge wobbles like jelly",
-        "why": "A key on every frame, each with tiny errors",
-        "instead": "Delete keys until only extremes and real changes remain"
-      },
-      {
-        "tell": "The subject has a cut-out look",
-        "why": "No feather or motion blur",
-        "instead": "Match both to the footage"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:roto-that-holds",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "Agarwala et al. 2004: Keyframe-based tracking for rotoscoping",
-        "url": "https://doi.org/10.1145/1015706.1015764"
-      }
+    "rows": [
+     [
+      "45 to 70",
+      "clear, flat, documentary",
+      "about 1"
+     ],
+     [
+      "15 to 30",
+      "long shadows, shape, adventure",
+      "1 to 1.5"
+     ],
+     [
+      "3 to 8",
+      "golden, warm edges, emotion",
+      "2 to 4"
+     ],
+     [
+      "-1 to -4",
+      "pink and violet, silhouettes",
+      "5 to 20"
+     ],
+     [
+      "-6 and below",
+      "blue hour; add city or moon light",
+      "20 and more"
+     ]
     ]
-  },
-  {
-    "id": "scene-linear-colour",
-    "title": "Say what every colour means",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "colour",
-      "color",
-      "aces",
-      "log",
-      "linear",
-      "lut",
-      "cdl",
-      "space"
-    ],
-    "summary": "Keep one working space (scene-linear ACEScg), tag every input with its real space, and apply the look once at the end, so footage, renders and graphics agree.",
-    "trigger": "Read when a project mixes sources (camera log, HDRIs, sRGB textures, renders), when colours shift between tools, or when exporting a look. Not needed for a single flat composition.",
-    "procedure": [
-      "List the spaces with `kin color spaces`. Tag inputs: phone and web pictures `srgb`, HDRIs `linear-srgb`, camera files their log space.",
-      "Check a tag with a number: a grey card should come out near 0.18. `kin color convert <r,g,b> --from <space> --to acescg`.",
-      "Never tag data (normals, roughness, depth, mattes) as colour.",
-      "Grade in `acescg` for exposure and light, in `acescct` for contrast curves and LUTs.",
-      "Hand a look over as numbers when you can (`kin color cdl`) and as a LUT when you must (`kin color lut`), and always say which space the LUT expects."
-    ],
-    "tables": [
-      {
-        "title": "Mid grey (0.18) in each log space",
-        "columns": [
-          "space",
-          "code value"
-        ],
-        "rows": [
-          [
-            "acescct",
-            "0.414"
-          ],
-          [
-            "arri-logc3",
-            "0.391"
-          ],
-          [
-            "arri-logc4",
-            "0.278"
-          ],
-          [
-            "sony-slog3",
-            "0.411"
-          ],
-          [
-            "panasonic-vlog",
-            "0.423"
-          ],
-          [
-            "red-log3g10",
-            "0.333"
-          ],
-          [
-            "davinci-intermediate",
-            "0.336"
-          ],
-          [
-            "apple-log",
-            "0.488"
-          ]
-        ]
-      }
-    ],
-    "anti_patterns": [
-      {
-        "tell": "Footage looks flat and milky in the comp",
-        "why": "Log footage was read as sRGB",
-        "instead": "Set `space` on the read node"
-      },
-      {
-        "tell": "A LUT crushes everything to black or white",
-        "why": "It was fed the wrong space",
-        "instead": "Bake and apply it in the same space; `acescct` is the default"
-      },
-      {
-        "tell": "Colours clip in saturated neon or fire",
-        "why": "The working space was sRGB",
-        "instead": "Work in ACEScg and let the view roll it off"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:scene-linear-colour",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "ACES documentation",
-        "url": "https://docs.acescentral.com/"
-      }
-    ]
-  },
-  {
-    "id": "hdr-mastering",
-    "title": "HDR that looks real, not radioactive",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "hdr",
-      "hdr10",
-      "pq",
-      "hlg",
-      "delivery",
-      "master",
-      "10-bit"
-    ],
-    "summary": "Master HDR10 or HLG from float frames with diffuse white at 203 cd/m2 and only real light sources above it, plus an SDR version from the same frames.",
-    "trigger": "Read before `kin master` with an HDR format, or when choosing 8 or 10 bits. Needs EXR frames: 8-bit pictures have no highlights to show.",
-    "procedure": [
-      "Render `--exr beauty` (or run the comp with `--exr`). Then `kin master <exr pattern> --format pq` for streaming and phones, `hlg` for broadcast.",
-      "Keep faces, walls and white titles at or below 1.0 in the scene, which is 203 cd/m2. Only the sun, fire, neon, sparks and glints go above.",
-      "Aim for a small bright area: a frame averaging over about 400 cd/m2 is uncomfortable and many screens dim it. The report's light levels show this.",
-      "Make the SDR version from the same EXR frames with `--format sdr10`, not from the HDR file.",
-      "Use `sdr10` instead of `sdr8` whenever there are skies, fog or slow gradients."
-    ],
-    "tables": [
-      {
-        "title": "Levels in cd/m2",
-        "columns": [
-          "thing",
-          "PQ level",
-          "scene value"
-        ],
-        "rows": [
-          [
-            "mid grey",
-            "37",
-            "0.18"
-          ],
-          [
-            "white paper, titles",
-            "203",
-            "1.0"
-          ],
-          [
-            "lamps, neon",
-            "400-700",
-            "2-4"
-          ],
-          [
-            "sun, sparks, glints",
-            "1000 (peak)",
-            "10 or more"
-          ]
-        ]
-      }
-    ],
-    "anti_patterns": [
-      {
-        "tell": "The whole picture is bright and tiring",
-        "why": "Exposure was raised for HDR",
-        "instead": "Leave the exposure alone; HDR adds highlights, not brightness"
-      },
-      {
-        "tell": "White titles are blinding",
-        "why": "Titles were set above 1.0",
-        "instead": "Titles at 0.8-1.0"
-      },
-      {
-        "tell": "HDR looks the same as SDR",
-        "why": "The frames were 8-bit PNG",
-        "instead": "Master from EXR"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:hdr-mastering",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "ITU-R BT.2408: HDR production guidance",
-        "url": "https://www.itu.int/pub/R-REP-BT.2408"
-      }
-    ]
-  },
-  {
-    "id": "long-renders",
-    "title": "Finish a long render on an ordinary computer",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "render",
-      "resume",
-      "performance",
-      "workers",
-      "crash"
-    ],
-    "summary": "Run long bakes so that a crash, a hot laptop or a closed lid costs seconds, and use several browsers where the machine allows it.",
-    "trigger": "Read before rendering more than about 100 frames, or on a laptop. Not for single stills.",
-    "procedure": [
-      "Draw first, middle and last as stills, and look at them, before starting the whole range.",
-      "Start with `kc render ... --resume` every time. It keeps finished frames when nothing that decides their pixels has changed, and draws the rest.",
-      "Try `--workers 2`, then 4. More workers help until graphics memory or the GPU is full; the pixels are identical either way.",
-      "On a laptop use one worker, and render in parts (`--frames 0-119`, then `120-239`) with a pause between them.",
-      "If the report shows `restarts` above 0, the browser died and was replaced: the frames are good, but lower the workers or the texture sizes."
-    ],
-    "tables": [],
-    "anti_patterns": [
-      {
-        "tell": "A six-hour render starts again from frame 0",
-        "why": "Rendered without --resume",
-        "instead": "Always pass --resume"
-      },
-      {
-        "tell": "Rendering slows down with more workers",
-        "why": "Graphics memory is full and spilling",
-        "instead": "Fewer workers, smaller textures"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:long-renders",
-        "why": "Judged on stills beside the untouched frame"
-      }
-    ],
-    "sources": [
-      {
-        "title": "WebGL specification: context loss",
-        "url": "https://registry.khronos.org/webgl/specs/latest/1.0/"
-      }
-    ]
-  },
-  {
-    "id": "real-skies",
-    "title": "Skies, distance and clouds that follow the real sun",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "C",
-    "tags": [
-      "sky",
-      "clouds",
-      "atmosphere",
-      "sunset",
-      "outdoor",
-      "landscape",
-      "flight",
-      "space",
-      "3d",
-      "weather"
-    ],
-    "summary": "Light an outdoor or aerial shot from one sun position: the sky, distance haze, clouds, the scene's own lights and the exposure all come from it, on the ground, inside cloud and in orbit.",
-    "trigger": "Read before any 3D shot that shows sky, distance beyond a few hundred metres, flight, or a planet's edge. Not for studio or interior shots.",
-    "procedure": [
-      "Choose the sun first: `sky={() => ({ sun: { elevation, azimuth } })}`. For a real place and time, take it from `solarPosition`.",
-      "Light the scene with `skyLight(state)`: a DirectionalLight (sun, sunIntensity, direction) and a HemisphereLight (sky, ground, skyIntensity). Never set outdoor light colours by hand.",
-      "Start `post.exposure` from `skyLight(state).exposure`, use toneCurve 'agx', then adjust by eye. Sunrise and dusk need several stops more than noon.",
-      "Set the scale: `metres` per scene unit, and `altitude` of y = 0. Distance haze and cloud size are wrong if the scale is wrong. Raise `camera.far` to at least 50 km in scene units.",
-      "Put the sun beside or behind the subject for shape; put it near the frame edge, low, behind cloud for drama. Noon sun is flat.",
-      "Clouds: coverage 0.3-0.5 fair, 0.6-0.8 dramatic, 0.95 with type 0.2 overcast. Move them with `drift` (metres) at 5-20 m/s and `evolve` slowly.",
-      "Fly past cloud, not only over it: 50-300 m from an edge gives speed. Keep the subject readable by leaving cloud behind it, not in front.",
-      "Render clouds with 16 or more samples. Fewer samples show as grain in the clouds first."
-    ],
-    "tables": [
-      {
-        "title": "Sun elevation and mood",
-        "columns": [
-          "degrees",
-          "look",
-          "exposure needed"
-        ],
-        "rows": [
-          [
-            "45 to 70",
-            "clear, flat, documentary",
-            "about 1"
-          ],
-          [
-            "15 to 30",
-            "long shadows, shape, adventure",
-            "1 to 1.5"
-          ],
-          [
-            "3 to 8",
-            "golden, warm edges, emotion",
-            "2 to 4"
-          ],
-          [
-            "-1 to -4",
-            "pink and violet, silhouettes",
-            "5 to 20"
-          ],
-          [
-            "-6 and below",
-            "blue hour; add city or moon light",
-            "20 and more"
-          ]
-        ]
-      }
-    ],
-    "anti_patterns": [
-      {
-        "tell": "A sunset sky over a scene lit like noon",
-        "why": "Lights were set separately from the sky",
-        "instead": "Take the lights from skyLight with the same state"
-      },
-      {
-        "tell": "Mountains look like toys",
-        "why": "No distance haze, or the wrong scale",
-        "instead": "Set `metres`, and let the air do it; haze 1-2"
-      },
-      {
-        "tell": "Clouds look like a flat backdrop",
-        "why": "The camera never moves relative to them",
-        "instead": "Move the camera or drift the layer, and put something among the clouds"
-      },
-      {
-        "tell": "The sky is bright and the ground is black",
-        "why": "Exposed for the sun",
-        "instead": "Raise exposure and let the sun burn out, or use a silhouette on purpose"
-      }
-    ],
-    "asserts": [
-      {
-        "check": "manual:sky-match",
-        "why": "Compare the direction and colour of shadows with the sun in the sky"
-      }
-    ],
-    "sources": [
-      {
-        "title": "Hillaire 2020: A Scalable and Production Ready Sky and Atmosphere Rendering Technique",
-        "url": "https://doi.org/10.1111/cgf.14050"
-      },
-      {
-        "title": "Bruneton and Neyret 2008: Precomputed Atmospheric Scattering",
-        "url": "https://doi.org/10.1111/j.1467-8659.2008.01245.x"
-      }
-    ]
-  }
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "A sunset sky over a scene lit like noon",
+    "why": "Lights were set separately from the sky",
+    "instead": "Take the lights from skyLight with the same state"
+   },
+   {
+    "tell": "Mountains look like toys",
+    "why": "No distance haze, or the wrong scale",
+    "instead": "Set `metres`, and let the air do it; haze 1-2"
+   },
+   {
+    "tell": "Clouds look like a flat backdrop",
+    "why": "The camera never moves relative to them",
+    "instead": "Move the camera or drift the layer, and put something among the clouds"
+   },
+   {
+    "tell": "The sky is bright and the ground is black",
+    "why": "Exposed for the sun",
+    "instead": "Raise exposure and let the sun burn out, or use a silhouette on purpose"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:sky-match",
+    "why": "Compare the direction and colour of shadows with the sun in the sky"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Hillaire 2020: A Scalable and Production Ready Sky and Atmosphere Rendering Technique",
+    "url": "https://doi.org/10.1111/cgf.14050"
+   },
+   {
+    "title": "Bruneton and Neyret 2008: Precomputed Atmospheric Scattering",
+    "url": "https://doi.org/10.1111/j.1467-8659.2008.01245.x"
+   }
+  ]
+ }
 ]

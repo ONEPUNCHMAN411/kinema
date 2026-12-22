@@ -37,7 +37,7 @@ import { isMotionSampleFrame } from '../render/motionManifest.ts';
 import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 
-/** The glitch amount for the motion manifest (only when on), for GLITCH-OVERUSE. */
+/** The glitch amount for the motion manifest (only when on). */
 function glitchRecord(post: Partial<CinePost> | undefined): { finish?: { glitch: number } } {
   const g = (post as { glitch?: number } | undefined)?.glitch ?? 0;
   return g > 0.02 ? { finish: { glitch: Math.round(g * 1000) / 1000 } } : {};

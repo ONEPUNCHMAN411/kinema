@@ -1,0 +1,589 @@
+[
+ {
+  "id": "owner-taste",
+  "title": "What the owner likes and has turned down",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "always",
+   "taste",
+   "owner"
+  ],
+  "summary": "The owner's own verdicts on earlier films. Everything else about craft is yours to judge.",
+  "trigger": "Before planning any film or picture for the owner.",
+  "procedure": [
+   "Show, never label. Every beat shows a recognisable real thing doing something; a feature is demonstrated, not spelled out in words (v3 cubes, v7 feature words on the Moon).",
+   "Put the viewer inside the place: flights through real 3D or 2.5D scenes, no flat 2D panels between them.",
+   "Move the camera like a drone: smooth path, no speeding up and slowing down at each key, no bounce on landings (v5, 'camera movement could be more smooth').",
+   "Pace: items in a group 0.07 to 0.10 s apart, a typed line at about 30 letters a second; no dead time between beats, no move so fast it cannot be read.",
+   "Shape every move's curve for that move. No two joins in a film alike, and none a sudden cut unless it is meant.",
+   "Light and colour come from the real place (a sky, a sun, a lamp in the picture). Coloured rigs and gradient backdrops were rejected as weird; so was plain black and white.",
+   "Use the best real models, scans and recordings there are. Low-quality assets were named in every review.",
+   "Judge pictures against photographs and footage, not against games or your last version. Do not call a picture finished or film-like because it is better than before.",
+   "Sound is recorded, never synthesised: synth beds and beeps were called AI-made 23 times out of 26. Effects belong to something in the picture, soft at the edges, never louder than they need to be. Music changes musically, over a bar or through a tail.",
+   "Master films to -16 LUFS; -14 was heard as too loud.",
+   "Say plainly what was checked, what was not, and what is still weak."
+  ],
+  "tables": [],
+  "anti_patterns": [],
+  "asserts": [],
+  "notes": []
+ },
+ {
+  "id": "make-a-film",
+  "title": "How a film is put together in Kinema",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "always",
+   "kinema"
+  ],
+  "summary": "The commands from an empty folder to a finished film.",
+  "trigger": "The first time you work in a Kinema project.",
+  "procedure": [
+   "`kin new <dir>`; the film is doc.json, and every change is an op through `kin apply --ops ops.json` (it returns the way back). `kin schema` prints the shape of everything.",
+   "Scenes are React and three.js files drawn by `bun packages/compose/bin/kc.ts still | render <entry> --comp <id>`; bring them in with `kin compose add` and `kin compose bake`.",
+   "Look before you go on: `kc still --frame n`, `kin render --frame n -o f.png`, `kin strip` for the frames round a join, `kin review` for a sheet.",
+   "`kin check` measures what an eye or ear misses: readability, flicker, sliding feet, camera jerks, speed breaks, loudness, masking. Fix errors; a warning may stay if you can say why.",
+   "`kin qc frames <frames> --fps n --audio mix.wav` and `kin qc flash` before delivery; `kin credits --emit .` must say release_ok.",
+   "`kin skills list` shows notes on Kinema's own tools; read the one for the tool you are about to use."
+  ],
+  "tables": [],
+  "anti_patterns": [],
+  "asserts": [],
+  "notes": [
+   "A sun, glTF fronts and cameras: 1 unit is 1 metre, +Y up, a model's front faces +Z, the camera looks along -Z.",
+   "A baked frame that throws, hangs or loses the graphics card is reported in the still's output as page_errors: read it."
+  ]
+ },
+ {
+  "id": "fly-the-camera",
+  "title": "Flying a camera through a scene",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "camera",
+   "flight",
+   "3d"
+  ],
+  "summary": "droneRig, its numbers from the flight the owner liked, and how cuts are declared.",
+  "trigger": "Any shot whose camera travels.",
+  "procedure": [
+   "`droneRig({ path, look, duration, bank, damp })` gives the pose as a function of time: `path` is places with arrival times, `look` a second list for where it points.",
+   "A keyed camera instead of a flight: keep the keys for the shape and smooth them with `dampedTrack` (0.4 to 0.6 s, 0.28 s around a hit).",
+   "Print speed, nearest distance and turn rate every quarter second before baking; fix a bad spot by moving a set or a key, not by adding keys.",
+   "A cut inside one 3D render is declared: `declareCuts([{ t, reason }])`, with its own camera starting on a whole frame. Never two keys a few milliseconds apart."
+  ],
+  "tables": [
+   {
+    "title": "The flight the owner loved (v5), measured",
+    "columns": [
+     "Part",
+     "Speed",
+     "Distance to subject"
+    ],
+    "rows": [
+     [
+      "Slow push while a line types",
+      "0.5 m/s",
+      "1.5-3 m"
+     ],
+     [
+      "Cruise past things",
+      "1.0-1.4 m/s",
+      "1.5-2.5 m"
+     ],
+     [
+      "Hover to read",
+      "0.06 m/s for 2.5 s",
+      "2.1 m"
+     ],
+     [
+      "Dive into a hit",
+      "2.3 m/s at the peak",
+      "1.5 m"
+     ],
+     [
+      "Bank",
+      "3 degrees at most",
+      "-"
+     ]
+    ]
+   },
+   {
+    "title": "Reading something wide in flight (v6)",
+    "columns": [
+     "What",
+     "Number"
+    ],
+    "rows": [
+     [
+      "Turn rate that still reads",
+      "up to about 60 degrees a second"
+     ],
+     [
+      "Distance for a 20 m wide word, 50 degree lens",
+      "20-25 m"
+     ]
+    ]
+   }
+  ],
+  "anti_patterns": [],
+  "asserts": [
+   {
+    "check": "CAMERA-JERK",
+    "why": "the speed steps at each key are what the owner sees first"
+   },
+   {
+    "check": "HARD-CUT",
+    "why": "an undeclared jump is a mistake"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "id": "models-and-scans",
+  "title": "Getting models, scans and textures into a scene",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "assets",
+   "models"
+  ],
+  "summary": "Search, licence records, levels of detail, damage that stays.",
+  "trigger": "A scene needs something real in it.",
+  "procedure": [
+   "Search what is on disk first: `kin asset library search <words> --kind model`. Then `kin assets pull polyhaven:<id> --project . --res 4k`, `kin assets search` for the other sources.",
+   "Every file keeps a record of its licence and source beside it; `kin asset library index` names the ones without.",
+   "`kin asset check <model.glb> --tier hero|mid|background` against the budget, `kin asset tier <id> <tier>`, `setTier(obj, tier, id)` in the scene.",
+   "Scans: `kin asset scan-prep <scan> --out <dir>` makes three levels and the baked maps; `sculptureMaterial` uses the cavity map for dirt in the recesses.",
+   "A bare ship: `kin asset hero-ship <base.glb> --out hero.glb --render <dir> --before` adds seams, small parts, wear, lights.",
+   "Damage that carries from shot to shot: `kin asset damage <asset> damaged --at <s> --impact x,y,z,r`, then `applyDamage(obj, damageAt(ledger, id, t), { impacts, seed })` in every shot.",
+   "`kin model` builds simple parts step by step; `--silhouette side,front,top` compares them with a reference."
+  ],
+  "tables": [],
+  "anti_patterns": [],
+  "asserts": [
+   {
+    "check": "ASSET-TIER",
+    "why": "a background model filling the frame shows"
+   }
+  ],
+  "notes": [
+   "Albedo and emissive maps are sRGB; normal, roughness, metalness and AO are raw data.",
+   "Several downloads from one host go through `kin net wait --host <host> --per-hour <n>`; after a 429 `kin net cooldown`."
+  ]
+ },
+ {
+  "id": "mix-and-deliver",
+  "title": "Levels, fades and the last checks",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "sound",
+   "delivery"
+  ],
+  "summary": "Numbers the mixer uses, and what delivery is checked for.",
+  "trigger": "Mixing a film or handing it over.",
+  "procedure": [
+   "`kin audio master --sheet sheet.json -o mix.wav` places effects by role, sets each against the music under it and ducks the music 6 dB under hits. `kin audio stage` mixes by place in the scene instead.",
+   "Fit music with `kin audio fit-music cue.wav --bpm n --downbeat s --length s --end cut|tail`; trust the pulse of `kin audio hear` only when it says measured.",
+   "Level a recorded effect by its loudest half second; a long quiet lead-in fools the average.",
+   "`kin qc flash` fails more than three flashes a second. `kin look-cvd` and `kin look-banding` for key frames."
+  ],
+  "tables": [
+   {
+    "title": "Loudness",
+    "columns": [
+     "Where",
+     "LUFS",
+     "True peak"
+    ],
+    "rows": [
+     [
+      "The owner's films",
+      "-16",
+      "-1 dBTP"
+     ],
+     [
+      "Web platforms",
+      "-14",
+      "-1 dBTP"
+     ],
+     [
+      "Broadcast (EBU R128)",
+      "-23",
+      "-1 dBTP"
+     ],
+     [
+      "Music under speech",
+      "6 LU or more below it",
+      "-"
+     ]
+    ]
+   },
+   {
+    "title": "Fades by role",
+    "columns": [
+     "Role",
+     "In",
+     "Out"
+    ],
+    "rows": [
+     [
+      "hit",
+      "2 ms",
+      "350 ms"
+     ],
+     [
+      "whoosh",
+      "30 ms",
+      "150 ms"
+     ],
+     [
+      "riser",
+      "200 ms",
+      "50 ms"
+     ],
+     [
+      "tick",
+      "2 ms",
+      "30 ms"
+     ]
+    ]
+   }
+  ],
+  "anti_patterns": [],
+  "asserts": [
+   {
+    "check": "SFX-LOUD",
+    "why": "effects over the music"
+   },
+   {
+    "check": "SFX-HARSH",
+    "why": "2-5 kHz too strong"
+   },
+   {
+    "check": "AUDIO-JOIN",
+    "why": "a hard join in the music"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "id": "cloth-and-soft",
+  "title": "Cloth, balloons and strands",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "make",
+  "tags": [
+   "cloth",
+   "simulation"
+  ],
+  "summary": "How drape.ts is set up so cloth hangs at the right speed.",
+  "trigger": "A flag, a sash, inflated letters, hair in strands.",
+  "procedure": [
+   "Set `metresPerUnit` to the real size and leave gravity at 1, or declare `stylisedTime`.",
+   "Pin where it is attached and give the pins the body's `pinMatrix`; tethers stop long cloth from stretching.",
+   "Inflate closed, even meshes only: `balloonGeometry` for letters, `refineMesh` for boxes, never raw extruded text.",
+   "Bake once in setup, `applyDrape` or `applyStrands` each frame; parts of a frame blend, so motion blur is right."
+  ],
+  "tables": [],
+  "anti_patterns": [],
+  "asserts": [
+   {
+    "check": "SIM-SCALE",
+    "why": "wrong size, wrong speed"
+   },
+   {
+    "check": "SIM-STRAIN",
+    "why": "stretched cloth"
+   },
+   {
+    "check": "CLOTH-INTERSECT",
+    "why": "cloth through a body"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "id": "asset-legal",
+  "title": "Asset legal",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "P5",
+  "tags": [
+   "assets",
+   "licence",
+   "legal",
+   "collection"
+  ],
+  "summary": "Clear an asset for its actual use: commercial or editorial, releases for people and property, licence terms rather than banners, AI provenance, and evidence kept with the file.",
+  "trigger": "Use before an asset is downloaded, again before it is delivered, and whenever the use changes (an editorial cut becomes an ad, a pitch becomes a broadcast). Not legal advice.",
+  "procedure": [
+   "Classify the use first: commercial (advertising, promotion, monetised content) or editorial (news, commentary, education). Monetised YouTube is commercial.",
+   "Inventory the rights in the frame: copyright in the image, model release, property release, trademark, publicity, music sync and any AI-generated content.",
+   "For commercial use, require a model release for every recognizable person and a property release for identifiable private property, artwork, tattoos and distinctive buildings.",
+   "Read the licence itself, not the search banner. Record the SPDX identifier, the source URL, the retrieval date and the exact terms that matter (territory, duration, media, derivatives).",
+   "Check the licence family for commercial use, derivatives and attribution. NC blocks commercial use; ND blocks the remix; SA can force the project's licence.",
+   "Check AI provenance. If the asset was generated, record the model, the date and any disclosure the delivery requires; a provenance claim is not proof.",
+   "Do not assume a free library cleared the people or the logos. CC0 waives copyright, not publicity, trademark or privacy rights.",
+   "Keep the receipt, the licence snapshot and the release in the asset record. A screenshot of a page that later changes is weak evidence.",
+   "Re-clear after any edit that changes the use. Blurring a logo does not turn editorial into commercial, and removing a person does not remove the release question.",
+   "When a right is unknown, reject the asset or escalate to counsel. Unknown is not a maybe."
+  ],
+  "tables": [
+   {
+    "title": "Use classification",
+    "columns": [
+     "Use",
+     "Commercial",
+     "Release needed",
+     "Example"
+    ],
+    "rows": [
+     [
+      "Advertisement",
+      "yes",
+      "model and property",
+      "paid social, TV spot"
+     ],
+     [
+      "Client promo",
+      "yes",
+      "model and property",
+      "a brand film"
+     ],
+     [
+      "Monetised YouTube",
+      "yes",
+      "model and property",
+      "ad revenue or sponsorship"
+     ],
+     [
+      "Pitch or internal",
+      "usually no",
+      "depends on audience",
+      "a private deck"
+     ],
+     [
+      "News report",
+      "no",
+      "none, editorial limits",
+      "a current event"
+     ],
+     [
+      "Commentary or review",
+      "no",
+      "none, editorial limits",
+      "a critique or essay"
+     ],
+     [
+      "Education",
+      "usually no",
+      "none, editorial limits",
+      "a classroom explainer"
+     ],
+     [
+      "Merchandise",
+      "yes",
+      "model, property, trademark",
+      "a poster or a shirt"
+     ]
+    ]
+   },
+   {
+    "title": "Rights inventory",
+    "columns": [
+     "Right",
+     "Question",
+     "Record"
+    ],
+    "rows": [
+     [
+      "Copyright",
+      "who owns the image and under what licence?",
+      "SPDX, terms URL, receipt"
+     ],
+     [
+      "Model release",
+      "is every recognizable person cleared for this use?",
+      "release id and date"
+     ],
+     [
+      "Property release",
+      "is the place or object private and identifiable?",
+      "release id and date"
+     ],
+     [
+      "Trademark",
+      "is a logo or brand visible?",
+      "blur, remove, or clear"
+     ],
+     [
+      "Publicity",
+      "is a person being used to endorse something?",
+      "release or reject"
+     ],
+     [
+      "Music sync",
+      "is there music in the clip?",
+      "licence or mute"
+     ],
+     [
+      "AI provenance",
+      "was any part generated, and must it be disclosed?",
+      "model, date, disclosure"
+     ],
+     [
+      "Territory and term",
+      "where and for how long is the licence valid?",
+      "dates and regions"
+     ]
+    ]
+   },
+   {
+    "title": "Licence families",
+    "columns": [
+     "Licence",
+     "Commercial",
+     "Derivatives",
+     "Attribution",
+     "Trap"
+    ],
+    "rows": [
+     [
+      "CC0-1.0",
+      "yes",
+      "yes",
+      "no",
+      "does not clear publicity or trademark"
+     ],
+     [
+      "CC-BY-4.0",
+      "yes",
+      "yes",
+      "yes",
+      "credit must travel with the asset"
+     ],
+     [
+      "CC-BY-SA-4.0",
+      "yes",
+      "yes, share alike",
+      "yes",
+      "can force the project's licence"
+     ],
+     [
+      "CC-BY-NC-4.0",
+      "no",
+      "yes",
+      "yes",
+      "monetised content is commercial"
+     ],
+     [
+      "CC-BY-ND-4.0",
+      "yes",
+      "no",
+      "yes",
+      "cropping or remixing can breach it"
+     ],
+     [
+      "Royalty-free stock",
+      "usually",
+      "usually",
+      "per terms",
+      "editorial-only assets are excluded"
+     ],
+     [
+      "Editorial-only",
+      "no",
+      "limited",
+      "per terms",
+      "blurring logos does not make it commercial"
+     ],
+     [
+      "Rights-managed",
+      "yes, per contract",
+      "per contract",
+      "per contract",
+      "term, territory and media are narrow"
+     ],
+     [
+      "Public domain mark",
+      "yes",
+      "yes",
+      "no",
+      "verify the jurisdiction and the work"
+     ]
+    ]
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "CC0 means no rights",
+    "why": "CC0 waives copyright, but publicity, privacy and trademark rights are separate",
+    "instead": "Inventory every right; use CC0 only for the copyright layer"
+   },
+   {
+    "tell": "The library cleared it, so every person is cleared",
+    "why": "Releases are recorded per clip and per person, and free libraries often have none",
+    "instead": "Check the release flag and the faces in the actual frame"
+   },
+   {
+    "tell": "Blurring a logo to make editorial footage commercial",
+    "why": "The licence restricts the use, not the pixel; editing does not change the terms",
+    "instead": "License commercial footage or change the use"
+   }
+  ],
+  "example": {
+   "brief": "A 10-second paid social ad using a stock clip of a street performer with a visible brand logo and a licensed track.",
+   "ops": [],
+   "expected": "Use classified commercial; model release required and present; property and trademark flags raised for the logo (clear, blur or replace); music sync licensed; clip licence is commercial, not editorial-only; evidence stored with the asset; AI provenance recorded as none; the ad does not ship until every right is cleared."
+  },
+  "asserts": [
+   {
+    "check": "manual:licence-url",
+    "why": "the licence URL must resolve and be archived; this build cannot verify it offline"
+   },
+   {
+    "check": "rubric:release-coverage",
+    "why": "whether every recognizable person and property is released is a frame-by-frame review"
+   },
+   {
+    "check": "rubric:ai-provenance",
+    "why": "generated content must be declared; a claim is not proof"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Adobe Stock: usage and licensing, editorial vs commercial",
+    "url": "https://helpx.adobe.com/stock/web/common-questions/usage-licensing.html"
+   },
+   {
+    "title": "Storyblocks: model and property releases explained",
+    "url": "https://www.storyblocks.com/resources/blog/model-and-property-releases-explained"
+   },
+   {
+    "title": "Pond5: legal guidelines for commercial and editorial content",
+    "url": "https://contributor.pond5.com/getting-started/legal-guidelines/"
+   },
+   {
+    "title": "Creative Commons: public domain, CC0 and the Public Domain Mark",
+    "url": "https://creativecommons.org/public-domain"
+   },
+   {
+    "title": "Ad Context Protocol: AI provenance and disclosure",
+    "url": "https://docs.adcontextprotocol.org/docs/creative/provenance"
+   }
+  ],
+  "notes": [
+   "This is production hygiene, not legal advice. Rights vary by jurisdiction and by contract; a real release question goes to counsel.",
+   "The collection record from asset-collection gives this skill the fields it needs. Clearance is a second pass over that record, not a replacement for it."
+  ]
+ }
+]

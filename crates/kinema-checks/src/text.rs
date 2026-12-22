@@ -1,4 +1,4 @@
-//! Type inside a bake: TYPE-MIXED-RUN, TYPE-ITALIC-EMPHASIS, TYPE-FAKE and TYPE-SCALE, measured
+//! Type inside a bake: TYPE-FAKE and TYPE-SCALE, measured
 //! on the text manifest that `kin compose bake` writes next to the bake's manifest.json.
 //!
 //! A baked composition is a video layer, so the document holds no text and the type rules could
@@ -13,7 +13,6 @@
 use crate::Defect;
 use kinema_doc::{ComposeAsset, Doc, LayerKind};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The sidecar the bake writes next to manifest.json.
@@ -71,7 +70,7 @@ pub struct Run {
     pub allow_mixed: Option<String>,
 }
 
-/// TYPE-MIXED-RUN, TYPE-ITALIC-EMPHASIS, TYPE-FAKE and TYPE-SCALE for every compose video layer
+/// TYPE-FAKE and TYPE-SCALE for every compose video layer
 /// in `comp` whose bake recorded a text manifest that still hashes to the recorded digest.
 pub fn text_defects(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
     let mut out = Vec::new();
@@ -98,7 +97,6 @@ pub fn text_defects(doc: &Doc, comp: &str, project: &Path) -> Vec<Defect> {
             continue;
         };
         let mut found = Vec::new();
-        mixed_blocks(&runs, &mut found);
         for run in &runs {
             fake_face(run, &mut found);
             small_text(run, compose.width, &mut found);
@@ -189,122 +187,6 @@ pub fn normalise_family(raw: &str) -> String {
         .unwrap_or(unquoted)
         .trim()
         .to_string()
-}
-
-/// A block mixes styles when its runs differ in family, colour or slant, or in weight by more
-/// than one step. Size is never a mix: a hierarchy is allowed to change size.
-fn mixed_blocks(runs: &[Run], out: &mut Vec<Defect>) {
-    let mut blocks: BTreeMap<&str, Vec<&Run>> = BTreeMap::new();
-    for r in runs {
-        blocks.entry(r.block.as_str()).or_default().push(r);
-    }
-    for (block, all) in blocks {
-        if all.iter().any(|r| r.allow_mixed.is_some()) {
-            continue;
-        }
-        // Only runs that are on screen at the same time can mix: the same node showing a paper
-        // counter in one hit and an ink counter in the next is not one block of mixed type.
-        let mut keep = vec![false; all.len()];
-        for i in 0..all.len() {
-            for j in (i + 1)..all.len() {
-                let (a, b) = (all[i], all[j]);
-                if a.first_frame <= b.last_frame && b.first_frame <= a.last_frame {
-                    keep[i] = true;
-                    keep[j] = true;
-                }
-            }
-        }
-        let members: Vec<&Run> = all
-            .iter()
-            .zip(&keep)
-            .filter(|(_, k)| **k)
-            .map(|(r, _)| *r)
-            .collect();
-        if members.len() < 2 {
-            continue;
-        }
-        // Code and terminal text carries syntax colours by design: a block set entirely in a
-        // monospace face may differ in colour.
-        let all_mono = members.iter().all(|r| is_mono(&r.family));
-        let families = distinct(members.iter().map(|r| r.family.to_lowercase()));
-        let colours = if all_mono {
-            1
-        } else {
-            distinct(members.iter().map(|r| r.colour.clone()))
-        };
-        let italic = members.iter().any(|r| r.italic);
-        let roman = members.iter().any(|r| !r.italic);
-        let lo = members.iter().map(|r| r.weight).min().unwrap_or(0);
-        let hi = members.iter().map(|r| r.weight).max().unwrap_or(0);
-        let mut differs: Vec<&str> = Vec::new();
-        if families > 1 {
-            differs.push("family");
-        }
-        if colours > 1 {
-            differs.push("colour");
-        }
-        if italic && roman {
-            differs.push("slant");
-        }
-        if hi - lo > WEIGHT_STEP_MAX_SPREAD {
-            differs.push("weight");
-        }
-        let first = members.iter().map(|r| r.first_frame).min().unwrap_or(0);
-        let shown: Vec<Value> = members
-            .iter()
-            .map(|r| json!({ "text": r.text, "family": r.family, "weight": r.weight, "style": r.style, "colour": r.colour, "size": r.size }))
-            .collect();
-        if !differs.is_empty() {
-            out.push(Defect {
-                code: "TYPE-MIXED-RUN",
-                severity: "warn",
-                comp: String::new(),
-                layer: None,
-                frame: Some(first),
-                evidence: json!({ "block": block, "differs": differs, "runs": shown }),
-                hint: "one block is one family, one colour and one slant. Emphasise with a weight step, a drawn bar or motion timing, or mark the block data-allow-mixed=\"reason\" when the contrast is the point".into(),
-                fix_op: None,
-            });
-        }
-        if italic && roman {
-            let italic_runs: Vec<&str> = members
-                .iter()
-                .filter(|r| r.italic)
-                .map(|r| r.text.as_str())
-                .collect();
-            let roman_runs: Vec<&str> = members
-                .iter()
-                .filter(|r| !r.italic)
-                .map(|r| r.text.as_str())
-                .collect();
-            out.push(Defect {
-                code: "TYPE-ITALIC-EMPHASIS",
-                severity: "warn",
-                comp: String::new(),
-                layer: None,
-                frame: Some(first),
-                evidence: json!({ "block": block, "italic": italic_runs, "roman": roman_runs }),
-                hint: "an italic word inside a roman line is an emphasis the eye reads as a second voice; use a weight step or a drawn bar".into(),
-                fix_op: None,
-            });
-        }
-    }
-}
-
-/// A monospace face: code, terminal and counter text.
-fn is_mono(family: &str) -> bool {
-    let f = family.to_lowercase();
-    ["mono", "code", "courier", "consolas", "menlo"]
-        .iter()
-        .any(|k| f.contains(k))
-}
-
-fn distinct<T: Ord>(items: impl Iterator<Item = T>) -> usize {
-    let mut set = std::collections::BTreeSet::new();
-    for i in items {
-        set.insert(i);
-    }
-    set.len()
 }
 
 /// TYPE-FAKE on a run: a family the bundle does not ship, a slant it has no face for, or a weight
@@ -474,105 +356,6 @@ mod tests {
         (project, compose_doc(bake, &digest, width))
     }
 
-    fn codes(found: &[Defect]) -> Vec<&'static str> {
-        found.iter().map(|d| d.code).collect()
-    }
-
-    #[test]
-    fn a_block_that_swaps_family_colour_and_slant_is_mixed() {
-        // The old B1 headline: "Motion," black sans, "written." cobalt serif italic.
-        let runs = [
-            run(
-                "headline",
-                "Motion,",
-                "Kinema Lato",
-                700,
-                "normal",
-                "#111214",
-                200.0,
-            ),
-            run(
-                "headline",
-                "written.",
-                "Kinema PT Serif",
-                400,
-                "italic",
-                "#2b50ff",
-                200.0,
-            ),
-        ];
-        let (project, doc) = project_with("old-b1", &runs, 1920);
-        let found = text_defects(&doc, "main", &project);
-        let mixed = found
-            .iter()
-            .find(|d| d.code == "TYPE-MIXED-RUN")
-            .expect("TYPE-MIXED-RUN");
-        assert_eq!(mixed.severity, "warn");
-        assert_eq!(mixed.layer.as_deref(), Some("shot"));
-        let differs: Vec<&str> = mixed.evidence["differs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| v.as_str().unwrap())
-            .collect();
-        // 400 to 700 is one step, so weight is not in the list here.
-        assert_eq!(differs, ["family", "colour", "slant"]);
-        assert_eq!(mixed.evidence["runs"][1]["text"], "written.");
-        assert!(codes(&found).contains(&"TYPE-ITALIC-EMPHASIS"));
-        // PT Serif ships italic at 400 only, so the serif italic itself is in the bundle.
-        assert!(!found.iter().any(|d| d.code == "TYPE-FAKE"));
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn colours_that_never_share_a_frame_and_syntax_colours_in_mono_are_not_mixed() {
-        // The same node shows ink in one hit and paper in the next: never on screen together.
-        let early = run(
-            "counter",
-            "19",
-            "Kinema Lato",
-            700,
-            "normal",
-            "#111214",
-            300.0,
-        )
-        .replace("\"last_frame\":0", "\"last_frame\":10");
-        let late = run(
-            "counter",
-            "19",
-            "Kinema Lato",
-            700,
-            "normal",
-            "#F4F2ED",
-            300.0,
-        )
-        .replace("\"first_frame\":0", "\"first_frame\":20")
-        .replace("\"last_frame\":0", "\"last_frame\":30");
-        // A code line with syntax colours, all in Space Mono, on screen together.
-        let kw = run(
-            "code",
-            "kin",
-            "Kinema Space Mono",
-            400,
-            "normal",
-            "#9DB4FF",
-            40.0,
-        );
-        let arg = run(
-            "code",
-            "demo",
-            "Kinema Space Mono",
-            400,
-            "normal",
-            "#E8EBF2",
-            40.0,
-        );
-        let (project, doc) = project_with("co-visible", &[early, late, kw, arg], 1920);
-        let found = text_defects(&doc, "main", &project);
-        assert!(!codes(&found).contains(&"TYPE-MIXED-RUN"), "{found:?}");
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
     #[test]
     fn a_single_style_block_passes_and_one_step_of_weight_is_emphasis() {
         let runs = [
@@ -607,68 +390,6 @@ mod tests {
         let (project, doc) = project_with("one-style", &runs, 1920);
         let found = text_defects(&doc, "main", &project);
         assert!(found.is_empty(), "{found:?}");
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn a_weight_wider_than_one_step_is_mixed_but_a_size_change_is_not() {
-        // Lato ships 400 and 700 only, so a wider spread needs a weight the bundle lacks: that is
-        // TYPE-FAKE as well, and the mixed-run finding is the one about the block.
-        let wide = [
-            run("b", "thin", "Kinema Lato", 100, "normal", "#111214", 200.0),
-            run("b", "heavy", "Kinema Lato", 700, "normal", "#111214", 200.0),
-        ];
-        let (project, doc) = project_with("wide", &wide, 1920);
-        let found = text_defects(&doc, "main", &project);
-        let mixed = found
-            .iter()
-            .find(|d| d.code == "TYPE-MIXED-RUN")
-            .expect("mixed");
-        assert_eq!(mixed.evidence["differs"], json!(["weight"]));
-        let _ = std::fs::remove_dir_all(&project);
-
-        let sized = [
-            run("b", "Big", "Kinema Lato", 700, "normal", "#111214", 200.0),
-            run("b", "small", "Kinema Lato", 700, "normal", "#111214", 56.0),
-        ];
-        let (project, doc) = project_with("sized", &sized, 1920);
-        assert!(text_defects(&doc, "main", &project).is_empty());
-        let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn a_block_that_opts_out_with_a_reason_is_not_mixed() {
-        let runs = [
-            run(
-                "quote",
-                "Quote,",
-                "Kinema Lato",
-                700,
-                "normal",
-                "#111214",
-                200.0,
-            ),
-            run(
-                "quote",
-                "said.",
-                "Kinema PT Serif",
-                400,
-                "italic",
-                "#2b50ff",
-                200.0,
-            )
-            .replace(
-                "\"first_frame\"",
-                "\"allow_mixed\":\"a quote set in its own voice\",\"first_frame\"",
-            ),
-        ];
-        let (project, doc) = project_with("opt-out", &runs, 1920);
-        let found = text_defects(&doc, "main", &project);
-        assert!(!codes(&found).contains(&"TYPE-MIXED-RUN"), "{found:?}");
-        assert!(
-            !codes(&found).contains(&"TYPE-ITALIC-EMPHASIS"),
-            "{found:?}"
-        );
         let _ = std::fs::remove_dir_all(&project);
     }
 

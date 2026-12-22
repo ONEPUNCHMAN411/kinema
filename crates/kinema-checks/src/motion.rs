@@ -6,7 +6,6 @@
 //! their speeds match at the cut, and whether any frame is empty. The pixel side (a flash
 //! frame, a blank render) is `kin strip`, not here.
 
-use std::collections::HashSet;
 
 use kinema_doc::{Doc, EvaluatedLayer, Layer, Prop};
 use serde_json::json;
@@ -56,25 +55,12 @@ const ON_SCREEN_OPACITY: f64 = 0.01;
 /// Run every motion and transition detector over one comp.
 pub(super) fn motion(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     let Ok(c) = doc.comp(comp) else { return };
-    // EASE-FLAT already names a track whose easing is linear or symmetric on a long move. A
-    // constant-speed track it reports is not reported again as an abrupt start.
-    let mut flat = Vec::new();
-    super::ease_flat(doc, comp, &mut flat);
-    let flat_tracks: HashSet<(String, String)> = flat
-        .iter()
-        .filter_map(|d| {
-            Some((
-                d.layer.clone()?,
-                d.evidence["property"].as_str()?.to_string(),
-            ))
-        })
-        .collect();
     for layer in &c.layers {
         for (field, prop) in animated(layer) {
             if field == "opacity" {
                 continue;
             }
-            track_checks(doc, comp, layer, field, prop, &flat_tracks, out);
+            track_checks(doc, comp, layer, field, prop, out);
         }
     }
     join_checks(doc, comp, out);
@@ -87,7 +73,6 @@ fn track_checks(
     layer: &Layer,
     field: &'static str,
     prop: &Prop,
-    flat: &HashSet<(String, String)>,
     out: &mut Vec<Defect>,
 ) {
     let Some(kfs) = prop.kf.as_ref() else { return };
@@ -110,9 +95,6 @@ fn track_checks(
     }
     let kf_times: Vec<f64> = kfs.iter().map(|k| k.t).collect();
     kink(doc, comp, layer, field, &kf_times, &times, &v, peak, out);
-    if flat.contains(&(layer.id.clone(), field.to_string())) {
-        return;
-    }
     if field == "transform.rotation" && spins(field, kfs) {
         return;
     }
@@ -715,8 +697,7 @@ mod tests {
 
     #[test]
     fn a_constant_speed_slide_built_from_short_segments_fails_abrupt() {
-        // Four 0.15 s linear segments of 15 px: EASE-FLAT sees no long segment, but the move
-        // is 0.6 s of constant speed, at full speed on its first and last frame.
+        // Four 0.15 s linear segments of 15 px: 0.6 s of constant speed, at full speed on its first and last frame.
         let mut doc = doc_with(vec![solid("slider", 0.0, 2.0)]);
         let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
         layer.transform.position = Some(
@@ -728,26 +709,6 @@ mod tests {
         );
         let found = defects(&doc);
         assert!(has(&found, "MOTION-ABRUPT"), "{found:?}");
-        assert!(!has(&found, "EASE-FLAT"));
-    }
-
-    #[test]
-    fn a_one_second_linear_slide_is_reported_once_by_ease_flat() {
-        let mut doc = doc_with(vec![solid("slider", 0.0, 2.0)]);
-        let layer = &mut doc.comps.get_mut("main").unwrap().layers[0];
-        layer.transform.position = Some(
-            serde_json::from_value(
-                json!({"kf": [[0.0, [0.0, 540.0]], [1.0, [600.0, 540.0]]], "ease": "linear"}),
-            )
-            .unwrap(),
-        );
-        let mut all = Vec::new();
-        super::super::ease_flat(&doc, "main", &mut all);
-        assert!(has(&all, "EASE-FLAT"));
-        assert!(
-            !has(&defects(&doc), "MOTION-ABRUPT"),
-            "EASE-FLAT already reports it"
-        );
     }
 
     #[test]

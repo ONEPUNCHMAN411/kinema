@@ -1,14 +1,7 @@
-//! Taste: the craft layer as data, so an agent can read it instead of guessing.
+//! Notes for the agent that makes a film: what the owner likes, and how Kinema's own tools are used.
 //!
-//! A skill is not prose alone. It carries a trigger (when to read it), a procedure, the
-//! exact tables the decision needs, the anti-patterns that give the work away, a worked
-//! example, the detectors that gate it, and the sources it was drawn from. The bundled
-//! packs are embedded, so `kin skills show <id>` works offline and cannot drift from what
-//! was reviewed.
-//!
-//! The corpus is the numeric half: durations, easing curves in Kinema's own `bezier(...)`
-//! syntax, stagger budgets, contrast floors, type ladders, camera focal lengths and mix
-//! levels. A skill says what to do; the corpus says how much.
+//! General craft (composition, colour, type, easing, story) is left out on purpose: the models that read
+//! this know it. A note earns its place by saying something they cannot know.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,18 +13,12 @@ pub const LICENCES: &[&str] = &["MIT", "Apache-2.0", "CC0-1.0", "CC-BY-4.0", "OF
 /// Every detector this build can run. A skill may only claim one of these, because an
 /// assert is a promise the engine can keep.
 pub const DETECTORS: &[&str] = &[
-    "STAGGER",
-    "EASE-FLAT",
-    "HOLD-NONE",
     "SHUTTER",
     "TYPE-FAKE",
-    "PALETTE",
     "CHROMA",
     "BANDING",
     "READ",
     "TYPE-SCALE",
-    "TYPE-MIXED-RUN",
-    "TYPE-ITALIC-EMPHASIS",
     "SAFE-AREA",
     "ASSET-TIER",
     "DAMAGE-CONTINUITY",
@@ -40,7 +27,6 @@ pub const DETECTORS: &[&str] = &[
     "SIM-STRAIN",
     "SIM-POP",
     "SIM-SCALE",
-    "GLITCH-OVERUSE",
     "FOOT-SLIDE",
     "ROOT-DOUBLE",
     "JOINT-LIMIT",
@@ -54,17 +40,11 @@ pub const DETECTORS: &[&str] = &[
     "TRANS-VELMATCH",
     "TRANS-DEAD",
     "TRANS-STROBE",
-    "STORY-PROOF",
-    "STORY-CLAIM",
-    "STORY-ARC",
-    "STORY-REAL",
-    "STORY-TIME",
     "CAMERA-JERK",
     "TYPE-INK-HIDDEN",
     "HARD-CUT",
     "AUDIO-JOIN",
     "SFX-MASKED",
-    "COLOR-SCRIPT",
     "SCREEN-DIRECTION",
     "FLIGHT-TOY",
     "RIG-STRETCH",
@@ -72,8 +52,7 @@ pub const DETECTORS: &[&str] = &[
     "CLOTH-INTERSECT",
     "MOTION-RANGE",
     "GLYPH-SHAPE",
-    "STYLE-COPY",
-    "STYLE-COVERAGE",
+    "LOUD",
     "SFX-LOUD",
     "SFX-HARSH",
     "SFX-CHOP",
@@ -165,27 +144,16 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 20] = [
-    include_str!("../assets/skills/craft.json"),
-    include_str!("../assets/skills/motion-curves.json"),
-    include_str!("../assets/skills/design.json"),
-    include_str!("../assets/skills/motion.json"),
-    include_str!("../assets/skills/motion-direction.json"),
-    include_str!("../assets/skills/transitions.json"),
-    include_str!("../assets/skills/stage.json"),
-    include_str!("../assets/skills/assets.json"),
-    include_str!("../assets/skills/depth.json"),
-    include_str!("../assets/skills/story-first.json"),
-    include_str!("../assets/skills/finishing.json"),
-    include_str!("../assets/skills/compositing.json"),
-    include_str!("../assets/skills/worlds.json"),
-    include_str!("../assets/skills/motiondesign.json"),
+const BUNDLED: [&str; 9] = [
+    include_str!("../assets/skills/core.json"),
     include_str!("../assets/skills/film.json"),
+    include_str!("../assets/skills/worlds.json"),
+    include_str!("../assets/skills/sound.json"),
     include_str!("../assets/skills/lighting.json"),
+    include_str!("../assets/skills/motiondesign.json"),
+    include_str!("../assets/skills/compositing.json"),
+    include_str!("../assets/skills/finishing.json"),
     include_str!("../assets/skills/keyframes.json"),
-    include_str!("../assets/skills/video-teardown-1.json"),
-    include_str!("../assets/skills/video-teardown-2.json"),
-    include_str!("../assets/skills/video-teardown-3.json"),
 ];
 
 fn bundled() -> &'static Vec<Skill> {
@@ -217,51 +185,9 @@ pub fn by_tag(tag: &str) -> Vec<&'static Skill> {
         .collect()
 }
 
-/// The numeric half of taste.
-pub fn corpus() -> &'static Value {
-    static CORPUS: OnceLock<Value> = OnceLock::new();
-    CORPUS.get_or_init(|| {
-        serde_json::from_str(include_str!("../assets/corpus.json"))
-            .expect("the bundled corpus is valid JSON")
-    })
-}
-
-pub fn corpus_section(name: &str) -> Option<&'static Value> {
-    corpus().get(name)
-}
-
-/// How a brief's words choose skills. Data, not code: `assets/selection.json` maps word
-/// families to skill ids and corpus sections, and names the always-set and the film rule.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Selection {
-    pub schema: String,
-    pub always: Vec<String>,
-    pub film_always: Vec<String>,
-    pub film_words: Vec<String>,
-    pub film_min_seconds: u32,
-    pub duration_units: Vec<String>,
-    pub groups: Vec<SelectionGroup>,
-}
-
-/// One word family. Every word in `words` (matched after plural folding) points at `skills`
-/// and, when set, at the corpus `section`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SelectionGroup {
-    pub words: Vec<String>,
-    pub skills: Vec<String>,
-    #[serde(default)]
-    pub section: Option<String>,
-}
-
-/// The bundled word-to-skill table.
-pub fn selection() -> &'static Selection {
-    static TABLE: OnceLock<Selection> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!("../assets/selection.json"))
-            .expect("the bundled selection table is valid JSON")
-    })
+/// The skills that explain a check, for the reader of its finding.
+pub fn for_code(code: &str) -> Vec<String> {
+    skills().iter().filter(|s| s.asserts.iter().any(|a| a.check == code)).map(|s| s.id.clone()).collect()
 }
 
 /// Parse a skill pack: one skill object or an array of them.
@@ -325,11 +251,8 @@ pub fn vet(pack: &[Skill]) -> Vec<String> {
         if s.tags.is_empty() {
             problems.push(at("tags are empty"));
         }
-        if s.procedure.len() < 2 {
-            problems.push(at("procedure needs at least two steps"));
-        }
-        if s.anti_patterns.len() < 2 {
-            problems.push(at("name at least two anti-patterns"));
+        if s.procedure.is_empty() {
+            problems.push(at("procedure is empty"));
         }
         for (i, t) in s.tables.iter().enumerate() {
             if t.columns.is_empty() {
@@ -362,9 +285,6 @@ pub fn vet(pack: &[Skill]) -> Vec<String> {
                     problems.push(at(&format!("example op {i} has no `reason`")));
                 }
             }
-        }
-        if s.sources.is_empty() {
-            problems.push(at("cite at least one source"));
         }
         for src in &s.sources {
             if !src.url.starts_with("https://") {
@@ -519,77 +439,14 @@ mod tests {
         assert!(problems.is_empty(), "{problems:#?}");
     }
 
-    /// The story pack is bundled, passes vetting, and claims only the five story detectors.
+    /// Notes stay notes: general craft lessons grew this to 600 KB once.
     #[test]
-    fn the_story_pack_is_bundled_and_claims_the_story_detectors() {
-        let story = skill("story-first").expect("story-first is bundled");
-        assert_eq!(story.licence, "MIT");
-        let checks: Vec<&str> = story.asserts.iter().map(|a| a.check.as_str()).collect();
-        assert_eq!(
-            checks,
-            [
-                "STORY-PROOF",
-                "STORY-CLAIM",
-                "STORY-ARC",
-                "STORY-REAL",
-                "STORY-TIME"
-            ]
-        );
-        assert!(checks.iter().all(|c| DETECTORS.contains(c)));
-        assert!(story.sources.iter().any(|s| s.url.contains("moonb.io")));
-        assert!(story.sources.iter().any(|s| s.url.contains("milanote.com")));
-    }
-
-    /// The curve skill is bundled, claims only real detectors, and carries numbers rather than a
-    /// pack: no XML, no base64 blob, no preset data.
-    #[test]
-    fn the_motion_curves_skill_is_numbers_not_a_pack() {
-        let skill = skill("motion-curves").expect("motion-curves is bundled");
-        assert!(skill.tables.len() >= 3, "the tables are the point of the skill");
-        let checks: Vec<&str> = skill.asserts.iter().map(|a| a.check.as_str()).collect();
-        assert!(checks.contains(&"EASE-FLAT"), "it must claim the ease detector");
-        assert!(checks.iter().all(|c| DETECTORS.contains(c)));
-        let text = serde_json::to_string(skill).unwrap();
-        assert!(!text.contains("<PremiereData"), "no pack XML is embedded");
-        assert!(!text.contains("<Keyframes>"), "no pack keyframes are embedded");
-        assert!(
-            !text.contains(";\"") || !text.contains("254016000000"),
-            "no raw keyframe ticks are embedded"
-        );
-        assert!(
-            skill
-                .notes
-                .iter()
-                .any(|n| n.to_lowercase().contains("no pack file")),
-            "the provenance note says the packs are not redistributed"
-        );
-    }
-
-    #[test]
-    fn the_bundled_pack_covers_the_craft() {
-        assert!(
-            skills().len() >= 15,
-            "the taste layer should cover motion, design, colour, type and stage, got {}",
-            skills().len()
-        );
-        let tags: std::collections::BTreeSet<&str> = skills()
-            .iter()
-            .flat_map(|s| s.tags.iter().map(String::as_str))
-            .collect();
-        for want in [
-            "motion",
-            "design",
-            "colour",
-            "type",
-            "3d",
-            "sound",
-            "accessibility",
-            "assets",
-            "camera",
-            "legal",
-        ] {
-            assert!(tags.contains(want), "no skill is tagged {want}: {tags:?}");
-        }
+    fn the_notes_stay_short() {
+        let all: usize = skills().iter().map(|s| markdown(s).len()).sum();
+        assert!(all < 200_000, "{all} bytes: leave out what a model already knows");
+        for s in skills() { assert!(markdown(s).len() < 9_000, "{} is {} bytes", s.id, markdown(s).len()); }
+        for id in ["owner-taste", "make-a-film"] { assert!(skill(id).is_some_and(|s| s.tags.iter().any(|t| t == "always")), "{id}"); }
+        assert_eq!(for_code("CAMERA-JERK"), ["fly-the-camera"]);
     }
 
     #[test]
@@ -604,54 +461,8 @@ mod tests {
     }
 
     #[test]
-    fn the_corpus_has_usable_values() {
-        for section in ["motion", "colour", "type", "camera", "stage", "sound"] {
-            assert!(
-                corpus_section(section).is_some(),
-                "missing corpus section {section}"
-            );
-        }
-        // Easing strings are in the syntax the document actually accepts.
-        let easing = &corpus()["motion"]["easing"];
-        let mut curves = 0;
-        for (_, v) in easing.as_object().expect("easing is an object") {
-            let s = v.as_str().expect("an easing is a string");
-            assert!(
-                bezier_ok(s),
-                "{s} is not linear, hold or bezier(x1,y1,x2,y2)"
-            );
-            curves += 1;
-        }
-        assert!(curves >= 6, "expected a full easing family, got {curves}");
-
-        let contrast = &corpus()["colour"]["contrast"];
-        assert_eq!(contrast["body_text"], 4.5);
-        assert_eq!(contrast["large_text"], 3.0);
-        let targets = &corpus()["sound"]["loudness"]["youtube_lufs"];
-        assert_eq!(targets, -14.0);
-    }
-
-    #[test]
-    fn markdown_carries_the_sections_an_agent_needs() {
-        let md = markdown(skill("motion-principles").expect("bundled"));
-        for heading in [
-            "## Trigger",
-            "## Procedure",
-            "## Anti-patterns",
-            "## Asserts",
-            "## Sources",
-        ] {
-            assert!(md.contains(heading), "missing {heading} in\n{md}");
-        }
-        assert!(
-            md.contains("| Curve |"),
-            "the easing table should render: {md}"
-        );
-    }
-
-    #[test]
     fn vet_catches_what_a_reader_would_have_to_take_on_trust() {
-        let good = skill("colour-system").expect("bundled").clone();
+        let good = skill("asset-legal").expect("bundled").clone();
         let mut bad = good.clone();
         bad.licence = "GPL-3.0".into();
         bad.procedure.clear();
@@ -665,7 +476,7 @@ mod tests {
         let problems = vet(&[bad]);
         for want in [
             "licence",
-            "two steps",
+            "procedure is empty",
             "columns",
             "FANCY",
             "https",
@@ -680,7 +491,7 @@ mod tests {
 
     #[test]
     fn a_pack_parses_as_one_object_or_an_array() {
-        let one = serde_json::to_vec(&skill("craft-contract").unwrap()).unwrap();
+        let one = serde_json::to_vec(&skill("owner-taste").unwrap()).unwrap();
         assert_eq!(parse_pack(&one).unwrap().len(), 1);
         let arr = serde_json::to_vec(&skills()[..2]).unwrap();
         assert_eq!(parse_pack(&arr).unwrap().len(), 2);
@@ -688,17 +499,4 @@ mod tests {
         assert!(parse_pack(b"42").is_err());
     }
 
-    fn bezier_ok(s: &str) -> bool {
-        if s == "linear" || s == "hold" {
-            return true;
-        }
-        let Some(rest) = s.strip_prefix("bezier(") else {
-            return false;
-        };
-        let Some(nums) = rest.strip_suffix(')') else {
-            return false;
-        };
-        let parts: Vec<&str> = nums.split(',').collect();
-        parts.len() == 4 && parts.iter().all(|p| p.trim().parse::<f64>().is_ok())
-    }
 }

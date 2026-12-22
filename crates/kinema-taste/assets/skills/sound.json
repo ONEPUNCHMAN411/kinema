@@ -1,0 +1,197 @@
+[
+ {
+  "id": "sound-stage",
+  "title": "Sound from the scene itself",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "sound",
+   "foley",
+   "surround",
+   "3d"
+  ],
+  "summary": "Things sound at their places, heard by the camera: distance, passing pitch, walls, the room, 5.1 to 7.1.4, headphones, object master.",
+  "trigger": "A 3D scene needs sound: vehicles, breaking things, footsteps, weather, anything that moves past.",
+  "procedure": [
+   "In the scene file or beside it: `export const sound = () => stage({ seconds, ear: cameraEar(...), things: [...] })` from `@kinema/compose/sound`, built from the same functions of time that move the picture.",
+   "`kc stage <entry> --out stage.json`, then `kin audio stage stage.json -o mix.wav`; add `--layout 5.1` or `headphones`, or `--objects master.wav` for a mixing stage (ADM, checked against the EBU reference player).",
+   "`carSound(run, { engine: { file, cylinders: 8 }, tyres, skid })` needs one recording of the engine revving through its range; the report says which speeds it holds.",
+   "`breakSound(bake, { kit, what: 'stone' })` and `stepSound([leftFoot, rightFoot], { kit, seconds })` take hits from the motion. `kin audio kit <folder> -o kit.json` sorts recordings by material.",
+   "`weatherSound` puts rain and wind on three sides and thunder as late as it is far.",
+   "A room: `room: roomFrom(scene)` takes the walls from the scene (`userData.sounds = 'brick'` or false), or `{ box: { size, made_of } }`. Outdoors leave the walls 'open'."
+  ],
+  "tables": [
+   {
+    "title": "Level of a thing, LUFS at 1 m",
+    "columns": [
+     "Thing",
+     "About"
+    ],
+    "rows": [
+     [
+      "voice",
+      "-20"
+     ],
+     [
+      "footstep",
+      "-28"
+     ],
+     [
+      "breaking stone, 1 joule",
+      "-16"
+     ],
+     [
+      "car",
+      "-12"
+     ],
+     [
+      "thunder",
+      "+28"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "SFX-LOUD",
+    "why": "measured by kin check or the mixer"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Setting the loudness of a passing thing by hand",
+    "why": "distance already does it",
+    "instead": "set its level at 1 m and leave the rest"
+   },
+   {
+    "tell": "A loop for an engine",
+    "why": "it does not follow the picture",
+    "instead": "a rev recording with `cylinders`"
+   }
+  ],
+  "sources": []
+ },
+ {
+  "id": "mixing-chain",
+  "title": "Equaliser, compressor, de-esser, room, cleaning",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "sound",
+   "mixing",
+   "voice",
+   "cleanup"
+  ],
+  "summary": "`kin audio chain` and `kin audio clean`: channel-strip steps in JSON that report what they did.",
+  "trigger": "A voice, a music bus or a recording has to be shaped or cleaned.",
+  "procedure": [
+   "`kin audio chain in.wav --steps voice -o out.wav`; `--show voice` prints a ready-made chain to change: voice, radio, telephone, next_room, underwater, bus, impact.",
+   "Steps: low_cut, high_cut, low_shelf, high_shelf, bell, notch, compress, multiband, de_ess, saturate, gate, width, gain, loudness, limit, reverb (a recorded or computed room), denoise, dehum, declick.",
+   "`kin audio clean in.wav -o out.wav --amount 12` takes out clicks, mains hum and steady noise. Clean before compressing.",
+   "Read what each step reports: `usual_db` above 12 on a compressor is too much; `never reached` means it does nothing.",
+   "A room to use as reverb: `kin audio room room.json --from x,y,z --ear x,y,z -o ir.wav`."
+  ],
+  "tables": [],
+  "asserts": [
+   {
+    "check": "LOUD",
+    "why": "measured by kin check or the mixer"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Noise reduction of 25 dB because there is noise",
+    "why": "the voice turns watery",
+    "instead": "6 to 12 dB and leave a floor"
+   }
+  ],
+  "sources": []
+ },
+ {
+  "id": "edit-by-words",
+  "title": "Transcribe, then cut a recording by its text",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "sound",
+   "editing",
+   "captions",
+   "voice"
+  ],
+  "summary": "Speech to text with a time for every word; ums, pauses, retakes and whole sentences cut from the text.",
+  "trigger": "Talking footage, narration, an interview, or captions are needed.",
+  "procedure": [
+   "`kin audio transcribe talk.wav -o words.json --srt captions.srt` (first time `--fetch`; runs on the processor, about twice as fast as real time on a desktop). Look at `check_these`: words it was unsure of.",
+   "`kin audio cut words.json --in talk.wav -o out.wav --drop ums --pause 0.4 --retakes`.",
+   "Or write the text as it should be, using the words that were said, and pass `--text edited.txt`; sentences may change places. `never_said` lists what is not in the recording.",
+   "`--plan cut.json` keeps the pieces for the picture, `--words after.json` the new times for captions."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [
+   {
+    "tell": "Taking out every breath and pause",
+    "why": "people stop sounding like people",
+    "instead": "keep 0.3 to 0.5 s"
+   }
+  ],
+  "sources": []
+ },
+ {
+  "id": "write-a-score",
+  "title": "Music played by recorded instruments",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "sound",
+   "music",
+   "orchestra"
+  ],
+  "summary": "`kin audio score`: you write the notes, a recorded orchestra plays them in a hall, on the film's beats.",
+  "trigger": "A film needs its own music.",
+  "procedure": [
+   "`kin audio instruments` lists who can play, how, and the range (first time `--fetch`; public domain).",
+   "Write a score.json: tempo, `marks` [[beat, second]] for moments of the film, parts with `play`, `how` (long, short, pluck, shiver, hit, roll), `notes` and `loud`.",
+   "Notes are pitch:beats at sounding pitch (basses too): `D4:2 F4+A4:1 -:1 (D3:.5 A3:.5)x4 E4:1*0.8`. Touching notes in a long part are joined.",
+   "`loud` over beats is the performance: 0.15 a breath, 0.5 speaking, 0.9 everything. Give every phrase a rise and a fall.",
+   "`kin audio score score.json -o music.wav --midi music.mid`. Read `clashes` (held half steps), `notes`, and the tempo bend at the marks; look at a spectrogram for the shape.",
+   "Strings alone sound small: double the melody in octaves or with a horn, keep the bass an octave and more under the rest."
+  ],
+  "tables": [
+   {
+    "title": "Common mistakes the report shows",
+    "columns": [
+     "Report",
+     "Means"
+    ],
+    "rows": [
+     [
+      "clashes at a beat you did not intend",
+      "a part began on the wrong beat: count its rests"
+     ],
+     [
+      "outside what was recorded",
+      "change the octave or the player"
+     ],
+     [
+      "the tempo bends by more than 8 %",
+      "move a bar line, not the music"
+     ]
+    ]
+   }
+  ],
+  "asserts": [],
+  "anti_patterns": [
+   {
+    "tell": "Block chords in all parts moving together",
+    "why": "it sounds like an organ",
+    "instead": "give the inner parts their own lines and entries"
+   }
+  ],
+  "sources": []
+ }
+]

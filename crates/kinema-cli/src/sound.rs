@@ -9,10 +9,12 @@
 //! - `transcribe <in> -o words.json [--model small.en] [--fetch]`: speech to text with a time for every word.
 //! - `cut <words.json> [--text edited.txt] [--drop ums] [--pause 0.4] [--retakes] [--in talk.wav -o out.wav]`: edit a
 //!   recording by its words.
+//! - `score <score.json> -o music.wav [--midi m.mid] [--parts <folder>]`: a written score played by recorded instruments.
+//! - `instruments [--fetch] [--dir <folder>]`: who can play.
 //! - `kit <folder> [-o kit.json]`: sorts a folder of recorded hits by what they are made of.
 
 use super::{audio_err, get, io_err, load_audio_any, looks_like_audio, positionals, usage, R};
-use kinema_audio::{chain, room, speech, stage, surround, textedit, AudioError, Wav};
+use kinema_audio::{chain, players, room, score, speech, stage, surround, textedit, AudioError, Wav};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -86,7 +88,7 @@ pub fn stage_cmd(argv: &[String]) -> R {
     let d = stage::render(&s, RATE, &mut loader(base)).map_err(audio_err)?;
     save(to, &chain::wav(&d.mix, RATE), 24)?;
     let mut said = json!({"ok": true, "file": to, "stage": d.report});
-    if let Some(o) = objects { let b = surround::object_master(&d.bed, &d.objects, RATE as u32); let p = Path::new(o); fs::write(p, &b).map_err(|e| io_err(p, &e))?; said["objects"] = json!({"file": o, "bed": "5.1", "objects": d.objects.iter().map(|x| x.0.name.clone()).collect::<Vec<_>>(), "note": "each hit is part of the bed mix only; things with a path are objects"}); }
+    if let Some(o) = objects { let b = surround::object_master(&d.bed, &d.objects, RATE as u32); let p = Path::new(o); fs::write(p, &b).map_err(|e| io_err(p, &e))?; said["objects"] = json!({"file": o, "bed": "5.1", "objects": d.objects.iter().map(|x| x.0.name.clone()).collect::<Vec<_>>(), "note": "hits, beds and the room are in the bed; things with a path are objects"}); }
     Ok(said)
 }
 
@@ -183,4 +185,44 @@ pub fn cut_cmd(argv: &[String]) -> R {
     if let Some(o) = get(argv, "--words") { put(o, json!({"seconds": note["seconds"], "words": speech::to_json(&after)}).to_string())?; }
     if let Some(o) = out(argv) { let w = source.ok_or_else(|| usage("--in names the recording to cut"))?; let r = f64::from(w.sample_rate); save(o, &chain::wav(&textedit::join(&chain::planes(&w), &keep, r), r), 24)?; }
     Ok(json!({"ok": true, "file": out(argv), "cut": note, "keep": if segments.len() > 60 { json!(segments.len()) } else { json!(segments) }, "never_said": missing, "text": after.iter().map(|w| w.text.clone()).collect::<Vec<_>>().join(" ").chars().take(1500).collect::<String>()}))
+}
+
+/// Folders with instruments: --dir, KINEMA_INSTRUMENTS, ~/.kinema/instruments.
+fn orchestra(argv: &[String]) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = super::get_all(argv, "--dir").into_iter().map(PathBuf::from).collect();
+    if let Ok(d) = std::env::var("KINEMA_INSTRUMENTS") { out.push(d.into()); }
+    if let Ok(h) = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")) { out.push(Path::new(&h).join(".kinema/instruments")); }
+    out
+}
+pub fn instruments_cmd(argv: &[String]) -> R {
+    let dirs = orchestra(argv);
+    if argv.iter().any(|a| a == "--fetch") {
+        let to = dirs.last().cloned().ok_or_else(|| usage("--dir names the folder to fetch into"))?;
+        fs::create_dir_all(&to).map_err(|e| io_err(&to, &e))?;
+        for (name, url) in [("VSCO-2-CE", "https://codeload.github.com/sgossner/VSCO-2-CE/tar.gz/refs/heads/SFZ"), ("VCSL", "https://codeload.github.com/sgossner/VCSL/tar.gz/refs/heads/sfz")] {
+            if fs::read_dir(&to).is_ok_and(|r| r.flatten().any(|e| e.file_name().to_string_lossy().starts_with(name))) { continue; }
+            let pack = to.join(format!("{name}.tar.gz"));
+            let ok = std::process::Command::new("curl").args(["-sSfL", "--retry", "3", "-o"]).arg(&pack).arg(url).status().is_ok_and(|s| s.success()) && std::process::Command::new("tar").arg("xzf").arg(&pack).arg("-C").arg(&to).status().is_ok_and(|s| s.success());
+            let _ = fs::remove_file(&pack);
+            if !ok { return Err(usage(&format!("could not fetch {name}; get it from github.com/sgossner and pass --dir <folder>"))); }
+        }
+    }
+    let all = players::shelf(&dirs);
+    let ready: Vec<Value> = players::PLAYERS.iter().map(|p| { let how: Vec<&str> = p.1.iter().filter(|h| all.contains_key(h.1)).map(|h| h.0).collect(); let range = p.1.iter().find_map(|h| all.get(h.1)).and_then(|f| players::Instrument::open(f).ok()).map(|i| { let (a, b) = i.range(); format!("{} to {}", players::name_of(a), players::name_of(b)) }); json!({"play": p.0, "how": how, "range": range}) }).collect();
+    let mut others: Vec<&String> = all.keys().filter(|k| !players::PLAYERS.iter().any(|p| p.1.iter().any(|h| h.1 == k.as_str()))).collect();
+    others.sort();
+    Ok(json!({"ok": true, "folders": dirs, "players": ready, "more": others, "hint": if all.is_empty() { Some("nothing here yet: --fetch gets VSCO 2 and VCSL, recorded and in the public domain (CC0), 6 GB on disk") } else { None }}))
+}
+pub fn score_cmd(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let (Some(file), Some(to)) = (pos.get(2), out(argv)) else { return Err(usage("kin audio score <score.json> -o <music.wav> [--midi out.mid] [--parts <folder>] [--layout stereo|5.1|7.1.4] [--dir <instruments>]")) };
+    let (mut v, _) = json_file(file)?;
+    if let Some(l) = get(argv, "--layout") { v["layout"] = json!(l); }
+    let s: score::Score = serde_json::from_value(v).map_err(|e| usage(&format!("{file}: {e}")))?;
+    let read = |p: &Path| load_audio_any(p).map_err(|e| AudioError { code: "audio-unreadable", message: format!("{}: {}", p.display(), e["error"]["message"].as_str().unwrap_or("cannot be decoded")), hint: "a recording of the instrument is missing or broken" });
+    let d = score::play(&s, &orchestra(argv), RATE, &read).map_err(audio_err)?;
+    save(to, &chain::wav(&d.mix, RATE), 24)?;
+    if let Some(m) = get(argv, "--midi") { fs::write(m, &d.midi).map_err(|e| io_err(Path::new(m), &e))?; }
+    if let Some(p) = get(argv, "--parts") { for (n, x) in &d.parts { save(&format!("{p}/{}.wav", n.replace(' ', "-")), &chain::wav(&vec![x.clone()], RATE), 24)?; } }
+    Ok(json!({"ok": true, "file": to, "score": d.report}))
 }

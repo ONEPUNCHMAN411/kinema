@@ -116,10 +116,10 @@ impl Speech {
             Ok(Mat { r, c: v.len() / r.max(1), v })
         };
         let num = |k: &str| config[k].as_u64().map(|v| v as usize).ok_or_else(|| bad(format!("config.json has no {k}")));
-        let mut attn = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String, heads: usize| -> Result<Attn, AudioError> { let mut l = |n: &str, b: bool| -> Result<Lin, AudioError> { Ok(Lin { w: get(&format!("{p}.{n}.weight"))?, b: if b { get(&format!("{p}.{n}.bias"))?.v } else { vec![] } }) }; Ok(Attn { q: l("q_proj", true)?, k: l("k_proj", false)?, v: l("v_proj", true)?, o: l("out_proj", true)?, heads }) };
+        let attn = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String, heads: usize| -> Result<Attn, AudioError> { let mut l = |n: &str, b: bool| -> Result<Lin, AudioError> { Ok(Lin { w: get(&format!("{p}.{n}.weight"))?, b: if b { get(&format!("{p}.{n}.bias"))?.v } else { vec![] } }) }; Ok(Attn { q: l("q_proj", true)?, k: l("k_proj", false)?, v: l("v_proj", true)?, o: l("out_proj", true)?, heads }) };
         fn norm(get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String) -> Result<Norm, AudioError> { Ok(Norm { w: get(&format!("{p}.weight"))?.v, b: get(&format!("{p}.bias"))?.v }) }
         fn lin(get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, p: String) -> Result<Lin, AudioError> { Ok(Lin { w: get(&format!("{p}.weight"))?, b: get(&format!("{p}.bias"))?.v }) }
-        let mut stack = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, side: &str, layers: usize, heads: usize, cross: bool| -> Result<Vec<Block>, AudioError> {
+        let stack = |get: &mut dyn FnMut(&str) -> Result<Mat, AudioError>, side: &str, layers: usize, heads: usize, cross: bool| -> Result<Vec<Block>, AudioError> {
             (0..layers).map(|i| { let p = format!("{side}.layers.{i}"); Ok(Block { n1: norm(get, format!("{p}.self_attn_layer_norm"))?, own: attn(get, format!("{p}.self_attn"), heads)?, cross: if cross { Some((norm(get, format!("{p}.encoder_attn_layer_norm"))?, attn(get, format!("{p}.encoder_attn"), heads)?)) } else { None }, n2: norm(get, format!("{p}.final_layer_norm"))?, up: lin(get, format!("{p}.fc1"))?, down: lin(get, format!("{p}.fc2"))? }) }).collect()
         };
         let enc = stack(&mut get, "encoder", num("encoder_layers")?, num("encoder_attention_heads")?, false)?;
@@ -348,6 +348,16 @@ fn settle(w: &mut [Word], loud: &[f32], end: f64) {
     let high = s[s.len() * 95 / 100];
     let still = floor + 0.28 * (high - floor);
     let at = |t: f64| loud.get(((t * 50.0) as usize).min(loud.len() - 1)).copied().unwrap_or(-99.0);
+    // A real pause between two words is where one ends and the next begins, wherever the network drew the line.
+    for i in 1..w.len() {
+        let (lo, hi) = (w[i - 1].from + 0.06, w[i].to - 0.06);
+        if w[i].from - w[i - 1].to > 0.3 { continue; }
+        let mut best = (0.0, 0.0);
+        let mut from: Option<f64> = None;
+        let mut t = lo;
+        while t <= hi + 0.02 { if t <= hi && at(t) < still { from.get_or_insert(t); } else if let Some(f) = from.take() { if t - f > best.1 - best.0 { best = (f, t); } } t += 0.02; }
+        if best.1 - best.0 >= 0.12 { w[i - 1].to = best.0; w[i].from = best.1; }
+    }
     for i in 0..w.len() {
         // Silence in front of a word belongs to nobody.
         let stop = w[i].to;

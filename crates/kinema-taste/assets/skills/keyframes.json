@@ -1,35 +1,70 @@
 [
-  {
-    "id": "keyframes",
-    "title": "Keyframes: tracks, tangents, layers and secondary motion",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "O",
-    "tags": ["keyframes", "animation", "curves", "easing", "motion", "timing"],
-    "summary": "Animate with keyframe tracks the way a graph editor does: the right tangent per key, path and speed kept apart, quaternion rotation, layers and clips, springy secondary motion, and the motion checks.",
-    "trigger": "Read before animating any object or camera by keys, cleaning up motion capture or a baked simulation, or fixing motion that pops, overshoots, freezes or looks robotic. Not for procedural motion with no keys (use the motion systems).",
-    "procedure": [
-      "Block with constant keys (hold poses on the beats), then switch to auto-clamped to spline the motion; this avoids drift between poses.",
-      "Use auto-clamped by default: it never overshoots its neighbours. Use plateau where a value must sit still between equal keys; spline only when overshoot is wanted; tcb for fine control of tension at a key.",
-      "Move objects with motionPath: the path decides where, its timing decides how fast; use roving keys when the middle waypoints should not change the speed.",
-      "Rotate with QuatTrack (squad), never by interpolating Euler angles; run unwrapEuler on imported Euler data.",
-      "Add secondary motion with springFollow on child parts (antennas, cables, a camera on a rig): damping 0.3-0.5 overshoots and settles.",
-      "Hold key poses with movingHold (1-3% drift) so nothing freezes dead; add breakdown keys favouring the pose the motion is heading to.",
-      "Run checkMotion on every hero track and fix KEY-POP, OVERSHOOT-UNINTENDED, DEAD-HOLD and LINEAR-ROBOTIC before rendering."
-    ],
-    "anti_patterns": [
-      { "tell": "Objects drift backwards between two equal keys", "why": "Auto or spline tangents overshoot into a boomerang", "instead": "Use auto-clamped or plateau, or keep path and speed apart with motionPath" },
-      { "tell": "Motion starts and stops like a machine", "why": "Linear keys with no ease", "instead": "Auto-clamped keys, a breakdown before the stop, a small settle with springFollow" },
-      { "tell": "A spinning object flips half a turn for one frame", "why": "Euler angles wrapped at 180 degrees", "instead": "Quaternion keys, or unwrapEuler on the imported data" },
-      { "tell": "The hero freezes completely while holding a pose", "why": "An exact hold reads as dead", "instead": "A moving hold with 1-3% drift" }
-    ],
-    "asserts": [
-      { "check": "manual:keyframe-curves", "why": "checkMotion reports per track; it is not yet a kin check detector" }
-    ],
-    "sources": [
-      { "title": "Autodesk Maya: Graph Editor tangents", "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Maya-Animation/files/GUID-43A4FE2C-4863-4EA6-B6AE-6D2B6757F6C7.htm" },
-      { "title": "Blender manual: F-Curve modifiers", "url": "https://docs.blender.org/manual/en/4.2/editors/graph_editor/fcurves/modifiers.html" },
-      { "title": "Adobe After Effects: keyframe interpolation", "url": "https://helpx.adobe.com/after-effects/desktop/animate-in-after-effects/animation-keyframes/keyframe-interpolation.html" }
-    ]
-  }
+ {
+  "id": "keyframes",
+  "title": "Keyframes: tracks, tangents, layers and secondary motion",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "O",
+  "tags": [
+   "keyframes",
+   "animation",
+   "curves",
+   "easing",
+   "motion",
+   "timing"
+  ],
+  "summary": "Animate with keyframe tracks the way a graph editor does: the right tangent per key, path and speed kept apart, quaternion rotation, layers and clips, springy secondary motion, and the motion checks.",
+  "trigger": "Read before animating any object or camera by keys, cleaning up motion capture or a baked simulation, or fixing motion that pops, overshoots, freezes or looks robotic. Not for procedural motion with no keys (use the motion systems).",
+  "procedure": [
+   "Block with constant keys (hold poses on the beats), then switch to auto-clamped to spline the motion; this avoids drift between poses.",
+   "Use auto-clamped by default: it never overshoots its neighbours. Use plateau where a value must sit still between equal keys; spline only when overshoot is wanted; tcb for fine control of tension at a key.",
+   "Move objects with motionPath: the path decides where, its timing decides how fast; use roving keys when the middle waypoints should not change the speed.",
+   "Rotate with QuatTrack (squad), never by interpolating Euler angles; run unwrapEuler on imported Euler data.",
+   "Add secondary motion with springFollow on child parts (antennas, cables, a camera on a rig): damping 0.3-0.5 overshoots and settles.",
+   "Hold key poses with movingHold (1-3% drift) so nothing freezes dead; add breakdown keys favouring the pose the motion is heading to.",
+   "Run checkMotion on every hero track and fix KEY-POP, OVERSHOOT-UNINTENDED, DEAD-HOLD and LINEAR-ROBOTIC before rendering."
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Objects drift backwards between two equal keys",
+    "why": "Auto or spline tangents overshoot into a boomerang",
+    "instead": "Use auto-clamped or plateau, or keep path and speed apart with motionPath"
+   },
+   {
+    "tell": "Motion starts and stops like a machine",
+    "why": "Linear keys with no ease",
+    "instead": "Auto-clamped keys, a breakdown before the stop, a small settle with springFollow"
+   },
+   {
+    "tell": "A spinning object flips half a turn for one frame",
+    "why": "Euler angles wrapped at 180 degrees",
+    "instead": "Quaternion keys, or unwrapEuler on the imported data"
+   },
+   {
+    "tell": "The hero freezes completely while holding a pose",
+    "why": "An exact hold reads as dead",
+    "instead": "A moving hold with 1-3% drift"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:keyframe-curves",
+    "why": "checkMotion reports per track; it is not yet a kin check detector"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Autodesk Maya: Graph Editor tangents",
+    "url": "https://help.autodesk.com/cloudhelp/2025/ENU/Maya-Animation/files/GUID-43A4FE2C-4863-4EA6-B6AE-6D2B6757F6C7.htm"
+   },
+   {
+    "title": "Blender manual: F-Curve modifiers",
+    "url": "https://docs.blender.org/manual/en/4.2/editors/graph_editor/fcurves/modifiers.html"
+   },
+   {
+    "title": "Adobe After Effects: keyframe interpolation",
+    "url": "https://helpx.adobe.com/after-effects/desktop/animate-in-after-effects/animation-keyframes/keyframe-interpolation.html"
+   }
+  ]
+ }
 ]

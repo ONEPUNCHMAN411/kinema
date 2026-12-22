@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import {
   focusPull,
   checkScreenDirection,
-  checkColorScript,
   computeScopes,
   bakeFlightPath,
   formationMember,
@@ -32,15 +31,6 @@ describe('finishing & editorial (Step 12: N3, N4, M6, S46)', () => {
       { id: 'sh02', direction: -1, declaredCross: true },
     ]);
     expect(ok.length).toBe(0);
-  });
-
-  test('checkColorScript flags flat sequence transitions and undeclared mid-sequence breaks', () => {
-    const f = checkColorScript([
-      { id: 's1', sequence: 'A', meanLuma: 0.2, hueDeg: 210 },
-      { id: 's2', sequence: 'A', meanLuma: 0.22, hueDeg: 35 },
-      { id: 's3', sequence: 'B', meanLuma: 0.23, hueDeg: 40 },
-    ]);
-    expect(f.length).toBe(2);
   });
 
   test('computeScopes reports histogram and exposure zones accurately', () => {

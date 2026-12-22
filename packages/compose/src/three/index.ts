@@ -213,13 +213,10 @@ export {
 export {
   focusPull,
   checkScreenDirection,
-  checkColorScript,
   computeScopes,
   type FocusPullSpec,
   type ScreenDirectionShot,
   type ScreenDirectionFinding,
-  type ColorScriptShot,
-  type ColorScriptFinding,
   type ScopeReport,
 } from './cinema.ts';
 export {
@@ -233,15 +230,6 @@ export {
   type FlightPathOptions,
   type FlightFinding,
 } from './flight.ts';
-export {
-  checkStyleCoverage,
-  dHash64,
-  hamming64,
-  checkStyleCopy,
-  type StyleElementRule,
-  type StyleKit,
-  type StyleCoverageFinding,
-} from './styleKit.ts';
 export {
   SPLAT_EXTENSIONS,
   isSplatPath,

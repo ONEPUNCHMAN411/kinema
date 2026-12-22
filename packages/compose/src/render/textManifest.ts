@@ -2,7 +2,7 @@
  * The text manifest: every piece of type a bake drew, merged across the sampled frames.
  *
  * `kin compose bake` writes it next to manifest.json as text-manifest.json. `kin check` reads it
- * for the type detectors (TYPE-MIXED-RUN, TYPE-ITALIC-EMPHASIS, TYPE-FAKE, TYPE-SCALE), because a
+ * for the type detectors (TYPE-FAKE, TYPE-SCALE), because a
  * baked composition is a video layer and its text is otherwise invisible to the document.
  *
  * Sampling: frame 0, the last frame, and every TEXT_SAMPLE_STRIDE-th frame. Text that appears

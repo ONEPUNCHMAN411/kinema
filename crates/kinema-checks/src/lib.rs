@@ -12,21 +12,17 @@ pub mod compose;
 pub mod cue;
 pub mod layout;
 pub mod light;
-pub mod palette;
 pub mod safe;
-pub mod skills;
 mod cut;
 mod jump;
 pub mod loud;
 mod motion;
-pub mod story;
 pub mod text;
 pub mod type3d;
 pub mod tier;
 pub mod damage;
 pub mod vfx;
 pub mod sim;
-pub mod glitch;
 pub mod figure;
 pub mod cuts3d;
 
@@ -81,36 +77,27 @@ pub fn run(doc: &Doc, comp: &str, frame: Option<u32>) -> Vec<Defect> {
 pub fn run_with(
     doc: &Doc,
     comp: &str,
-    frame: Option<u32>,
+    _frame: Option<u32>,
     decode: Option<loud::Decoder>,
 ) -> Vec<Defect> {
     let mut out = Vec::new();
     let Ok(c) = doc.comp(comp) else {
         return out;
     };
-    let fps = doc.fps;
-    let frame_of = |t: f64| fps.ticks_to_frame(kinema_time::seconds_to_ticks(t));
 
     type_fake(doc, comp, &mut out);
-    type_scale(doc, comp, &mut out);
     read(doc, comp, &mut out);
     chroma(doc, comp, &mut out);
-    palette(doc, comp, &mut out);
     look_drift(doc, comp, &mut out);
     banding(doc, comp, &mut out);
-    ease_flat(doc, comp, &mut out);
-    hold_none(doc, comp, &mut out);
     shutter(doc, comp, &mut out);
     retime_audio(doc, comp, &mut out);
-    stagger(doc, comp, frame, &mut out, frame_of);
     matte_cover(doc, comp, &mut out);
     empty_comp(doc, comp, &mut out);
-    depth_flat(doc, comp, &mut out);
     camera_inside(doc, comp, &mut out);
     modifier(doc, comp, &mut out);
     jump::jump_cut(doc, comp, &mut out);
     motion::motion(doc, comp, &mut out);
-    story::story(doc, comp, &mut out);
     if let Some(decode) = decode {
         loud::loud(doc, comp, decode, &mut out);
         cut::cut_timing(doc, comp, decode, &mut out);
@@ -358,60 +345,6 @@ fn keyframe_times(p: &kinema_doc::Prop) -> Vec<f64> {
         .unwrap_or_default()
 }
 
-/// A comp with a camera whose visible layers all sit at one depth reads as a flat slide: the
-/// camera has no parallax to show. Advisory, because the remedy is a choice of depths only the
-/// author can make. Sampled at five times; the busiest moment with at least three layers counts.
-fn depth_flat(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    let Some(cam) = &c.camera else { return };
-    // (layers, spread, focal, time) of the busiest sample that is flat.
-    let mut worst: Option<(usize, f64, f64, f64)> = None;
-    for i in 0..5 {
-        let t = (i as f64 + 0.5) / 5.0 * c.duration;
-        let Ok(state) = cam.resolve(c.size, t, doc) else {
-            continue;
-        };
-        let zs: Vec<f64> = c
-            .layers
-            .iter()
-            .filter(|l| l.kind != LayerKind::Audio && t >= l.start && t < l.start + l.duration)
-            .filter_map(|l| layer_z(l, t, doc))
-            .collect();
-        if zs.len() < 3 {
-            continue;
-        }
-        let hi = zs.iter().cloned().fold(f64::MIN, f64::max);
-        let lo = zs.iter().cloned().fold(f64::MAX, f64::min);
-        let spread = hi - lo;
-        if spread >= 0.05 * state.focal {
-            continue;
-        }
-        if worst.is_none_or(|w| zs.len() > w.0) {
-            worst = Some((zs.len(), spread, state.focal, t));
-        }
-    }
-    if let Some((n, spread, focal, t)) = worst {
-        out.push(Defect {
-            code: "DEPTH-FLAT",
-            severity: "warn",
-            comp: comp.to_string(),
-            layer: None,
-            frame: None,
-            evidence: json!({
-                "visible_layers": n,
-                "z_spread": spread,
-                "focal": focal,
-                "spread_limit": 0.05 * focal,
-                "at": t,
-            }),
-            hint: format!(
-                "{n} layers share one depth (spread {spread:.0} px against a focal length of {focal:.0} px), so the camera shows no parallax; give the planes distinct z, for example transform.z of -240, 0 and 360"
-            ),
-            fix_op: None,
-        });
-    }
-}
-
 /// A layer within 1% of the focal length of the lens plane fills the frame or vanishes as the
 /// camera crosses it. Checked at every keyframe of the camera or of a layer's depth, and at each
 /// layer's start. Advisory: the author chooses where the plane should go.
@@ -507,138 +440,6 @@ fn travel(field: &str, a: &Value, b: &Value) -> f64 {
             _ => 0.0,
         },
     }
-}
-
-/// A curve that accelerates and decelerates by the same amount is the default
-/// interpolation of every slide template. Real motion is biased: quick out, slow in.
-fn is_symmetric(ease: &kinema_doc::Ease) -> bool {
-    let f = |u: f64| ease.apply(u);
-    (f(0.5) - 0.5).abs() < 0.02 && (f(0.25) + f(0.75) - 1.0).abs() < 0.04
-}
-
-fn ease_flat(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    for layer in &c.layers {
-        for (field, prop) in animated(layer) {
-            let Some(kfs) = prop.kf.as_ref() else {
-                continue;
-            };
-            let ease = kinema_doc::Ease::parse(prop.ease.as_deref());
-            let flat = matches!(ease, kinema_doc::Ease::Linear);
-            if !flat && !is_symmetric(&ease) {
-                continue;
-            }
-            let threshold = match field {
-                "transform.position" => 0.02 * c.size[0].min(c.size[1]) as f64,
-                "transform.rotation" => 2.0,
-                _ => 0.02,
-            };
-            let mut worst_dur = 0.0f64;
-            let mut worst_travel = 0.0f64;
-            for pair in kfs.windows(2) {
-                let dur = (pair[1].t - pair[0].t).max(0.0);
-                let dist = travel(field, &pair[0].v, &pair[1].v);
-                if dur > 0.2 || dist > threshold {
-                    worst_dur = worst_dur.max(dur);
-                    worst_travel = worst_travel.max(dist);
-                }
-            }
-            if worst_dur == 0.0 && worst_travel == 0.0 {
-                continue;
-            }
-            let mut fixed = serde_json::to_value(prop).unwrap_or_else(|_| json!({}));
-            if let Some(obj) = fixed.as_object_mut() {
-                obj.insert("ease".into(), json!("bezier(.2,.9,.1,1)"));
-            }
-            out.push(Defect {
-                code: "EASE-FLAT",
-                severity: "warn",
-                comp: comp.into(),
-                layer: Some(layer.id.clone()),
-                frame: None,
-                evidence: json!({
-                    "property": field,
-                    "easing": ease.canonical(),
-                    "verdict": if flat { "linear" } else { "symmetric" },
-                    "longest_segment_s": (worst_dur * 1000.0).round() / 1000.0,
-                    "furthest_travel": (worst_travel * 100.0).round() / 100.0,
-                }),
-                hint: "linear and symmetric easing read as mechanical on long or large moves; bias the curve so it leaves fast and settles slowly".into(),
-                fix_op: Some(set_prop(
-                    format!("comp:{comp}/layer:{}/{field}", layer.id),
-                    fixed,
-                    "bias the easing: fast out, slow in",
-                )),
-            });
-        }
-    }
-}
-
-fn moved(a: &[kinema_doc::EvaluatedLayer], b: &[kinema_doc::EvaluatedLayer]) -> bool {
-    if a.len() != b.len() {
-        return true;
-    }
-    for (x, y) in a.iter().zip(b.iter()) {
-        if x.visible != y.visible {
-            return true;
-        }
-        if (x.position[0] - y.position[0]).abs() > 0.5
-            || (x.position[1] - y.position[1]).abs() > 0.5
-            || (x.scale[0] - y.scale[0]).abs() > 0.005
-            || (x.scale[1] - y.scale[1]).abs() > 0.005
-            || (x.rotation - y.rotation).abs() > 0.25
-            || (x.opacity - y.opacity).abs() > 0.005
-        {
-            return true;
-        }
-    }
-    false
-}
-
-/// Constant motion is the loudest generated tell: nothing ever resolves.
-fn hold_none(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    if c.duration < 3.0 {
-        return;
-    }
-    let step = 0.125;
-    let mut prev: Option<Vec<kinema_doc::EvaluatedLayer>> = None;
-    let mut last_still = 0.0f64;
-    let mut worst_gap = 0.0f64;
-    let mut t = 0.0;
-    while t <= c.duration + 1e-9 {
-        let cur = doc.eval_comp(comp, t).ok();
-        if let (Some(a), Some(b)) = (prev.as_ref(), cur.as_ref()) {
-            if moved(a, b) {
-                worst_gap = worst_gap.max(t - last_still);
-            } else {
-                last_still = t;
-            }
-        }
-        prev = cur;
-        t += step;
-    }
-    if worst_gap <= 3.0 {
-        return;
-    }
-    out.push(Defect {
-        code: "HOLD-NONE",
-        severity: "warn",
-        comp: comp.into(),
-        layer: None,
-        frame: None,
-        evidence: json!({
-            "longest_motion_s": (worst_gap * 1000.0).round() / 1000.0,
-            "comp_duration_s": c.duration,
-            "sampled_every_s": step,
-        }),
-        hint: "no still moment in over three seconds: let a composition settle before the next move, by repeating a keyframe value or ending the animation early".into(),
-        // Advisory, and not for want of trying. A still needs every moving layer frozen in
-        // the same window, so one hold pair per step cannot clear it: the fixpoint would
-        // freeze layers one at a time while the rest still move, and each hold rewires the
-        // ease of a curve the author chose. Which beat should hold is the directing call.
-        fix_op: None,
-    });
 }
 
 /// A keyframed `media.time` retimes a video picture, but no audio is retimed with it: the
@@ -776,72 +577,6 @@ fn chroma(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
                 json!(fixed.to_hex()),
                 "drop the text to a neutral so chroma subsampling cannot smear it",
             )),
-        });
-    }
-}
-
-/// Sizes should come from the modular scale, and there should be few of them.
-fn type_scale(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    // A document with a look is measured against its own scale; otherwise the house one.
-    let steps = match &doc.look {
-        Some(look) => kinema_type::ladder(look.scale.base, look.scale.ratio, look.scale.steps),
-        None => kinema_type::house_ladder(),
-    };
-    let mut sizes: Vec<f64> = Vec::new();
-    for layer in &c.layers {
-        let Some(text) = &layer.text else { continue };
-        if !sizes.iter().any(|s| (s - text.size).abs() < 0.5) {
-            sizes.push(text.size);
-        }
-        let Some((step, off)) = kinema_type::nearest_step(text.size, &steps) else {
-            continue;
-        };
-        // 3% is about a quarter of a step at a 1.25 ratio: below it the eye reads the
-        // size as the step, above it the size is simply off the system.
-        if off > 0.03 {
-            out.push(Defect {
-                code: "TYPE-SCALE",
-                severity: "warn",
-                comp: comp.into(),
-                layer: Some(layer.id.clone()),
-                frame: None,
-                evidence: json!({
-                    "reason": "off the scale",
-                    "size": text.size,
-                    "nearest": step.size,
-                    "role": kinema_type::role_of(step.index),
-                    "off_by_ratio": (off * 1000.0).round() / 1000.0,
-                }),
-                hint: format!(
-                    "{} px is not on the house scale; the nearest step is {} px ({})",
-                    text.size,
-                    step.size,
-                    kinema_type::role_of(step.index)
-                ),
-                fix_op: Some(set_prop(
-                    format!("comp:{comp}/layer:{}/text.size", layer.id),
-                    json!(step.size),
-                    "put the size on the modular scale",
-                )),
-            });
-        }
-    }
-    if sizes.len() > 4 {
-        out.push(Defect {
-            code: "TYPE-SCALE",
-            severity: "warn",
-            comp: comp.into(),
-            layer: None,
-            frame: None,
-            evidence: json!({
-                "reason": "too many sizes",
-                "distinct": sizes.len(),
-                "sizes": sizes,
-                "budget": 4,
-            }),
-            hint: "four sizes is a hierarchy; more is a slide deck. Which size to drop is a directing call, so `kin type` shows the ladder to choose from".into(),
-            fix_op: None,
         });
     }
 }
@@ -1282,193 +1017,6 @@ fn read(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
     }
 }
 
-/// Colour roles: one accent, one neutral ramp. Two accent hues is how projects start
-/// to look like a template rather than a design.
-///
-/// Out-of-Rec.709 is not checked: the document stores colour as 8-bit sRGB, whose primaries
-/// are Rec.709's, so every colour the document can state is inside that gamut. A wider
-/// space would be a model change first, and only then a check. A rainbow gradient is one
-/// whose three or more chromatic stops span 120 degrees of hue.
-fn palette(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    for layer in &c.layers {
-        let gradients = [
-            (
-                "solid.gradient",
-                layer.solid.as_ref().and_then(|s| s.gradient.as_ref()),
-            ),
-            (
-                "shape.gradient",
-                layer.shape.as_ref().and_then(|s| s.gradient.as_ref()),
-            ),
-        ];
-        for (field, g) in gradients.into_iter().filter_map(|(f, g)| g.map(|g| (f, g))) {
-            let hues: Vec<f64> = g
-                .stops
-                .iter()
-                .filter(|s| s.color.is_accent())
-                .map(|s| s.color.oklab_hue())
-                .collect();
-            if hues.len() < 3 {
-                continue;
-            }
-            let span = hue_span(&hues);
-            if span < 120.0 {
-                continue;
-            }
-            out.push(Defect {
-                code: "PALETTE",
-                severity: "warn",
-                comp: comp.into(),
-                layer: Some(layer.id.clone()),
-                frame: None,
-                evidence: json!({
-                    "check": "rainbow_gradient",
-                    "field": field,
-                    "hue_span_deg": (span * 10.0).round() / 10.0,
-                    "chromatic_stops": hues.len(),
-                    "limit_deg": 120,
-                }),
-                hint: format!(
-                    "the gradient on `{}` sweeps {:.0} degrees of hue; keep one accent and let a neutral ramp carry the rest",
-                    layer.id, span
-                ),
-                fix_op: None,
-            });
-        }
-    }
-    palette_accents(doc, comp, out);
-}
-
-/// The smallest arc, in degrees, that covers every hue in `hues`.
-fn hue_span(hues: &[f64]) -> f64 {
-    let mut h: Vec<f64> = hues.iter().map(|x| x.rem_euclid(360.0)).collect();
-    h.sort_by(f64::total_cmp);
-    let mut biggest_gap = 360.0 - (h[h.len() - 1] - h[0]);
-    for pair in h.windows(2) {
-        biggest_gap = biggest_gap.max(pair[1] - pair[0]);
-    }
-    360.0 - biggest_gap
-}
-
-fn palette_accents(doc: &Doc, comp: &str, out: &mut Vec<Defect>) {
-    let Ok(c) = doc.comp(comp) else { return };
-    let mut accents: Vec<(String, f64, Rgba, String)> = Vec::new();
-    for layer in &c.layers {
-        for (field, color) in layer_colors(doc, layer) {
-            if color.is_accent() {
-                accents.push((layer.id.clone(), color.oklab_hue(), color, field));
-            }
-        }
-    }
-    if accents.len() < 2 {
-        return;
-    }
-    // Cluster by hue within 25 degrees.
-    let mut clusters: Vec<Vec<(String, f64, Rgba, String)>> = Vec::new();
-    for a in accents {
-        match clusters.iter_mut().find(|cl| {
-            let h = cl[0].1;
-            let d = (a.1 - h).abs().min(360.0 - (a.1 - h).abs());
-            d <= 25.0
-        }) {
-            Some(cl) => cl.push(a),
-            None => clusters.push(vec![a]),
-        }
-    }
-    if clusters.len() > 1 {
-        clusters.sort_by_key(|c| std::cmp::Reverse(c.len()));
-        let loser = &clusters[clusters.len() - 1];
-        let (layer_id, hue, color, field) = &loser[0];
-        let neutral = Rgba::opaque(0x9a, 0xa0, 0xa6);
-        out.push(Defect {
-            code: "PALETTE",
-            severity: "warn",
-            comp: comp.into(),
-            layer: Some(layer_id.clone()),
-            frame: None,
-            evidence: json!({
-                "accent_hues": clusters.iter().map(|cl| (cl[0].1 * 10.0).round() / 10.0).collect::<Vec<_>>(),
-                "offending": { "hue": (hue * 10.0).round() / 10.0, "colour": color.to_hex(), "field": field },
-            }),
-            hint: "more than one accent hue; keep one accent and let neutrals carry the rest".into(),
-            fix_op: Some(set_prop(
-                format!("comp:{comp}/layer:{layer_id}/{field}"),
-                json!(neutral.to_hex()),
-                "demote the second accent to a neutral",
-            )),
-        });
-    }
-}
-
-fn layer_colors(doc: &Doc, layer: &kinema_doc::Layer) -> Vec<(String, Rgba)> {
-    let mut v = Vec::new();
-    if let Some(s) = &layer.solid {
-        v.push(("solid.color".to_string(), s.color));
-    }
-    if let Some(s) = &layer.shape {
-        // A shape's colour is a property; the layer's start is where a colour check reads it.
-        if let Ok(Some(c)) = s.fill_at(layer.start, doc) {
-            v.push(("shape.color".to_string(), c));
-        }
-    }
-    if let Some(t) = &layer.text {
-        v.push(("text.color".to_string(), t.color));
-    }
-    v
-}
-
-/// Pros offset entrances by two to four frames so the eye can follow. Everything
-/// arriving on one frame is the most common generated-looking tell.
-fn stagger<F>(doc: &Doc, comp: &str, _frame: Option<u32>, out: &mut Vec<Defect>, frame_of: F)
-where
-    F: Fn(f64) -> u32,
-{
-    let Ok(c) = doc.comp(comp) else { return };
-    if c.layers.len() < 3 {
-        return;
-    }
-    let mut groups: std::collections::BTreeMap<u32, Vec<String>> =
-        std::collections::BTreeMap::new();
-    for layer in &c.layers {
-        groups
-            .entry(frame_of(layer.start))
-            .or_default()
-            .push(layer.id.clone());
-    }
-    let (frame, ids) = groups
-        .iter()
-        .max_by_key(|(_, ids)| ids.len())
-        .map(|(f, ids)| (*f, ids.clone()))
-        .expect("non-empty");
-    let share = ids.len() as f64 / c.layers.len() as f64;
-    if share <= 0.7 {
-        return;
-    }
-    let last = ids.last().cloned().unwrap_or_default();
-    let offset = doc.frame_time(frame + 3);
-    out.push(Defect {
-        code: "STAGGER",
-        severity: "warn",
-        comp: comp.into(),
-        layer: Some(last.clone()),
-        frame: Some(frame),
-        evidence: json!({
-            "entering_on_frame": frame,
-            "layers": ids,
-            "share": (share * 100.0).round() / 100.0,
-        }),
-        hint:
-            "more than 70% of layers enter on one frame; offset by 2-4 frames so the eye can follow"
-                .into(),
-        fix_op: Some(set_prop(
-            format!("comp:{comp}/layer:{last}/start"),
-            json!(offset),
-            "offset this entrance by three frames",
-        )),
-    });
-}
-
 pub struct FixStep {
     pub code: &'static str,
     pub layer: Option<String>,
@@ -1728,26 +1276,6 @@ mod tests {
     }
 
     #[test]
-    fn everything_entering_on_one_frame_is_caught() {
-        let mut doc = Doc::starter();
-        for layer in doc.comps.get_mut("main").unwrap().layers.iter_mut() {
-            layer.start = 0.0;
-        }
-        let found = defects(&doc);
-        let stagger = found.iter().find(|d| d.code == "STAGGER").expect("STAGGER");
-        let fix = stagger.fix_op.clone().unwrap();
-        let op: kinema_doc::Op = serde_json::from_value(fix).unwrap();
-        doc.apply(&op).unwrap();
-        assert!(
-            !defects(&doc).iter().any(|d| d.code == "STAGGER"),
-            "fix should clear it"
-        );
-        for d in &found {
-            assert!(d.fix_op.is_some(), "{} must carry a fix_op", d.code);
-        }
-    }
-
-    #[test]
     fn low_contrast_is_caught_with_a_working_fix() {
         let mut doc = Doc::starter();
         doc.comps.get_mut("main").unwrap().layers[2]
@@ -1767,63 +1295,6 @@ mod tests {
         assert!(
             !defects(&doc2).iter().any(|d| d.code == "READ"),
             "fix should clear the defect"
-        );
-    }
-
-    #[test]
-    fn linear_easing_on_a_long_move_is_caught_and_fixed() {
-        let mut doc = Doc::starter();
-        doc.comps.get_mut("main").unwrap().layers[2]
-            .transform
-            .position
-            .as_mut()
-            .unwrap()
-            .ease = Some("linear".into());
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "EASE-FLAT")
-            .expect("EASE-FLAT");
-        assert_eq!(d.evidence["verdict"], "linear");
-        let op: kinema_doc::Op = serde_json::from_value(d.fix_op.clone().unwrap()).unwrap();
-        doc.apply(&op).unwrap();
-        assert!(
-            !defects(&doc).iter().any(|d| d.code == "EASE-FLAT"),
-            "the biased curve should clear it"
-        );
-    }
-
-    #[test]
-    fn symmetric_beziers_are_caught() {
-        let mut doc = Doc::starter();
-        doc.comps.get_mut("main").unwrap().layers[2]
-            .transform
-            .position
-            .as_mut()
-            .unwrap()
-            .ease = Some("bezier(.42,0,.58,1)".into());
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "EASE-FLAT")
-            .expect("EASE-FLAT");
-        assert_eq!(d.evidence["verdict"], "symmetric");
-    }
-
-    #[test]
-    fn constant_motion_is_caught_and_is_advisory() {
-        let mut doc = Doc::starter();
-        doc.comps.get_mut("main").unwrap().layers[2]
-            .transform
-            .position = Some(serde_json::from_str(r#"{"expr":"[160 + t * 120, 600]"}"#).unwrap());
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "HOLD-NONE")
-            .expect("HOLD-NONE");
-        assert!(
-            d.fix_op.is_none(),
-            "choosing a beat to hold is a directing call"
         );
     }
 
@@ -1944,29 +1415,6 @@ mod tests {
             400
         );
         assert!(!defects(&doc).iter().any(|d| d.code == "TYPE-FAKE"));
-    }
-
-    #[test]
-    fn an_off_scale_size_is_caught_and_snapped() {
-        let mut doc = Doc::starter();
-        doc.comps.get_mut("main").unwrap().layers[2]
-            .text
-            .as_mut()
-            .unwrap()
-            .size = 24.0;
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "TYPE-SCALE")
-            .expect("TYPE-SCALE");
-        assert_eq!(d.evidence["nearest"], 25.0);
-        let op: kinema_doc::Op = serde_json::from_value(d.fix_op.clone().unwrap()).unwrap();
-        doc.apply(&op).unwrap();
-        assert_eq!(
-            doc.comps["main"].layers[2].text.as_ref().unwrap().size,
-            25.0
-        );
-        assert!(!defects(&doc).iter().any(|d| d.code == "TYPE-SCALE"));
     }
 
     #[test]
@@ -2096,50 +1544,6 @@ mod tests {
     }
 
     #[test]
-    fn a_three_stop_rainbow_is_caught_and_a_two_stop_blend_is_not() {
-        let mut doc = Doc::starter();
-        let rgb = |r, g, b| kinema_doc::Rgba::opaque(r, g, b);
-        let stop = |at, color| kinema_doc::Stop { at, color };
-        let mut g = bg_gradient();
-        g.stops = vec![
-            stop(0.0, rgb(0xff, 0x00, 0x00)),
-            stop(0.5, rgb(0x00, 0xff, 0x00)),
-            stop(1.0, rgb(0x00, 0x00, 0xff)),
-        ];
-        doc.comps.get_mut("main").unwrap().layers[0]
-            .solid
-            .as_mut()
-            .unwrap()
-            .gradient = Some(g.clone());
-        let found = defects(&doc);
-        let rainbow = found
-            .iter()
-            .find(|d| d.code == "PALETTE" && d.evidence["check"] == "rainbow_gradient")
-            .expect("a red-green-blue ramp is a rainbow");
-        assert!(rainbow.evidence["hue_span_deg"].as_f64().unwrap() >= 120.0);
-
-        g.stops = vec![
-            stop(0.0, rgb(0xff, 0x00, 0x00)),
-            stop(1.0, rgb(0x00, 0x00, 0xff)),
-        ];
-        doc.comps.get_mut("main").unwrap().layers[0]
-            .solid
-            .as_mut()
-            .unwrap()
-            .gradient = Some(g);
-        assert!(!defects(&doc)
-            .iter()
-            .any(|d| d.evidence["check"] == "rainbow_gradient"));
-    }
-
-    #[test]
-    fn hue_span_is_the_smallest_arc_that_holds_every_hue() {
-        assert!((hue_span(&[0.0, 120.0, 240.0]) - 240.0).abs() < 1e-9);
-        // Crossing zero: 350 and 10 are 20 degrees apart, not 340.
-        assert!((hue_span(&[350.0, 10.0, 0.0]) - 20.0).abs() < 1e-9);
-    }
-
-    #[test]
     fn text_outside_the_title_safe_area_is_caught_and_moved_inside_by_its_fix() {
         let mut doc = Doc::starter();
         doc.comps.get_mut("main").unwrap().layers[2]
@@ -2199,46 +1603,6 @@ mod tests {
     }
 
     #[test]
-    fn the_look_supplies_the_scale() {
-        let mut doc = Doc::starter();
-        if let Some(look) = doc.look.as_mut() {
-            look.scale.base = 20.0;
-            look.scale.ratio = 1.5;
-        }
-        // 96 px is on the house scale but not on 20 x 1.5 (20, 30, 45, 67.5, 101.25).
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "TYPE-SCALE")
-            .expect("the document's own scale is the one that counts");
-        assert_eq!(d.evidence["nearest"], 101.25);
-    }
-
-    #[test]
-    fn too_many_sizes_is_advisory() {
-        let mut doc = Doc::starter();
-        let extra = doc.comps["main"].layers[2].clone();
-        for (i, size) in [25.0, 31.25, 39.06, 61.04].iter().enumerate() {
-            let mut layer = extra.clone();
-            layer.id = format!("t{i}");
-            let text = layer.text.as_mut().unwrap();
-            text.size = *size;
-            text.string = format!("LINE {i}");
-            doc.comps.get_mut("main").unwrap().layers.push(layer);
-        }
-        let found = defects(&doc);
-        let d = found
-            .iter()
-            .find(|d| d.code == "TYPE-SCALE" && d.evidence["reason"] == "too many sizes")
-            .expect("count defect");
-        assert!(
-            d.fix_op.is_none(),
-            "dropping a size is a directing call, so the hint names the budget instead"
-        );
-        assert!(d.evidence["distinct"].as_u64().unwrap() > 4);
-    }
-
-    #[test]
     fn unbundled_font_is_caught() {
         let mut doc = Doc::starter();
         doc.comps.get_mut("main").unwrap().layers[2]
@@ -2250,26 +1614,6 @@ mod tests {
         assert!(found
             .iter()
             .any(|d| d.code == "TYPE-FAKE" && d.evidence["reason"] == "font not bundled"));
-    }
-
-    #[test]
-    fn two_accents_are_caught() {
-        let mut doc = Doc::starter();
-        doc.comps.get_mut("main").unwrap().layers[1]
-            .shape
-            .as_mut()
-            .unwrap()
-            .color = Some(kinema_doc::Prop::constant(serde_json::json!("#ff0044")));
-        let mut second = doc.comps["main"].layers[1].clone();
-        second.id = "accent2".into();
-        second.shape.as_mut().unwrap().color =
-            Some(kinema_doc::Prop::constant(serde_json::json!("#22cc55")));
-        doc.comps.get_mut("main").unwrap().layers.push(second);
-        let found = defects(&doc);
-        assert!(
-            found.iter().any(|d| d.code == "PALETTE"),
-            "expected a palette defect"
-        );
     }
 
     #[test]

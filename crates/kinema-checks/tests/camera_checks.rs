@@ -31,19 +31,6 @@ fn has(doc: &Doc, code: &str) -> bool {
 }
 
 #[test]
-fn three_layers_on_one_depth_under_a_camera_are_flat() {
-    let doc = doc_with(
-        Some(json!({})),
-        vec![
-            shape("a", json!(0.0)),
-            shape("b", json!(0.0)),
-            shape("c", json!(0.0)),
-        ],
-    );
-    assert!(has(&doc, "DEPTH-FLAT"));
-}
-
-#[test]
 fn layers_spread_in_depth_are_not_flat() {
     let doc = doc_with(
         Some(json!({})),

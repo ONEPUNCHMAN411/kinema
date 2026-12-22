@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 49 done, 7 partly, 68 to go of 124.
+**Progress, 2026-12-22:** 58 done, 5 partly, 5 dropped, 56 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -119,14 +119,14 @@ check, and a skill that teaches an agent when and how to use it.**
 88. Material library: skin, fabric, car paint, metals, stone, glass, each checked against measured values (deepen)
 
 ## J. Sound
-89. Mixing chain: parametric EQ, compressor, multiband, de-esser, saturation (new)
-90. Convolution reverb, with the room taken from the 3D scene (new)
-91. **PARTLY** 5.1, 7.1 and object-based surround (new) [files and encoder take 7.1; no surround panning or mixing]
-92. Automatic Foley from contacts and motion in the scene (new)
-93. Noise and hum cleanup (new)
-94. Transcription and editing by text (new)
-95. Score builder that arranges real recorded instruments, never synth beds (new)
-96. Ship, vehicle and weather sounds that follow the picture, from real recordings (deepen)
+89. **DONE** Mixing chain: parametric EQ, compressor, multiband, de-esser, saturation (new) [kin audio chain: 24 kinds of step, each tested against its formula]
+90. **DONE** Convolution reverb, with the room taken from the 3D scene (new) [kin audio room: ray traced, first echoes exact, fades within 13 % of Eyring; convolution]
+91. **DONE** 5.1, 7.1 and object-based surround (new) [kin audio stage: 5.1, 7.1, 7.1.4, headphones, ADM object master matching the EBU reference renderer]
+92. **DONE** Automatic Foley from contacts and motion in the scene (new) [breakSound, stepSound, kits by material]
+93. **DONE** Noise and hum cleanup (new) [kin audio clean: noise, mains hum, clicks]
+94. **DONE** Transcription and editing by text (new) [kin audio transcribe and cut: Whisper worked out natively, word times, edit by text]
+95. **DONE** Score builder that arranges real recorded instruments, never synth beds (new) [kin audio score: 24 recorded players, hall, tempo map, MIDI]
+96. **DONE** Ship, vehicle and weather sounds that follow the picture, from real recordings (deepen) [carSound with an engine built from one rev recording, weatherSound, layers that follow numbers]
 
 ## K. Editing
 97. Multi-track timeline for real footage: J and L cuts, slips, nested edits (new)
@@ -146,15 +146,15 @@ check, and a skill that teaches an agent when and how to use it.**
 109. Render scheduler across the laptop, the P100s and Kaggle (deepen)
 
 ## M. Agent intelligence (what nobody else has)
-110. Visual critic: compares frames with references and names what is wrong (deepen)
-111. Virtual cinematographer: lens, blocking and lighting recipes per emotion and genre (deepen)
-112. Virtual lighting department: matches the light in a reference image (new)
-113. Self-repair loop: a check fails, the agent fixes it, re-renders only that patch, checks again (new)
+110. Visual critic: compares frames with references and names what is wrong (deepen) [2026-12-22: only the measured half, frame against reference; judging is left to the model]
+111. **DROPPED** Virtual cinematographer: lens, blocking and lighting recipes per emotion and genre (deepen) [owner, 2026-12-22: the model chooses lens, blocking and light itself]
+112. **DROPPED** Virtual lighting department: matches the light in a reference image (new) [owner, 2026-12-22: the model matches a reference by looking and changing the lights]
+113. **DROPPED** Self-repair loop: a check fails, the agent fixes it, re-renders only that patch, checks again (new) [owner, 2026-12-22: this is what an agent does anyway: check, fix, render the patch, check again]
 114. Performance autopilot: measures a scene and brings it inside the device's budget (new)
-115. Feature finder: from a brief to the exact features and skills, with gaps logged automatically (deepen)
-116. Reference teardown to a reusable style kit (deepen)
+115. **DROPPED** Feature finder: from a brief to the exact features and skills, with gaps logged automatically (deepen) [owner, 2026-12-22: `kin skills list` is short enough to read]
+116. **DROPPED** Reference teardown to a reusable style kit (deepen) [owner, 2026-12-22: the model describes a style itself; `kin ref` still measures one]
 117. **DONE** Benchmark: fixed test scenes scored on every change, so quality can only go up (new) [tools/dev/bench.ts]
-118. **PARTLY** Skill library from 87 to 200+, covering every feature here (deepen) [8 new skills, 95 in total]
+118. **DONE** Short notes on Kinema's own tools instead of a growing skill library [owner, 2026-12-22: 120 skills, 600 KB, cut to 42, 110 KB; general craft lessons, reading gates and taste checks removed]
 
 ## Order
 - Wave 1, foundation: 1-8, 20, 21-23, 40, 117

@@ -4,7 +4,7 @@
  * non-1 opacity — with the matrix Chrome resolved for it.
  *
  * Why a DOM read exists at all: a beat is authored as TSX and baked to pixels, so the document
- * holds no keyframes for it and every motion detector in `kin check` (EASE-FLAT, STAGGER,
+ * holds no keyframes for it and every motion detector in `kin check` (MOTION-ABRUPT, MOTION-KINK,
  * CAMERA-SPEED) is blind to it. Reading the transform each sampled frame is what makes the
  * authored motion measurable again.
  *
@@ -184,7 +184,7 @@ export interface CoverageSample {
   vfx?: Array<{ group: string; layers: string[] }>;
   /** Simulated cloth, strands and inflates (drape.ts; SIM-STRAIN, SIM-POP, SIM-SCALE). */
   sims?: unknown[];
-  /** Finishing-stage values the checks read (the glitch amount; GLITCH-OVERUSE). */
+  /** Finishing-stage values the checks read (the glitch amount). */
   finish?: { glitch: number };
   /** Rigged figures (figure.ts; FOOT-SLIDE, ROOT-DOUBLE, JOINT-LIMIT). */
   figures?: unknown[];

@@ -497,7 +497,7 @@ async function renderOne(session: Session, options: RenderOptions, index: number
       if (ink !== null && ink.words.length > 0) out.ink = ink.words;
       const cov = (await session.page.evaluate(() => window.__kinema!.readCoverage?.() ?? null)) as CoverageSample | null;
       // Keep every field the canvas reported (sims, finish and figures feed checks too; dropping them
-      // left SIM-*, GLITCH-OVERUSE and the figure checks with no data in real bakes).
+      // left SIM-* and the figure checks with no data in real bakes).
       const has = cov !== null && (cov.objects.length > 0 || (cov.vfx?.length ?? 0) > 0 || (cov.sims?.length ?? 0) > 0 || cov.finish !== undefined || (cov.figures?.length ?? 0) > 0);
       if (has) out.coverage = cov!;
     }

@@ -124,7 +124,7 @@ export interface FinishSettings {
   /** Letterbox to this aspect ratio (2.39 for cinemascope); 0 = off. Bars are pure black. */
   letterbox: number;
   /** Glitch (P22) 0-1: block displacement, RGB split and horizontal smears, re-seeded per frame. 0 = off.
-   * Taste rule: at most one glitch moment per minute (GLITCH-OVERUSE), used for tech beats only. */
+   */
   glitch: number;
   /** Glitch blocks across the frame (rows are wider than tall, like a corrupted stream). Default 24. */
   glitchBlocks: number;
@@ -260,7 +260,7 @@ export function letterboxRect(width: number, height: number, aspect: number): { 
 
 /**
  * A glitch burst for `post`: 0 before `at`, a hard on, a few flickering frames, off after `length`
- * seconds (default 0.35). Keep it to one moment a minute (GLITCH-OVERUSE).
+ * seconds (default 0.35).
  */
 export function glitchBurst(t: number, at: number, amount = 0.8, length = 0.35): number {
   const dt = t - at;

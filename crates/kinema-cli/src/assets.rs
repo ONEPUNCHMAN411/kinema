@@ -1205,10 +1205,6 @@ mod tests {
         assert_eq!(shown["licence"]["spdx"], json!("CC-BY-4.0"));
         assert_eq!(shown["changed"], json!(false));
 
-        // A release render also needs the craft layer, so the fixture writes the brief.
-        let doc = Project::at(PathBuf::from(&root)).load().expect("the project loads");
-        kinema_checks::skills::scaffold_brief(&doc, Path::new(&root), "a licence test")
-            .expect("the brief is written");
         let credits = call(&["credits", "--project", &root]).expect("credits");
         assert_eq!(credits["release_ok"], json!(true), "{credits}");
     }

@@ -1,50 +1,124 @@
 [
-  {
-    "id": "finishing",
-    "title": "Finishing: glow, film look, grade, flares and speed ramps",
-    "version": "1.0.0",
-    "licence": "MIT",
-    "phase": "B",
-    "tags": ["finishing", "grade", "glow", "film", "flare", "lut", "post", "look"],
-    "summary": "Finish a 3D shot the way a compositor would: layered glow and halation, white balance, a tone curve and grade, lens flares and god rays from real lights, film grain and weave, and eased speed ramps, all through the shared finishing stage.",
-    "trigger": "Read before setting `post` on a CineCanvas or PathCanvas, before choosing a look for a sequence, and before any slow-motion moment. Not for fixing a badly lit scene: light it first, then finish it.",
-    "procedure": [
-      "Light the scene first. Finishing adds polish; it cannot rescue flat lighting.",
-      "Start from a preset (FINISH_PRESETS: neutral, deep-glow, film-35, film-16, night-neon, devotional-warm), then change one setting at a time while comparing stills.",
-      "Glow: keep bloomStrength low (0.08-0.4 raster, set by eye) and use glowFalloff 0.7-0.85 for a long soft tail rather than a stronger bloom.",
-      "Film look: toneCurve 'filmic', halation 0.05-0.15, grain matched to gauge (grainSize 1 for 35 mm, 2 for 16 mm), gateWeave 0.3-0.7 px, breath 0.01-0.02. Use the same values across a sequence.",
-      "Colour: set whiteBalance to the light you want to read as neutral (3200 tungsten, 5600 daylight), then split-tone and lift/gamma/gain; a LUT (parseCubeLut) only after that.",
-      "Flares and god rays only from lights that exist in the scene: place them with lightOnScreen and set visibility 0 when the light is hidden or off screen.",
-      "Beat accents: beatsFromHear on the `kin audio hear` output, then beatShake (1-3 px) and an ev flash (+0.3 for 2-3 frames) on chosen beats only, never on every beat.",
-      "Slow motion: wrap the moment in <TimeRemap keys=[{ at, speed: 0.25, ease: 8 }, { at: at + 30, speed: 1, ease: 8 }]>; the shutter shrinks with the speed automatically."
+ {
+  "id": "finishing",
+  "title": "Finishing: glow, film look, grade, flares and speed ramps",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "B",
+  "tags": [
+   "finishing",
+   "grade",
+   "glow",
+   "film",
+   "flare",
+   "lut",
+   "post",
+   "look"
+  ],
+  "summary": "Finish a 3D shot the way a compositor would: layered glow and halation, white balance, a tone curve and grade, lens flares and god rays from real lights, film grain and weave, and eased speed ramps, all through the shared finishing stage.",
+  "trigger": "Read before setting `post` on a CineCanvas or PathCanvas, before choosing a look for a sequence, and before any slow-motion moment. Not for fixing a badly lit scene: light it first, then finish it.",
+  "procedure": [
+   "Light the scene first. Finishing adds polish; it cannot rescue flat lighting.",
+   "Start from a preset (FINISH_PRESETS: neutral, deep-glow, film-35, film-16, night-neon, devotional-warm), then change one setting at a time while comparing stills.",
+   "Glow: keep bloomStrength low (0.08-0.4 raster, set by eye) and use glowFalloff 0.7-0.85 for a long soft tail rather than a stronger bloom.",
+   "Film look: toneCurve 'filmic', halation 0.05-0.15, grain matched to gauge (grainSize 1 for 35 mm, 2 for 16 mm), gateWeave 0.3-0.7 px, breath 0.01-0.02. Use the same values across a sequence.",
+   "Colour: set whiteBalance to the light you want to read as neutral (3200 tungsten, 5600 daylight), then split-tone and lift/gamma/gain; a LUT (parseCubeLut) only after that.",
+   "Flares and god rays only from lights that exist in the scene: place them with lightOnScreen and set visibility 0 when the light is hidden or off screen.",
+   "Beat accents: beatsFromHear on the `kin audio hear` output, then beatShake (1-3 px) and an ev flash (+0.3 for 2-3 frames) on chosen beats only, never on every beat.",
+   "Slow motion: wrap the moment in <TimeRemap keys=[{ at, speed: 0.25, ease: 8 }, { at: at + 30, speed: 1, ease: 8 }]>; the shutter shrinks with the speed automatically."
+  ],
+  "tables": [
+   {
+    "title": "Starting values (design judgement; tune by eye on stills)",
+    "columns": [
+     "setting",
+     "subtle",
+     "strong",
+     "notes"
     ],
-    "tables": [
-      {
-        "title": "Starting values (design judgement; tune by eye on stills)",
-        "columns": ["setting", "subtle", "strong", "notes"],
-        "rows": [
-          ["halation", "0.05", "0.15", "red-orange glow around highlights"],
-          ["gateWeave (px)", "0.3", "0.8", "mostly vertical, slow"],
-          ["breath", "0.01", "0.03", "frame-to-frame exposure flicker"],
-          ["godRays", "0.1", "0.35", "only with haze or smoke in the scene"],
-          ["flares", "0.2", "0.6", "streak 0.2-0.4 for a widescreen-lens look"],
-          ["beat shake (px)", "1", "3", "downbeats only"],
-          ["slow motion speed", "0.5", "0.25", "for 0.5-1 s on the beat"]
-        ]
-      }
-    ],
-    "anti_patterns": [
-      { "tell": "Everything glows and the blacks are milky", "why": "Bloom strength used as a look instead of an accent", "instead": "Lower bloomStrength, raise the threshold, and get softness from glowFalloff" },
-      { "tell": "Flares or rays from nowhere", "why": "The flare has no light in the scene", "instead": "Only flare real emitters, placed with lightOnScreen, hidden when occluded" },
-      { "tell": "Grain, weave or flicker change between shots of one sequence", "why": "Each shot was finished on its own", "instead": "Set film settings once per sequence and reuse them" },
-      { "tell": "Shake and flashes on every beat", "why": "Accent used as decoration", "instead": "Pick the few beats that matter; the rest stay still" }
-    ],
-    "asserts": [
-      { "check": "manual:finish-look", "why": "Judged on before/after stills until TIER-MATCH and a measured look check exist" }
-    ],
-    "sources": [
-      { "title": "Dehancer: halation and bloom", "url": "https://blog.dehancer.com/articles/halation/" },
-      { "title": "After Effects: time remapping", "url": "https://helpx.adobe.com/after-effects/using/speed.html" }
+    "rows": [
+     [
+      "halation",
+      "0.05",
+      "0.15",
+      "red-orange glow around highlights"
+     ],
+     [
+      "gateWeave (px)",
+      "0.3",
+      "0.8",
+      "mostly vertical, slow"
+     ],
+     [
+      "breath",
+      "0.01",
+      "0.03",
+      "frame-to-frame exposure flicker"
+     ],
+     [
+      "godRays",
+      "0.1",
+      "0.35",
+      "only with haze or smoke in the scene"
+     ],
+     [
+      "flares",
+      "0.2",
+      "0.6",
+      "streak 0.2-0.4 for a widescreen-lens look"
+     ],
+     [
+      "beat shake (px)",
+      "1",
+      "3",
+      "downbeats only"
+     ],
+     [
+      "slow motion speed",
+      "0.5",
+      "0.25",
+      "for 0.5-1 s on the beat"
+     ]
     ]
-  }
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Everything glows and the blacks are milky",
+    "why": "Bloom strength used as a look instead of an accent",
+    "instead": "Lower bloomStrength, raise the threshold, and get softness from glowFalloff"
+   },
+   {
+    "tell": "Flares or rays from nowhere",
+    "why": "The flare has no light in the scene",
+    "instead": "Only flare real emitters, placed with lightOnScreen, hidden when occluded"
+   },
+   {
+    "tell": "Grain, weave or flicker change between shots of one sequence",
+    "why": "Each shot was finished on its own",
+    "instead": "Set film settings once per sequence and reuse them"
+   },
+   {
+    "tell": "Shake and flashes on every beat",
+    "why": "Accent used as decoration",
+    "instead": "Pick the few beats that matter; the rest stay still"
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:finish-look",
+    "why": "Judged on before/after stills until TIER-MATCH and a measured look check exist"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Dehancer: halation and bloom",
+    "url": "https://blog.dehancer.com/articles/halation/"
+   },
+   {
+    "title": "After Effects: time remapping",
+    "url": "https://helpx.adobe.com/after-effects/using/speed.html"
+   }
+  ]
+ }
 ]

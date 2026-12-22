@@ -1,6 +1,6 @@
 /**
  * Professional Finishing, Editorial & Review Tools
- * (UPGRADE-PLAN Step 12: N3 focusPull + lens breathing, N4 SCREEN-DIRECTION, M6 COLOR-SCRIPT, S46 scopes).
+ * (UPGRADE-PLAN Step 12: N3 focusPull + lens breathing, N4 SCREEN-DIRECTION, S46 scopes).
  */
 
 export interface FocusPullSpec {
@@ -51,51 +51,6 @@ export function checkScreenDirection(shots: ScreenDirectionShot[]): ScreenDirect
         fromShot: prev.id,
         toShot: curr.id,
         message: `Subject reversed screen direction (${prev.direction > 0 ? 'L->R' : 'R->L'} to ${curr.direction > 0 ? 'L->R' : 'R->L'}) without declaredCross`,
-      });
-    }
-  }
-  return findings;
-}
-
-export interface ColorScriptShot {
-  id: string;
-  sequence: string;
-  /** Mean luminance 0..1. */
-  meanLuma: number;
-  /** Dominant hue in degrees 0..360. */
-  hueDeg: number;
-  declaredShift?: boolean;
-}
-
-export interface ColorScriptFinding {
-  code: 'COLOR-SCRIPT';
-  shot: string;
-  message: string;
-}
-
-/** Flag neighbouring sequences with no tonal/hue contrast or an undeclared mid-sequence palette break (M6). */
-export function checkColorScript(shots: ColorScriptShot[]): ColorScriptFinding[] {
-  const findings: ColorScriptFinding[] = [];
-  const hueDiff = (a: number, b: number): number => {
-    const d = Math.abs((((a - b) % 360) + 540) % 360 - 180);
-    return d;
-  };
-  for (let i = 1; i < shots.length; i++) {
-    const prev = shots[i - 1]!;
-    const curr = shots[i]!;
-    const dl = Math.abs(curr.meanLuma - prev.meanLuma);
-    const dh = hueDiff(curr.hueDeg, prev.hueDeg);
-    if (prev.sequence === curr.sequence && !curr.declaredShift && (dh > 75 || dl > 0.35)) {
-      findings.push({
-        code: 'COLOR-SCRIPT',
-        shot: curr.id,
-        message: `Shot ${curr.id} breaks sequence ${curr.sequence} palette (dHue=${dh.toFixed(0)}, dLuma=${dl.toFixed(2)})`,
-      });
-    } else if (prev.sequence !== curr.sequence && dh < 12 && dl < 0.04) {
-      findings.push({
-        code: 'COLOR-SCRIPT',
-        shot: curr.id,
-        message: `Sequence ${curr.sequence} has no colour/brightness contrast against ${prev.sequence}`,
       });
     }
   }

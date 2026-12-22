@@ -2,7 +2,7 @@
 //!
 //! A beat is a unit of meaning, not a unit of animation. It says what the viewer should
 //! come to believe (`claim`), and names the visible evidence that makes them believe it
-//! (`proof`). A beat with no proof is decoration, and the `STORY-PROOF` check says so.
+//! (`proof`). A beat with no proof is decoration.
 //!
 //! The story is optional. A document without one serialises exactly as it did before, so
 //! existing documents and their golden hashes do not change.
@@ -45,7 +45,7 @@ pub enum ProofKind {
     Number,
     /// Two things are shown side by side so the difference can be seen.
     Comparison,
-    /// No evidence. Allowed in the file so a draft can say so, but flagged by `STORY-PROOF`.
+    /// No evidence. Allowed in the file so a draft can say so.
     #[default]
     None,
 }

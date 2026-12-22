@@ -18,7 +18,6 @@ mod asset_providers;
 mod assets;
 mod audio_source;
 mod agents;
-mod brief;
 mod requests;
 mod studio;
 mod preview;
@@ -32,7 +31,6 @@ mod sound;
 mod story_cmd;
 mod blender;
 mod ext;
-mod learn;
 mod asset_check;
 mod asset_library;
 mod blender_tools;
@@ -138,33 +136,6 @@ impl Tier {
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let pretty = has(&argv, "--pretty");
-    if argv.get(1).map(String::as_str) == Some("report")
-        && argv.first().map(String::as_str) == Some("skills")
-        && has(&argv, "--markdown")
-    {
-        match brief::report_markdown(&argv) {
-            Ok(text) => {
-                print!("{text}");
-                return;
-            }
-            Err(e) => {
-                print_json(&e, pretty);
-                std::process::exit(1);
-            }
-        }
-    }
-    if argv.first().map(String::as_str) == Some("brief") && has(&argv, "--markdown") {
-        match brief::markdown(&argv) {
-            Ok(text) => {
-                print!("{text}");
-                return;
-            }
-            Err(e) => {
-                print_json(&e, pretty);
-                std::process::exit(1);
-            }
-        }
-    }
     match dispatch(&argv) {
         Ok(v) => {
             print_json(&project_fields(v, &argv), pretty);
@@ -222,8 +193,6 @@ fn dispatch(argv: &[String]) -> R {
         "requests" | "request" => requests::cmd(argv),
         "studio" => studio::cmd(argv),
         "preview" => preview::cmd(argv),
-        "brief" => brief::cmd(argv),
-        "corpus" => cmd_corpus(argv),
         "net" => cmd_net(argv),
         "schema" => Ok(schema::doc_schema()),
         "help" | "--help" | "-h" => Ok(help()),
@@ -246,7 +215,6 @@ fn dispatch(argv: &[String]) -> R {
         "model" => blender_tools::model(argv),
         "blender" => blender::cmd(argv),
         "ext" | "extension" | "extensions" => ext::cmd(argv),
-        "learn" | "learned" => learn::cmd(argv),
         "detail" => asset_check::cmd_detail(argv),
         "shape-text" => text_shape::cmd(argv),
         "credits" => cmd_credits(argv),
@@ -330,7 +298,7 @@ fn capabilities() -> Value {
             {"name": "apply", "summary": "apply typed ops, returning their inverses", "args": ["--ops <file|->", "--expect-version <n>", "--dry-run"]},
             {"name": "render", "summary": "render one frame to PNG, a PNG sequence with a hash manifest, or an MP4 (H.264 and AAC through Media Foundation on Windows, AV1 elsewhere) with the comp's audio layers mixed in; frames are cached by content hash", "args": ["--frame <n>", "--frames all|a-b", "-o <file.png|dir|file.mp4>", "--scale <f>", "--comp <id>", "--backend auto|mf|av1", "--bitrate-kbps <n>", "--audio mix|raw|none", "--target youtube|podcast|broadcast", "--tier strict|gpu", "--no-cache", "--cache-max-mb <n>"]},
             {"name": "check", "summary": "run craft detectors on every comp, or one with --comp (findings carry their comp id); LOOK-DRIFT measures a comp against its own look when it has one (set-prop comp:<id>/look); MOTION-KINK, MOTION-ABRUPT and the TRANS-* detectors read motion and joins between shots; LAYOUT-* grades type boxes against each other, the frame and the safe area; CAMERA-* reads the bake hashes and motion-manifest.json for frozen, linear, stepped and rolling moves; CUE-ALIGN and CUE-SILENT grade sound against the events; LIGHT-* grades a 3D scene's sky, sun, key and exposure", "args": ["--comp <id>", "--frame <n>", "--fix", "--max-steps <n>"]},
-            {"name": "story", "summary": "the story layer: show the ordered beats, check them with the STORY-* detectors, or set, remove and move a beat as ops for kin apply (each beat has a one-sentence claim and a named proof)", "args": ["show", "check", "set <id> --role R --claim \"...\" --proof-kind K --proof \"what\" [--ref X] --start S --duration D [--comp C] [--note N] [--metaphor M] [--index N] [-o ops.json]", "remove <id> [-o ops.json]", "move <id> --to N [-o ops.json]"]},
+            {"name": "story", "summary": "the story layer: show the ordered beats, or set, remove and move a beat as ops for kin apply (each beat has a one-sentence claim and a named proof)", "args": ["show", "check", "set <id> --role R --claim \"...\" --proof-kind K --proof \"what\" [--ref X] --start S --duration D [--comp C] [--note N] [--metaphor M] [--index N] [-o ops.json]", "remove <id> [-o ops.json]", "move <id> --to N [-o ops.json]"]},
             {"name": "animatic", "summary": "render the main comp at the midpoint of each beat and tile the frames in beat order into one contact-sheet PNG, with each beat's claim, proof and timing as JSON; a beat with nothing on screen yet is a grey placeholder", "args": ["--comp <id>", "--scale <f>", "-o <sheet.png>", "--tier strict|gpu"]},
             {"name": "events", "summary": "what the picture does, as data: every layer entry and exit with its frame, every cut where one shot leaves as another arrives (with the join midpoint, the incoming shot’s entry and the outgoing shot’s exit), every type arrival with its block, and one motion-energy value per frame; the output is a valid --motion file and a valid --events file for kin audio cue, so cue placement reads the document instead of a hand-made series", "args": ["--comp <id>", "--out <file.json>"]},
             {"name": "strip", "summary": "render the frames around one moment (--around seconds, --frames -12:12 offsets, --step frames) into one contact strip PNG, and report per-frame mean luminance, the largest step, flash (a luminance step above 0.25) and dead (flat-colour) frames", "args": ["--around <seconds>", "--comp <id>", "--frames a:b", "--step <n>", "--scale <f>", "--tier strict|gpu", "-o <file.png>"]},
@@ -386,10 +354,6 @@ fn capabilities() -> Value {
             {"name": "studio", "summary": "launch the local editing app: a client of the engine that shells out to kin for every read and write", "args": ["--project <dir>", "--port <n>", "--window", "--dir <packages/studio>", "--print"]},
             {"name": "requests", "summary": "the pin as a file: a note on a frame or range, answered with ops that are accepted against the version they were written for", "args": ["new|list|show <id>|claim <id>|propose <id> --ops <file>|resolve <id> --accept|--reject --reason <text>", "--comp <c>", "--frame <n>", "--from <s> --to <s>", "--layer <id>", "--box x,y,w,h", "--crop <png>", "--check <CODE>", "--note <text>", "--status <s>", "--project <dir>"]},
             {"name": "skills", "summary": "the craft layer as data: every bundled skill with trigger, procedure, tables, anti-patterns, an example and asserts", "args": ["list|show <id>|vet <path>|add <path>", "--tag <tag>", "--markdown", "--project <dir>", "--force"]},
-            {"name": "brief", "summary": "the context pack an agent reads before a film task: every craft skill the task's words point at (none dropped), corpus slices, banned habits; JSON by default, deterministic, bodies trimmed to the 20 KB budget unless --full", "args": ["--for <task>", "--tag <tag>", "--tokens <file>", "--full", "--markdown", "--save", "--project <dir>"]},
-            {"name": "brief check", "summary": "compares the skills a saved brief recorded with this build: fails brief-stale, naming each changed skill with its stored and current version", "args": ["--project <dir>"]},
-            {"name": "skills report", "summary": "for each skill in the saved brief: stored and current version, digest match, and every assert with its evidence (detector pass/fail from a kin check result, rubric and manual asserts as needing review)", "args": ["--project <dir>", "--check <check.json>", "--markdown"]},
-            {"name": "corpus", "summary": "the numeric half of taste: durations, easing, stagger, contrast, type ladder, camera and mix levels", "args": ["[motion|colour|type|camera|stage|sound]"]},
             {"name": "net wait", "summary": "reserve one request slot for a host in a shared token bucket, so concurrent agents queue instead of bursting", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--max-wait <s>", "--state <dir>", "--project <dir>"]},
             {"name": "net status", "summary": "tokens, cooldown, next slot and request counts for a host", "args": ["--host <host>", "--rate <rps>|--per-minute <n>|--per-hour <n>", "--burst <n>", "--state <dir>"]},
             {"name": "net cooldown", "summary": "pause a host for every process after a 429, drain its bucket and restart the queue one gap later", "args": ["--host <host>", "--seconds <n>", "--state <dir>"]},
@@ -423,7 +387,6 @@ fn capabilities() -> Value {
             {"name": "vfx check", "summary": "explosion timing of a rendered sequence: onset, peak, time to 70% size (VFX-EXPANSION)", "args": ["<frames-dir>", "--fps <n>"]},
             {"name": "package", "summary": "a movable project bundle: doc, assets (outside paths rewritten), compose sources, licences, credits, hashes and tool versions", "args": ["<project>", "--out <dir>"]},
             {"name": "ext", "summary": "agent-built extensions: new, validate, test, add, list, info, enable, disable, remove, trust, run, export, import", "args": ["<subcommand>", "..."]},
-            {"name": "learn", "summary": "the learned library: propose, approve, reject, export, import, rate, pick, feedback, prefs", "args": ["<subcommand>", "..."]},
             {"name": "detail", "summary": "detail density per 64x64 tile against a reference (DETAIL-DENSITY)", "args": ["<frames>", "--ref <frame>"]},
             {"name": "shape-text", "summary": "complex-script shaping (rustybuzz) into a typeface for extrudedText", "args": ["<font>", "<text>", "-o <typeface.json>"]},
             {"name": "retime", "summary": "time remapping of a layer or clip", "args": ["..."]},
@@ -445,33 +408,23 @@ fn capabilities() -> Value {
             {"code": "TYPE-FAKE", "severity": "error", "detects": "synthesised italic/bold/small caps, unbundled family", "fix": true},
             {"code": "READ", "severity": "error", "detects": "text under its contrast target; outside the title-safe area; over picture with no scrim (advisory)", "fix": true},
             {"code": "CHROMA", "severity": "warn", "detects": "saturated text under 32 px on a saturated ground", "fix": true},
-            {"code": "PALETTE", "severity": "warn", "detects": "more than one accent hue, or a rainbow gradient (three or more stops over 120 degrees of hue, advisory)", "fix": true},
-            {"code": "EASE-FLAT", "severity": "warn", "detects": "linear or symmetric easing on moves over 200 ms or 2% of frame", "fix": true},
             {"code": "SHUTTER", "severity": "warn", "detects": "motion above 1.5 px/frame with no shutter", "fix": true},
-            {"code": "HOLD-NONE", "severity": "warn", "detects": "no still moment in over three seconds", "fix": false},
             {"code": "RETIME-AUDIO", "severity": "warn", "detects": "a keyframed media.time ramp, reverse or freeze on a clip whose sound is in the document; the sound does not follow (advisory)", "fix": false},
             {"code": "COMPOSE-STALE", "severity": "warn", "detects": "a video layer samples a compose asset whose bake is missing, has missing frames, or whose manifest no longer matches the recorded digest; file existence and the manifest hash only, so source edits are seen by kin compose bake (advisory)", "fix": false},
-            {"code": "STAGGER", "severity": "warn", "detects": "more than 70% of layers entering on one frame", "fix": true},
-            {"code": "TYPE-SCALE", "severity": "warn", "detects": "a size off the modular scale, or more than four sizes", "fix": true},
-            {"code": "TYPE-MIXED-RUN", "severity": "warn", "detects": "a text block (data-block, or the nearest block or positioned element) whose runs differ in family, colour or slant, or in weight by more than one step, read from a compose bake's text manifest", "fix": false},
-            {"code": "TYPE-ITALIC-EMPHASIS", "severity": "warn", "detects": "a text block that mixes italic and roman runs, read from a compose bake's text manifest", "fix": false},
             {"code": "LOOK-DRIFT", "severity": "warn", "detects": "a chromatic colour more than 25 degrees from the look's accent hue", "fix": true},
             {"code": "BANDING", "severity": "warn", "detects": "a ramp holding one colour for more than 16 px, or under 2 codes per 100 px, over more than 2% of the frame, with dither off", "fix": true},
             {"code": "MATTE-COVER", "severity": "warn", "detects": "a matte that never overlaps the layer it cuts", "fix": true},
             {"code": "EMPTY-COMP", "severity": "warn", "detects": "a comp layer whose nested comp has nothing live while it shows", "fix": true},
-            {"code": "DEPTH-FLAT", "severity": "warn", "detects": "a comp with a camera where three or more visible layers sit within 5% of the focal length in depth (advisory)", "fix": false},
             {"code": "CAMERA-INSIDE", "severity": "warn", "detects": "a layer within 1% of the focal length of the lens plane, at any keyframe of the camera or the layer (advisory)", "fix": false},
             {"code": "MODIFIER", "severity": "error", "detects": "a modifier this build cannot draw, before a render is spent on it", "fix": true},
             {"code": "LOUD", "severity": "warn", "detects": "dialogue off -14/-16 LUFS, bed under 6 LU, no ducking, summed true peak over -1 dBTP (an error); needs decoded audio", "fix": true},
             {"code": "CUT-TIMING", "severity": "warn", "detects": "a dialogue cut more than six frames after the last speech; needs decoded audio", "fix": false},
             {"code": "JUMPCUT", "severity": "warn", "detects": "a same-subject cut with rotation under 30 degrees and scale change under 30%", "fix": false}
         ],
-        "checks_advisory": {"DEPTH-FLAT": "the remedy is a choice of depths; the hint names a spread that gives parallax", "CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "HOLD-NONE": "the remedy is which beat to hold; every moving layer must freeze in one window, and the hint names the beat", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "COMPOSE-STALE": "the remedy is a bake, which needs Bun and a browser, so kin check names the command and runs nothing", "READ": "busy-media is approximated: the checks crate does not read pixels"},
+        "checks_advisory": {"CAMERA-INSIDE": "the remedy is where the plane should sit in z; moving it automatically would change the composition", "RETIME-AUDIO": "the sound is not retimed by the mixer, so the remedy is to mute or detach it and cut it by hand", "CUT-TIMING": "moving a cut is two boundary edits, which one op cannot make without a gap", "JUMPCUT": "the remedy is a framing or cutaway choice; the document has no camera, so rotation and scale stand in", "MATTE-COVER": "a keyframed matte stays advisory, since moving it would lose its motion", "COMPOSE-STALE": "the remedy is a bake, which needs Bun and a browser, so kin check names the command and runs nothing", "READ": "busy-media is approximated: the checks crate does not read pixels"},
         "taste": {
             "skills": kinema_taste::skills().iter().map(|s| s.id.clone()).collect::<Vec<_>>(),
-            "packs": ["craft", "design", "motion", "motion-direction", "transitions", "stage", "assets", "depth"],
-            "sections": ["motion", "colour", "type", "camera", "stage", "sound"],
-            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>", "kin skills report --project <dir> [--check <check.json>] [--markdown]", "kin corpus [section]", "kin brief --for \"<task>\" [--tag t] [--tokens path] [--full] [--markdown]", "kin brief check --project <dir>"],
+            "verbs": ["kin skills list", "kin skills show <id> --markdown", "kin skills vet <path>", "kin skills add <path> --project <dir>"],
             "asserts": "a real detector code, or rubric:<name> and manual:<name> for what no detector measures",
             "licences": kinema_taste::LICENCES,
         },
@@ -642,7 +595,7 @@ fn cmd_look(argv: &[String]) -> R {
     };
     let drift: Vec<Value> = kinema_checks::run(&doc, &comp, None)
         .into_iter()
-        .filter(|d| d.code == "LOOK-DRIFT" || d.code == "TYPE-SCALE")
+        .filter(|d| d.code == "LOOK-DRIFT")
         .map(|d| d.to_json())
         .collect();
     let proofs: Vec<Value> = tokens
@@ -882,7 +835,7 @@ fn help() -> Value {
     json!({
         "ok": true,
         "usage": "kin <verb> [args] [--project <dir>] [--pretty]",
-        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "brief", "corpus", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "review", "blender", "story", "animatic", "requests", "studio", "preview"],
+        "verbs": ["capabilities", "fonts", "schema", "new", "probe", "apply", "render", "check", "credits", "log", "diff", "skills", "net", "templates", "moves", "transitions", "retime", "compose", "camera", "ref", "assets", "license", "strip", "review", "blender", "story", "animatic", "requests", "studio", "preview"],
         "examples": [
             "kin new demo",
             "kin render --project demo --frame 0 -o demo/frame0.png",
@@ -1786,7 +1739,6 @@ fn cmd_check(argv: &[String]) -> R {
         here.extend(checks::camera::camera(&doc, comp, &project.dir));
         here.extend(checks::cue::cue_align(&doc, comp, &project.dir));
         here.extend(checks::light::light(&project.dir));
-        here.extend(checks::palette::pixels(&doc, comp, &project.dir));
         here.extend(checks::text::text_defects(&doc, comp, &project.dir));
         here.extend(checks::safe::safe_area(&doc, comp, &project.dir));
         here.extend(checks::damage::damage_continuity(&doc, comp, &project.dir));
@@ -1797,13 +1749,6 @@ fn cmd_check(argv: &[String]) -> R {
         }
         found.extend(here);
     }
-    // The craft layer, graded project-wide: was a brief written, does it cover what the film
-    // actually contains, and has a skill been reworded since it was read.
-    let skill_defects = checks::skills::check(&doc, &project.dir);
-    for d in &skill_defects {
-        defects.push(d.to_json());
-    }
-    found.extend(skill_defects);
     // Check extensions (Workstream R): enabled, verified or trusted ones in this project run too.
     let ext_findings = ext::project_check_findings(&project.dir);
     let mut counts = serde_json::Map::new();
@@ -1824,7 +1769,7 @@ fn cmd_check(argv: &[String]) -> R {
     // explains a finding is one lookup away.
     let mut fired = serde_json::Map::new();
     for d in &found {
-        let ids = checks::skills::skills_for_code(d.code);
+        let ids = kinema_taste::for_code(d.code);
         if !ids.is_empty() {
             fired.insert(d.code.to_string(), json!(ids));
         }
@@ -1895,23 +1840,13 @@ fn cmd_credits(argv: &[String]) -> R {
         }));
     }
     let licences_ok = entries.iter().all(|e| e["release_ok"] == json!(true));
-    // A release render also refuses a film that was made without the craft layer: a missing
-    // or tampered brief is a SKILL-BRIEF error, and an incomplete one is a SKILL-GAP. Bake
-    // and render stay unblocked, so the engine remains headless.
-    let skill_errors: Vec<Value> = checks::skills::check(&doc, &project.dir)
-        .iter()
-        .filter(|d| d.severity == "error")
-        .map(|d| d.to_json())
-        .collect();
-    let release_ok = licences_ok && skill_errors.is_empty();
+    let release_ok = licences_ok;
     let mut out = json!({
         "ok": true,
         "assets": entries,
         "licences_ok": licences_ok,
-        "skills_ok": skill_errors.is_empty(),
-        "skill_errors": skill_errors,
         "release_ok": release_ok,
-        "note": "a release render refuses unknown licences, missing credits, and a missing or incomplete brief",
+        "note": "a release render refuses unknown licences and missing credits",
     });
     // With --emit the same report is also written to credits.json and credits.txt.
     if let Some(dir) = get(argv, "--emit") {
@@ -2051,9 +1986,11 @@ fn cmd_audio(argv: &[String]) -> R {
         "room" => return sound::room_cmd(argv),
         "stage" => return sound::stage_cmd(argv),
         "kit" => return sound::kit_cmd(argv),
+        "instruments" => return sound::instruments_cmd(argv),
+        "score" => return sound::score_cmd(argv),
         "transcribe" => return sound::transcribe_cmd(argv),
         "cut" => return sound::cut_cmd(argv),
-        _ => return Err(not_implemented("audio")),
+        _ => return Err(usage("kin audio info | hear | fingerprint | compare | synth | mix | pick | master | cue | fit-music | audit | chain | clean | room | stage | kit | transcribe | cut | score | instruments")),
     }
     let Some(target) = pos.get(2) else {
         return Err(usage(
@@ -3882,7 +3819,7 @@ fn skill_err(path: &Path, code: &str, why: &str) -> Value {
         "error": {
             "code": code,
             "message": format!("{}: {why}", path.display()),
-            "hint": "a pack is one skill object or an array of them; see `kin skills show craft-contract`",
+            "hint": "a pack is one skill object or an array of them; see `kin skills show owner-taste`",
             "fix_op": null,
             "doc": "docs/PLAN.md#motion-taste"
         }
@@ -3947,7 +3884,7 @@ fn cmd_skills(argv: &[String]) -> R {
             }
             let rows: Vec<Value> = codes
                 .iter()
-                .map(|c| json!({ "code": c, "skills": kinema_checks::skills::skills_for_code(c) }))
+                .map(|c| json!({ "code": c, "skills": kinema_taste::for_code(c) }))
                 .collect();
             Ok(json!({
                 "ok": true,
@@ -3955,7 +3892,6 @@ fn cmd_skills(argv: &[String]) -> R {
                 "tip": "`kin check` prints the same map as skills_for_fired",
             }))
         }
-        "report" => brief::report(argv),
         "list" => {
             let all = skills_for(argv)?;
             let tag = get(argv, "--tag");
@@ -4068,32 +4004,6 @@ fn cmd_skills(argv: &[String]) -> R {
         other => Err(usage(&format!(
             "skills is list, show, vet or add, not `{other}`"
         ))),
-    }
-}
-
-fn cmd_corpus(_argv: &[String]) -> R {
-    const SECTIONS: [&str; 6] = ["motion", "colour", "type", "camera", "stage", "sound"];
-    let pos = positionals(_argv);
-    match pos.get(1) {
-        None => Ok(json!({
-            "ok": true,
-            "sections": SECTIONS,
-            "values": kinema_taste::corpus(),
-            "tip": "kin corpus <section> for one table"
-        })),
-        Some(name) => match kinema_taste::corpus_section(name) {
-            Some(v) => Ok(json!({"ok": true, "section": name, "values": v})),
-            None => Err(json!({
-                "ok": false,
-                "error": {
-                    "code": "unknown-section",
-                    "message": format!("no corpus section `{name}`"),
-                    "hint": format!("sections: {}", SECTIONS.join(", ")),
-                    "fix_op": null,
-                    "doc": "docs/PLAN.md#motion-taste"
-                }
-            })),
-        },
     }
 }
 
@@ -4825,54 +4735,6 @@ mod tests {
         p.to_string_lossy().to_string()
     }
 
-    /// The brief a film needs, for a test that is about something else. The gate itself is
-    /// tested in `kinema-checks`; here it only has to be satisfied the way an agent must.
-    fn skill_brief(dir: &str) {
-        let doc = Project::at(std::path::PathBuf::from(dir))
-            .load()
-            .expect("the project loads");
-        kinema_checks::skills::scaffold_brief(&doc, std::path::Path::new(dir), "a test film")
-            .expect("the brief is written");
-    }
-
-    /// `kin brief` always carries the two skills every film needs, picks the transition skills
-    /// for a whip brief, stays under the default budget, and its markdown form is text.
-    #[test]
-    fn brief_carries_the_always_skills_and_matches_a_whip() {
-        let out = call(&[
-            "brief",
-            "--for",
-            "smooth whip transition between two scenes",
-        ])
-        .unwrap();
-        assert_eq!(out["ok"], true);
-        let ids: Vec<&str> = out["skills"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| s["id"].as_str().unwrap())
-            .collect();
-        assert_eq!(&ids[..2], &["craft-contract", "agent-tells"]);
-        assert!(ids.contains(&"transitions"), "{ids:?}");
-        assert!(serde_json::to_string(&out).unwrap().len() <= 58 * 1024);
-        let again = call(&[
-            "brief",
-            "--for",
-            "smooth whip transition between two scenes",
-        ])
-        .unwrap();
-        assert_eq!(out, again, "the same input gives the same brief");
-        let err = call(&["brief"]).unwrap_err();
-        assert_eq!(err["error"]["code"], "usage");
-        let md = brief::markdown(&[
-            "brief".to_string(),
-            "--for".to_string(),
-            "a whip".to_string(),
-        ])
-        .unwrap();
-        assert!(md.starts_with("# kin brief"), "{md}");
-    }
-
     /// The camera verbs emit ops. Those ops go through the same apply path as anything else,
     /// the document still validates, and the check has no errors.
     #[test]
@@ -5005,7 +4867,6 @@ mod tests {
             exploded["version"], 5,
             "each op bumps the version once: 1 create + 1 push + 3 explode"
         );
-        skill_brief(&root);
 
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0, "{check}");
@@ -5023,7 +4884,6 @@ mod tests {
         )
         .unwrap();
         call(&["apply", "--project", &root, "--ops", &ops_path]).unwrap();
-        skill_brief(&root);
 
         // The default check covers every comp and says so.
         let all = call(&["check", "--project", &root]).unwrap();
@@ -5803,7 +5663,6 @@ mod tests {
         assert_eq!(kf.len(), 2, "rise has two stages, so two keyframes");
         assert_eq!(kf[0].t, 0.0);
         assert_eq!(kf[1].t, 0.6);
-        skill_brief(&root);
 
         // And the craft detectors have nothing to say about it.
         let check = call(&["check", "--project", &root]).unwrap();
@@ -5942,7 +5801,6 @@ mod tests {
         assert_eq!(kf.len(), 2);
         assert_eq!(kf[0].t, 0.0);
         assert_eq!(kf[1].t, 1.2);
-        skill_brief(&root);
         let check = call(&["check", "--project", &root]).unwrap();
         assert_eq!(check["errors"], 0);
         assert_eq!(check["warnings"], 0, "{check}");

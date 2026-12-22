@@ -12,7 +12,7 @@ import type { DestroyBake, SimEvent } from '../three/destruct.ts';
 import type { DriveRun } from '../three/vehicle.ts';
 
 export type Path = Array<[number, number, number, number]>;
-export interface Layer { file: string; follow: string; fade?: [number, number, number, number]; pitch_at?: number; level?: number; also?: string }
+export interface Layer { file: string; follow: string; fade?: [number, number, number, number]; pitch_at?: number; level?: number; also?: string; beats?: number }
 export interface Hit { t: number; at?: [number, number, number]; what?: string; speed?: number; mass?: number }
 export interface Thing { name: string; at?: [number, number, number] | Path; file?: string; from?: number; to?: number; trim?: number; loop?: boolean; level?: number; size?: number; chain?: unknown; send?: number; bass?: number; by?: Record<string, Array<[number, number]>>; layers?: Layer[]; hits?: Hit[]; kit?: string | Record<string, string[]> }
 export interface Bed { file: string; level?: number; from?: number; to?: number; trim?: number; loop?: boolean; fade_in?: number; fade_out?: number; around?: number; chain?: unknown }
@@ -75,8 +75,8 @@ export function engineOf(run: DriveRun, o: { gears?: number[]; idle?: number; sh
 }
 
 export interface CarFiles {
-  /** Steady recordings of an engine and the engine speed of each, from low to high. */
-  engine: Array<{ file: string; rpm: number }>;
+  /** One recording of the engine revving through its range, with its cylinders; or steady recordings and the engine speed of each, from low to high. */
+  engine: { file: string; cylinders: number } | Array<{ file: string; rpm: number }>;
   /** Rolling: gravel, wet road; made at about `at` m/s (default 10). */
   tyres?: { file: string; at?: number }; skid?: string; wind?: string;
   level?: number; gears?: number[]; seconds?: number;
@@ -84,7 +84,7 @@ export interface CarFiles {
 /** A car that sounds as it drives: engine through its gears, tyres, skids and wind. */
 export function carSound(run: DriveRun, f: CarFiles): Thing {
   const s = f.seconds ?? run.seconds; const e = engineOf(run, { gears: f.gears }); const slip = (t: number) => { const w = run.pose(t).wheels; return Math.min(1, w.reduce((a, x) => a + (x.touching ? Math.min(1, x.slip * 1.6) : 0), 0) / w.length); }; const grip = (t: number) => run.pose(t).wheels.filter((w) => w.touching).length / 4;
-  const layers: Layer[] = f.engine.map((x, i) => { const lo = f.engine[i - 1]?.rpm; const hi = f.engine[i + 1]?.rpm; return { file: x.file, follow: 'rpm', also: 'effort', pitch_at: x.rpm, fade: [lo ? lo * 1.05 : -1, lo ? x.rpm * 0.95 : 0, hi ? x.rpm * 1.05 : 1e5, hi ? hi * 0.95 : 2e5] }; });
+  const steady = Array.isArray(f.engine) ? f.engine : []; const layers: Layer[] = Array.isArray(f.engine) ? steady.map((x, i) => { const lo = steady[i - 1]?.rpm; const hi = steady[i + 1]?.rpm; return { file: x.file, follow: 'rpm', also: 'effort', pitch_at: x.rpm, fade: [lo ? lo * 1.05 : -1, lo ? x.rpm * 0.95 : 0, hi ? x.rpm * 1.05 : 1e5, hi ? hi * 0.95 : 2e5] }; }) : [{ file: f.engine.file, follow: 'rpm', also: 'effort', beats: f.engine.cylinders / 2 }];
   const by: Record<string, Array<[number, number]>> = { rpm: numberOf(e.rpm, s, 25), effort: numberOf((t) => 0.42 + 0.58 * e.load(t), s), speed: numberOf((t) => run.pose(t).speed, s, 0.15) };
   if (f.tyres) { layers.push({ file: f.tyres.file, follow: 'speed', also: 'grip', pitch_at: f.tyres.at ?? 10, fade: [0.2, 14, 1e5, 2e5], level: -4 }); by.grip = numberOf(grip, s, 0.05); }
   if (f.skid) { layers.push({ file: f.skid, follow: 'slip', fade: [0.12, 0.7, 9, 10], level: -3 }); by.slip = numberOf(slip, s); }

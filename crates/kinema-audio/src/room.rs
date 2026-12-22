@@ -19,7 +19,9 @@ const C: f64 = 343.0;
 
 /// Share of sound a surface swallows in each band, and how much of the rest it scatters. From the usual
 /// published tables of measured coefficients (Vorlaender, Auralization, 2008; Cox and D'Antonio).
-pub const STUFF: [(&str, [f64; 6], f64); 24] = [
+pub const STUFF: [(&str, [f64; 6], f64); 25] = [
+    // A concert hall is never smooth: boxes, statues and coffers throw sound every way.
+    ("hall_walls", [0.10, 0.08, 0.06, 0.05, 0.05, 0.06], 0.55),
     ("concrete", [0.01, 0.01, 0.02, 0.02, 0.02, 0.03], 0.1), ("brick", [0.02, 0.03, 0.03, 0.04, 0.05, 0.07], 0.2), ("plaster", [0.02, 0.02, 0.03, 0.03, 0.04, 0.05], 0.05), ("drywall", [0.29, 0.10, 0.05, 0.04, 0.07, 0.09], 0.05),
     ("wood", [0.15, 0.11, 0.10, 0.07, 0.06, 0.07], 0.1), ("parquet", [0.04, 0.04, 0.07, 0.06, 0.06, 0.07], 0.05), ("carpet", [0.02, 0.06, 0.14, 0.37, 0.60, 0.65], 0.2), ("curtain", [0.14, 0.35, 0.55, 0.72, 0.70, 0.65], 0.4),
     ("window", [0.35, 0.25, 0.18, 0.12, 0.07, 0.04], 0.03), ("glass", [0.18, 0.06, 0.04, 0.03, 0.02, 0.02], 0.03), ("tiles", [0.01, 0.01, 0.01, 0.01, 0.02, 0.02], 0.05), ("marble", [0.01, 0.01, 0.01, 0.01, 0.02, 0.02], 0.05),
@@ -256,10 +258,11 @@ pub fn response(room: &Shape, from: P3, ear: P3, look: P3, layout: Layout, rays:
     // Fall of the sound, all channels together, for the numbers and to know where to stop.
     let total: Vec<[f64; 7]> = (0..bins).map(|b| { let mut v: [f64; 7] = std::array::from_fn(|k| (0..ch).map(|c| sum[(b * 7 + k) * ch + c]).sum()); for e in &echoes { if (e.at / BIN) as usize == b { for k in 0..7 { v[k] += e.power[k]; } } } v }).collect();
     let falls: [f64; 7] = std::array::from_fn(|k| decay(&total.iter().map(|v| v[k]).collect::<Vec<_>>()));
-    let whole: f64 = total.iter().map(|v| v[3]).sum::<f64>().max(1e-30);
+    let heard_of = |v: &[f64; 7]| v[3].max(v[0] * 0.3);
+    let whole: f64 = total.iter().map(heard_of).sum::<f64>().max(1e-30);
     let mut left = whole;
     let mut end = bins;
-    for (b, v) in total.iter().enumerate() { left -= v[3].max(v[0] * 0.3); if left < whole * 1e-7 { end = b + 1; break; } }
+    for (b, v) in total.iter().enumerate() { left -= heard_of(v); if left < whole * 1e-7 { end = b + 1; break; } }
     let secs = (end as f64 * BIN + 0.05).min(longest);
     let n = (secs * rate) as usize;
     let size = (n + 4096).next_power_of_two();
@@ -372,6 +375,20 @@ mod tests {
         let weight: Vec<f64> = (0..7).map(|k| (0..4000).map(|i| share(f64::from(i) * 6.0, k)).sum::<f64>() / 4000.0).collect();
         let hope: f64 = (0..7).map(|k| weight[k] * 16.0 * PI / a(k)).sum();
         assert!((e / hope).log10().abs() * 10.0 < 1.0, "{e} {hope}");
+    }
+    #[test]
+    fn a_hall_rings_as_long_as_a_hall() {
+        // The hall scores are played in. Good halls of this size: 1.8 to 2.4 s empty, more in the bass.
+        let s = room(json!({"box": {"size": [22, 15, 38], "low": [-11, -1.2, -17], "made_of": {"floor": "seats", "ceiling": "hall_walls", "walls": "hall_walls"}}}));
+        let (ir, n) = response(&s, [-4.0, 0.0, -4.0], [0.0, 0.6, 1.5], [0.0, 0.0, -1.0], Layout::Stereo, 12_000, 4.0, 48000.0);
+        let f = |k: usize| n["fades_60db_in_s"][k].as_f64().unwrap();
+        assert!((1.5..2.6).contains(&f(3)) && f(0) < 3.0 && f(5) < f(3), "{n}");
+        assert!(ir[0].len() as f64 / 48000.0 > 1.4, "{n}");
+        // The two ears hear different echoes, or it would sound in the middle of the head.
+        let t = 24000..72000;
+        let (a, b) = (&ir[0][t.clone()], &ir[1][t]);
+        let c = a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>() / (a.iter().map(|v| v * v).sum::<f64>() * b.iter().map(|v| v * v).sum::<f64>()).sqrt();
+        assert!(c.abs() < 0.2, "{c}");
     }
     #[test]
     fn unknown_walls_are_named() { let r: Room = serde_json::from_value(json!({"box": {"size": [3, 3, 3], "made_of": {"walls": "cheese"}}})).unwrap(); assert!(Shape::new(&r).err().unwrap().contains("cheese")); }

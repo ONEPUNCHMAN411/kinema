@@ -1,8 +1,7 @@
-//! `kin story show | check | set | remove | move` and `kin animatic`.
+//! `kin story show | set | remove | move` and `kin animatic`.
 //!
 //! The story is written the way transitions are: `set`, `remove` and `move` emit ops and write
-//! nothing themselves, so `kin apply --ops` journals them and each one can be undone. `check`
-//! runs the story detectors. `animatic` renders the main comp at the middle of each beat and
+//! nothing themselves, so `kin apply --ops` journals them and each one can be undone. `animatic` renders the main comp at the middle of each beat and
 //! tiles the frames into one sheet, so the story can be signed off before anything is animated.
 
 use super::{check_expect_version, flag_f64, get, io_err, positionals, usage, Project, Tier, R};
@@ -12,17 +11,16 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 
-/// `kin story <show|check|set|remove|move>`.
+/// `kin story <show|set|remove|move>`.
 pub fn dispatch(argv: &[String]) -> R {
     let pos = positionals(argv);
     match pos.get(1).map(String::as_str).unwrap_or("show") {
         "show" => show(argv),
-        "check" => check(argv),
         "set" => set(argv, &pos),
         "remove" => remove(argv, &pos),
         "move" => move_beat(argv, &pos),
         other => Err(usage(&format!(
-            "story is show, check, set, remove or move, not `{other}`"
+            "story is show, set, remove or move, not `{other}`"
         ))),
     }
 }
@@ -77,28 +75,6 @@ fn show(argv: &[String]) -> R {
             "kin story set <id> --role hook --claim \"...\" --proof-kind cause-effect --proof \"what the viewer sees\" --start 0 --duration 4 -o ops.json, then kin apply --ops ops.json"
         } else {
             "kin story check lists the story findings; kin animatic --comp main -o sheet.png renders the sign-off sheet"
-        },
-    }))
-}
-
-fn check(argv: &[String]) -> R {
-    let project = Project::open(argv)?;
-    let doc = project.load()?;
-    let defects = kinema_checks::story::check(&doc);
-    let errors = defects.iter().filter(|d| d.severity == "error").count();
-    let warnings = defects.iter().filter(|d| d.severity == "warn").count();
-    let beats = doc.story.as_ref().map_or(0, |s| s.beats.len());
-    Ok(json!({
-        "ok": true,
-        "beats": beats,
-        "errors": errors,
-        "warnings": warnings,
-        "pass": errors == 0 && warnings == 0,
-        "defects": defects.iter().map(|d| d.to_json()).collect::<Vec<_>>(),
-        "summary": if beats == 0 {
-            "no story yet: add beats with kin story set".to_string()
-        } else {
-            format!("{beats} beats, {errors} error(s), {warnings} warning(s)")
         },
     }))
 }

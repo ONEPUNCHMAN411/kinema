@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./three": "./src/three/index.ts",
     "./runtime": "./src/runtime/browser.tsx",
+    "./sound": "./src/sound/index.ts",
     "./ext": "./src/ext/index.ts",
     "./package.json": "./package.json"
   },
