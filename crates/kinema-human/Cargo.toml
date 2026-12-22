@@ -1,0 +1,15 @@
+[package]
+name = "kinema-human"
+description = "People made from numbers: body, face, skin, hair, clothes and a rig, from public-domain data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-sim.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+miniz_oxide = { version = "0.8", features = ["std"] }
+png.workspace = true
+jpeg-encoder = "0.6"

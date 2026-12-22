@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 72 done, 3 partly, 5 dropped, 44 to go of 124.
+**Progress, 2026-12-22:** 74 done, 3 partly, 5 dropped, 42 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -27,7 +27,7 @@ check, and a skill that teaches an agent when and how to use it.**
 ## B. Rendering
 11. Native GPU path tracer on wgpu (new)
 12. Fire, smoke and cloud volumes in the path tracer (new)
-13. Hair and fur rendering (new)
+13. **DONE** Hair and fur rendering (new) [strands in the film renderer with the Chiang hair model, 13 cuts grown and combed natively]
 14. Subdivision and displacement (new)
 15. Temporal denoiser that keeps detail (deepen)
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
@@ -79,7 +79,7 @@ check, and a skill that teaches an agent when and how to use it.**
 54. Physics-assisted posing: balance, weight, follow-through (new)
 55. Motion library with matching and blending (new)
 56. Ragdolls that blend with animation (new)
-57. Face rig on the standard FACS shapes (new)
+57. **DONE** Face rig on the standard FACS shapes (new) [52 standard face shapes and 14 mouth shapes on every person from kin human make, brows and lashes move with them]
 58. Face capture from video (new)
 59. Hand and finger capture from video (new)
 60. Lip sync (new)

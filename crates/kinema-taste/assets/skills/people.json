@@ -1,0 +1,54 @@
+[
+ {
+  "id": "people",
+  "title": "People from numbers",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "character",
+   "human",
+   "face",
+   "hair",
+   "3d"
+  ],
+  "summary": "kin human make turns a small spec into a rigged person with skin, eyes, strand hair, clothes and face shapes.",
+  "trigger": "A scene needs a person who is not a scan or a supplied model.",
+  "procedure": [
+   "Write a spec; every field has a default, so {} is a person. gender 0 woman to 1 man, age in years, height in metres, muscle and weight 0 to 1, from {african, asian, european}, face: any number for a face of its own, features for single ones.",
+   "hair {cut, colour, length, volume, part, strands}, beard {cut}, eyes {colour}, skin {tone, freckles, lines, oily}, clothes [names]. kin human list names all choices. Nobody is made undressed: without an outfit they get a plain one.",
+   "kin human make hero.json -o hero.glb, then in the scene readHuman(gltf): root, bone.get('leftUpperArm'), face({jawOpen: 0.4}), look(point), and settle() after posing.",
+   "Use FilmCanvas for skin and hair as they should look; other canvases draw hair as plain lines. 40 samples for a look, 150 and more for a close-up."
+  ],
+  "tables": [
+   {
+    "title": "Detail",
+    "columns": [
+     "use",
+     "detail",
+     "strands"
+    ],
+    "rows": [
+     [
+      "close-up",
+      "1",
+      "60000 to 100000"
+     ],
+     [
+      "mid shot",
+      "1",
+      "40000"
+     ],
+     [
+      "crowd",
+      "0",
+      "8000"
+     ]
+    ]
+   }
+  ],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ }
+]

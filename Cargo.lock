@@ -775,6 +775,7 @@ dependencies = [
  "kinema-expr",
  "kinema-footage",
  "kinema-gpu",
+ "kinema-human",
  "kinema-media",
  "kinema-moves",
  "kinema-net",
@@ -863,6 +864,18 @@ dependencies = [
  "pollster",
  "serde_json",
  "wgpu",
+]
+
+[[package]]
+name = "kinema-human"
+version = "0.1.0"
+dependencies = [
+ "jpeg-encoder",
+ "kinema-sim",
+ "miniz_oxide 0.8.9",
+ "png",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

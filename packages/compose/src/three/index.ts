@@ -143,6 +143,7 @@ export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, E
 export { Plexus, type PlexusOptions } from './plexus.ts';
 export { applyToon, addOutlines, toonGradient } from './toon.ts';
 export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';
+export { Human, readHuman, twistOf, type FaceShapes, type HairSet } from './human.ts';
 export { bakeCrowd, walkSpeedOf, CrowdView, type CrowdGraph, type CrowdOptions, type CrowdBake, type CrowdViewOptions } from './crowd.ts';
 export { softShadow } from './CineCanvas.tsx';
 export {

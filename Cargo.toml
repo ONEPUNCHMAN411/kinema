@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/kinema-sim",
     "crates/kinema-footage",
+    "crates/kinema-human",
     "crates/kinema-nn",
     "crates/kinema-comp",
     "crates/kinema-color",
@@ -38,6 +39,7 @@ rust-version = "1.88"
 kinema-color = { path = "crates/kinema-color" }
 kinema-nn = { path = "crates/kinema-nn" }
 kinema-footage = { path = "crates/kinema-footage" }
+kinema-human = { path = "crates/kinema-human" }
 kinema-sim = { path = "crates/kinema-sim" }
 kinema-comp = { path = "crates/kinema-comp" }
 kinema-time = { path = "crates/kinema-time" }
