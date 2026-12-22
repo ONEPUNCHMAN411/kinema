@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 34 done, 8 partly, 82 to go of 124.
+**Progress, 2026-12-21:** 39 done, 7 partly, 78 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -91,12 +91,12 @@ check, and a skill that teaches an agent when and how to use it.**
 64. **DONE** Rigid bodies with 3D fracture and debris (new)
 65. **DONE** Fire and smoke v2: sparse, high resolution, up-res detail (deepen) [gas in kinema-sim, volume.ts]
 66. **DONE** Native liquids with splashes and foam (new; Blender-only today) [liquid in kinema-sim, sim.ts]
-67. Snow, sand and mud (new)
+67. **DONE** Snow, sand and mud (new) [grains in kinema-sim]
 68. **DONE** Ocean from a wave spectrum, with foam and spray (deepen; Gerstner waves today)
-69. Soft bodies (new)
-70. Vehicles: suspension, tyres, dust (new)
-71. **PARTLY** Variant runs and simulation caches (new) [finished runs are kept by their spec; variants to come]
-72. Art direction of simulations: guides, retiming, keyed targets (new)
+69. **DONE** Soft bodies (new) [soft heaps, meshes bound to them]
+70. **DONE** Vehicles: suspension, tyres, dust (new) [vehicle.ts, drive-film]
+71. **DONE** Variant runs and simulation caches (new) [kept runs, kin sim vary]
+72. **DONE** Art direction of simulations: guides, retiming, keyed targets (new) [guides, retime]
 
 ## H. Worlds
 73. **DONE** Physical sky and atmosphere (new) [sky.ts]

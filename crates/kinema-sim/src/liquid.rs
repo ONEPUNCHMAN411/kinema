@@ -25,6 +25,8 @@ pub struct Liquid {
     /// Taps: they keep adding liquid while they are on.
     #[serde(default)] pub taps: Vec<Pour>,
     #[serde(default)] pub solids: Vec<Shape>,
+    /// Pushes and pulls that are a choice, not physics: see `guide`.
+    #[serde(default)] pub guides: Vec<crate::guide::Guide>,
     #[serde(default = "gravity")] pub gravity: V3,
     /// Thickness in square metres per second: water 0.000001, oil 0.0001, honey 0.005, batter 0.02.
     #[serde(default)] pub viscosity: f32,
@@ -119,6 +121,7 @@ impl LiquidSim {
         if !(spec.cell > 0.0) || spec.size.iter().any(|s| !(*s > spec.cell * 4.0)) { return Err("a liquid needs `size` of at least 4 cells each way, and a `cell` above 0".into()); }
         for s in spec.fill.iter_mut().chain(&mut spec.taps) { s.shape.prepare(spec.cell)?; }
         for s in &mut spec.solids { s.prepare(spec.cell)?; }
+        for g in &mut spec.guides { g.prepare(spec.cell)?; }
         let n: [usize; 3] = std::array::from_fn(|k| (spec.size[k] / spec.cell).round() as usize);
         let d = Dim { x: n[0], y: n[1], z: n[2] };
         if d.len() > 120_000_000 { return Err(format!("{} million cells is more than this can hold; use a larger `cell`", d.len() / 1_000_000)); }
@@ -531,6 +534,7 @@ impl LiquidSim {
         #[allow(unused_mut)]
         let mut lap = |_s: &mut Self, _k: usize| { #[cfg(not(target_arch = "wasm32"))] { _s.clock[_k] += last.elapsed().as_secs_f64(); last = std::time::Instant::now(); } };
         self.walls();
+        if !self.spec.guides.is_empty() { let (g, t, c) = (&self.spec.guides, self.t, self.spec.cell); par::chunks(&mut self.drops, 4096, |_, o| for p in o { p.v = crate::guide::steer(g, p.at, p.v, t, dt, c); }); }
         self.sort();
         self.spread();
         lap(self, 0);

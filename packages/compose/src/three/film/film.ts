@@ -24,7 +24,9 @@ export interface FilmHint {
   /** Light turned aside in the material, per metre, and the share that survives each turn. */
   scatter?: number; milk?: THREE.Color;
   /** Drops: centres, speeds, radii and kind (0 water drop, 1 foam bubble, 2 bubble of air in the liquid). */
-  drops?: () => { centres: Float32Array; speeds: Float32Array; radii: Float32Array; kinds: Uint8Array; version: number } | null;
+  drops?: () => { centres: Float32Array; speeds: Float32Array; radii: Float32Array; kinds: Uint8Array | Float32Array; version: number } | null;
+  /** Solid grains: sand, snow, gravel. Balls of the object's own material; `tones` is how much their shades differ, 0 to 1. */
+  balls?: () => { centres: Float32Array; speeds: Float32Array; radii: Float32Array; tones: number; version: number } | null;
   /** Smoke and fire. */
   gas?: () => GasData | null;
   /** Not seen by the camera directly, but there for light. */
@@ -122,7 +124,7 @@ export class FilmTracer {
   }
   private keep(b: Blas, of = ''): Blas { this.trees.set(b.key, b); if (of) this.lastOf.set(of, b); return b; }
 
-  private again = false; private lastOf = new Map<string, Blas>(); private dropsOf = new Map<string, NonNullable<ReturnType<NonNullable<FilmHint['drops']>>>>();
+  private again = false; private lastOf = new Map<string, Blas>(); private ballsOf = new Map<string, NonNullable<ReturnType<NonNullable<FilmHint['balls']>>>>(); private shades = new Map<string, Float32Array>(); private dropsOf = new Map<string, NonNullable<ReturnType<NonNullable<FilmHint['drops']>>>>();
   /** Take in the scene as it stands. `shutter`: seconds the shutter is open to either side of the frame. */
   sync(scene: THREE.Scene, shutter: number, textureSize = 2048, again = false, slice: [number, number] = [-shutter, shutter]) {
     // Again: another moment of the same shutter. What moves by its own speeds is already in place for all of it.
@@ -146,6 +148,11 @@ export class FilmTracer {
       if (h.drops) {
         const d = this.again ? this.dropsOf.get(o.uuid) : h.drops(); if (!d || d.radii.length === 0) return; this.dropsOf.set(o.uuid, d); const id = mats.length / 32; const w = (o as THREE.Mesh).userData.water as THREE.MeshPhysicalMaterial | undefined; const c = w ? absorbOf(w.attenuationColor, w.attenuationDistance) : [0, 0, 0] as [number, number, number]; row({ ior: w?.ior ?? 1.333, glass: 1, absorb: c, rank: 0.5 }); row({ ior: w?.ior ?? 1.333, glass: 1, thin: 1 }); row({ ior: 1.0001, glass: 1, rank: 10 });
         const b = this.drops(o.uuid, d, slice); used.add(b.key); placed.push({ blas: b, matrix: o.matrixWorld.clone(), mat: id, flags: 0, tint: new THREE.Color(1, 1, 1), glow: 0 }); return;
+      }
+      if (h.balls) {
+        const d = this.again ? this.ballsOf.get(o.uuid) : h.balls(); if (!d || d.radii.length === 0) return; this.ballsOf.set(o.uuid, d); const mm = (o as THREE.Mesh).material as THREE.Material; const id = material(mm, {}); if (id < 0) return; const n = d.radii.length; let k = this.shades.get(o.uuid); if (!k || k.length !== n) { k = new Float32Array(n); for (let i = 0; i < n; i++) { const v = Math.sin(i * 78.233 + 3.1) * 43758.5453; k[i] = (v - Math.floor(v)) * 0.999 * d.tones; } this.shades.set(o.uuid, k); }
+        // Most grains lie still: one tree for the whole exposure does.
+        const b = this.drops(o.uuid, { centres: d.centres, speeds: d.speeds, radii: d.radii, kinds: k, version: d.version }, [-shutter, shutter]); used.add(b.key); placed.push({ blas: b, matrix: o.matrixWorld.clone(), mat: id, flags: 1, tint: new THREE.Color(1, 1, 1), glow: 0 }); return;
       }
       const l = o as THREE.Light; if (l.isLight) {
         const c = l.color.clone().multiplyScalar(l.intensity); if (lum(c) <= 0) return; place.setFromMatrixPosition(o.matrixWorld);

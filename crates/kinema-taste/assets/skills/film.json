@@ -357,5 +357,304 @@
     "url": "https://doi.org/10.1145/1360612.1360649"
    }
   ]
+ },
+ {
+  "id": "simulate-grains",
+  "title": "Snow, sand, mud, jelly and soft bodies (kin sim, grains)",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "simulation",
+   "snow",
+   "sand",
+   "mud",
+   "soft body",
+   "jelly",
+   "vfx"
+  ],
+  "summary": "Stuff that heaps, packs, crumbles or wobbles, baked by kin sim and drawn as real grains or as a mesh that bends.",
+  "trigger": "Sandcastles, footprints, ploughed snow, mud splashes, jelly, rubber, anything soft that lands.",
+  "procedure": [
+   "Spec: kind grains, heaps with a shape and a kind: snow, sand, mud or soft. Metres.",
+   "Damp sand stands (damp 2600 for a castle), dry sand slumps to its angle.",
+   "Things that push are solids with keys; draw the same thing at the same keys.",
+   "Soft body: give the heap a mesh (`{\"mesh\": {\"file\": \"x.obj\"}}` or meshForm(geometry)); `softBody(source, 'body0', material)` gives it back bent.",
+   "Sand: `grains(source, { size: 0.002, many: 10, tones: 0.5 })`. Snow: `softBody(source, 'snow', white)` plus fine grains of 2 mm on top.",
+   "Continue the ground outside the simulated box at the same height, or put the box in a tray."
+  ],
+  "tables": [
+   {
+    "title": "Stiffness and time",
+    "columns": [
+     "Stuff",
+     "stiff (Pa)",
+     "Cell"
+    ],
+    "rows": [
+     [
+      "snow",
+      "25000 to 140000",
+      "9 to 12 mm"
+     ],
+     [
+      "sand",
+      "60000 to 350000",
+      "6 to 9 mm"
+     ],
+     [
+      "jelly",
+      "2600",
+      "4.5 mm"
+     ],
+     [
+      "rubber",
+      "1000000",
+      "as small as the thinnest part / 4"
+     ]
+    ]
+   },
+   {
+    "title": "Snow",
+    "columns": [
+     "Snow",
+     "pack"
+    ],
+    "rows": [
+     [
+      "fresh",
+      "5"
+     ],
+     [
+      "usual",
+      "10"
+     ],
+     [
+      "icy",
+      "15"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:simulate-grains",
+    "why": "The spread of a falling sand column is within a tenth of what was measured, so heaps look right without tuning."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Snow as round shiny balls of 4 mm",
+    "why": "reads as styrofoam",
+    "instead": "a skin with crystals of 2 mm, no clearcoat"
+   },
+   {
+    "tell": "Real stiffness for steel or rock",
+    "why": "needs steps too small to finish",
+    "instead": "use solids or destroy() for hard things"
+   },
+   {
+    "tell": "A simulated patch in the middle of bare ground",
+    "why": "its edge gives it away",
+    "instead": "a tray, or the same grains around it"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Hu et al. 2018: A moving least squares material point method",
+    "url": "https://doi.org/10.1145/3197517.3201293"
+   },
+   {
+    "title": "Stomakhin et al. 2013: A material point method for snow",
+    "url": "https://doi.org/10.1145/2461912.2461948"
+   },
+   {
+    "title": "Lube et al. 2004: Axisymmetric collapses of granular columns",
+    "url": "https://doi.org/10.1017/S0022112004009036"
+   }
+  ]
+ },
+ {
+  "id": "steer-simulation",
+  "title": "Directing a simulation: guides, slow motion, variants",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "simulation",
+   "direction",
+   "vfx",
+   "water",
+   "smoke"
+  ],
+  "summary": "Gather water into a word, twist smoke into a tornado, slow the bake down for a beat, and run several versions to choose from.",
+  "trigger": "The simulation is right but the shot is not: it should go there, wait, or look different.",
+  "procedure": [
+   "Add guides to any spec: gather, repel, swirl, push, calm. strength is metres a second squared, or keys [[time, strength], ...].",
+   "Start with strength 30 to 60 for gather, and let it go at the end so the stuff falls naturally.",
+   "Slow motion: `\"retime\": [[0,0],[1,1],[3,1.4]]` in the spec bakes true in-between moments.",
+   "`kin sim vary spec.json --out runs --set seed=1,2,3 --set fill.0.velocity.0=1,2`: look at all, keep one.",
+   "Coarse first: find the motion at twice the cell size, then bake fine."
+  ],
+  "tables": [
+   {
+    "title": "Guides",
+    "columns": [
+     "Way",
+     "Does",
+     "Needs"
+    ],
+    "rows": [
+     [
+      "gather",
+      "fills a shape and settles in it",
+      "shape"
+     ],
+     [
+      "repel",
+      "keeps stuff off a shape",
+      "shape, reach"
+     ],
+     [
+      "swirl",
+      "whirls round an axis",
+      "at, axis, reach"
+     ],
+     [
+      "push",
+      "wind in a region",
+      "axis, shape"
+     ],
+     [
+      "calm",
+      "slows stuff down",
+      "shape"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:steer-simulation",
+    "why": "Physics alone rarely hits the mark a shot needs; small pushes over time keep it natural."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Playing a 24 fps bake at a quarter speed",
+    "why": "steps show",
+    "instead": "retime in the spec, or bake at 96 fps"
+   },
+   {
+    "tell": "Full strength from the first frame to the last",
+    "why": "looks magnetic",
+    "instead": "keys that rise and fall"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Fattal and Lischinski 2004: Target-driven smoke animation",
+    "url": "https://doi.org/10.1145/1015706.1015743"
+   }
+  ]
+ },
+ {
+  "id": "drive-vehicles",
+  "title": "Vehicles with suspension, grip and dust",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "vehicle",
+   "car",
+   "animation",
+   "dust",
+   "3d"
+  ],
+  "summary": "A car that follows a path with real springs and tyres: dives, leans, slides, jumps, and raises dust where it slips.",
+  "trigger": "A car, truck or buggy moving in shot, especially braking, cornering or off the road.",
+  "procedure": [
+   "`const run = drive({ path, speed, ground, seconds, car })`; read run.stats: offPath above 1 to 2 m means too fast for the bend.",
+   "attachCar(run, { body, wheels }) moves the meshes; call set(t) each frame.",
+   "tyreMarks(run) for the road; dustSpec(run) writes a gas simulation for the dirt.",
+   "A slide: lower rearGrip or a handbrake window of 0.3 s at the turn-in.",
+   "Track with the camera a fraction of a second behind the car; pan blur sells the speed."
+  ],
+  "tables": [
+   {
+    "title": "Grip",
+    "columns": [
+     "Ground",
+     "grip"
+    ],
+    "rows": [
+     [
+      "dry road",
+      "1"
+     ],
+     [
+      "rain",
+      "0.6"
+     ],
+     [
+      "gravel, dirt",
+      "0.55 to 0.7"
+     ],
+     [
+      "ice",
+      "0.12"
+     ]
+    ]
+   },
+   {
+    "title": "Springs",
+    "columns": [
+     "Car",
+     "spring",
+     "travel"
+    ],
+    "rows": [
+     [
+      "comfort",
+      "1.2",
+      "0.2"
+     ],
+     [
+      "sport",
+      "1.9",
+      "0.12"
+     ],
+     [
+      "off road",
+      "1.7",
+      "0.26"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:drive-vehicles",
+    "why": "Braking and cornering match the grip and radius by hand calculation; weight shows in how the body moves on its springs."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Sliding a model along a curve",
+    "why": "no dive, no lean, wheels skate",
+    "instead": "drive()"
+   },
+   {
+    "tell": "Constant speed through a tight bend",
+    "why": "it must run wide or tip",
+    "instead": "speed keys: brake before, power after"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Pacejka: Tire and Vehicle Dynamics",
+    "url": "https://doi.org/10.1016/C2010-0-68548-8"
+   }
+  ]
  }
 ]

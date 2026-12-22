@@ -218,3 +218,58 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
     dispose() { skin.geometry.dispose(); quad.dispose(); mat.dispose(); white.dispose(); },
   };
 }
+
+// ------------------------------------------------------------------------------------------ grains and soft things
+
+export interface GrainLook {
+  material?: THREE.MeshStandardMaterial;
+  /** Width of a grain in metres, and how many are drawn for each one simulated. Coarse sand 0.001. */
+  size?: number; many?: number;
+  /** How much shades differ from grain to grain, 0 to 1. Default 0.3. */
+  tones?: number;
+  /** Only heaps with this `tag`. */
+  tag?: number;
+}
+export interface GrainObject { object: THREE.InstancedMesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
+
+/** Sand, snow and gravel as separate grains. The film renderer draws true balls, millions if need be. */
+export function grains(src: SimSource, look: GrainLook = {}): GrainObject {
+  const many = Math.max(1, Math.round(look.many ?? 8)); const mat = look.material ?? new THREE.MeshStandardMaterial({ color: 0xc9b183, roughness: 0.9 }); const object = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat, 1); object.count = 0; object.frustumCulled = false; object.castShadow = object.receiveShadow = true; object.name = 'grains';
+  let shown = -1; let version = 0; let now: { centres: Float32Array; speeds: Float32Array; radii: Float32Array } | null = null; let ahead = 0; let base: Float32Array | null = null; const rnd = (i: number) => { let x = Math.imul(i ^ (i >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+  const build = (f: SimFrame) => {
+    const [p, v, id, l] = ['grain.points', 'grain.velocity', 'grain.id', 'grain.look'].map((k) => f.blocks[k]) as [SimBlock, SimBlock, SimBlock, SimBlock]; const gap = f.facts.spacing as number; const size = look.size ?? gap * 0.9; const keep: number[] = []; const n0 = p.data.length / 3; for (let i = 0; i < n0; i++) if (look.tag === undefined || l.data[i * 2]! === look.tag) keep.push(i); const n = keep.length * many; const c = new Float32Array(n * 3); const s = new Float32Array(n * 3); const r = new Float32Array(n);
+    // Every grain keeps its own place beside the one that was simulated, so nothing flickers.
+    keep.forEach((i, a) => { const k = id.data[i]! * many; for (let j = 0; j < many; j++) { const o = a * many + j; const q = (k + j) * 5; for (let e = 0; e < 3; e++) { c[o * 3 + e] = p.data[i * 3 + e]! + (many > 1 ? (rnd(q + e) - 0.5) * gap * 1.5 : 0); s[o * 3 + e] = v.data[i * 3 + e]!; } r[o] = size * 0.5 * (0.6 + 0.8 * rnd(q + 3) ** 2); } }); now = { centres: c, speeds: s, radii: r }; base = c;
+  };
+  object.userData.film = { balls: () => (now ? { ...now, centres: ahead ? now.centres.map((x, i) => x + now!.speeds[i]! * ahead) : now.centres, tones: look.tones ?? 0.3, version } : null) };
+  return {
+    object, prepare: (t) => src.prepare(t),
+    set(t) {
+      const n = src.near(t); ahead = n.ahead; if (n.index !== shown) { shown = n.index; version++; build(n.frame); }
+      // The quick renderer gets as many as it can carry.
+      const most = Math.min(now!.radii.length, 120_000); const skip = Math.max(1, Math.ceil(now!.radii.length / most)); const count = Math.floor(now!.radii.length / skip); if (object.instanceMatrix.count < count) { object.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16); } const m = object.instanceMatrix.array as Float32Array; const grow = Math.cbrt(skip); for (let i = 0; i < count; i++) { const j = i * skip; const r = now!.radii[j]! * grow; const o = i * 16; m[o] = m[o + 5] = m[o + 10] = r; m[o + 15] = 1; for (let e = 0; e < 3; e++) m[o + 12 + e] = base![j * 3 + e]! + now!.speeds[j * 3 + e]! * ahead; } object.count = count; object.instanceMatrix.needsUpdate = true;
+    },
+    dispose() { object.geometry.dispose(); object.dispose(); },
+  };
+}
+
+export interface SoftObject { object: THREE.Mesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
+/**
+ * A soft body from a grains simulation: `name` is "body0" for the first heap given a mesh (its own faces and
+ * texture places come back bent), or "soft", "mud", "snow" for a skin laid around that stuff.
+ */
+export function softBody(src: SimSource, name: string, material: THREE.Material, uv?: THREE.BufferAttribute): SoftObject {
+  const object = new THREE.Mesh(new THREE.BufferGeometry(), material); object.frustumCulled = false; object.castShadow = object.receiveShadow = true; object.name = name; let shown = -1; let ahead = 0; object.userData.film = { velocity: 'aVelocity', ahead: () => ahead, ...((material as THREE.MeshPhysicalMaterial).transmission > 0.5 ? { rank: 1 } : {}) };
+  return {
+    object, prepare: (t) => src.prepare(t),
+    set(t) {
+      const { frame, index, ahead: a } = src.near(t); ahead = a; if (index === shown) return; shown = index; const p = frame.blocks[`${name}.points`]; const f = frame.blocks[`${name}.faces`]; object.visible = !!p && !!f; if (!p || !f) { if (!Object.keys(frame.blocks).some((k) => k.startsWith(name))) throw new Error(`this simulation has no "${name}"; it has ${[...new Set(Object.keys(frame.blocks).map((k) => k.split('.')[0]))].join(', ')}`); return; }
+      object.geometry.dispose(); const g = object.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.data, 3)); g.setIndex(new THREE.BufferAttribute(f.data, 1)); g.setAttribute('aVelocity', new THREE.BufferAttribute(frame.blocks[`${name}.velocity`]?.data ?? new Float32Array(p.data.length), 3)); if (uv) g.setAttribute('uv', uv); const n = frame.blocks[`${name}.normals`]; if (n) g.setAttribute('normal', new THREE.BufferAttribute(n.data, 3, true)); else g.computeVertexNormals();
+    },
+    dispose() { object.geometry.dispose(); },
+  };
+}
+/** A geometry as the `mesh` form of a shape in a simulation spec, with doubled points joined so it is closed. */
+export function meshForm(g: THREE.BufferGeometry): { mesh: { points: number[]; faces: number[] } } {
+  const p = g.attributes.position!; const at = new Map<string, number>(); const points: number[] = []; const of = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)]; const key = k.map((v) => Math.round(v * 1e5)).join(); let j = at.get(key); if (j === undefined) { j = points.length / 3; at.set(key, j); points.push(...k); } of[i] = j; } const n = g.index ? g.index.count : p.count; const faces: number[] = []; for (let i = 0; i < n; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => of[g.index ? g.index.getX(i + k) : i + k]!) as [number, number, number]; if (a !== b && b !== c && a !== c) faces.push(a, b, c); } return { mesh: { points, faces } };
+}

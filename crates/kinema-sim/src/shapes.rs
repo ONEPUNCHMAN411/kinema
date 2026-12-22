@@ -132,6 +132,8 @@ impl Shape {
         q.iter_mut().for_each(|v| *v /= l);
         (add(mul(a.at, 1.0 - f), mul(b.at, f)), q)
     }
+    /// A point of the shape's own space in the world.
+    pub fn to_world(&self, p: V3, t: f32) -> V3 { let (at, q) = self.pose(t); add(at, turn(q, p)) }
     pub fn moves(&self) -> bool { self.keys.len() > 1 }
     /// Distance from a point at time `t`, below 0 inside.
     pub fn distance(&self, p: V3, t: f32) -> f32 { let (at, q) = self.pose(t); self.local(turn(back(q), sub(p, at))) }

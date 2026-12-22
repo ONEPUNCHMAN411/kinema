@@ -42,6 +42,8 @@ pub struct Gas {
     #[serde(default = "two")] pub detail: usize,
     pub sources: Vec<Source>,
     #[serde(default)] pub solids: Vec<Shape>,
+    /// Pushes and pulls that are a choice, not physics: see `guide`.
+    #[serde(default)] pub guides: Vec<crate::guide::Guide>,
     #[serde(default = "gravity")] pub gravity: V3,
     #[serde(default)] pub wind: V3,
     /// Sides that are walls. Usually the ground, "y-".
@@ -170,6 +172,7 @@ impl GasSim {
         if spec.sources.is_empty() { return Err("a gas needs at least one of `sources`".into()); }
         for s in &mut spec.sources { s.shape.prepare(spec.cell)?; if s.shape.bounds(0.0).is_none() { return Err("a source needs a shape with an end: box, sphere, cylinder or mesh".into()); } }
         for s in &mut spec.solids { s.prepare(spec.cell)?; }
+        for g in &mut spec.guides { g.prepare(spec.cell)?; }
         let mut closed = [false; 6];
         for o in &spec.closed { let k = ["x-", "x+", "y-", "y+", "z-", "z+"].iter().position(|s| s == o).ok_or(format!("`closed` has \"{o}\"; use x-, x+, y-, y+, z-, z+"))?; closed[k] = true; }
         let whole: [usize; 3] = std::array::from_fn(|k| ((spec.size[k] / spec.cell / BIT as f32).round() as usize).max(2) * BIT);
@@ -374,6 +377,16 @@ impl GasSim {
             });
         }
         if self.spec.swirl > 0.0 { self.curl(dt); }
+        if !self.spec.guides.is_empty() {
+            for a in 0..3 {
+                let mut v = std::mem::take(&mut self.faces[a].v);
+                let me = &*self;
+                let (fd, off) = (me.faces[a].d, me.faces[a].off);
+                // Each face knows its own part of the motion; the other two are near enough for a push.
+                par::chunks(&mut v, fd.slab(), |z, o| for (i, e) in o.iter_mut().enumerate() { let g = [(i % fd.x) as f32 + off[0], (i / fd.x) as f32 + off[1], z as f32 + off[2]]; let mut w = [0.0; 3]; for b in 0..3 { w[b] = if b == a { *e } else { me.faces[b].read(&me.faces[b].v, g) }; } *e = crate::guide::steer(&me.spec.guides, me.place(g), w, me.t, dt, me.spec.cell)[a]; });
+                self.faces[a].v = v;
+            }
+        }
     }
 
     fn centre(&self, c: usize) -> V3 {

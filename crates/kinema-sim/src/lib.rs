@@ -4,7 +4,9 @@
 pub mod bvh;
 pub mod cache;
 pub mod gas;
+pub mod grains;
 pub mod grid;
+pub mod guide;
 pub mod liquid;
 pub mod page;
 pub mod par;
@@ -14,7 +16,7 @@ pub mod surface;
 use serde_json::Value;
 
 /// Goes up when a change to the solvers changes results, so old caches are made again.
-pub const ROUND: u32 = 2;
+pub const ROUND: u32 = 3;
 
 /// Anything that moves forward in time and can say how it looks.
 pub trait Sim {
@@ -26,10 +28,10 @@ pub trait Sim {
 }
 
 /// The kinds of simulation `open` knows.
-pub const KINDS: [&str; 2] = ["liquid", "gas"];
+pub const KINDS: [&str; 3] = ["liquid", "gas", "grains"];
 
 /// Fields of a spec that belong to the bake, not to the simulation.
-pub const BAKE: [&str; 5] = ["kind", "fps", "seconds", "warm", "note"];
+pub const BAKE: [&str; 6] = ["kind", "fps", "seconds", "warm", "note", "retime"];
 
 /// Start a simulation from its description: `{"kind": "liquid", ...}`.
 pub fn open(spec: &Value) -> Result<Box<dyn Sim>, String> {
@@ -41,6 +43,7 @@ pub fn open(spec: &Value) -> Result<Box<dyn Sim>, String> {
     match kind {
         "liquid" => Ok(Box::new(liquid::LiquidSim::new(serde_json::from_value(rest).map_err(|e| e.to_string())?)?)),
         "gas" => Ok(Box::new(gas::GasSim::new(serde_json::from_value(rest).map_err(|e| e.to_string())?)?)),
+        "grains" => Ok(Box::new(grains::GrainSim::new(serde_json::from_value(rest).map_err(|e| e.to_string())?)?)),
         k => Err(format!("no simulation kind \"{k}\"; use one of: {}", KINDS.join(", "))),
     }
 }

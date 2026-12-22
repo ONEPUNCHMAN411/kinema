@@ -1,0 +1,3 @@
+{"kind": "grains", "fps": 24, "seconds": 2, "note": "A jelly drops onto a plate and wobbles.",
+ "low": [-0.09, 0, -0.09], "size": [0.18, 0.2, 0.18], "cell": 0.0045, "friction": 0.7,
+ "heaps": [{"kind": "soft", "stiff": 2600, "weight": 1050, "shape": {"form": {"mesh": {"file": "jelly.obj"}}, "at": [0, 0.04, 0], "turn": [0.12, 0, 0.08, 0.9895]}, "velocity": [0, -0.7, 0]}]}

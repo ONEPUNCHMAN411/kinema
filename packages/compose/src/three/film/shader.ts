@@ -134,7 +134,7 @@ fn matAt(id: u32, uv0: vec2f) -> Mat {
 fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
   let q = insts[h.inst]; var s: Spot; s.p = o + d * h.t; s.alpha = 1.0; s.light = 0.0;
   if (q.kind == 1u) {
-    let k = q.at + h.prim * 2u; let c = tris[k]; let v = tris[k + 1u]; let lp = vec4f(s.p, 1.0) * q.toLocal; let n = normalize(lp - (c.xyz + v.xyz * u.time)); s.ng = normalize((vec4f(n, 0.0) * q.toWorld)); s.n = s.ng; s.id = q.mat + u32(v.w); s.m = matAt(s.id, vec2f(0.0));
+    let k = q.at + h.prim * 2u; let c = tris[k]; let v = tris[k + 1u]; let lp = vec4f(s.p, 1.0) * q.toLocal; let n = normalize(lp - (c.xyz + v.xyz * u.time)); s.ng = normalize((vec4f(n, 0.0) * q.toWorld)); s.n = s.ng; s.id = q.mat + u32(v.w); s.m = matAt(s.id, vec2f(0.0)); s.m.base *= 1.0 - fract(v.w);
   } else {
     let k = q.at + h.prim * 3u; var a = tris[k + 1u].xyz; var b = tris[k + 2u].xyz; let j = q.attr + h.prim * 6u; let w = vec3f(1.0 - h.u - h.v, h.u, h.v);
     if ((q.flags & 4u) != 0u) { let m = q.motion + h.prim * 9u; let v0 = vec3f(bitcast<f32>(attrs[m]), bitcast<f32>(attrs[m + 1u]), bitcast<f32>(attrs[m + 2u])); let v1 = vec3f(bitcast<f32>(attrs[m + 3u]), bitcast<f32>(attrs[m + 4u]), bitcast<f32>(attrs[m + 5u])); let v2 = vec3f(bitcast<f32>(attrs[m + 6u]), bitcast<f32>(attrs[m + 7u]), bitcast<f32>(attrs[m + 8u])); a += (v1 - v0) * u.time; b += (v2 - v0) * u.time; }
