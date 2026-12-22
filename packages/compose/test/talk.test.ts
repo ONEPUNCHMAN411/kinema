@@ -1,0 +1,5 @@
+import { expect, test } from 'bun:test';
+import { addFaces, blinks, gestures, lipsAt, readLips } from '../src/three/talk.ts';
+const l = readLips({ kind: 'lips', fps: 10, length: 1, shapes: ['jawOpen', 'mouthPressLeft'], frames: Array.from({ length: 11 }, (_, i) => [i / 10, 1 - i / 10]), sounds: [], words: [{ text: 'hello', from: 0.2, to: 0.7 }] });
+test('mouths are read between frames and rest outside the recording', () => { expect(lipsAt(l, 0.55).jawOpen).toBeCloseTo(0.55, 5); expect(lipsAt(l, 0.5, 1.4).jawOpen).toBeCloseTo(0.7, 5); expect(lipsAt(l, 0.5, 1.4).mouthPressLeft).toBeCloseTo(0.5, 5); expect(lipsAt(l, 2)).toEqual({}); expect(addFaces({ a: 0.7 }, { a: 0.6, b: 0.1 })).toEqual({ a: 1, b: 0.1 }); expect(() => readLips({})).toThrow(); });
+test('blinks come at a human rate and are the same each time', () => { let n = 0; let shut = false; for (let t = 0; t < 120; t += 0.01) { const w = blinks(t, 4).eyeBlinkLeft ?? 0; if (w > 0.9 && !shut) n++; shut = w > 0.9; } expect(n).toBeGreaterThan(22); expect(n).toBeLessThan(50); expect(blinks(33.3, 4)).toEqual(blinks(33.3, 4)); expect(gestures(l, 0.45).nod).not.toBe(gestures(l, 0.9).nod); });

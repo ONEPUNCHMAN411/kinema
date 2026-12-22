@@ -13,6 +13,7 @@ import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
 import { batch } from './batch.ts';
 import { writeStage } from './stage.ts';
+import { writeMotions } from './motion.ts';
 import * as path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { curveGraphSvg, curveSummary, curveTable, sampleCurve, tracksFromKeyFile, type KeyFile } from '../anim/graph.ts';
@@ -161,6 +162,10 @@ export async function main(argv: string[]): Promise<number> {
         const done = await batch(entry, flags);
         process.stdout.write(`${JSON.stringify(done, null, 2)}\n`);
         return done.ok ? 0 : 1;
+      }
+      case 'motion': {
+        process.stdout.write(`${JSON.stringify(await writeMotions(positional.slice(1), flags), null, 2)}\n`);
+        return 0;
       }
       case 'stage': {
         const entry = positional[1];

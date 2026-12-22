@@ -16,6 +16,8 @@
 //! - `match <shot>... --hero <shot> -o <folder> [--strength 0.9]`: brings the look of many shots to one, a grade file for each.
 //! - `grain <shot>`: its grain as a node for the compositor, so added things carry the same.
 //! - `larger <shot> -o <out> [--times 2|4]`: a sharper enlargement.
+//! - `people <shot> -o people.json [--face] [--hands] [--body] [--calm 1]`: what a filmed person does, for a made one: shapes of
+//!   the face, turns of the head, every finger joint, the whole body. All three when none is named.
 //!
 //! <out> is a folder of PNG files, or a name ending in .mp4. `--from a --to b` picks frames; long shots are worked in parts.
 
@@ -27,7 +29,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const USAGE: &str = "kin footage info | camera | track | plane | steady | slow | blur | remove | plate | clone | match | grain | depth | larger <video or folder> -o <out>";
+const USAGE: &str = "kin footage info | camera | track | plane | steady | slow | blur | remove | plate | clone | match | grain | depth | people | larger <video or folder> -o <out>";
 fn err(code: &str, message: String, hint: &str) -> Value { json!({"ok": false, "error": {"code": code, "message": message, "hint": hint, "fix_op": null, "doc": "kin skills show real-footage"}}) }
 fn out(argv: &[String]) -> Result<&str, Value> { get(argv, "-o").or_else(|| get(argv, "--out")).ok_or_else(|| usage("-o names the result")) }
 
@@ -148,11 +150,24 @@ pub fn cmd(argv: &[String]) -> R {
     let begun = std::time::Instant::now();
     let mut r = match verb.as_str() {
         "info" => { let s = Shot::load(argv, file)?; Ok(json!({"ok": true, "size": [s.w, s.h], "fps": s.fps, "frames": s.len()})) }
-        "camera" => camera(argv, file), "track" => point(argv, file), "plane" => plane(argv, file), "steady" => calm(argv, file), "slow" => slow(argv, file), "blur" => blur(argv, file), "remove" => remove(argv, file), "plate" => plate(argv, file), "depth" => depth(argv, file), "larger" => larger(argv, file), "clone" => clone_(argv, file), "match" => match_(argv, &pos[2..]), "grain" => grain(argv, file),
+        "camera" => camera(argv, file), "track" => point(argv, file), "plane" => plane(argv, file), "steady" => calm(argv, file), "slow" => slow(argv, file), "blur" => blur(argv, file), "remove" => remove(argv, file), "plate" => plate(argv, file), "depth" => depth(argv, file), "larger" => larger(argv, file), "clone" => clone_(argv, file), "match" => match_(argv, &pos[2..]), "grain" => grain(argv, file), "people" => people(argv, file),
         _ => Err(usage(USAGE)),
     }?;
     r["took_seconds"] = json!((begun.elapsed().as_secs_f64() * 10.0).round() / 10.0);
     Ok(r)
+}
+
+fn people(argv: &[String], file: &str) -> R {
+    use kinema_footage::people as who;
+    let s = Shot::load(argv, file)?; let (f, h, b) = (has(argv, "--face"), has(argv, "--hands"), has(argv, "--body")); let all = !(f || h || b);
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_default(); let dir = home.join(".kinema/models/capture");
+    let mut w = who::Watcher::open(&dir, f || all, h || all, b || all).map_err(|e| err("FOOTAGE-NET", e, "three folders belong in ~/.kinema/models/capture: face_landmarker, hand_landmarker and pose_landmarker_heavy, the unpacked .task files from storage.googleapis.com/mediapipe-models"))?;
+    let mut l: Vec<who::Seen> = (0..s.len()).map(|i| w.see(&who::Picture { w: s.w, h: s.h, rgba: &s.frames[i] })).collect();
+    let amount = get(argv, "--calm").map_or(Ok(1.0), str::parse::<f32>).map_err(|_| usage("--calm is a number, 0 leaves the shiver in"))?; let raw = l.clone(); who::tidy(&mut l, s.fps as f32, amount);
+    let r = |v: f32| (f64::from(v) * 10_000.0).round() / 10_000.0; let p3 = |p: &[f32; 3]| json!([r(p[0]), r(p[1]), r(p[2])]);
+    let frames: Vec<Value> = l.iter().map(|x| { let mut o = json!({}); if let Some(f) = &x.face { o["face"] = json!({"shapes": f.shapes.iter().map(|v| r(*v)).collect::<Vec<_>>(), "head": f.head.iter().map(p3).collect::<Vec<_>>(), "at": [r(f.at[0]), r(f.at[1])], "wide": r(f.wide)}); } for h in &x.hands { o[if h.left { "left" } else { "right" }] = json!({"joints": h.joints.iter().map(p3).collect::<Vec<_>>(), "wrist": [r(h.wrist[0]), r(h.wrist[1])]}); } if let Some(b) = &x.body { o["body"] = json!({"joints": b.joints.iter().map(|(p, v)| json!([r(p[0]), r(p[1]), r(p[2]), r(*v)])).collect::<Vec<_>>(), "hips": [r(b.hips[0]), r(b.hips[1])], "tall": r(b.tall)}); } o }).collect();
+    let to = out(argv)?; let p = Path::new(to); fs::write(p, json!({"kind": "people", "fps": s.fps, "size": [s.w, s.h], "shapes": who::SHAPES.to_vec(), "frames": frames}).to_string()).map_err(|e| io_err(p, &e))?;
+    let n = |f: &dyn Fn(&who::Seen) -> bool| raw.iter().filter(|x| f(x)).count(); Ok(json!({"ok": true, "file": to, "frames": s.len(), "seen": {"face": n(&|x| x.face.is_some()), "left_hand": n(&|x| x.hands.iter().any(|h| h.left)), "right_hand": n(&|x| x.hands.iter().any(|h| !h.left)), "body": n(&|x| x.body.is_some())}}))
 }
 
 fn follow(s: &Shot, mask: Option<&Mask>, want: usize) -> Result<Vec<track::Trail>, Value> {

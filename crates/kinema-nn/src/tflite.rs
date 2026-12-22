@@ -1,0 +1,105 @@
+//! Runs small ready-made networks in the TensorFlow Lite file format, on the processor.
+//!
+//! Reads the file itself (a FlatBuffer) and works out the operations that vision networks for faces, hands and bodies
+//! use. Numbers are floats; weights stored as half floats or sparse are opened up once, when the file is read.
+use crate::{half, mul, Mat};
+use kinema_sim::par;
+use std::path::Path;
+
+#[derive(Clone, Copy)]
+struct Tab<'a> { b: &'a [u8], at: usize }
+fn u16a(b: &[u8], i: usize) -> usize { usize::from(u16::from_le_bytes([b[i], b[i + 1]])) }
+fn u32a(b: &[u8], i: usize) -> usize { u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize }
+fn i32a(b: &[u8], i: usize) -> i32 { u32a(b, i) as u32 as i32 }
+impl<'a> Tab<'a> {
+    fn field(&self, i: usize) -> Option<usize> { let v = (self.at as i64 - i64::from(i32a(self.b, self.at))) as usize; let k = 4 + 2 * i; if k >= u16a(self.b, v) { return None; } let r = u16a(self.b, v + k); (r > 0).then_some(self.at + r) }
+    fn byte(&self, i: usize) -> u8 { self.field(i).map_or(0, |p| self.b[p]) }
+    fn int(&self, i: usize, or: i32) -> i32 { self.field(i).map_or(or, |p| i32a(self.b, p)) }
+    fn to(&self, i: usize) -> Option<usize> { self.field(i).map(|p| p + u32a(self.b, p)) }
+    fn tab(&self, i: usize) -> Option<Tab<'a>> { self.to(i).map(|at| Tab { b: self.b, at }) }
+    fn tabs(&self, i: usize) -> Vec<Tab<'a>> { self.to(i).map_or(vec![], |p| (0..u32a(self.b, p)).map(|k| { let q = p + 4 + 4 * k; Tab { b: self.b, at: q + u32a(self.b, q) } }).collect()) }
+    fn ints(&self, i: usize) -> Vec<i32> { self.to(i).map_or(vec![], |p| (0..u32a(self.b, p)).map(|k| i32a(self.b, p + 4 + 4 * k)).collect()) }
+    fn bytes(&self, i: usize) -> &'a [u8] { self.to(i).map_or(&[], |p| &self.b[p + 4..p + 4 + u32a(self.b, p)]) }
+}
+
+/// Numbers with a shape, last dimension fastest.
+#[derive(Clone, Debug, Default)]
+pub struct Block { pub shape: Vec<usize>, pub v: Vec<f32> }
+impl Block { pub fn new(shape: &[usize], v: Vec<f32>) -> Block { Block { shape: shape.to_vec(), v } } fn zeros(shape: Vec<usize>) -> Block { let n = shape.iter().product(); Block { shape, v: vec![0.0; n] } } fn d(&self, i: usize) -> usize { self.shape[i] } }
+
+struct Step { code: i32, i: Vec<i32>, o: usize, p: [i32; 8] }
+pub struct Net { held: Vec<Option<Block>>, steps: Vec<Step>, pub inputs: Vec<usize>, pub outputs: Vec<usize>, pub shapes: Vec<Vec<usize>>, last: Vec<usize> }
+
+/// Opens a sparse tensor: dimensions in the order they are walked, some stored whole, some as lists of what is there.
+fn densify(t: &Tab, shape: &[usize], raw: &[f32]) -> Option<Vec<f32>> {
+    let order = t.ints(0); let blocks = t.ints(1); let n = shape.len(); let dims: Vec<(bool, usize, Vec<usize>, Vec<usize>)> = t.tabs(2).iter().map(|d| { let list = |kind: usize, at: usize| -> Vec<usize> { let Some(v) = d.tab(at) else { return vec![] }; match d.byte(kind) { 1 => v.ints(0).iter().map(|x| *x as usize).collect(), 2 => v.to(0).map_or(vec![], |p| (0..u32a(v.b, p)).map(|k| u16a(v.b, p + 4 + 2 * k)).collect()), 3 => v.bytes(0).iter().map(|x| usize::from(*x)).collect(), _ => vec![] } }; (d.byte(0) == 1, d.int(1, 0) as usize, list(2, 3), list(4, 5)) }).collect();
+    if order.len() != dims.len() { return None; } let mut out = vec![0.0; shape.iter().product()]; let mut wide = vec![1usize; n]; for (k, b) in blocks.iter().enumerate() { wide[*b as usize] = dims.iter().zip(&order).find(|(_, o)| **o as usize == n + k).map_or(1, |(d, _)| d.1); }
+    let mut todo: Vec<(usize, usize, Vec<usize>)> = vec![(0, 0, vec![0; order.len()])]; while let Some((level, at, place)) = todo.pop() {
+        if level == dims.len() { let mut full = vec![0usize; n]; for (l, o) in order.iter().enumerate() { let o = *o as usize; if o < n { full[o] += place[l] * wide[o]; } else { full[blocks[o - n] as usize] += place[l]; } } let mut i = 0; for (f, s) in full.iter().zip(shape) { i = i * s + f; } out[i] = *raw.get(at)?; continue; }
+        let (sparse, size, seg, idx) = &dims[level]; if *sparse { for k in *seg.get(at)?..*seg.get(at + 1)? { let mut p = place.clone(); p[level] = *idx.get(k)?; todo.push((level + 1, k, p)); } } else { for k in 0..*size { let mut p = place.clone(); p[level] = k; todo.push((level + 1, at * size + k, p)); } } }
+    Some(out)
+}
+
+impl Net {
+    pub fn open(p: &Path) -> Result<Net, String> { let b = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?; if b.get(4..8) != Some(b"TFL3") { return Err(format!("{} is not a TensorFlow Lite file", p.display())); } Net::read(&b).map_err(|e| format!("{}: {e}", p.display())) }
+    pub fn read(b: &[u8]) -> Result<Net, String> {
+        let m = Tab { b, at: u32a(b, 0) }; let codes: Vec<i32> = m.tabs(1).iter().map(|c| i32::from(c.byte(0)).max(c.int(3, 0))).collect(); let g = *m.tabs(2).first().ok_or("no graph")?; let buffers = m.tabs(4); let ts = g.tabs(0);
+        let shapes: Vec<Vec<usize>> = ts.iter().map(|t| t.ints(0).iter().map(|x| *x as usize).collect()).collect();
+        let mut held: Vec<Option<Block>> = ts.iter().zip(&shapes).map(|(t, s)| { let raw = buffers.get(t.int(2, 0) as usize).map_or(&[][..], |x| x.bytes(0)); if raw.is_empty() { return None; } let v: Vec<f32> = match t.byte(1) { 0 => raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect(), 1 => raw.chunks_exact(2).map(|c| half(u16::from_le_bytes([c[0], c[1]]))).collect(), 2 => raw.chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]) as f32).collect(), _ => return None }; let v = match t.tab(6) { Some(sp) => densify(&sp, s, &v)?, None => v }; Some(Block { shape: s.clone(), v }) }).collect();
+        let mut steps = vec![]; for o in g.tabs(3) { let code = codes[o.int(0, 0) as usize]; let i = o.ints(1); let out = o.ints(2); let q = o.tab(4); let byte = |k: usize| q.map_or(0, |q| i32::from(q.byte(k))); let int = |k: usize, or: i32| q.map_or(or, |q| q.int(k, or)); let out = *out.first().ok_or("an operation without a result")? as usize;
+            // Opening half floats and sparse weights is already done.
+            if matches!(code, 6 | 124) { if let Some(x) = held[i[0] as usize].clone() { held[out] = Some(x); continue; } }
+            let p = match code { 3 => [byte(0), int(1, 1), int(2, 1), byte(3), int(4, 1), int(5, 1), 0, 0], 4 => [byte(0), int(1, 1), int(2, 1), byte(4), int(5, 1), int(6, 1), 0, 0], 1 | 17 => [byte(0), int(1, 1), int(2, 1), byte(5), int(3, 1), int(4, 1), 0, 0], 0 | 18 | 41 | 42 | 9 => [byte(0), 0, 0, 0, 0, 0, 0, 0], 2 => [int(0, 0), byte(1), 0, 0, 0, 0, 0, 0], 23 => [byte(2), byte(3), 0, 0, 0, 0, 0, 0], 5 => [int(0, 1), 0, 0, 0, 0, 0, 0, 0], 40 | 74 => [byte(0), 0, 0, 0, 0, 0, 0, 0], 45 => [int(0, 0), int(1, 0), int(2, 0), int(3, 0), int(4, 0), 0, 0, 0], 14 | 19 | 21 | 22 | 34 | 39 | 54 | 59 | 75 | 76 | 99 | 25 | 6 => [0; 8], c => return Err(format!("operation {c} is not known here")) }; steps.push(Step { code, i, o: out, p }); }
+        let inputs: Vec<usize> = g.ints(1).iter().map(|x| *x as usize).collect(); let outputs: Vec<usize> = g.ints(2).iter().map(|x| *x as usize).collect(); let mut last = vec![0; ts.len()]; for (k, s) in steps.iter().enumerate() { for i in &s.i { if *i >= 0 { last[*i as usize] = k; } } } for o in &outputs { last[*o] = usize::MAX; } Ok(Net { held, steps, inputs, outputs, shapes, last })
+    }
+    pub fn run(&self, inputs: &[Block]) -> Vec<Block> {
+        let mut live: Vec<Option<Block>> = vec![None; self.shapes.len()]; for (i, x) in self.inputs.iter().zip(inputs) { live[*i] = Some(x.clone()); }
+        for (k, s) in self.steps.iter().enumerate() { let y = { let get = |n: usize| -> &Block { let i = s.i[n] as usize; live[i].as_ref().or(self.held[i].as_ref()).expect("worked out before") }; go(s, &get, &self.shapes[s.o]) }; live[s.o] = Some(y); for i in &s.i { if *i >= 0 && self.last[*i as usize] == k { live[*i as usize] = None; } } }
+        self.outputs.iter().map(|o| live[*o].take().or_else(|| self.held[*o].clone()).unwrap_or_default()).collect()
+    }
+}
+fn act(v: &mut [f32], a: i32) { match a { 1 => for x in v { *x = x.max(0.0); }, 2 => for x in v { *x = x.clamp(-1.0, 1.0); }, 3 => for x in v { *x = x.clamp(0.0, 6.0); }, 4 => for x in v { *x = x.tanh(); }, _ => {} } }
+/// Two blocks joined number by number, the smaller repeated.
+fn pair(a: &Block, b: &Block, f: impl Fn(f32, f32) -> f32 + Sync) -> Block {
+    if a.shape == b.shape { return Block { shape: a.shape.clone(), v: a.v.iter().zip(&b.v).map(|(x, y)| f(*x, *y)).collect() }; } let n = a.shape.len().max(b.shape.len()); let full = |s: &[usize]| { let mut v = vec![1; n - s.len()]; v.extend(s); v }; let (sa, sb) = (full(&a.shape), full(&b.shape)); let shape: Vec<usize> = sa.iter().zip(&sb).map(|(x, y)| *x.max(y)).collect(); let run = |s: &[usize]| { let mut r = vec![0; n]; let mut k = 1; for i in (0..n).rev() { r[i] = if s[i] == 1 { 0 } else { k }; k *= s[i]; } r }; let (ra, rb) = (run(&sa), run(&sb));
+    let total: usize = shape.iter().product(); let mut v = Vec::with_capacity(total); let mut at = vec![0; n]; let (mut i, mut j) = (0, 0); for _ in 0..total { v.push(f(a.v[i], b.v[j])); for d in (0..n).rev() { at[d] += 1; i += ra[d]; j += rb[d]; if at[d] < shape[d] { break; } i -= ra[d] * shape[d]; j -= rb[d] * shape[d]; at[d] = 0; } } Block { shape, v }
+}
+/// Cells added before the picture, and the size after, for one side.
+fn fit(n: usize, k: usize, step: usize, wide: usize, valid: bool) -> (i64, usize) { let k = (k - 1) * wide + 1; if valid { (0, (n + step - k) / step) } else { let o = n.div_ceil(step); ((((o - 1) * step + k).saturating_sub(n) / 2) as i64, o) } }
+fn go<'a>(s: &Step, x: &dyn Fn(usize) -> &'a Block, shape: &[usize]) -> Block {
+    let p = &s.p; match s.code {
+        0 => { let mut y = pair(x(0), x(1), |a, b| a + b); act(&mut y.v, p[0]); y } 18 => { let mut y = pair(x(0), x(1), |a, b| a * b); act(&mut y.v, p[0]); y } 41 => { let mut y = pair(x(0), x(1), |a, b| a - b); act(&mut y.v, p[0]); y } 42 => { let mut y = pair(x(0), x(1), |a, b| a / b); act(&mut y.v, p[0]); y }
+        99 => pair(x(0), x(1), |a, b| (a - b) * (a - b)), 54 => pair(x(0), x(1), |a, b| if a < 0.0 { a * b } else { a }),
+        6 => x(0).clone(), 14 | 19 | 21 | 59 | 75 | 76 => { let mut y = x(0).clone(); for v in &mut y.v { *v = match s.code { 14 => 1.0 / (1.0 + (-*v).exp()), 19 => v.max(0.0), 21 => v.clamp(0.0, 6.0), 59 => -*v, 75 => v.sqrt(), _ => 1.0 / v.sqrt() }; } y }
+        25 => { let mut y = x(0).clone(); let n = *y.shape.last().unwrap_or(&1); for r in y.v.chunks_exact_mut(n) { crate::softmax(r); } y }
+        22 => { let a = x(0); let n: usize = a.v.len(); let mut sh = shape.to_vec(); let m: usize = sh.iter().product(); if m != n && !sh.is_empty() { sh[0] = n / sh[1..].iter().product::<usize>().max(1); } Block { shape: sh, v: a.v.clone() } }
+        3 => conv(x(0), x(1), s.i.get(2).filter(|i| **i >= 0).map(|_| x(2)), p), 4 => depthwise(x(0), x(1), s.i.get(2).filter(|i| **i >= 0).map(|_| x(2)), p), 1 | 17 => pool(x(0), p, s.code == 17),
+        9 => { let (a, w) = (x(0), x(1)); let (o, n) = (w.d(0), w.d(1)); let r = a.v.len() / n; let mut y = mul(&Mat { r, c: n, v: a.v.clone() }, &Mat { r: o, c: n, v: w.v.clone() }, true); if s.i.get(2).is_some_and(|i| *i >= 0) { let b = x(2); for q in y.v.chunks_exact_mut(o) { for (a, b) in q.iter_mut().zip(&b.v) { *a += b; } } } act(&mut y.v, p[0]); let mut sh = shape.to_vec(); if sh.iter().product::<usize>() != y.v.len() { sh = vec![r, o]; } Block { shape: sh, v: y.v } }
+        2 => { let l: Vec<&Block> = (0..s.i.len()).map(x).collect(); let n = l[0].shape.len() as i32; let ax = ((p[0] + n) % n) as usize; let mut sh = l[0].shape.clone(); sh[ax] = l.iter().map(|b| b.shape[ax]).sum(); let out: usize = sh[..ax].iter().product(); let mut v = Vec::with_capacity(sh.iter().product()); for i in 0..out { for b in &l { let c: usize = b.shape[ax..].iter().product(); v.extend_from_slice(&b.v[i * c..(i + 1) * c]); } } act(&mut v, p[1]); Block { shape: sh, v } }
+        34 => { let (a, q) = (x(0), x(1)); let n = a.shape.len(); let pad: Vec<(usize, usize)> = q.v.chunks_exact(2).map(|c| (c[0] as usize, c[1] as usize)).collect(); let sh: Vec<usize> = (0..n).map(|i| a.shape[i] + pad[i].0 + pad[i].1).collect(); let mut y = Block::zeros(sh.clone()); let c = a.shape[n - 1]; let rows = a.v.len() / c; for r in 0..rows { let mut k = r; let mut place = vec![0; n - 1]; for d in (0..n - 1).rev() { place[d] = k % a.shape[d] + pad[d].0; k /= a.shape[d]; } let mut at = 0; for d in 0..n - 1 { at = at * sh[d] + place[d]; } let at = at * sh[n - 1] + pad[n - 1].0; y.v[at..at + c].copy_from_slice(&a.v[r * c..(r + 1) * c]); } y }
+        39 => { let (a, q) = (x(0), x(1)); let n = a.shape.len(); let perm: Vec<usize> = q.v.iter().map(|v| *v as usize).collect(); let sh: Vec<usize> = perm.iter().map(|d| a.shape[*d]).collect(); let mut run = vec![1; n]; for d in (0..n - 1).rev() { run[d] = run[d + 1] * a.shape[d + 1]; } let mut y = Vec::with_capacity(a.v.len()); let mut at = vec![0; n]; let mut i = 0; for _ in 0..a.v.len() { y.push(a.v[i]); for d in (0..n).rev() { at[d] += 1; i += run[perm[d]]; if at[d] < sh[d] { break; } i -= run[perm[d]] * sh[d]; at[d] = 0; } } Block { shape: sh, v: y } }
+        40 | 74 => { let (a, q) = (x(0), x(1)); let n = a.shape.len() as i32; let gone: Vec<usize> = q.v.iter().map(|v| ((*v as i32 + n) % n) as usize).collect(); let keep: Vec<usize> = (0..n as usize).map(|d| if gone.contains(&d) { 1 } else { a.shape[d] }).collect(); let mut y = Block::zeros(keep.clone()); let mut at = vec![0; n as usize]; for v in &a.v { let mut i = 0; for d in 0..n as usize { i = i * keep[d] + if gone.contains(&d) { 0 } else { at[d] }; } y.v[i] += v; for d in (0..n as usize).rev() { at[d] += 1; if at[d] < a.shape[d] { break; } at[d] = 0; } } if s.code == 40 { let k = y.v.len() as f32 / a.v.len() as f32; for v in &mut y.v { *v *= k; } } if p[0] == 0 { y.shape = shape.to_vec(); } y }
+        45 => { let a = x(0); let n = a.shape.len(); let (b, e, st) = (x(1), x(2), x(3)); let mut lists: Vec<Vec<usize>> = vec![]; for d in 0..n { let size = a.shape[d] as i32; if d >= b.v.len() { lists.push((0..a.shape[d]).collect()); continue; } let k = st.v[d] as i32; let fix = |v: f32| { let v = v as i32; if v < 0 { v + size } else { v } }; let from = if p[0] >> d & 1 == 1 { 0 } else { fix(b.v[d]) }; let to = if p[4] >> d & 1 == 1 { from + 1 } else if p[1] >> d & 1 == 1 { size } else { fix(e.v[d]).min(size) }; lists.push((from..to).step_by(k.max(1) as usize).map(|v| v as usize).collect()); } let total: usize = lists.iter().map(Vec::len).product(); let mut v = Vec::with_capacity(total); let mut at = vec![0; n]; for _ in 0..total { let mut i = 0; for d in 0..n { i = i * a.shape[d] + lists[d][at[d]]; } v.push(a.v[i]); for d in (0..n).rev() { at[d] += 1; if at[d] < lists[d].len() { break; } at[d] = 0; } } Block { shape: shape.to_vec(), v } }
+        5 => { let a = x(0); let k = p[0] as usize; let (h, w, c) = (a.d(1), a.d(2), a.d(3) / k / k); let mut y = Block::zeros(vec![1, h * k, w * k, c]); for i in 0..h * k { for j in 0..w * k { let from = ((i / k) * w + j / k) * a.d(3) + ((i % k) * k + j % k) * c; let to = (i * w * k + j) * c; y.v[to..to + c].copy_from_slice(&a.v[from..from + c]); } } y }
+        23 => { let (a, q) = (x(0), x(1)); let (h, w, c) = (a.d(1), a.d(2), a.d(3)); let (oh, ow) = (q.v[0] as usize, q.v[1] as usize); let (corners, centre) = (p[0] == 1, p[1] == 1); let at = |i: usize, n: usize, o: usize| { let k = if corners && o > 1 { (n - 1) as f32 / (o - 1) as f32 } else { n as f32 / o as f32 }; let v = if centre { (i as f32 + 0.5) * k - 0.5 } else { i as f32 * k }.max(0.0); let f = v.floor(); let i = (f as usize).min(n - 1); (i, (i + 1).min(n - 1), v - f) }; let mut y = Block::zeros(vec![1, oh, ow, c]); par::chunks(&mut y.v, ow * c, |i, row| { let (a0, a1, fy) = at(i, h, oh); for j in 0..ow { let (b0, b1, fx) = at(j, w, ow); for k in 0..c { let g = |y: usize, x: usize| a.v[(y * w + x) * c + k]; row[j * c + k] = (g(a0, b0) * (1.0 - fx) + g(a0, b1) * fx) * (1.0 - fy) + (g(a1, b0) * (1.0 - fx) + g(a1, b1) * fx) * fy; } } }); y }
+        _ => unreachable!("checked when the file was read"),
+    }
+}
+fn conv(a: &Block, w: &Block, b: Option<&Block>, p: &[i32; 8]) -> Block {
+    let (h, wd, c) = (a.d(1), a.d(2), a.d(3)); let (n, kh, kw) = (w.d(0), w.d(1), w.d(2)); let (sw, sh) = (p[1] as usize, p[2] as usize); let (dw, dh) = (p[4] as usize, p[5] as usize); let (py, oh) = fit(h, kh, sh, dh, p[0] == 1); let (px, ow) = fit(wd, kw, sw, dw, p[0] == 1);
+    let cells = oh * ow; let wide = kh * kw * c; let cut = if kh == 1 && kw == 1 && sw == 1 && sh == 1 { Mat { r: cells, c, v: a.v.clone() } } else { let mut m = Mat::new(cells, wide); par::chunks(&mut m.v, ow * wide, |i, rows| for j in 0..ow { for y in 0..kh { let yy = (i * sh + y * dh) as i64 - py; if yy < 0 || yy >= h as i64 { continue; } for x in 0..kw { let xx = (j * sw + x * dw) as i64 - px; if xx < 0 || xx >= wd as i64 { continue; } let to = j * wide + (y * kw + x) * c; let from = (yy as usize * wd + xx as usize) * c; rows[to..to + c].copy_from_slice(&a.v[from..from + c]); } } }); m };
+    let mut y = mul(&cut, &Mat { r: n, c: wide, v: w.v.clone() }, true); if let Some(b) = b { for r in y.v.chunks_exact_mut(n) { for (a, b) in r.iter_mut().zip(&b.v) { *a += b; } } } act(&mut y.v, p[3]); Block { shape: vec![1, oh, ow, n], v: y.v }
+}
+fn depthwise(a: &Block, w: &Block, b: Option<&Block>, p: &[i32; 8]) -> Block {
+    let (h, wd, c) = (a.d(1), a.d(2), a.d(3)); let (kh, kw, n) = (w.d(1), w.d(2), w.d(3)); let times = n / c; let (sw, sh) = (p[1] as usize, p[2] as usize); let (dw, dh) = (p[4] as usize, p[5] as usize); let (py, oh) = fit(h, kh, sh, dh, p[0] == 1); let (px, ow) = fit(wd, kw, sw, dw, p[0] == 1); let mut y = Block::zeros(vec![1, oh, ow, n]);
+    par::chunks(&mut y.v, ow * n, |i, row| { for j in 0..ow { let o = &mut row[j * n..(j + 1) * n]; if let Some(b) = b { o.copy_from_slice(&b.v); } for y in 0..kh { let yy = (i * sh + y * dh) as i64 - py; if yy < 0 || yy >= h as i64 { continue; } for x in 0..kw { let xx = (j * sw + x * dw) as i64 - px; if xx < 0 || xx >= wd as i64 { continue; } let f = &a.v[(yy as usize * wd + xx as usize) * c..][..c]; let k = &w.v[(y * kw + x) * n..][..n]; if times == 1 { for ((o, f), k) in o.iter_mut().zip(f).zip(k) { *o += f * k; } } else { for m in 0..n { o[m] += f[m / times] * k[m]; } } } } act(o, p[3]); } }); y
+}
+fn pool(a: &Block, p: &[i32; 8], most: bool) -> Block { let (h, w, c) = (a.d(1), a.d(2), a.d(3)); let (sw, sh, kw, kh) = (p[1] as usize, p[2] as usize, p[4] as usize, p[5] as usize); let (py, oh) = fit(h, kh, sh, 1, p[0] == 1); let (px, ow) = fit(w, kw, sw, 1, p[0] == 1); let mut y = Block::zeros(vec![1, oh, ow, c]); for i in 0..oh { for j in 0..ow { for k in 0..c { let mut s = if most { f32::MIN } else { 0.0 }; let mut n = 0.0; for y in 0..kh { for x in 0..kw { let (yy, xx) = ((i * sh + y) as i64 - py, (j * sw + x) as i64 - px); if yy < 0 || xx < 0 || yy >= h as i64 || xx >= w as i64 { continue; } let v = a.v[(yy as usize * w + xx as usize) * c + k]; if most { s = s.max(v); } else { s += v; } n += 1.0; } } y.v[(i * ow + j) * c + k] = if most { s } else { s / n }; } } } act(&mut y.v, p[3]); y }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn blocks_repeat_where_they_are_smaller() { let a = Block::new(&[1, 2, 2], vec![1.0, 2.0, 3.0, 4.0]); let b = Block::new(&[2], vec![10.0, 20.0]); assert_eq!(pair(&a, &b, |x, y| x + y).v, [11.0, 22.0, 13.0, 24.0]); let c = Block::new(&[1, 2, 1], vec![1.0, 2.0]); assert_eq!(pair(&a, &c, |x, y| x * y).v, [1.0, 2.0, 6.0, 8.0]); }
+    #[test] fn a_box_filter_adds_its_neighbours() { let a = Block::new(&[1, 3, 3, 1], vec![1.0; 9]); let w = Block::new(&[1, 3, 3, 1], vec![1.0; 9]); let p = [0, 1, 1, 0, 1, 1, 0, 0]; let want = [4.0, 6.0, 4.0, 6.0, 9.0, 6.0, 4.0, 6.0, 4.0]; assert_eq!(conv(&a, &w, None, &p).v, want); assert_eq!(depthwise(&a, &w, None, &p).v, want); let q = [0, 2, 2, 0, 1, 1, 0, 0]; assert_eq!(conv(&a, &w, None, &q).shape, [1, 2, 2, 1]); }
+    #[test] fn capture_networks_open_and_run() { let home = std::env::var("HOME").unwrap_or_default(); for (f, n) in [("face_landmarker/face_detector", 2), ("face_landmarker/face_landmarks_detector", 3), ("face_landmarker/face_blendshapes", 1), ("hand_landmarker/hand_detector", 2), ("hand_landmarker/hand_landmarks_detector", 4), ("pose_landmarker_heavy/pose_detector", 2), ("pose_landmarker_heavy/pose_landmarks_detector", 5)] { let p = std::path::PathBuf::from(&home).join(".kinema/models/capture").join(format!("{f}.tflite")); if !p.is_file() { println!("[nets] not here"); return; } let net = Net::open(&p).expect("opens"); let i = &net.shapes[net.inputs[0]]; let t = std::time::Instant::now(); let o = net.run(&[Block::new(i, vec![0.3; i.iter().product()])]); println!("[nets] {f} {:.0} ms {:?}", t.elapsed().as_secs_f64() * 1000.0, o.iter().map(|b| (b.shape.clone(), b.v[0])).collect::<Vec<_>>()); assert_eq!(o.len(), n); assert!(o.iter().all(|b| b.v.iter().all(|v| v.is_finite()))); for (b, k) in o.iter().zip(&net.outputs) { assert_eq!(b.v.len(), net.shapes[*k].iter().product::<usize>()); } } }
+}

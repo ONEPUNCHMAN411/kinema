@@ -50,5 +50,54 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "move-people",
+  "title": "Movement, speech and animals",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "character",
+   "motion",
+   "lip-sync",
+   "mocap",
+   "animals"
+  ],
+  "summary": "Recorded walks that follow a path, talking faces, capture from footage, falls, reaching, and four-legged gaits.",
+  "trigger": "A made person or a rigged animal has to move, speak, or copy a filmed person.",
+  "procedure": [
+   "Speak: kin audio lips talk.wav -o lips.json, then face(addFaces(lipsAt(lips, t), blinks(t), gestures(lips, t).face)).",
+   "Copy a film: kin footage people shot.mp4 -o p.json (face, both hands, body), then fromFootage(readFilmed(p), hero) for the body and filmedFace(p, t) for the face. Parts outside the picture stay at rest.",
+   "Walk: kc motion *.bvh --out walks.motion --mirror yes, then follow(readMotions(bytes), route([[0,0],[0,4]], 1.3), {leg: legOf(hero), style: 'Neutral'}).pose(hero, t).",
+   "Put together: joined('name', [{motion, from, length}, ...]) eases from one to the next; layer() lays arms over legs; weigh() adds follow-through; fall() lets physics take over and gives a motion back.",
+   "Hands and feet on things: reach(hero, [{bone, at}], {balance: 1}). End every pose with settle().",
+   "Animals: new FourLegs(gltf, {height}).along(route, {ground}).pose(t). The gait follows from the speed."
+  ],
+  "tables": [
+   {
+    "title": "Free motion data",
+    "columns": [
+     "set",
+     "licence",
+     "what"
+    ],
+    "rows": [
+     [
+      "100STYLE (zenodo 8127870)",
+      "CC BY 4.0, credit it",
+      "walks and runs in 100 manners"
+     ],
+     [
+      "CMU mocap",
+      "free for any use",
+      "2,500 clips: acts, sport, dance"
+     ]
+    ]
+   }
+  ],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

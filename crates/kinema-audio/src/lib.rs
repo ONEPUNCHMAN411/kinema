@@ -33,6 +33,7 @@ pub mod revs;
 pub mod room;
 pub mod score;
 pub mod sfx_lib;
+pub mod lips;
 pub mod speech;
 pub mod textedit;
 pub mod stage;

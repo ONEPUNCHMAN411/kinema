@@ -2,6 +2,7 @@
 //! speech to text, depth from a picture, sharper enlarging. Reads open weights (safetensors, or the plain
 //! numbers inside a PyTorch file) and needs no other runtime and no graphics card.
 
+pub mod tflite;
 use kinema_sim::par;
 use serde_json::Value;
 use std::fs::File;

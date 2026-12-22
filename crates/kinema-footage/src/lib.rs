@@ -9,6 +9,7 @@ pub mod lin;
 pub mod look;
 pub mod net;
 
+pub mod people;
 pub mod plane;
 pub mod solve;
 pub mod steady;

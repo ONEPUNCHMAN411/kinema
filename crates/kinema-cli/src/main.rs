@@ -1993,8 +1993,9 @@ fn cmd_audio(argv: &[String]) -> R {
         "instruments" => return sound::instruments_cmd(argv),
         "score" => return sound::score_cmd(argv),
         "transcribe" => return sound::transcribe_cmd(argv),
+        "lips" => return sound::lips_cmd(argv),
         "cut" => return sound::cut_cmd(argv),
-        _ => return Err(usage("kin audio info | hear | fingerprint | compare | synth | mix | pick | master | cue | fit-music | audit | chain | clean | room | stage | kit | transcribe | cut | score | instruments")),
+        _ => return Err(usage("kin audio info | hear | fingerprint | compare | synth | mix | pick | master | cue | fit-music | audit | chain | clean | room | stage | kit | transcribe | lips | cut | score | instruments")),
     }
     let Some(target) = pos.get(2) else {
         return Err(usage(

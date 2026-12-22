@@ -152,6 +152,8 @@ pub fn transcribe_cmd(argv: &[String]) -> R {
     let begun = std::time::Instant::now();
     let m = speech::Speech::open(&model(argv)?).map_err(audio_err)?;
     let (words, note) = m.transcribe(&w, get(argv, "--language")).map_err(audio_err)?;
+    // The sound itself says where words begin and end; the recogniser may slide over a pause.
+    let words = if note["language"].as_str().is_none_or(|l| l == "en") { let n = usize::from(w.channels.max(1)); let x: Vec<f64> = w.samples.chunks_exact(n).map(|c| c.iter().map(|v| f64::from(*v)).sum::<f64>() / n as f64).collect(); let said = kinema_audio::lips::align(&x, f64::from(w.sample_rate), &words, &dictionary()); kinema_audio::lips::retime(&words, &said) } else { words };
     let took = begun.elapsed().as_secs_f64();
     let text = lines(&words).iter().map(|l| l.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n");
     let put = |to: &str, s: String| -> Result<(), Value> { let p = Path::new(to); fs::write(p, s).map_err(|e| io_err(p, &e)) };
@@ -161,6 +163,20 @@ pub fn transcribe_cmd(argv: &[String]) -> R {
     if let Some(o) = get(argv, "--srt") { put(o, srt(&words))?; }
     let unsure: Vec<Value> = words.iter().filter(|w| w.sure < 0.35).take(20).map(|w| json!({"text": w.text, "at": (w.from * 10.0).round() / 10.0})).collect();
     Ok(json!({"ok": true, "file": out(argv), "words": words.len(), "language": note["language"], "seconds": note["seconds"], "took_seconds": (took * 10.0).round() / 10.0, "text": if text.len() > 4000 { format!("{}...", text.chars().take(4000).collect::<String>()) } else { text }, "check_these": unsure}))
+}
+fn dictionary() -> kinema_audio::lips::Sounds { let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(std::path::PathBuf::from).unwrap_or_default(); kinema_audio::lips::Sounds::open(&home.join(".kinema/models/words/cmudict.dict")) }
+pub fn lips_cmd(argv: &[String]) -> R {
+    let pos = positionals(argv);
+    let Some(file) = pos.get(2) else { return Err(usage("kin audio lips <recording> [--words words.json] -o lips.json [--fps 60] [--model small.en]")) };
+    let w = load_audio_any(Path::new(file))?;
+    let words = match get(argv, "--words") { Some(f) => { let (v, _) = json_file(f)?; speech::from_json(&v).ok_or_else(|| usage(&format!("{f} is not what kin audio transcribe writes")))? } None => speech::Speech::open(&model(argv)?).map_err(audio_err)?.transcribe(&w, None).map_err(audio_err)?.0 };
+    let fps: f64 = get(argv, "--fps").map_or(Ok(60.0), str::parse).ok().filter(|f| (12.0..=240.0).contains(f)).ok_or_else(|| usage("--fps goes from 12 to 240"))?;
+    let n = usize::from(w.channels.max(1)); let x: Vec<f64> = w.samples.chunks_exact(n).map(|c| c.iter().map(|v| f64::from(*v)).sum::<f64>() / n as f64).collect(); let rate = f64::from(w.sample_rate);
+    let dict = dictionary();
+    let said = kinema_audio::lips::align(&x, rate, &words, &dict); if said.is_empty() { return Err(usage(&format!("no speech was found in {file}"))); }
+    let words = kinema_audio::lips::retime(&words, &said); let to = out(argv).ok_or_else(|| usage("-o names the result"))?; let p = Path::new(to); fs::write(p, kinema_audio::lips::track(&said, &x, rate, fps, &words).to_string()).map_err(|e| io_err(p, &e))?;
+    let sounds: Vec<String> = said.iter().filter(|s| !s.sound.is_empty()).take(40).map(|s| format!("{} {:.2}", s.sound, s.from)).collect();
+    Ok(json!({"ok": true, "file": to, "words": words.len(), "sounds": said.iter().filter(|s| !s.sound.is_empty()).count(), "first": sounds.join(", "), "note": if dict.known() == 0 { "the pronouncing dictionary is not in ~/.kinema/models/words, so words were read by their spelling" } else { "" }}))
 }
 /// Lines of at most 42 letters that end where the speaker breathes.
 fn lines(w: &[speech::Word]) -> Vec<Vec<&speech::Word>> { let mut out: Vec<Vec<&speech::Word>> = Vec::new(); for x in w { let new = out.last().is_none_or(|l| { let n: usize = l.iter().map(|w| w.text.chars().count() + 1).sum(); let b = l[l.len() - 1]; b.text.ends_with(['.', '?', '!']) || x.from - b.to > 0.7 || n + x.text.chars().count() > 42 }); if new { out.push(vec![x]); } else { out.last_mut().expect("a line").push(x); } } out }
