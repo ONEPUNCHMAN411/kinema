@@ -33,6 +33,7 @@ mod blender;
 mod ext;
 mod footage;
 mod human;
+mod material;
 mod shape;
 mod asset_check;
 mod asset_library;
@@ -194,6 +195,7 @@ fn dispatch(argv: &[String]) -> R {
         "footage" => footage::cmd(argv),
         "human" => human::cmd(argv),
         "shape" => shape::cmd(argv),
+        "material" => material::cmd(argv),
         "master" => master::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),

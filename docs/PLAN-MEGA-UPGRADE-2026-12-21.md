@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 86 done, 3 partly, 5 dropped, 30 to go of 124.
+**Progress, 2026-12-22:** 89 done, 3 partly, 5 dropped, 27 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -114,9 +114,9 @@ check, and a skill that teaches an agent when and how to use it.**
 83. **DONE** SDF modelling: smooth blends, carving, organic forms (new) [kin shape: twelve parts, soft joints, carving, repeats, bends, roughness; dual contouring keeps sharp edges]
 84. **DONE** Native remeshing and UV unwrapping (new; Blender-only today) [even remeshing, simplification, as-rigid-as-possible unwrapping, packing, and baking of colour, bumps and shade]
 85. Procedural geometry graph (new)
-86. Layered node materials with MaterialX exchange (new)
-87. Procedural texture generator and baking (deepen)
-88. Material library: skin, fabric, car paint, metals, stone, glass, each checked against measured values (deepen)
+86. **DONE** Layered node materials with MaterialX exchange (new) [surfaces from masked layers; MaterialX read (standard_surface, OpenPBR, glTF, USD preview) and written]
+87. **DONE** Procedural texture generator and baking (deepen) [nine tileable patterns with warps, masks by edges and hollows, height, shade; 14 ready surfaces]
+88. **DONE** Material library: skin, fabric, car paint, metals, stone, glass, each checked against measured values (deepen) [122 measured materials (CC0) with optics, density, viscosity and sound; ready surfaces tested against them]
 
 ## J. Sound
 89. **DONE** Mixing chain: parametric EQ, compressor, multiband, de-esser, saturation (new) [kin audio chain: 24 kinds of step, each tested against its formula]

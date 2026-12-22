@@ -1035,5 +1035,29 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "surfaces",
+  "title": "Materials and surfaces",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "material",
+   "texture",
+   "3d"
+  ],
+  "summary": "122 measured materials by name, 14 layered surfaces made to any size, MaterialX in and out.",
+  "trigger": "Something in a 3D scene needs to look like what it is made of.",
+  "procedure": [
+   "Plain stuff: material('gold', {rough: 0.2}), 'glass', 'milk', 'skin iii', 'car paint'. measuredOf(name) also gives density, viscosity and surface tension for simulations. Clear things take their colour from depth: a pane is clear, a metre of it is green.",
+   "Surfaces: kin material make brick -o surfaces/brick --size 2048, then loadSurface('surfaces/brick', {over: [3, 3]}) with the metres one turn of the uv covers, so bricks keep their size.",
+   "Own surfaces: kin material show rust > rust.json, change it, make it. Layers lie over each other where their mask says; patterns are noise, cells, bricks, weave, scratches, spots, rings, and below (edges or hollows of the layers under it).",
+   "Exchange: loadMaterialX(url), toMaterialX(material, files). kin material make writes surface.mtlx beside the pictures."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

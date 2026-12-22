@@ -1,0 +1,11 @@
+[package]
+name = "kinema-surface"
+description = "Surfaces from layers: tileable pictures of brick, wood, cloth, rust and stone, worked out from a few numbers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+kinema-sim.workspace = true
+serde_json.workspace = true

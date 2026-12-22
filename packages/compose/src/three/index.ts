@@ -143,6 +143,7 @@ export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, E
 export { Plexus, type PlexusOptions } from './plexus.ts';
 export { applyToon, addOutlines, toonGradient } from './toon.ts';
 export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';
+export { material, materialNames, measuredOf, loadSurface, loadMaterialX, readMaterialX, fromMaterialX, toMaterialX, type MaterialOptions, type SurfaceOptions } from './materials.ts';
 export { FourLegs, type Gait, type FourLegsOptions, type AlongOptions } from './fourlegs.ts';
 export { soften, type Soft, type SoftOptions } from './soft.ts';
 export { herd, flock, type Walker, type Scare, type Herd, type Flock } from './herd.ts';

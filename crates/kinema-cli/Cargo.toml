@@ -34,6 +34,7 @@ kinema-sim.workspace = true
 kinema-footage.workspace = true
 kinema-human.workspace = true
 kinema-mesh.workspace = true
+kinema-surface.workspace = true
 kinema-nn.workspace = true
 serde_json.workspace = true
 png.workspace = true
