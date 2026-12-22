@@ -1138,5 +1138,31 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "underwater",
+  "title": "Under water",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "underwater",
+   "caustics",
+   "sea",
+   "light",
+   "3d"
+  ],
+  "summary": "Put the camera below the sea of land.water() in the film renderer: haze, colour that fades with distance, light shafts, moving sun patterns on the floor and drifting motes come by themselves.",
+  "trigger": "A shot is under water, or looks through clear shallow water.",
+  "procedure": [
+   "Camera: land.file.places has one called underwater. The sun has to be up: sky or a DirectionalLight.",
+   "land.water({ clear: 6, colour, haze: 0.035, motes: 28, wind: 4 }): clear is the metres in which light takes on the colour; haze 0.03 is a clear sea, 0.3 a harbour.",
+   "Own pool or tank: caustics(height, { centre, side, deep, sun }) from three/film/caustics, given by userData.film = { pool: (eye, sun) => ({ inside, haze, light }) } on the water mesh.",
+   "About 1 s a sample at 1400x788 on a P100; 32 samples are clean."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

@@ -16,7 +16,8 @@ struct U {
   gasN3: array<vec4f, 2>,                                  // cells of the coarse grid; w: how many fine cells wide
   back: vec4f, blades: f32, seed: u32, wide: vec2f,        // back.w: 1 = plain colour behind the scene for the camera only
   air: vec4f,                                              // light lost in clear air per metre at height 0, red green blue; w: metres to where it is a third as thick
-  band: vec4u,                                             // first row this run draws
+  band: vec4u,                                             // first row this run draws; material the camera is in, and the one the sun patterns below are for, plus one each
+  causA: vec4f, causB: vec4f, causC: vec4f,                // sunlight under waves: corner x, calm level, corner z, side; way of the sun, depth; its colour
 }
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 }
 struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32, flags: u32, at: u32, attr: u32, motion: u32, light: u32, tint: vec4f }
@@ -42,6 +43,8 @@ struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32
 @group(0) @binding(17) var tFire1: texture_3d<f32>;
 @group(0) @binding(18) var tMost1: texture_3d<f32>;
 @group(0) @binding(19) var tBig: texture_2d_array<f32>;
+@group(0) @binding(20) var tCaus: texture_3d<f32>;
+var<private> submerged: bool; // under water whose sunlight is known from tCaus
 
 const PI = 3.14159265359;
 const FAR = 1e30;
@@ -290,10 +293,15 @@ fn lampAt(i: u32, p: vec3f, r: vec2f) -> Light {
   let z = 1.0 - 2.0 * r.x; let w = sqrt(max(0.0, 1.0 - z * z)); let at = q.xyz + vec3f(w * cos(6.2831853 * r.y), z, w * sin(6.2831853 * r.y)) * c.w; let e = at - p; let dist = length(e); l.d = e / dist; l.far = dist * 0.9999; l.L = c.xyz / (dist * dist); l.pdf = 1.0;
   if (kind > 1.5) { l.L *= smoothstep(aim.w, q.w, dot(-l.d, aim.xyz)); } return l;
 }
+/// Sunlight at a place under water: bent on its way in, gathered by the waves, taken by the water, kept out by what is above.
+fn sunIn(p: vec3f, absorb: vec3f) -> vec3f {
+  let depth = max(u.causA.y - p.y, 0.01); let path = depth / -u.causB.y; let q = vec3f((p.x - u.causA.x) / u.causA.w, (p.z - u.causA.z) / u.causA.w, depth / u.causB.w); let near = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)); let e = textureSampleLevel(tCaus, sBox, q, 0.0).x; let f = mix(1.0, 16.0 * e * e, smoothstep(0.0, 0.08, near));
+  return u.causC.xyz * exp(-absorb * path) * f * passes(p, -u.causB.xyz, path * 0.96, true);
+}
 fn pickLight(p: vec3f) -> Light {
   var l: Light; let n = kinds(); if (n < 0.5) { l.pdf = 0.0; return l; } var k = min(u32(rnd() * n), u32(n) - 1u); let r = rnd2();
   if (u.env.x > 0.0) { if (k == 0u) { l.d = envPick(r); l.far = 1e29; l.L = envAt(l.d); l.pdf = envPdf(l.d) / n; return l; } k -= 1u; }
-  if (u.lights > 0u) { if (k == 0u) { let i = min(u32(rnd() * f32(u.lights)), u.lights - 1u); l = lampAt(i, p, r); l.pdf /= f32(u.lights) * n; return l; } k -= 1u; }
+  if (u.lights > 0u) { if (k == 0u) { let i = min(u32(rnd() * f32(u.lights)), u.lights - 1u); if (submerged && data[u.atLights + i * 16u] < 0.5) { l.pdf = 0.0; return l; } l = lampAt(i, p, r); l.pdf /= f32(u.lights) * n; return l; } k -= 1u; }
   if (u.emitters > 0u) { if (k == 0u) {
     let x = rnd(); var a = 0u; var b = u.emitters; while (a + 1u < b) { let m = (a + b) / 2u; if (data[u.atEmit + m * 16u + 3u] <= x) { a = m; } else { b = m; } } let e = u.atEmit + a * 16u; let c = d4(e); let e1 = d4(e + 4u); let e2 = d4(e + 8u); let g = d4(e + 12u);
     let s = sqrt(r.x); let at = c.xyz + e1.xyz * (s * (1.0 - r.y)) + e2.xyz * (s * r.y); let v = at - p; let dist = length(v); l.d = v / dist; l.far = dist * 0.9999; let nn = normalize(cross(e1.xyz, e2.xyz)); let co = dot(-l.d, nn); if (co <= 1e-4 && e2.w < 0.5) { l.pdf = 0.0; return l; } l.L = g.xyz; l.pdf = e1.w / g.w * dist * dist / max(abs(co), 1e-4) / n; return l; } }
@@ -360,13 +368,16 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
     a.x /= u.lens.w; let f = o + d * u.lens.y; o += (normalize(u.right.xyz) * a.x + normalize(u.up.xyz) * a.y) * u.lens.x; d = f - o;
   }
   d = normalize(d); var L = vec3f(0.0); var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0; var seen = false; var gone = 0.0; var open = 0.0;
-  let nk = max(kinds(), 1.0);
+  let nk = max(kinds(), 1.0); if (u.band.y > 0u) { enter(&media, u.band.y - 1u); }
   for (var seg = 0u; seg < 160u; seg++) {
     let h = trace(o, d, FAR, select(16u, 2u, !seen), false); var end = h.t; let hit = h.inst != 0xffffffffu; let cap = select(u.clampAt, 1e9, !rough); let now = inner(&media, 0xffffffffu);
     // Inside a liquid: it takes light away by colour, and cloudy ones turn it aside.
+    submerged = now >= 0 && u.band.z == u32(now) + 1u;
     if (now >= 0) {
       let m = matAt(u32(now), vec2f(0.0)); if (m.scatter > 0.0) { let t = -log(1.0 - rnd()) / m.scatter; if (t < end) {
-        T *= exp(-m.absorb * t) * m.milk; o += d * t; let l = pickLight(o); if (l.pdf > 0.0) { let v = passes(o, l.d, l.far, true); L += min(T * l.L * v / (4.0 * PI * l.pdf), vec3f(cap)); } let r = rnd2(); let z = 1.0 - 2.0 * r.x; let w = sqrt(max(0.0, 1.0 - z * z)); d = vec3f(w * cos(6.2831853 * r.y), z, w * sin(6.2831853 * r.y)); pdf = 1.0 / (4.0 * PI); rough = true; bounce += 1u; if (!guide) { guide = true; albedo = m.milk; }
+        T *= exp(-m.absorb * t) * m.milk; o += d * t; if (!seen) { seen = true; depth = gone + t; } if (submerged) { L += min(T * sunIn(o, m.absorb) * smokePhase(dot(d, -u.causB.xyz)), vec3f(cap)); }
+        let l = pickLight(o); if (l.pdf > 0.0) { let v = passes(o, l.d, l.far, true); L += min(T * l.L * v * select(1.0 / (4.0 * PI), smokePhase(dot(d, l.d)), submerged) / l.pdf, vec3f(cap)); }
+        if (submerged) { let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; } else { let r = rnd2(); let z = 1.0 - 2.0 * r.x; let w = sqrt(max(0.0, 1.0 - z * z)); d = vec3f(w * cos(6.2831853 * r.y), z, w * sin(6.2831853 * r.y)); pdf = 1.0 / (4.0 * PI); } rough = true; bounce += 1u; if (!guide) { guide = true; albedo = m.milk; }
         if (bounce > u.bounces * 4u) { break; } if (bounce > 6u) { let p = min(max(T.x, max(T.y, T.z)), 0.97); if (rnd() > p) { break; } T /= p; } continue; } }
       T *= exp(-m.absorb * min(end, 1e4));
     }
@@ -425,6 +436,7 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
       }
       if (bounce > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; } continue;
     }
+    if (submerged) { let to = -u.causB.xyz; let wi = to * fr; if (wi.z > 0.0 && dot(to, s.ng) > 0.0) { L += min(T * evalSurface(s.m, wo, wi).f * wi.z * sunIn(p0, matAt(u32(now), vec2f(0.0)).absorb), vec3f(cap)); } }
     let l = pickLight(p0); if (l.pdf > 0.0) { let wi = l.d * fr; if (wi.z > 0.0 && dot(l.d, s.ng) > 0.0) { let e = evalSurface(s.m, wo, wi); if (e.pdf > 0.0) { let v = passes(p0, l.d, l.far, u.photons == 0u && now >= 0); let w = select(power(l.pdf, e.pdf), 1.0, l.point); L += min(T * e.f * wi.z * l.L * v * w / l.pdf, vec3f(cap)); } } }
     if (bounce >= u.bounces) { break; }
     let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } T *= e.f * wi.z / e.pdf; o = p0; d = nd; pdf = e.pdf; if (s.m.rough > 0.08 || s.m.metal < 0.5) { rough = true; fireSeen = u.fires > 0u && s.m.rough > 0.15; }
