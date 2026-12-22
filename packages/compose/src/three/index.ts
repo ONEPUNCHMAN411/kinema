@@ -276,3 +276,5 @@ export { footageCamera, readFootageCamera, type FootageCamera } from './footage.
 export { UsdStage, loadModel, type StageOptions } from './usd.ts';
 export { loadAlembic, readAlembic, type AlembicCache } from './alembic.ts';
 export { loadUsd, readUsd, type UsdScene } from './usdread.ts';
+export * from './town.ts';
+export { car, type CarKind, type CarParts } from './cars.ts';

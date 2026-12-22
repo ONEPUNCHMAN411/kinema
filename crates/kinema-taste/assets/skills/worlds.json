@@ -1164,5 +1164,34 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "town",
+  "title": "A town with street life",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "city",
+   "street",
+   "traffic",
+   "cars",
+   "interiors",
+   "night",
+   "3d"
+  ],
+  "summary": "town() builds blocks of houses with furnished rooms behind the windows, shops, pavements, lamps and traffic that stops at red; set(t, hour) moves it and lights it for the hour.",
+  "trigger": "A scene is set in a street, needs cars, or looks into windows from outside.",
+  "procedure": [
+   "const place = town({ seed, blocks: [3, 3], style: 'old' | 'mixed' | 'new', surfaces: { brick, plaster, concrete, asphalt, pavement } }); surfaces come from kin material make and loadSurface(url, { over: [1, 1] }).",
+   "place.set(t, 20.5) every frame. place.places has camera spots: street, corner, road, above, window. place.trees are spots for forest(..., { species: 'maple', height: 7.5 }).",
+   "People: herd({ people: place.walkers(12, [x, z]) }), then follow() for each; lift them 0.14 m onto the pavement.",
+   "car('saloon' | 'hatch' | 'suv' | 'van') gives the parts of one car; traffic() moves cars on any lanes.",
+   "FilmCanvas meter={0.9} by day, 0.35 at night sets the exposure and prints it; put the number in post to hold it through a shot."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

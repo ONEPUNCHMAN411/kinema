@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 94 done, 4 partly, 5 dropped, 21 to go of 124.
+**Progress, 2026-12-22:** 95 done, 4 partly, 5 dropped, 20 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -105,7 +105,7 @@ check, and a skill that teaches an agent when and how to use it.**
 76. **DONE** Trees, plants and grass with wind (new)
 77. **DONE** Biome scattering rules (deepen; rocks only)
 78. **DONE** Rivers, hydraulic erosion, coastlines (deepen) [kinema-land: stream power erosion checked against its law, lakes, rivers with beds, beaches and cliffs, refracted swell; loadLand with rivers, lakes and breaking waves in the film renderer]
-79. City v2: street life, interiors behind windows, day and night (deepen)
+79. **DONE** City v2: street life, interiors behind windows, day and night (deepen) [town.ts and cars.ts: windows with frames and furnished rooms, shops, corner sides, balconies, four kinds of car, signalled traffic that never jumps a light, walkers, lamps by the hour; light meter in the film renderer]
 80. **DONE** Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
 81. **DONE** Underwater: caustics, particles, light falloff (new) [sunlight followed through the waves to every depth (sum kept within 0.3%, focus where optics says), shafts, haze, surface from below, motes]
 82. Photos to 3D place (new; splats can only be displayed today)

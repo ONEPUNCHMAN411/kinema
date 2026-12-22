@@ -47,6 +47,8 @@ export interface FilmCanvasProps {
   update: (ctx: CineContext) => void;
   lens?: (frame: number) => CineLens;
   post?: (frame: number) => Partial<FinishSettings>;
+  /** Sets the exposure from the picture as a camera's meter does: 1 puts the middle of it at middle grey, 0.4 keeps a night a night. What it chose is printed; put that number in `post` to hold it through a shot. */
+  meter?: number;
 }
 
 interface Live { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; finisher: Finisher; tracer: Promise<FilmTracer>; turn: number; env: string; w: number; h: number; tex: THREE.DataTexture; air?: FilmAir }
@@ -86,7 +88,7 @@ export function FilmCanvas(props: FilmCanvasProps) {
       }
       const took = performance.now() - began; const pic = await t.read(); if (gone()) return; const mid = performance.now(); if (p.clean !== false) pic.light = await t.clean(pic, p.clean ?? 0); if (gone()) return; console.info(`film: scene in ${(ready / 1000).toFixed(1)} s (${((t1 - t0) / 1000).toFixed(1)} s of it shapes: ${(t.spent.cut / 1000).toFixed(1)} cut, ${(t.spent.trees / 1000).toFixed(1)} trees, ${(t.spent.send / 1000).toFixed(1)} sent), ${n} samples in ${(took / 1000).toFixed(1)} s, cleaned in ${((performance.now() - mid) / 1000).toFixed(1)} s${t.notes.size ? `; ${[...t.notes].join('; ')}` : ''}`);
       // The first row of the picture is the top; a texture starts at the bottom.
-      const d = l.tex.image.data as Float32Array; for (let y = 0; y < l.h; y++) d.set(pic.light.subarray(y * l.w * 4, (y + 1) * l.w * 4), (l.h - 1 - y) * l.w * 4); l.tex.needsUpdate = true; pose(frame, -1); let shown: THREE.Texture = l.tex; if (state && !back) { l.air ??= new FilmAir(l.w, l.h); shown = l.air.over(renderer, camera, state, pic.light, pic.normal, pic.albedo); } l.finisher.render(shown, 1, resolveFinish(p.post?.(frame)), frame, null, null);
+      const d = l.tex.image.data as Float32Array; for (let y = 0; y < l.h; y++) d.set(pic.light.subarray(y * l.w * 4, (y + 1) * l.w * 4), (l.h - 1 - y) * l.w * 4); l.tex.needsUpdate = true; pose(frame, -1); let shown: THREE.Texture = l.tex; if (state && !back) { l.air ??= new FilmAir(l.w, l.h); shown = l.air.over(renderer, camera, state, pic.light, pic.normal, pic.albedo); } const finish = resolveFinish(p.post?.(frame)); if (p.meter) { let s = 0; let n = 0; let m = 0; const f = pic.light; for (let i = 0; i < f.length; i += 16) { if (pic.albedo[i + 3]! > 0.5) continue; const v = 0.2126 * f[i]! + 0.7152 * f[i + 1]! + 0.0722 * f[i + 2]!; const y = Math.floor(i / 4 / l.w) / l.h - 0.5; const x = ((i / 4) % l.w) / l.w - 0.5; const w = Math.exp(-3 * (x * x + y * y)); s += w * Math.log(Math.max(1e-6, v)); m += w * v; n += w; } if (n > 0) { finish.exposure = (p.meter * 0.18) / Math.sqrt(Math.exp(s / n) * (m / n)); /* between the two means: black corners and bright lamps both count, neither alone */ console.info(`film: metered exposure ${finish.exposure.toPrecision(4)}`); } } l.finisher.render(shown, 1, finish, frame, null, null);
     };
     run().then(() => continueRender(held)).catch((e: unknown) => failRender(held, asFailure(e)));
   });
