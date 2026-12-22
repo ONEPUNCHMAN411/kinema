@@ -74,6 +74,9 @@ export function failRender(handle: DelayHandle, error: KinemaComposeError): void
   }
 }
 
+/** Anything thrown while loading, as the typed error `failRender` takes. */
+export const asFailure = (e: unknown): KinemaComposeError => (e instanceof KinemaComposeError ? e : new KinemaComposeError('ASSET_NOT_FOUND', e instanceof Error ? e.message : String(e)));
+
 /** Internal: drop every open handle (called before each frame). */
 export function clearDelays(): void {
   for (const entry of pending.values()) {

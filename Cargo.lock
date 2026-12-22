@@ -777,6 +777,7 @@ dependencies = [
  "kinema-palette",
  "kinema-raster",
  "kinema-ref",
+ "kinema-sim",
  "kinema-taste",
  "kinema-templates",
  "kinema-text",
@@ -911,6 +912,15 @@ dependencies = [
  "kinema-palette",
  "kinema-raster",
  "png",
+ "serde_json",
+]
+
+[[package]]
+name = "kinema-sim"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "serde",
  "serde_json",
 ]
 

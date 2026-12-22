@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/kinema-sim",
     "crates/kinema-comp",
     "crates/kinema-color",
     "crates/kinema-time",
@@ -33,6 +34,7 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 kinema-color = { path = "crates/kinema-color" }
+kinema-sim = { path = "crates/kinema-sim" }
 kinema-comp = { path = "crates/kinema-comp" }
 kinema-time = { path = "crates/kinema-time" }
 kinema-expr = { path = "crates/kinema-expr" }
@@ -74,6 +76,9 @@ opt-level = 3
 opt-level = 3
 
 # Per-pixel float work; unoptimised it dominates test time.
+[profile.dev.package.kinema-sim]
+opt-level = 3
+
 [profile.dev.package.kinema-comp]
 opt-level = 3
 [profile.dev.package.kinema-color]

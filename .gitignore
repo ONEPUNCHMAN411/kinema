@@ -37,3 +37,6 @@ packages/compose/examples/ext-*/out/
 
 # Test typefaces made from system fonts (not redistributable)
 packages/compose/examples/type-lab/*.json
+
+# Baked simulations (kin sim run): made again from the specs beside them
+packages/compose/examples/*/cache/

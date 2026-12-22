@@ -1,0 +1,207 @@
+/**
+ * Simulations in a scene: liquids today, baked by `kin sim run` or worked out in the page.
+ *
+ *   const source = await simCache('assets/pour');             // or await simLive({ kind: 'liquid', ... })
+ *   const water = liquid(source, { color: 0x7fc6d8 });
+ *   <CineCanvas prepare={(f) => water.prepare(f / fps)}       // loads what this frame needs
+ *     setup={(scene) => scene.add(water.object)}
+ *     update={({ frame }) => water.set(frame / fps)} />
+ *
+ * A bake uses every core and may be any size; the page version runs on one core and suits small, quick
+ * looks. Both are the same Rust code (crates/kinema-sim) and give the same drops.
+ * Between baked frames everything moves on at its own speed, so motion blur is right.
+ */
+import * as THREE from 'three';
+import { SIMCORE } from './simcore.ts';
+import { assetUrl } from './studio.ts';
+
+export type SimBlock = { data: Float32Array | Uint32Array | Uint8Array | Int8Array; width: number; low: number[]; high: number[]; shape: number[] };
+export interface SimFrame { blocks: Record<string, SimBlock>; facts: Record<string, unknown> }
+
+/** Reads one uncompressed frame. Numbers stored in 16 bits come back as floats between their low and high. */
+export function readSimFrame(b: Uint8Array): SimFrame {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 8 || String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!) !== 'KSF1') throw new Error('this is not a Kinema simulation frame');
+  const size = v.getUint32(4, true); const head = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + size))) as { blocks: Array<{ name: string; type: string; width: number; low: number[]; high: number[]; shape: number[]; at: number; bytes: number }>; facts: Record<string, unknown> };
+  const out: SimFrame = { blocks: {}, facts: head.facts };
+  for (const k of head.blocks) {
+    const raw = b.subarray(8 + size + k.at, 8 + size + k.at + k.bytes); const w = k.width; let data: SimBlock['data'];
+    if (k.type === 'u8') data = raw; else if (k.type === 'v8') data = unguess(raw, k.shape as [number, number, number]); else if (k.type === 'i8') data = new Int8Array(raw.buffer, raw.byteOffset, raw.length);
+    else if (k.type === 'u16') {
+      const n = raw.length / 2; const f = new Float32Array(n); const last = new Uint16Array(w); const step = k.low.map((l, i) => (k.high[i]! - l) / 65535);
+      for (let i = 0, c = 0; i < n; i++, c = c + 1 === w ? 0 : c + 1) { const z = raw[i]! | (raw[n + i]! << 8); last[c] = last[c]! + ((z >>> 1) ^ -(z & 1)); f[i] = k.low[c]! + last[c]! * step[c]!; }
+      data = f;
+    } else {
+      const n = raw.length / 4; const f = new Uint32Array(n);
+      for (let i = 0; i < n; i++) { const z = (raw[i]! | (raw[n + i]! << 8) | (raw[2 * n + i]! << 16) | (raw[3 * n + i]! << 24)) >>> 0; f[i] = (i >= w ? f[i - w]! : 0) + ((z >>> 1) ^ -(z & 1)); }
+      data = f;
+    }
+    out.blocks[k.name] = { data, width: w, low: k.low, high: k.high, shape: k.shape };
+  }
+  return out;
+}
+
+// A volume keeps only how far each number is from what its neighbours promise; put the numbers back.
+function unguess(raw: Uint8Array, [x, y, z]: [number, number, number]): Uint8Array {
+  // One empty row and layer in front, so no neighbour needs a check.
+  const w = x + 1; const s = w * (y + 1); const pad = new Uint8Array(s * (z + 1)); const out = new Uint8Array(x * y * z); let i = 0;
+  for (let c = 1; c <= z; c++) for (let b = 1; b <= y; b++) { let p = c * s + b * w + 1; for (let a = 0; a < x; a++, p++, i++) { const r = raw[i]!; pad[p] = ((r >>> 1) ^ -(r & 1)) + pad[p - 1]! + pad[p - w]! + pad[p - s]! - pad[p - 1 - w]! - pad[p - 1 - s]! - pad[p - w - s]! + pad[p - 1 - w - s]!; out[i] = pad[p]!; } }
+  return out;
+}
+
+async function inflate(b: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(new Response(b as BodyInit).body!.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}
+
+export interface SimSource {
+  fps: number; frames: number; kind: string;
+  /** Load what is needed around a time, seconds. */
+  prepare(t: number): Promise<void>;
+  /** The loaded frame nearest to a time, and how far the time is from it. */
+  near(t: number): { frame: SimFrame; index: number; ahead: number };
+}
+
+function source(kind: string, fps: number, frames: number, load: (i: number) => Promise<SimFrame>): SimSource {
+  const kept = new Map<number, SimFrame>(); const at = (t: number) => Math.min(frames - 1, Math.max(0, Math.round(t * fps)));
+  return {
+    kind, fps, frames,
+    async prepare(t) {
+      // The shutter may reach into the frames before and after.
+      const want = [...new Set([at(t), at(t - 0.6 / fps), at(t + 0.6 / fps)])].sort((a, b) => a - b);
+      for (const k of kept.keys()) if (!want.includes(k)) kept.delete(k);
+      for (const i of want) if (!kept.has(i)) kept.set(i, await load(i));
+    },
+    near(t) {
+      const want = at(t); let best = -1; for (const k of kept.keys()) if (best < 0 || Math.abs(k - want) < Math.abs(best - want)) best = k;
+      if (best < 0) throw new Error('no simulation frame is loaded: pass `prepare` to the canvas, as in the example at the top of sim.ts');
+      const held = t * fps > frames - 1 || t < 0 ? 0 : t - best / fps;
+      return { frame: kept.get(best)!, index: best, ahead: Math.max(-0.75 / fps, Math.min(0.75 / fps, held)) };
+    },
+  };
+}
+
+/** A folder written by `kin sim run`. */
+export async function simCache(folder: string): Promise<SimSource> {
+  const dir = /^[a-z]+:/i.test(folder) ? folder.replace(/\/$/, '') : assetUrl(folder.replace(/\/$/, '')); const r = await fetch(`${dir}/cache.json`).catch(() => null);
+  if (!r?.ok) throw new Error(`${dir}/cache.json is not there: bake it with \`kin sim run <spec.json> --out <that folder>\``);
+  const c = await r.json() as { schema: string; kind: string; fps: number; frames: number };
+  if (c.schema !== 'kinema.sim/1') throw new Error(`${dir}/cache.json is not a Kinema simulation`);
+  return source(c.kind, c.fps, c.frames, async (i) => { const f = await fetch(`${dir}/${String(i).padStart(4, '0')}.ksf`).catch(() => null); if (!f?.ok) throw new Error(`frame ${i} of ${dir} is missing: run the bake again`); return readSimFrame(await inflate(await f.arrayBuffer())); });
+}
+
+interface Core { memory: WebAssembly.Memory; sim_room(n: number): number; sim_open(p: number, n: number): number; sim_advance(id: number, t: number): void; sim_frame(id: number): number; sim_out(): number; sim_out_len(): number; sim_close(id: number): void }
+let core: Promise<Core> | null = null;
+/** The Rust core, loaded once. */
+export function simCore(): Promise<Core> { return (core ??= (async () => { const raw = Uint8Array.from(atob(SIMCORE), (c) => c.charCodeAt(0)); const m = await WebAssembly.compile(await inflate(raw) as BufferSource); return (await WebAssembly.instantiate(m, {})).exports as unknown as Core; })()); }
+
+/**
+ * Works a simulation out in the page, on one core: for quick looks and small scenes. A frame needs every
+ * frame before it, so keep it under some 60,000 drops, or bake with `kin sim run`.
+ */
+export async function simLive(spec: { kind: string; fps?: number; seconds?: number; warm?: number } & Record<string, unknown>): Promise<SimSource> {
+  const c = await simCore(); const fps = spec.fps ?? 24; const warm = spec.warm ?? 0; const frames = Math.round((spec.seconds ?? 4) * fps) + 1; const text = new TextEncoder().encode(JSON.stringify(spec));
+  const start = () => { const p = c.sim_room(text.length); new Uint8Array(c.memory.buffer, p, text.length).set(text); const id = c.sim_open(p, text.length); if (id < 0) throw new Error(`simulation: ${new TextDecoder().decode(new Uint8Array(c.memory.buffer, c.sim_out(), c.sim_out_len()).slice())}`); return id; };
+  let [id, last] = [start(), -1];
+  return source(spec.kind, fps, frames, async (i) => { if (i < last) { c.sim_close(id); id = start(); last = -1; } for (let k = last + 1; k <= i; k++) c.sim_advance(id, warm + k / fps); last = i; const n = c.sim_frame(id); return readSimFrame(new Uint8Array(c.memory.buffer, c.sim_out(), n).slice()); });
+}
+
+// ------------------------------------------------------------------------------------------ liquids
+
+export interface LiquidLook {
+  /** What is left of white light after `clear` metres. Water: a pale blue-green over metres. */
+  color?: THREE.ColorRepresentation;
+  /** Distance over which light takes the colour, metres. Default 2 (water); honey 0.02, milk: see `opaque`. */
+  clear?: number;
+  /** 0 clear glass-like water, 1 paint or milk: light scatters back instead of passing. */
+  opaque?: number;
+  roughness?: number;
+  /** Bending of light: water 1.333, oil 1.47, honey 1.49. */
+  ior?: number;
+  /** Colour of foam and spray. */
+  foam?: THREE.ColorRepresentation;
+  /** Width of a foam bubble and a drop of spray, metres. Default from the cell of the simulation. */
+  grain?: number;
+  /** Seconds one sample of the canvas stands for: shutter / fps / samples. Default 1 / 2 / 24 / 12. */
+  sample?: number;
+}
+
+/**
+ * Thin-walled glass: a tumbler, a tank, a window. It reflects, darkens towards its edges and lets everything
+ * behind it show, liquids included (a `transmission` material cannot: it only sees solid things). Thick,
+ * solid glass that bends light still wants MeshPhysicalMaterial with `transmission`.
+ */
+export function thinGlass(tint: THREE.ColorRepresentation = 0xe8f4f0, roughness = 0.03): THREE.MeshPhysicalMaterial {
+  const m = new THREE.MeshPhysicalMaterial({ color: tint, roughness, metalness: 0, ior: 1.5, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+    float edge = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 5.0); float mirror = 0.04 + 0.96 * edge; vec3 seen = totalSpecular; float wall = 0.03 + 0.22 * edge;
+    gl_FragColor = vec4(seen + totalDiffuse * wall * 0.35, clamp(mirror * 0.6 + wall, 0.0, 1.0));`).replace('#include <premultiplied_alpha_fragment>', ''); };
+  return m;
+}
+
+export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: THREE.Mesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
+
+const MOVE = { decl: 'attribute vec3 aVelocity; uniform float uAhead;\n', body: '\ntransformed += aVelocity * uAhead;' };
+
+/** The skin of a liquid with its foam, spray and bubbles. Lit by the scene like any other object. */
+export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
+  const color = new THREE.Color(look.color ?? 0x8fd0dc); const opaque = look.opaque ?? 0; const ahead = { value: 0 }; const seed = { value: 0 }; const share = { value: look.sample ?? 1 / 576 }; const grain = { value: look.grain ?? 0.01 };
+  const mat = new THREE.MeshPhysicalMaterial({ color: opaque > 0 ? color.clone().lerp(new THREE.Color(1, 1, 1), 0) : 0xffffff, roughness: look.roughness ?? 0.02, metalness: 0, ior: look.ior ?? 1.333, transmission: 1 - opaque, thickness: 1, attenuationColor: color, attenuationDistance: look.clear ?? 2, specularIntensity: 1 });
+  // Light crosses as much liquid as lies behind each point, not one thickness for all.
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uAhead = ahead;
+    s.vertexShader = MOVE.decl + 'attribute float aDepth; varying float vDepth;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${MOVE.body}\nvDepth = aDepth;`);
+    s.fragmentShader = 'varying float vDepth;\n' + s.fragmentShader.replace('#include <transmission_fragment>', THREE.ShaderChunk.transmission_fragment.replace('material.thickness = thickness;', 'material.thickness = thickness * vDepth;'))
+      // Light bent past the edge of the picture: read back into it, or the rim would be drawn out in stripes.
+      .replace('#include <transmission_pars_fragment>', THREE.ShaderChunk.transmission_pars_fragment.replaceAll('refractionCoords /= 2.0;', 'refractionCoords /= 2.0; refractionCoords = 1.0 - abs(1.0 - mod(refractionCoords + 2.0, 2.0));'));
+  };
+  const skin = new THREE.Mesh(new THREE.BufferGeometry(), mat); skin.frustumCulled = false; skin.name = 'liquid'; skin.receiveShadow = true; skin.castShadow = opaque > 0.5;
+  if (skin.castShadow) { skin.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); skin.customDepthMaterial.onBeforeCompile = (s) => { s.uniforms.uAhead = ahead; s.vertexShader = MOVE.decl + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${MOVE.body}`); }; }
+
+  // Flecks: small round cards that face the eye, solid where a per-sample coin toss says so. The average of
+  // the samples is smooth, needs no sorting, and shows through the liquid.
+  const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
+  const white = new THREE.MeshStandardMaterial({ color: look.foam ?? 0xf2f6f8, roughness: 0.45, metalness: 0 });
+  white.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uAhead: ahead, uSeed: seed, uShare: share, uGrain: grain });
+    s.vertexShader = `attribute vec3 aAt; attribute vec3 aVelocity; attribute vec3 aLook; uniform float uAhead, uShare, uGrain; varying vec2 vCard; varying vec2 vStretch; varying float vSolid; varying vec3 vSide, vUpward; varying float vId;\n${s.vertexShader}`
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 0.0, 1.0);')
+      .replace('#include <project_vertex>', /* glsl */ `
+        float h = fract(sin(dot(aAt, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+        float kind = aLook.y; // 0 spray, 0.5 foam, 1 bubble
+        float size = uGrain * mix(0.35, 1.0, h * h) * (kind < 0.25 ? mix(0.5, 0.9, aLook.z) : kind < 0.75 ? 1.0 : 0.6);
+        vec4 mvPosition = modelViewMatrix * vec4(aAt + aVelocity * uAhead, 1.0);
+        vec3 v = (modelViewMatrix * vec4(aVelocity, 0.0)).xyz * uShare * 0.5;
+        // Never thinner than a pixel: thinner drops are drawn wider and fainter.
+        float pixel = -mvPosition.z / (projectionMatrix[1][1] * 540.0) * 0.75;
+        float r = max(size, pixel); vSolid = aLook.x * min(1.0, (size * size) / (r * r)) * (kind < 0.25 ? 0.85 : kind < 0.75 ? mix(0.35, 0.95, aLook.z) : 0.4);
+        float l = length(v.xy); vec2 d = l > 1e-7 ? v.xy / l : vec2(1.0, 0.0);
+        vStretch = vec2(1.0 + l / r, 1.0); vSolid /= 1.0 + 0.6 * l / r; vCard = position.xy * vStretch; vId = h;
+        vec2 o = position.x * d * (r + l) + position.y * vec2(-d.y, d.x) * r;
+        mvPosition.xy += o; vSide = vec3(d, 0.0); vUpward = vec3(-d.y, d.x, 0.0);
+        gl_Position = projectionMatrix * mvPosition; transformed = aAt;`);
+    s.fragmentShader = `uniform float uSeed; varying vec2 vCard; varying vec2 vStretch; varying float vSolid; varying vec3 vSide, vUpward; varying float vId;\n${s.fragmentShader}`
+      .replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
+        vec2 c = vec2(sign(vCard.x) * max(0.0, abs(vCard.x) - (vStretch.x - 1.0)), vCard.y); float rr = dot(c, c); if (rr > 1.0) discard;
+        vec3 q = fract(vec3(gl_FragCoord.xy, vId * 977.0 + uSeed * 13.7) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); float coin = fract((q.x + q.y) * q.z);
+        if (coin > vSolid * smoothstep(1.0, 0.55, rr)) discard;`)
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vSide * c.x + vUpward * c.y + vec3(0.0, 0.0, 1.0) * sqrt(max(0.0, 1.0 - rr)) + vec3(0.0, 0.0, 0.35)); vec3 nonPerturbedNormal = normal;')
+      // Light wanders through foam: its shaded side is far from black.
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.18 * (reflectedLight.indirectDiffuse / max(vec3(1e-4), diffuseColor.rgb));\n#include <opaque_fragment>');
+  };
+  const flecks = new THREE.Mesh(quad, white); flecks.frustumCulled = false; flecks.name = 'flecks'; flecks.receiveShadow = true;
+  const object = new THREE.Group(); object.add(skin, flecks); let shown = -1;
+  const give = (g: THREE.BufferGeometry, f: SimFrame, name: string, as: string, make: (b: SimBlock) => THREE.BufferAttribute) => { const b = f.blocks[name]; if (b) g.setAttribute(as, make(b)); };
+  return {
+    object, skin, flecks, prepare: (t) => src.prepare(t),
+    set(t) {
+      const { frame, index, ahead: a } = src.near(t); ahead.value = a; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
+      if (index === shown) return; shown = index;
+      skin.geometry.dispose(); const g = skin.geometry = new THREE.BufferGeometry(); const plain = (b: SimBlock) => new THREE.BufferAttribute(b.data, b.width);
+      give(g, frame, 'skin.points', 'position', plain); give(g, frame, 'skin.normals', 'normal', (b) => new THREE.BufferAttribute(b.data, 3, true)); give(g, frame, 'skin.velocity', 'aVelocity', plain); give(g, frame, 'skin.depth', 'aDepth', plain);
+      const faces = frame.blocks['skin.faces']; if (faces) g.setIndex(new THREE.BufferAttribute(faces.data, 1)); skin.visible = (faces?.data.length ?? 0) > 0;
+      const p = frame.blocks['fleck.points']; const n = p ? p.data.length / 3 : 0; flecks.visible = n > 0; quad.instanceCount = n;
+      if (n > 0) { const inst = (b: SimBlock, unit = false) => { const q = new THREE.InstancedBufferAttribute(b.data, b.width, unit); return q; }; quad.dispose(); quad.setAttribute('aAt', inst(p!)); quad.setAttribute('aVelocity', inst(frame.blocks['fleck.velocity']!)); quad.setAttribute('aLook', inst(frame.blocks['fleck.look']!, true)); }
+    },
+    dispose() { skin.geometry.dispose(); quad.dispose(); mat.dispose(); white.dispose(); },
+  };
+}

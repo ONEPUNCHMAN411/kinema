@@ -25,9 +25,11 @@ import {
   type DataPass, type FloatFrame, type LightPass,
 } from './passes.ts';
 import { SkyPass, type SkyQuality, type SkyState } from './sky.ts';
+import { asFailure, continueRender, delayRender, failRender } from '../async/delay.ts';
 import { useFrame, useVideoConfig } from '../context.ts';
 import { reportCamera, reportCoverage, reportInk3D } from '../runtime/motion.ts';
 import { measureCoverage } from './tier.ts';
+import { volumesOf } from './volume.ts';
 import { vfxInventory } from './vfxLayers.ts';
 import { simInventory } from './drape.ts';
 import { figureInventory } from './figure.ts';
@@ -112,6 +114,8 @@ export interface CineCanvasProps {
   background: string;
   setup: (scene: THREE.Scene, renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void;
   update: (ctx: CineContext) => void;
+  /** Load what a frame needs (a baked simulation, a plate) before it is drawn; the frame waits for it. */
+  prepare?: (frame: number) => Promise<void>;
   lens?: (frame: number) => CineLens;
   post?: (frame: number) => Partial<CinePost>;
   /**
@@ -166,9 +170,12 @@ function halton(i: number, base: number): number {
 }
 
 interface Pipeline {
+  /** Counts draws that waited for data. */
+  turn?: number;
   spread?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   bend?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   sky?: { pass: SkyPass; target: THREE.WebGLRenderTarget };
+  volume?: { target: THREE.WebGLRenderTarget; mat: THREE.ShaderMaterial };
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -297,6 +304,17 @@ export function CineCanvas(props: CineCanvasProps) {
     // The audio pass seeks every frame and captures none: draw nothing.
     if (isAudioPass()) return;
     const props = latest.current;
+    const ready = props.prepare?.(frame);
+    if (ready) {
+      const held = delayRender(`data for frame ${frame}`, { timeoutInMilliseconds: 180_000 }); const turn = (p.turn = (p.turn ?? 0) + 1);
+      // A newer frame may have come while this one was loading.
+      ready.then(() => { if (live.current === p && p.turn === turn) draw(p, props); continueRender(held); }).catch((e: unknown) => failRender(held, asFailure(e)));
+      return;
+    }
+    draw(p, props);
+  });
+
+  const draw = (p: Pipeline, props: CineCanvasProps) => {
     const n = Math.max(1, store.preview?.samples ?? props.samples ?? 16);
     // In slow motion (TimeRemap) the shutter shrinks with the speed, as a high-speed camera's does.
     const shutter = ((props.shutter ?? 180) / 360) * speed;
@@ -376,6 +394,13 @@ export function CineCanvas(props: CineCanvasProps) {
         const undo = props.sky ? glowWithoutCover(scene) : null;
         renderer.render(scene, camera);
         undo?.();
+        // Smoke and fire: each against the depth of the solid scene, then laid over it.
+        const seen = p.sampleRT.depthTexture ? volumesOf(scene, camera) : [];
+        for (const v of seen) {
+          const g = (p.volume ??= { target: rt(width, height), mat: new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: 'uniform sampler2D tex; uniform float light; varying vec2 vUv; void main() { vec4 c = texture2D(tex, vUv); gl_FragColor = vec4(c.rgb * light, c.a); }', uniforms: { tex: { value: null }, light: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }) });
+          // Among the passes for compositing, a volume belongs to emission; the others only see its cover.
+          v.draw(renderer, camera, p.sampleRT.depthTexture!, g.target, i); g.mat.uniforms.tex!.value = g.target.texture; g.mat.uniforms.light!.value = lit ? 0 : 1; const clear = renderer.autoClear; renderer.autoClear = false; pass(p, g.mat, p.sampleRT); renderer.autoClear = clear;
+        }
         if (props.sky) {
           scene.background = flat;
           const sky = skyParts(p);
@@ -415,7 +440,7 @@ export function CineCanvas(props: CineCanvasProps) {
     };
 
     if (props.sky) skyParts(p);
-    if (props.lens?.(frame)?.glass) keepDepth(p);
+    if (props.lens?.(frame)?.glass || volumesOf(scene, camera).length > 0) keepDepth(p);
     const beauty = accumulate(null, null);
     const post = resolveFinish(props.post?.(frame));
     let mask: THREE.Texture | null = null;
@@ -496,7 +521,7 @@ export function CineCanvas(props: CineCanvasProps) {
       renderer.setRenderTarget(null);
       store.exrFrame = out;
     }
-  });
+  };
 
   return <div ref={host} style={{ position: 'absolute', inset: 0, width, height }} />;
 }

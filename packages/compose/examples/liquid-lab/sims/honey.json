@@ -1,0 +1,4 @@
+{"kind": "liquid", "fps": 24, "seconds": 5, "note": "Honey over a stack of pancakes.", "foam": 0,
+ "low": [-0.09, 0, -0.09], "size": [0.18, 0.16, 0.18], "cell": 0.0016, "viscosity": 0.01,
+ "taps": [{"shape": {"form": {"cylinder": {"r": 0.0045, "half": 0.004}}, "at": [0, 0.15, 0]}, "velocity": [0, -0.3, 0], "to": 3.2}],
+ "solids": [{"form": {"cylinder": {"r": 0.052, "half": 0.0075}}, "at": [0, 0.0075, 0], "friction": 0.8}, {"form": {"cylinder": {"r": 0.05, "half": 0.0075}}, "at": [0.004, 0.0225, 0.002], "friction": 0.8}, {"form": {"cylinder": {"r": 0.051, "half": 0.0075}}, "at": [-0.003, 0.0375, -0.002], "friction": 0.8}]}

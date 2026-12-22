@@ -27,6 +27,7 @@ mod compose;
 mod events;
 mod ref_cmd;
 mod retime;
+mod sim;
 mod story_cmd;
 mod blender;
 mod ext;
@@ -214,6 +215,7 @@ fn dispatch(argv: &[String]) -> R {
         "look-banding" => look_banding::cmd(argv),
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
+        "sim" => sim::cmd(argv),
         "master" => master::cmd(argv),
         "skills" | "taste" => cmd_skills(argv),
         "requests" | "request" => requests::cmd(argv),
@@ -403,6 +405,7 @@ fn capabilities() -> Value {
             {"name": "qc frames", "summary": "final technical QC: black, frozen, missing frames; with --audio, loudness, true peak, mono loss and duration (QC-*)", "args": ["<frames-dir>", "--fps <n>", "--audio <wav>"]},
             {"name": "look-cvd", "summary": "colour-vision-deficiency contrast of a frame's main colours (CVD-CONTRAST)", "args": ["<frame.png>"]},
             {"name": "look-match", "summary": "shot-to-shot match: luma, black level, highlights, chroma, a/b, grain, sharpness (TIER-MATCH); --suggest gives finish settings, --save-profile keeps a tier look profile", "args": ["<a.png|profile.json>", "<b.png>", "[--suggest]", "[--wb <kelvin>]", "[--tint <t>]", "[--save-profile <out.json>]"]},
+            {"name": "sim", "summary": "simulations baked on every core for simCache in a scene: liquids with splashes and foam; one small file a frame, kept until the spec changes", "args": ["check <spec.json>", "run <spec.json> --out <dir> [--fps 24] [--seconds 4] [--again]"]},
             {"name": "comp", "summary": "node compositor in scene-linear float: merges, keying, roto, Cryptomatte, grades, lens, grain; `kin comp ops` lists every operation", "args": ["ops", "check <graph.json>", "run <graph.json> --frames a-b --out <dir> [--view agx|aces2|plain] [--space <id>] [--bits 8|16] [--exr]"]},
             {"name": "master", "summary": "finished PNG or EXR frames plus a mix into one MP4: 8-bit, 10-bit, HDR10 (PQ) or HLG, up to 7.1 lossless sound", "args": ["<frame-%06d.exr|png> --frames a-b --fps 24 -o <film.mp4> [--audio <mix.wav>] [--format sdr8|sdr10|pq|hlg] [--peak 1000] [--view agx|aces2|plain]"]},
             {"name": "color", "summary": "colour spaces (ACES, displays, HDR, camera logs), .cube LUTs and ASC CDL", "args": ["spaces", "convert <r,g,b> --from <space> --to <space>", "lut --out <file.cube> [--from acescct] [--to srgb] [--cdl <file>] [--view agx|aces2|plain]", "cdl --out <file.cc> [--slope r,g,b] [--offset r,g,b] [--power r,g,b] [--saturation s]"]},

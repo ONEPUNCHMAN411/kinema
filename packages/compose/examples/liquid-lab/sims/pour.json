@@ -1,0 +1,4 @@
+{"kind": "liquid", "fps": 24, "seconds": 3, "note": "Water poured into a glass.",
+ "low": [-0.055, 0, -0.055], "size": [0.11, 0.2, 0.11], "cell": 0.0018, "splash": 0.9, "open": ["y+"],
+ "taps": [{"shape": {"form": {"cylinder": {"r": 0.0075, "half": 0.004}}, "at": [0.012, 0.185, 0]}, "velocity": [-0.12, -0.9, 0], "to": 1.7}],
+ "solids": [{"form": {"cylinder": {"r": 0.04, "half": 0.065, "open": 0.0045}}, "at": [0, 0.065, 0], "friction": 0.05}]}

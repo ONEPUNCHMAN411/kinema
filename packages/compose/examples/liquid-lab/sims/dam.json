@@ -1,0 +1,4 @@
+{"kind": "liquid", "fps": 24, "seconds": 4, "note": "A column of water breaks in a glass tank and hits a pillar.",
+ "low": [-1.6, 0, -0.6], "size": [3.2, 1.6, 1.2], "cell": 0.02,
+ "fill": [{"shape": {"form": {"box": {"half": [0.4, 0.45, 0.6]}}, "at": [-1.2, 0.45, 0]}}],
+ "solids": [{"form": {"box": {"half": [0.1, 0.5, 0.14], "round": 0.02}}, "at": [0.45, 0.5, 0]}]}
