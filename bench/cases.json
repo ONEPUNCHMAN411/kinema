@@ -324,5 +324,50 @@
   "props": {
    "variant": "karaoke"
   }
+ },
+ {
+  "name": "light-ies",
+  "entry": "light-lab/index.tsx",
+  "comp": "light-lab",
+  "frame": 30,
+  "props": {
+   "shot": "ies"
+  }
+ },
+ {
+  "name": "light-window",
+  "entry": "light-lab/index.tsx",
+  "comp": "light-lab",
+  "frame": 30,
+  "props": {
+   "shot": "window"
+  }
+ },
+ {
+  "name": "light-leaves",
+  "entry": "light-lab/index.tsx",
+  "comp": "light-lab",
+  "frame": 30,
+  "props": {
+   "shot": "leaves"
+  }
+ },
+ {
+  "name": "light-panel",
+  "entry": "light-lab/index.tsx",
+  "comp": "light-lab",
+  "frame": 30,
+  "props": {
+   "shot": "panel"
+  }
+ },
+ {
+  "name": "light-link",
+  "entry": "light-lab/index.tsx",
+  "comp": "light-lab",
+  "frame": 30,
+  "props": {
+   "shot": "link"
+  }
  }
 ]

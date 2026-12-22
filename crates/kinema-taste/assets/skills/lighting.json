@@ -1,0 +1,125 @@
+[
+ {
+  "id": "light-kit",
+  "title": "Light like a gaffer: real lamps, gobos, panels, linking",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "lighting",
+   "ies",
+   "gobo",
+   "area-light",
+   "interior",
+   "mood",
+   "3d"
+  ],
+  "summary": "Light a set with lamps that have true light patterns, shadows of windows and leaves without building them, screens that colour a room, and lights that touch only what you choose.",
+  "trigger": "Read before lighting any interior, portrait, product or night scene, and whenever a light should look like a particular lamp, window or screen.",
+  "procedure": [
+   "Start with one motivated light: the window, the lamp in shot, the screen. Say what it is before adding a second.",
+   "Use `lamp({ lumens, beam, kelvin, at, aim })`. For architecture load the maker's file with `readIes(text)` and pass `ies`.",
+   "Break up plain walls with `gobo: gobo('window' | 'blinds' | 'leaves' | 'breakup')`. `soft` 0.1 reads as sun, 0.35 as shade through trees.",
+   "Use `panelLight({ width, height, nits, picture })` for screens, softboxes and signs, and call its `update(sample)` in `update`.",
+   "Let `bounceLight` fill the shadows. Add a rim only if the subject still melts into the background.",
+   "Use `linkLights` last, for what a real set would solve with a flag: a rim that must not hit the wall, a key without a highlight on glasses.",
+   "Check the ratio: key to fill 2:1 for comedy and product, 4:1 for drama, 8:1 for noir."
+  ],
+  "tables": [
+   {
+    "title": "Lumens",
+    "columns": [
+     "lamp",
+     "lumens",
+     "kelvin"
+    ],
+    "rows": [
+     [
+      "candle",
+      "12",
+      "1900"
+     ],
+     [
+      "bedside bulb",
+      "450",
+      "2700"
+     ],
+     [
+      "ceiling downlight",
+      "900",
+      "3000"
+     ],
+     [
+      "film lamp, 1 kW",
+      "25000",
+      "3200"
+     ],
+     [
+      "laptop screen",
+      "about 100",
+      "6500"
+     ]
+    ]
+   },
+   {
+    "title": "Nits for panels",
+    "columns": [
+     "panel",
+     "nits"
+    ],
+    "rows": [
+     [
+      "phone, laptop",
+      "400"
+     ],
+     [
+      "television",
+      "700 to 1000"
+     ],
+     [
+      "softbox",
+      "5000"
+     ],
+     [
+      "window, overcast",
+      "8000"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:light-kit",
+    "why": "Motivation, contrast and shape are judged on stills"
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Every wall is evenly lit",
+    "why": "Point lights without a pattern",
+    "instead": "Use lamps with a beam and one gobo"
+   },
+   {
+    "tell": "A light shines through the wall",
+    "why": "Shadows are off, or the lamp stands inside something",
+    "instead": "Leave `shadows` on and move the lamp"
+   },
+   {
+    "tell": "Colours look muddy",
+    "why": "Warm and cool lights hit the same side",
+    "instead": "Separate them: warm key, cool fill, or the other way round"
+   },
+   {
+    "tell": "Hard dots in soft shadows",
+    "why": "Too few samples for a panel",
+    "instead": "Use 16 samples or more, or `lights: 9`"
+   }
+  ],
+  "sources": [
+   {
+    "title": "ANSI/IES LM-63: photometric data file format",
+    "url": "https://webstore.ansi.org/standards/iesna/ansiieslm6319"
+   }
+  ]
+ }
+]

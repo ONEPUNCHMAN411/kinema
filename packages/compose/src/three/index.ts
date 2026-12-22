@@ -264,3 +264,4 @@ export { inverseFft, jonswap, ocean, Sea, skyEnvironment, type Ocean, type Ocean
 export { dimming, dropsLarger, fallSpeed, weather, wetMaterial, type Weather, type WeatherKind, type WeatherOptions } from './weather.ts';
 export { bounceLight, type BounceLight, type BounceOptions } from './bounce.ts';
 export { sunLight, sunZones, type SunOptions } from './sun.ts';
+export { gobo, goboImage, lamp, linkLights, panelLight, readIes, type Gobo, type GoboName, type LampProfile, type LampOptions, type LightLink, type PanelOptions } from './lightkit.ts';

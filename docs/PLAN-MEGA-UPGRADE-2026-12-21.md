@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-21:** 24 done, 7 partly, 88 to go. Next: 17 (light kit), 18 (lenses), 119 (Rust simulation core).
+**Progress, 2026-12-21:** 25 done, 7 partly, 87 to go of 119.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -31,7 +31,7 @@ check, and a skill that teaches an agent when and how to use it.**
 14. Subdivision and displacement (new)
 15. Temporal denoiser that keeps detail (deepen)
 16. **DONE** Real-time bounce light, traced reflections, contact and cascaded shadows (new) [bounce.ts, sun.ts]
-17. Full light kit: textured area lights, IES profiles, gobos, light linking (deepen)
+17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
 18. Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen)
 19. Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists)
 20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; tiles for 8 GB not]
