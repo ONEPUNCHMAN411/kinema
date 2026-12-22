@@ -18,10 +18,15 @@ struct U {
   air: vec4f,                                              // light lost in clear air per metre at height 0, red green blue; w: metres to where it is a third as thick
   band: vec4u,                                             // first row this run draws; material the camera is in, and the one the sun patterns below are for, plus one each
   causA: vec4f, causB: vec4f, causC: vec4f,                // sunlight under waves: corner x, calm level, corner z, side; way of the sun, depth; its colour
+  more: vec4u,                                             // rows a pixel has in the film buffer, first line of the picture in it, then where in a pixel's rows each kind starts, 0 for not wanted: light by surface,
+  more2: vec4u,                                            // caught shadow; what lies at which depth, names, movement, light by lamp
+  more3: vec4u,                                            // table with a name and the way to the next frame for every thing, in floats; how many lamp groups; 1: nothing behind the scene; places for depth
+  after: mat4x4f,                                          // the camera of the next frame
+  lens2: vec4f,                                            // how much the lens bends (1 + x r^2, r in focal lengths); seconds to the next frame
 }
 struct Node { lo: vec3f, a: u32, hi: vec3f, n: u32 }
 struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32, flags: u32, at: u32, attr: u32, motion: u32, light: u32, tint: vec4f }
-// kind 0 triangles, 1 drops, 2 strands (two points with their radii; attrs hold the shade). flags: 1 stops every shadow ray, 2 hidden from the camera, 4 moves, 8 one tint per thing, 16 there for the camera only
+// kind 0 triangles, 1 drops, 2 strands (two points with their radii; attrs hold the shade). flags: 1 stops every shadow ray, 2 hidden from the camera, 4 moves, 8 one tint per thing, 16 there for the camera only, 32 seen only by the shadow on it
 
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> nodes: array<Node>;
@@ -29,7 +34,7 @@ struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32
 @group(0) @binding(3) var<storage, read> attrs: array<u32>;      // triangle: 3 normals, 3 uvs. motion: 9 floats
 @group(0) @binding(4) var<storage, read> insts: array<Inst>;
 @group(0) @binding(5) var<storage, read> data: array<f32>;
-@group(0) @binding(6) var<storage, read_write> film: array<vec4f>;   // three a pixel: light + count, albedo + light squared, normal + depth
+@group(0) @binding(6) var<storage, read_write> film: array<vec4f>;   // more.x a pixel: light + count, albedo + share of open sky, normal + depth, and what more asks for
 @group(0) @binding(7) var<storage, read_write> photons: array<vec4f>;  // two each: place + next, flux + packed normal
 @group(0) @binding(8) var<storage, read_write> heads: array<atomic<u32>>;
 @group(0) @binding(9) var tEnv: texture_2d<f32>;
@@ -44,6 +49,9 @@ struct Inst { toLocal: mat3x4f, toWorld: mat3x4f, root: u32, kind: u32, mat: u32
 @group(0) @binding(18) var tMost1: texture_3d<f32>;
 @group(0) @binding(19) var tBig: texture_2d_array<f32>;
 @group(0) @binding(20) var tCaus: texture_3d<f32>;
+var<private> lit: vec3f; var<private> way: u32; var<private> share: vec3f; var<private> part: array<vec3f, 5>; var<private> lamp: u32; var<private> fresh: bool; var<private> group: array<vec3f, 8>;
+/// Light arrives at the eye. way: what the eye's ray met first: 0 nothing that scatters, 1 a surface (share: how much of it was thrown back evenly), 2 glass or water, 3 smoke or haze.
+fn add(c: vec3f) { lit += c; if (u.more.z > 0u) { if (way == 1u) { part[0] += c * share; part[1] += c * (1.0 - share); } else if (way == 0u) { part[4] += c; } else { part[way] += c; } } if (u.more2.w > 0u) { group[min(lamp, 7u)] += c; } }
 var<private> submerged: bool; // under water whose sunlight is known from tCaus
 
 const PI = 3.14159265359;
@@ -185,17 +193,18 @@ fn vndf(v: vec3f, a: f32, r: vec2f) -> vec3f { let w = normalize(vec3f(a * v.xy,
 /// What a rough mirror loses because light that bounces twice between its bumps is not counted: give it back (Turquin 2019).
 fn kept(rough: f32, c: f32) -> f32 { let x = clamp(c, 0.0, 1.0) * 15.0; let y = rough * 15.0; let i = min(u32(x), 14u); let j = min(u32(y), 14u); let k = u32(u.wide.x) + j * 16u + i; let f = vec2f(x - f32(i), y - f32(j)); return mix(mix(data[k], data[k + 1u], f.x), mix(data[k + 16u], data[k + 17u], f.x), f.y); }
 fn regain(f0: vec3f, rough: f32, c: f32) -> vec3f { return 1.0 + f0 * (1.0 / kept(rough, c) - 1.0); }
-struct Lobes { f: vec3f, pdf: f32 }
+struct Lobes { f: vec3f, pdf: f32, even: vec3f } // even: the part of f thrown back evenly
 fn alphaOf(r: f32) -> f32 { return max(r * r, 0.0009); }
 fn shares(m: Mat, c: f32) -> vec3f { // coat, mirror, diffuse
   let f0 = mix(vec3f(pow((m.ior - 1.0) / (m.ior + 1.0), 2.0)), m.base, m.metal); let s = lum(schlick(f0, c)); let dd = lum(m.base) * (1.0 - m.metal); let k = m.coat * (0.04 + 0.96 * pow(1.0 - c, 5.0)); let r = (1.0 - k) * vec2f(max(s, 0.02), dd * (1.0 - s)); let t = k + r.x + r.y; return vec3f(k, r) / max(t, 1e-6); }
 fn evalSurface(m: Mat, wo: vec3f, wi: vec3f) -> Lobes {
-  if (wo.z <= 0.0 || wi.z <= 0.0) { return Lobes(vec3f(0.0), 0.0); } let h = normalize(wo + wi); let c = dot(wo, h); let a = alphaOf(m.rough); let f0 = mix(vec3f(pow((m.ior - 1.0) / (m.ior + 1.0), 2.0)), m.base, m.metal); let F = schlick(f0, c); let D = ggxD(h.z, a); let lo = ggxL(wo.z, a); let li = ggxL(wi.z, a); let sh = shares(m, wo.z);
-  let spec = regain(f0, m.rough, wo.z) * F * D / ((1.0 + lo + li) * 4.0 * wo.z * wi.z); let ds = vec3f(1.0) - schlick(f0, wo.z); let di = vec3f(1.0) - schlick(f0, wi.z); var f = spec + m.base * (1.0 - m.metal) / PI * ds * di / max(0.05, 1.0 - lum(f0 + (clamp(50.0 * f0, vec3f(0.0), vec3f(1.0)) - f0) / 21.0)); if (m.sheen > 0.0) { f += vec3f(m.sheen) * m.base * pow(1.0 - c, 5.0) / PI; }
+  if (wo.z <= 0.0 || wi.z <= 0.0) { return Lobes(vec3f(0.0), 0.0, vec3f(0.0)); } let h = normalize(wo + wi); let c = dot(wo, h); let a = alphaOf(m.rough); let f0 = mix(vec3f(pow((m.ior - 1.0) / (m.ior + 1.0), 2.0)), m.base, m.metal); let F = schlick(f0, c); let D = ggxD(h.z, a); let lo = ggxL(wo.z, a); let li = ggxL(wi.z, a); let sh = shares(m, wo.z);
+  let spec = regain(f0, m.rough, wo.z) * F * D / ((1.0 + lo + li) * 4.0 * wo.z * wi.z); let ds = vec3f(1.0) - schlick(f0, wo.z); let di = vec3f(1.0) - schlick(f0, wi.z); var even = m.base * (1.0 - m.metal) / PI * ds * di / max(0.05, 1.0 - lum(f0 + (clamp(50.0 * f0, vec3f(0.0), vec3f(1.0)) - f0) / 21.0)); var f = spec + even; if (m.sheen > 0.0) { f += vec3f(m.sheen) * m.base * pow(1.0 - c, 5.0) / PI; }
   var pdf = sh.y * D / (1.0 + lo) / (4.0 * wo.z) + sh.z * wi.z / PI;
-  if (m.coat > 0.0) { let b = alphaOf(m.coatRough); let k = m.coat * (0.04 + 0.96 * pow(1.0 - c, 5.0)); let Dc = ggxD(h.z, b); let l2 = ggxL(wo.z, b); f = f * (1.0 - k) + vec3f(k * Dc / ((1.0 + l2 + ggxL(wi.z, b)) * 4.0 * wo.z * wi.z)); pdf += sh.x * Dc / (1.0 + l2) / (4.0 * wo.z); }
-  return Lobes(f, pdf);
+  if (m.coat > 0.0) { let b = alphaOf(m.coatRough); let k = m.coat * (0.04 + 0.96 * pow(1.0 - c, 5.0)); let Dc = ggxD(h.z, b); let l2 = ggxL(wo.z, b); even *= 1.0 - k; f = f * (1.0 - k) + vec3f(k * Dc / ((1.0 + l2 + ggxL(wi.z, b)) * 4.0 * wo.z * wi.z)); pdf += sh.x * Dc / (1.0 + l2) / (4.0 * wo.z); }
+  return Lobes(f, pdf, even);
 }
+fn evenShare(e: Lobes) -> vec3f { return clamp(e.even / max(e.f, vec3f(1e-9)), vec3f(0.0), vec3f(1.0)); }
 fn sampleSurface(m: Mat, wo: vec3f) -> vec3f { let sh = shares(m, wo.z); let pick = rnd(); let r = rnd2(); if (pick < sh.x + sh.y) { let a = alphaOf(select(m.rough, m.coatRough, pick < sh.x)); return reflect(-wo, vndf(wo, a, r)); } let q = sqrt(r.x); let p = 2.0 * PI * r.y; return vec3f(q * cos(p), q * sin(p), sqrt(max(0.0, 1.0 - r.x))); }
 
 // ---------------------------------------------------------------- hair (Marschner 2003, as put by Chiang and others 2016)
@@ -217,7 +226,7 @@ fn tilted(q: Strand, p: u32) -> vec2f { var a = 0.0; if (p == 0u) { a = -2.0 * T
 /// Light sent on into a direction, times the cosine, and the chance of picking it.
 fn hairEval(q0: Strand, wi: vec3f) -> Lobes {
   var q = q0; let si = dot(wi, q.x); let ci = sqrt(max(0.0, 1.0 - si * si)); let phi = atan2(dot(wi, q.y), dot(wi, q.z)); var f = vec3f(0.0); var pdf = 0.0; let sum = lum(q.ap[0]) + lum(q.ap[1]) + lum(q.ap[2]) + lum(q.ap[3]);
-  for (var p = 0u; p < 4u; p++) { let o = tilted(q, p); let m = alongP(ci, o.y, si, o.x, q.v[p]) * aroundP(phi, p, q.s, q.h, q.gt); f += q.ap[p] * m; pdf += lum(q.ap[p]) / sum * m; } return Lobes(f, pdf);
+  for (var p = 0u; p < 4u; p++) { let o = tilted(q, p); let m = alongP(ci, o.y, si, o.x, q.v[p]) * aroundP(phi, p, q.s, q.h, q.gt); f += q.ap[p] * m; pdf += lum(q.ap[p]) / sum * m; } return Lobes(f, pdf, vec3f(0.0));
 }
 fn hairSample(q0: Strand) -> vec3f {
   var q = q0; let sum = lum(q.ap[0]) + lum(q.ap[1]) + lum(q.ap[2]) + lum(q.ap[3]); var x = rnd() * sum; var p = 0u; loop { let a = lum(q.ap[p]); if (x < a || p == 3u) { break; } x -= a; p += 1u; }
@@ -300,13 +309,13 @@ fn sunIn(p: vec3f, absorb: vec3f) -> vec3f {
 }
 fn pickLight(p: vec3f) -> Light {
   var l: Light; let n = kinds(); if (n < 0.5) { l.pdf = 0.0; return l; } var k = min(u32(rnd() * n), u32(n) - 1u); let r = rnd2();
-  if (u.env.x > 0.0) { if (k == 0u) { l.d = envPick(r); l.far = 1e29; l.L = envAt(l.d); l.pdf = envPdf(l.d) / n; return l; } k -= 1u; }
-  if (u.lights > 0u) { if (k == 0u) { let i = min(u32(rnd() * f32(u.lights)), u.lights - 1u); if (submerged && data[u.atLights + i * 16u] < 0.5) { l.pdf = 0.0; return l; } l = lampAt(i, p, r); l.pdf /= f32(u.lights) * n; return l; } k -= 1u; }
-  if (u.emitters > 0u) { if (k == 0u) {
+  if (u.env.x > 0.0) { if (k == 0u) { lamp = 0u; fresh = false; l.d = envPick(r); l.far = 1e29; l.L = envAt(l.d); l.pdf = envPdf(l.d) / n; return l; } k -= 1u; }
+  if (u.lights > 0u) { if (k == 0u) { let i = min(u32(rnd() * f32(u.lights)), u.lights - 1u); if (submerged && data[u.atLights + i * 16u] < 0.5) { l.pdf = 0.0; return l; } l = lampAt(i, p, r); lamp = u32(data[u.atLights + i * 16u + 1u]); fresh = data[u.atLights + i * 16u] > 0.5; l.pdf /= f32(u.lights) * n; return l; } k -= 1u; }
+  if (u.emitters > 0u) { if (k == 0u) { lamp = 1u; fresh = true;
     let x = rnd(); var a = 0u; var b = u.emitters; while (a + 1u < b) { let m = (a + b) / 2u; if (data[u.atEmit + m * 16u + 3u] <= x) { a = m; } else { b = m; } } let e = u.atEmit + a * 16u; let c = d4(e); let e1 = d4(e + 4u); let e2 = d4(e + 8u); let g = d4(e + 12u);
     let s = sqrt(r.x); let at = c.xyz + e1.xyz * (s * (1.0 - r.y)) + e2.xyz * (s * r.y); let v = at - p; let dist = length(v); l.d = v / dist; l.far = dist * 0.9999; let nn = normalize(cross(e1.xyz, e2.xyz)); let co = dot(-l.d, nn); if (co <= 1e-4 && e2.w < 0.5) { l.pdf = 0.0; return l; } l.L = g.xyz; l.pdf = e1.w / g.w * dist * dist / max(abs(co), 1e-4) / n; return l; } }
   // Fire: a cell picked by how much it shines, then a place in it.
-  let x = rnd(); var a = 0u; var b = u.fires; while (a + 1u < b) { let m = (a + b) / 2u; if (data[u.atFire + m * 8u + 3u] <= x) { a = m; } else { b = m; } } let c = d4(u.atFire + a * 8u); let w = d4(u.atFire + a * 8u + 4u); let g = u32(w.w); let next = select(1.0, data[u.atFire + a * 8u + 11u], a + 1u < u.fires); let at = c.xyz + w.xyz * vec3f(r, rnd()); let v = at - p; let dist = max(length(v), length(w.xyz) * 0.25); l.d = v / max(length(v), 1e-6); l.far = length(v); let f = fireTex(g, (at - u.gasLo[g].xyz) / u.gasSize[g].xyz); l.L = f.x * planck(f.y) * u.gasB[g].x * w.x * w.y * w.z / max(next - c.w, 1e-9) / (dist * dist) * n; l.pdf = 1.0; l.point = true; return l;
+  lamp = 1u; fresh = true; let x = rnd(); var a = 0u; var b = u.fires; while (a + 1u < b) { let m = (a + b) / 2u; if (data[u.atFire + m * 8u + 3u] <= x) { a = m; } else { b = m; } } let c = d4(u.atFire + a * 8u); let w = d4(u.atFire + a * 8u + 4u); let g = u32(w.w); let next = select(1.0, data[u.atFire + a * 8u + 11u], a + 1u < u.fires); let at = c.xyz + w.xyz * vec3f(r, rnd()); let v = at - p; let dist = max(length(v), length(w.xyz) * 0.25); l.d = v / max(length(v), 1e-6); l.far = length(v); let f = fireTex(g, (at - u.gasLo[g].xyz) / u.gasSize[g].xyz); l.L = f.x * planck(f.y) * u.gasB[g].x * w.x * w.y * w.z / max(next - c.w, 1e-9) / (dist * dist) * n; l.pdf = 1.0; l.point = true; return l;
 }
 
 // ---------------------------------------------------------------- photons: light bent onto things by water and glass
@@ -356,18 +365,32 @@ fn under(s: Spot, inst: u32) -> Out {
 }
 fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.x), max(abs(p.y), abs(p.z)))) + 1e-6); }
 
+// ---------------------------------------------------------------- what else is kept of a pixel
+/// Light that comes from one depth. A pixel has a few places; what lies close together shares one, so a hard surface keeps its exact distance and smoke becomes a handful of slabs.
+fn deep(at: u32, z: f32, c: vec3f, w: f32) {
+  let n = u.more3.w; var free = -1; for (var i = 0u; i < n; i++) { let r = film[at + i * 2u + 1u]; if (r.z == 0.0) { if (free < 0) { free = i32(i); } continue; } let e = z * 0.002; if (z >= r.x - e && z <= r.y + e) { film[at + i * 2u] += vec4f(c, w); film[at + i * 2u + 1u] = vec4f(min(r.x, z), max(r.y, z), 1.0, 0.0); return; } }
+  if (free < 0) {
+    // Full: join the two that lie closest, the new one among them.
+    var best = 1e30; var pa = 0u; var pb = 0u; for (var i = 0u; i < n; i++) { let a = film[at + i * 2u + 1u]; let k = (max(a.y, z) - min(a.x, z)) / z; if (k < best) { best = k; pa = i; pb = n; } for (var j = i + 1u; j < n; j++) { let b = film[at + j * 2u + 1u]; let m = (max(a.y, b.y) - min(a.x, b.x)) / max(a.x, 1e-6); if (m < best) { best = m; pa = i; pb = j; } } }
+    let a = film[at + pa * 2u + 1u]; if (pb == n) { film[at + pa * 2u] += vec4f(c, w); film[at + pa * 2u + 1u] = vec4f(min(a.x, z), max(a.y, z), 1.0, 0.0); return; } let b = film[at + pb * 2u + 1u]; film[at + pa * 2u] += film[at + pb * 2u]; film[at + pa * 2u + 1u] = vec4f(min(a.x, b.x), max(a.y, b.y), 1.0, 0.0); free = i32(pb);
+  }
+  film[at + u32(free) * 2u] = vec4f(c, w); film[at + u32(free) * 2u + 1u] = vec4f(z, z, 1.0, 0.0);
+}
+/// Which thing was seen, and how often: six to a pixel, two in a row.
+fn name(at: u32, id: f32) { for (var i = 0u; i < 6u; i++) { let r = at + i / 2u; let v = film[r]; if ((i & 1u) == 0u) { if (v.y == 0.0 || v.x == id) { film[r] = vec4f(id, v.y + 1.0, v.zw); return; } } else if (v.w == 0.0 || v.z == id) { film[r] = vec4f(v.xy, id, v.w + 1.0); return; } } }
+
 // ---------------------------------------------------------------- one path from the eye
 @compute @workgroup_size(8, 8) fn eye(@builtin(global_invocation_id) at: vec3u) {
   let id = vec3u(at.x, at.y + u.band.x, 0u); if (any(id.xy >= u.size)) { return; } let px = id.y * u.size.x + id.x; seedP = mixu(px * 0x2545f491u + u.seed * 0x9e3779b9u); idxP = u.sample; dimP = 0u;
   // Spread over the neighbours like a good film scan: a soft, slightly sharpening-free filter 1.5 pixels wide.
-  let j = rnd2(); let g = vec2f(id.xy) + 0.5 + 0.95 * vec2f(sign(j.x - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.x - 1.0))), sign(j.y - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.y - 1.0)))); let q = g / vec2f(u.size) * 2.0 - 1.0;
+  let j = rnd2(); let g = vec2f(id.xy) + 0.5 + 0.95 * vec2f(sign(j.x - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.x - 1.0))), sign(j.y - 0.5) * (1.0 - sqrt(1.0 - abs(2.0 * j.y - 1.0)))); var q = g / vec2f(u.size) * 2.0 - 1.0; if (u.lens2.x != 0.0) { let s = vec2f(length(u.right.xyz), length(u.up.xyz)); let r = length(q * s); var v = r; for (var i = 0; i < 8; i++) { v -= (v * (1.0 + u.lens2.x * v * v) - r) / max(0.2, 1.0 + 3.0 * u.lens2.x * v * v); } q *= v / max(r, 1e-9); }
   var o = u.eye.xyz; var d = u.ahead.xyz + u.right.xyz * q.x - u.up.xyz * q.y; var T = vec3f(1.0);
   if (u.lens.x > 0.0) {
     var a = vec2f(0.0); var ok = false; let cat = q * u.lens.z;
     for (var i = 0; i < 6 && !ok; i++) { let r = rnd2(); let w = sqrt(r.x); let p = 2.0 * PI * r.y; a = w * vec2f(cos(p), sin(p)); ok = length(a + cat) <= 1.0; if (u.blades > 2.5) { let s = PI / u.blades; let e = (p + 100.0 * s) % (2.0 * s) - s; ok = ok && w * cos(e) <= cos(s) * 1.12; } }
     a.x /= u.lens.w; let f = o + d * u.lens.y; o += (normalize(u.right.xyz) * a.x + normalize(u.up.xyz) * a.y) * u.lens.x; d = f - o;
   }
-  d = normalize(d); var L = vec3f(0.0); var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0; var seen = false; var gone = 0.0; var open = 0.0;
+  d = normalize(d); var first = false; var who = 0xffffffffu; var where_ = vec3f(0.0); var all = vec3f(0.0); var thrown = vec3f(0.0); var let_ = vec3f(0.0); var caught = 0.0; var glowAt = 0.0; let d0 = d; let o0 = o; var media: Media; var pdf = -1.0; var rough = false; var fireSeen = false; var guide = false; var albedo = vec3f(1.0); var normal = vec3f(0.0); var depth = 0.0; var bounce = 0u; var solidBehind = true; var cover = 0.0; var hairs = 0u; var run = 0.0; var seen = false; var gone = 0.0; var open = 0.0;
   let nk = max(kinds(), 1.0); if (u.band.y > 0u) { enter(&media, u.band.y - 1u); }
   for (var seg = 0u; seg < 160u; seg++) {
     let h = trace(o, d, FAR, select(16u, 2u, !seen), false); var end = h.t; let hit = h.inst != 0xffffffffu; let cap = select(u.clampAt, 1e9, !rough); let now = inner(&media, 0xffffffffu);
@@ -375,75 +398,89 @@ fn off(p: vec3f, n: vec3f) -> vec3f { return p + n * (2e-5 * max(1.0, max(abs(p.
     submerged = now >= 0 && u.band.z == u32(now) + 1u;
     if (now >= 0) {
       let m = matAt(u32(now), vec2f(0.0)); if (m.scatter > 0.0) { let t = -log(1.0 - rnd()) / m.scatter; if (t < end) {
-        T *= exp(-m.absorb * t) * m.milk; o += d * t; if (!seen) { seen = true; depth = gone + t; } if (submerged) { L += min(T * sunIn(o, m.absorb) * smokePhase(dot(d, -u.causB.xyz)), vec3f(cap)); }
-        let l = pickLight(o); if (l.pdf > 0.0) { let v = passes(o, l.d, l.far, true); L += min(T * l.L * v * select(1.0 / (4.0 * PI), smokePhase(dot(d, l.d)), submerged) / l.pdf, vec3f(cap)); }
+        T *= exp(-m.absorb * t) * m.milk; o += d * t; if (!seen) { seen = true; depth = gone + t; } if (way == 0u) { way = 3u; } if (submerged) { lamp = u32(data[u.atLights + 1u]); add(min(T * sunIn(o, m.absorb) * smokePhase(dot(d, -u.causB.xyz)), vec3f(cap))); }
+        let l = pickLight(o); if (l.pdf > 0.0) { let v = passes(o, l.d, l.far, true); add(min(T * l.L * v * select(1.0 / (4.0 * PI), smokePhase(dot(d, l.d)), submerged) / l.pdf, vec3f(cap))); }
         if (submerged) { let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; } else { let r = rnd2(); let z = 1.0 - 2.0 * r.x; let w = sqrt(max(0.0, 1.0 - z * z)); d = vec3f(w * cos(6.2831853 * r.y), z, w * sin(6.2831853 * r.y)); pdf = 1.0 / (4.0 * PI); } rough = true; bounce += 1u; if (!guide) { guide = true; albedo = m.milk; }
         if (bounce > u.bounces * 4u) { break; } if (bounce > 6u) { let p = min(max(T.x, max(T.y, T.z)), 0.97); if (rnd() > p) { break; } T /= p; } continue; } }
       T *= exp(-m.absorb * min(end, 1e4));
     }
     // Air takes light from what is far away and puts the light of the sky low in that direction in its place.
-    if (hit && u.air.w > 0.0 && !rough && now < 0 && bounce + u32(seen) > 0u) { let y = max(0.0, o.y + d.y * end * 0.5); let gone = exp(-u.air.xyz * end * exp(-y / u.air.w)); let low = envAt(normalize(vec3f(d.x, max(d.y, 0.03), d.z))); L += T * low * (1.0 - gone); T *= gone; }
+    if (hit && u.air.w > 0.0 && !rough && now < 0 && bounce + u32(seen) > 0u) { let y = max(0.0, o.y + d.y * end * 0.5); let gone = exp(-u.air.xyz * end * exp(-y / u.air.w)); lamp = 0u; let low = envAt(normalize(vec3f(d.x, max(d.y, 0.03), d.z))); add(T * low * (1.0 - gone)); T *= gone; }
     // Smoke and fire on the way: the nearest event of all of them.
     if (u.gasN > 0u) {
-      var e = Gas(FAR, 0u, vec3f(1.0), vec3f(0.0), 1.0); for (var g = 0u; g < u.gasN; g++) { let k = gasWalk(g, o, d, min(end, e.t), 0u); if (!fireSeen) { L += min(T * k.shine, vec3f(cap)); } if (k.t < e.t) { e = k; } }
+      var e = Gas(FAR, 0u, vec3f(1.0), vec3f(0.0), 1.0); for (var g = 0u; g < u.gasN; g++) { let k = gasWalk(g, o, d, min(end, e.t), 0u); if (!fireSeen && lum(k.shine) > 0.0) { lamp = 1u; add(min(T * k.shine, vec3f(cap))); if (glowAt == 0.0) { glowAt = gone + min(k.t, max(length(u.gasLo[g].xyz + 0.5 * u.gasSize[g].xyz - o), 1e-3)); } } if (k.t < e.t) { e = k; } }
       if (e.t < end) {
-        o += d * e.t; T *= e.albedo; bounce += 1u; let l = pickLight(o); if (l.pdf > 0.0 && bounce <= u.bounces * 2u) { let f = smokePhase(dot(d, l.d)); let w = select(power(l.pdf, f), 1.0, l.point); let v = passes(o, l.d, l.far, false); L += min(T * l.L * v * f * w / l.pdf, vec3f(cap)); }
-        let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { seen = true; depth = gone + e.t; } }
+        o += d * e.t; T *= e.albedo; bounce += 1u; if (way == 0u) { way = 3u; } let l = pickLight(o); if (l.pdf > 0.0 && bounce <= u.bounces * 2u) { let f = smokePhase(dot(d, l.d)); let w = select(power(l.pdf, f), 1.0, l.point); let v = passes(o, l.d, l.far, false); add(min(T * l.L * v * f * w / l.pdf, vec3f(cap))); }
+        let nd = samplePhase(d); pdf = smokePhase(dot(d, nd)); d = nd; rough = true; fireSeen = u.fires > 0u; cover = 1.0; if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { seen = true; depth = gone + e.t; who = u.insts + e.g; where_ = o; } }
         let p = clamp(max(T.x, max(T.y, T.z)), 0.02, 0.99); if (bounce > u.bounces * 6u || rnd() > p) { break; } T /= p; continue;
       }
     }
     if (!hit) {
+      if (!seen && bounce == 0u && way == 0u) { open = 1.0; if (u.more3.z == 1u) { guide = true; albedo = vec3f(1.0); depth = 0.0; break; } } lamp = 0u;
       // Open sky for the camera itself is drawn later, sharp, by the sky pass.
       if (u.air.w > 0.0 && u.back.w < 0.5 && !seen && bounce == 0u) { guide = true; albedo = vec3f(1.0); depth = 0.0; open = 1.0; break; }
-      if (u.back.w > 0.5 && !rough && seg < 12u) { L += T * u.back.xyz; } else if (u.env.x > 0.0) { let w = select(power(pdf, envPdf(d) / nk), 1.0, pdf < 0.0); L += min(T * envAt(d) * w, vec3f(cap)); }
-      for (var i = 0u; i < u.lights; i++) { let k = u.atLights + i * 16u; let cs = data[k + 7u]; if (data[k] < 0.5 && cs < 0.9999999 && dot(d, vec3f(data[k + 8u], data[k + 9u], data[k + 10u])) > cs) { let sa = 2.0 * PI * (1.0 - cs); if (pdf < 0.0) { if (!(rough && u.photons > 0u)) { L += min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa, vec3f(select(cap, 400.0, !rough))); } } else { let q2 = 1.0 / (sa * nk * f32(u.lights)); L += min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa * power(pdf, q2), vec3f(cap)); } } }
-      if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { depth = 1e6; } } break;
+      if (u.back.w > 0.5 && !rough && seg < 12u) { add(T * u.back.xyz); } else if (u.env.x > 0.0) { let w = select(power(pdf, envPdf(d) / nk), 1.0, pdf < 0.0); add(min(T * envAt(d) * w, vec3f(cap))); }
+      for (var i = 0u; i < u.lights; i++) { let k = u.atLights + i * 16u; let cs = data[k + 7u]; if (data[k] < 0.5 && cs < 0.9999999 && dot(d, vec3f(data[k + 8u], data[k + 9u], data[k + 10u])) > cs) { let sa = 2.0 * PI * (1.0 - cs); lamp = u32(data[k + 1u]); if (pdf < 0.0) { if (!(rough && u.photons > 0u)) { add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa, vec3f(select(cap, 400.0, !rough)))); } } else { let q2 = 1.0 / (sa * nk * f32(u.lights)); add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa * power(pdf, q2), vec3f(cap))); } } }
+      if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { depth = select(1e6, 0.0, open > 0.5); } } break;
     }
     if (insts[h.inst].kind == 2u) {
       run = 0.0; let q = insts[h.inst]; let k = q.at + h.prim * 2u; let ax = normalize((vec4f(tris[k + 1u].xyz - tris[k].xyz, 0.0) * q.toWorld)); let rad = tris[k].w * length(vec3f(q.toWorld[0].x, q.toWorld[1].x, q.toWorld[2].x)); let sh = unpack2x16float(attrs[q.attr + h.prim]); let hm = matAt(q.mat, vec2f(0.0)); var col = pow(hm.base, vec3f(exp2(sh.x * 0.45))); col = mix(col, vec3f(0.62, 0.61, 0.59), sh.y);
-      let hp = o + d * h.t; let st = strandOf(ax, -d, h.u, col, hm.rough, 0.3); if (!seen) { seen = true; depth = gone + h.t; normal = st.z; } if (!guide) { guide = true; albedo = sqrt(col); if (length(normal) < 0.5) { normal = st.z; } } hairs += 1u;
-      let l = pickLight(hp); if (l.pdf > 0.0) { let e = hairEval(st, l.d); let v = passes(hp + l.d * rad * 2.5, l.d, l.far, false); let w = select(power(l.pdf, e.pdf), 1.0, l.point); L += min(T * e.f * l.L * v * w / l.pdf, vec3f(cap)); }
+      let hp = o + d * h.t; let st = strandOf(ax, -d, h.u, col, hm.rough, 0.3); if (!seen) { seen = true; depth = gone + h.t; normal = st.z; } if (!guide) { guide = true; albedo = sqrt(col); if (length(normal) < 0.5) { normal = st.z; } } hairs += 1u; if (way == 0u) { way = 1u; share = vec3f(0.0); } if (who == 0xffffffffu) { who = h.inst; where_ = hp; }
+      let l = pickLight(hp); if (l.pdf > 0.0) { let e = hairEval(st, l.d); let v = passes(hp + l.d * rad * 2.5, l.d, l.far, false); let w = select(power(l.pdf, e.pdf), 1.0, l.point); add(min(T * e.f * l.L * v * w / l.pdf, vec3f(cap))); }
       let nd = hairSample(st); let e = hairEval(st, nd); if (e.pdf <= 1e-9 || hairs > 40u) { break; } T *= e.f / e.pdf; o = hp + nd * rad * 2.5; d = nd; pdf = e.pdf; rough = true; if (hairs > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.97); if (rnd() > p) { break; } T /= p; } continue;
     }
     let s = spotAt(o, d, h);
-    if (s.alpha < 0.5) { o = s.p + d * 1e-4; gone += h.t; continue; } if (!seen) { seen = true; normal = s.n; depth = gone + h.t; }
-    if (any(s.m.glow > vec3f(0.0)) && (!s.inside || s.m.thin > 1.5)) { var w = 1.0; let e = insts[h.inst].light; if (pdf > 0.0 && e != 0u) { let k = u.atEmit + (e - 1u + h.prim) * 16u; let area = data[k + 15u]; let pl = data[k + 7u] / area * (run + h.t) * (run + h.t) / max(abs(dot(d, s.ng)), 1e-4) / nk; w = power(pdf, pl); } L += min(T * s.m.glow * w, vec3f(cap)); }
+    if (s.alpha < 0.5) { o = s.p + d * 1e-4; gone += h.t; continue; }
+    if ((insts[h.inst].flags & 32u) != 0u && !seen && way == 0u && bounce == 0u) {
+      // Only the shadow on it counts: of the sky and the sun, which are in the footage, how much still falls here. Lamps and fires are new there: their light is added.
+      for (var i = 0; i < 2; i++) { let l = pickLight(off(s.p, s.ng)); let c = dot(l.d, s.n); if (l.pdf > 0.0 && c > 0.0 && dot(l.d, s.ng) > 0.0) { let e = min(l.L * c / l.pdf, vec3f(u.clampAt * 4.0)); let v = passes(off(s.p, s.ng), l.d, l.far, false); if (fresh) { way = 1u; share = vec3f(1.0); let w = min(T * s.m.base / PI * e * v * 0.5, vec3f(cap)); thrown += w; add(w); } else { all += e; let_ += e * v; } } } caught = 1.0; open = 1.0; guide = true; normal = s.n; if (u.more3.z != 1u) { lamp = 0u; add(T * select(envAt(d) * f32(u.env.x > 0.0), u.back.xyz, u.back.w > 0.5)); } break;
+    }
+    if (!seen) { seen = true; normal = s.n; depth = gone + h.t; } if (who == 0xffffffffu) { who = h.inst; where_ = s.p; }
+    if (any(s.m.glow > vec3f(0.0)) && (!s.inside || s.m.thin > 1.5)) { var w = 1.0; let e = insts[h.inst].light; if (pdf > 0.0 && e != 0u) { let k = u.atEmit + (e - 1u + h.prim) * 16u; let area = data[k + 15u]; let pl = data[k + 7u] / area * (run + h.t) * (run + h.t) / max(abs(dot(d, s.ng)), 1e-4) / nk; w = power(pdf, pl); } lamp = 1u; add(min(T * s.m.glow * w, vec3f(cap))); }
     if (s.m.glass > 0.5) {
-      let b = throughGlass(s, d, &media); T *= b.w; let side = dot(b.d, s.ng); o = off(s.p, select(-s.ng, s.ng, side > 0.0)); if (s.m.thin > 0.5 && dot(b.d, d) > 0.99999) { run += h.t; } else { run = 0.0; pdf = -1.0; } d = b.d; if (s.m.thin < 0.5) { bounce += u32(bounce < 2u || (seg & 3u) == 0u); }
+      let b = throughGlass(s, d, &media); T *= b.w; let side = dot(b.d, s.ng); if (way == 0u && !(s.m.thin > 0.5 && dot(b.d, d) > 0.99999)) { way = select(2u, 1u, side > 0.0); share = vec3f(0.0); } o = off(s.p, select(-s.ng, s.ng, side > 0.0)); if (s.m.thin > 0.5 && dot(b.d, d) > 0.99999) { run += h.t; } else { run = 0.0; pdf = -1.0; } d = b.d; if (s.m.thin < 0.5) { bounce += u32(bounce < 2u || (seg & 3u) == 0u); }
       let p = clamp(max(T.x, max(T.y, T.z)), 0.0, 1.0); if (seg > 24u) { if (rnd() > p * 0.96) { break; } T /= p * 0.96; } continue;
     }
     run = 0.0; bounce += 1u; let fr = frame(s.n); let wo = -d * fr; if (!guide) { guide = true; albedo = mix(s.m.base, vec3f(1.0), 0.0) * (1.0 - s.m.metal * 0.0); if (length(normal) < 0.5) { normal = s.n; } }
-    let p0 = off(s.p, s.ng);
+    let p0 = off(s.p, s.ng); first = way == 0u; if (first) { way = 1u; share = vec3f(1.0); }
     if (s.m.thin > 3.5) {
       // A leaf: it throws light back from the side it falls on and lets some through to the other.
-      let l = pickLight(p0); if (l.pdf > 0.0) { let c = dot(l.d, s.n); let side = dot(l.d, s.ng); if (side > 0.0 && c > 0.0) { let e = evalSurface(s.m, wo, l.d * fr); if (e.pdf > 0.0) { let v = passes(p0, l.d, l.far, false); let w = select(power(l.pdf, e.pdf * 0.6), 1.0, l.point); L += min(T * e.f * c * l.L * v * w / l.pdf, vec3f(cap)); } } else if (side < 0.0) { let v = passes(off(s.p, -s.ng), l.d, l.far, false); let q = abs(side); let w = select(power(l.pdf, 0.4 * q / PI), 1.0, l.point); L += min(T * s.m.absorb * s.m.base * q / PI * l.L * v * w / l.pdf, vec3f(cap)); } }
+      let l = pickLight(p0); if (l.pdf > 0.0) { let c = dot(l.d, s.n); let side = dot(l.d, s.ng); if (side > 0.0 && c > 0.0) { let e = evalSurface(s.m, wo, l.d * fr); if (e.pdf > 0.0) { if (first) { share = evenShare(e); } let v = passes(p0, l.d, l.far, false); let w = select(power(l.pdf, e.pdf * 0.6), 1.0, l.point); add(min(T * e.f * c * l.L * v * w / l.pdf, vec3f(cap))); } } else if (side < 0.0) { if (first) { share = vec3f(1.0); } let v = passes(off(s.p, -s.ng), l.d, l.far, false); let q = abs(side); let w = select(power(l.pdf, 0.4 * q / PI), 1.0, l.point); add(min(T * s.m.absorb * s.m.base * q / PI * l.L * v * w / l.pdf, vec3f(cap))); } }
       if (bounce >= u.bounces) { break; }
-      if (rnd() < 0.6) { let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } T *= e.f * wi.z / (e.pdf * 0.6); o = p0; d = nd; pdf = e.pdf * 0.6; }
-      else { let r = rnd2(); let q = sqrt(r.x); let nd = frame(-s.ng) * vec3f(q * cos(2.0 * PI * r.y), q * sin(2.0 * PI * r.y), sqrt(max(0.0, 1.0 - r.x))); T *= s.m.absorb * s.m.base / 0.4; o = off(s.p, -s.ng); d = nd; pdf = 0.4 * max(dot(nd, -s.ng), 1e-6) / PI; }
+      if (rnd() < 0.6) { let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } if (first) { share = evenShare(e); } T *= e.f * wi.z / (e.pdf * 0.6); o = p0; d = nd; pdf = e.pdf * 0.6; }
+      else { if (first) { share = vec3f(1.0); } let r = rnd2(); let q = sqrt(r.x); let nd = frame(-s.ng) * vec3f(q * cos(2.0 * PI * r.y), q * sin(2.0 * PI * r.y), sqrt(max(0.0, 1.0 - r.x))); T *= s.m.absorb * s.m.base / 0.4; o = off(s.p, -s.ng); d = nd; pdf = 0.4 * max(dot(nd, -s.ng), 1e-6) / PI; }
       rough = true; fireSeen = u.fires > 0u; if (bounce > 2u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; } continue;
     }
-    if (u.photons > 0u && s.m.rough > 0.2 && bounce <= 2u) { L += min(T * s.m.base * (1.0 - s.m.metal) / PI * gather(s.p, s.ng), vec3f(max(cap, 200.0))); }
+    if (u.photons > 0u && s.m.rough > 0.2 && bounce <= 2u) { lamp = u32(data[u.atLights + 1u]); add(min(T * s.m.base * (1.0 - s.m.metal) / PI * gather(s.p, s.ng), vec3f(max(cap, 200.0)))); }
     if (s.m.thin > 2.5 && s.m.glass < 0.5 && !s.inside) {
       // Skin: a sheen on top, and light that went under and came out again.
-      let sh = shares(s.m, wo.z); let ks = sh.x + sh.y; var top = s.m; top.base = vec3f(0.0);
-      let l = pickLight(p0); if (l.pdf > 0.0) { let wi = l.d * fr; if (wi.z > 0.0 && dot(l.d, s.ng) > 0.0) { let e = evalSurface(top, wo, wi); let v = passes(p0, l.d, l.far, false); let w = select(power(l.pdf, e.pdf * ks), 1.0, l.point); L += min(T * e.f * wi.z * l.L * v * w / l.pdf, vec3f(cap)); } }
+      let sh = shares(s.m, wo.z); let ks = sh.x + sh.y; var top = s.m; top.base = vec3f(0.0); if (first) { share = vec3f(0.0); }
+      let l = pickLight(p0); if (l.pdf > 0.0) { let wi = l.d * fr; if (wi.z > 0.0 && dot(l.d, s.ng) > 0.0) { let e = evalSurface(top, wo, wi); let v = passes(p0, l.d, l.far, false); let w = select(power(l.pdf, e.pdf * ks), 1.0, l.point); add(min(T * e.f * wi.z * l.L * v * w / l.pdf, vec3f(cap))); } }
       if (bounce >= u.bounces) { break; }
       if (rnd() < ks) { let wi = sampleSurface(top, wo); let e = evalSurface(top, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } T *= e.f * wi.z / (e.pdf * ks); o = p0; d = nd; pdf = e.pdf * ks; if (s.m.rough > 0.08) { rough = true; } }
       else {
-        let f0 = pow((s.m.ior - 1.0) / (s.m.ior + 1.0), 2.0); T *= (1.0 - schlick(vec3f(f0), wo.z)) / max(1.0 - ks, 1e-4); let x = under(s, h.inst); if (max(x.w.x, max(x.w.y, x.w.z)) <= 0.0) { break; } T *= x.w; let p1 = off(x.p, x.ng); let fx = frame(x.n);
-        let l2 = pickLight(p1); if (l2.pdf > 0.0) { let c = dot(l2.d, x.n); if (c > 0.0 && dot(l2.d, x.ng) > 0.0) { let v = passes(p1, l2.d, l2.far, false); let w = select(power(l2.pdf, c / PI), 1.0, l2.point); L += min(T * c / PI * l2.L * v * w / l2.pdf, vec3f(cap)); } }
+        if (first) { share = vec3f(1.0); } let f0 = pow((s.m.ior - 1.0) / (s.m.ior + 1.0), 2.0); T *= (1.0 - schlick(vec3f(f0), wo.z)) / max(1.0 - ks, 1e-4); let x = under(s, h.inst); if (max(x.w.x, max(x.w.y, x.w.z)) <= 0.0) { break; } T *= x.w; let p1 = off(x.p, x.ng); let fx = frame(x.n);
+        let l2 = pickLight(p1); if (l2.pdf > 0.0) { let c = dot(l2.d, x.n); if (c > 0.0 && dot(l2.d, x.ng) > 0.0) { let v = passes(p1, l2.d, l2.far, false); let w = select(power(l2.pdf, c / PI), 1.0, l2.point); add(min(T * c / PI * l2.L * v * w / l2.pdf, vec3f(cap))); } }
         let r = rnd2(); let q = sqrt(r.x); let wi = vec3f(q * cos(2.0 * PI * r.y), q * sin(2.0 * PI * r.y), sqrt(max(0.0, 1.0 - r.x))); let nd = fx * wi; if (dot(nd, x.ng) <= 0.0) { break; } o = p1; d = nd; pdf = max(wi.z, 1e-6) / PI; rough = true; fireSeen = u.fires > 0u;
       }
       if (bounce > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; } continue;
     }
-    if (submerged) { let to = -u.causB.xyz; let wi = to * fr; if (wi.z > 0.0 && dot(to, s.ng) > 0.0) { L += min(T * evalSurface(s.m, wo, wi).f * wi.z * sunIn(p0, matAt(u32(now), vec2f(0.0)).absorb), vec3f(cap)); } }
-    let l = pickLight(p0); if (l.pdf > 0.0) { let wi = l.d * fr; if (wi.z > 0.0 && dot(l.d, s.ng) > 0.0) { let e = evalSurface(s.m, wo, wi); if (e.pdf > 0.0) { let v = passes(p0, l.d, l.far, u.photons == 0u && now >= 0); let w = select(power(l.pdf, e.pdf), 1.0, l.point); L += min(T * e.f * wi.z * l.L * v * w / l.pdf, vec3f(cap)); } } }
+    if (submerged) { let to = -u.causB.xyz; let wi = to * fr; if (wi.z > 0.0 && dot(to, s.ng) > 0.0) { let e = evalSurface(s.m, wo, wi); if (first) { share = evenShare(e); } lamp = u32(data[u.atLights + 1u]); add(min(T * e.f * wi.z * sunIn(p0, matAt(u32(now), vec2f(0.0)).absorb), vec3f(cap))); } }
+    let l = pickLight(p0); if (l.pdf > 0.0) { let wi = l.d * fr; if (wi.z > 0.0 && dot(l.d, s.ng) > 0.0) { let e = evalSurface(s.m, wo, wi); if (e.pdf > 0.0) { if (first) { share = evenShare(e); } let v = passes(p0, l.d, l.far, u.photons == 0u && now >= 0); let w = select(power(l.pdf, e.pdf), 1.0, l.point); add(min(T * e.f * wi.z * l.L * v * w / l.pdf, vec3f(cap))); } } }
     if (bounce >= u.bounces) { break; }
-    let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } T *= e.f * wi.z / e.pdf; o = p0; d = nd; pdf = e.pdf; if (s.m.rough > 0.08 || s.m.metal < 0.5) { rough = true; fireSeen = u.fires > 0u && s.m.rough > 0.15; }
+    let wi = sampleSurface(s.m, wo); let e = evalSurface(s.m, wo, wi); let nd = fr * wi; if (e.pdf <= 0.0 || dot(nd, s.ng) <= 0.0) { break; } if (first) { share = evenShare(e); } T *= e.f * wi.z / e.pdf; o = p0; d = nd; pdf = e.pdf; if (s.m.rough > 0.08 || s.m.metal < 0.5) { rough = true; fireSeen = u.fires > 0u && s.m.rough > 0.15; }
     if (bounce > 3u) { let p = min(max(T.x, max(T.y, T.z)), 0.95); if (rnd() > p) { break; } T /= p; }
   }
-  if (any(L != L)) { L = vec3f(0.0); } let v = lum(L);
-  film[px * 3u] += vec4f(L, 1.0); film[px * 3u + 1u] += vec4f(albedo, open); film[px * 3u + 2u] += vec4f(normal, min(depth, 1e6));
+    let bad = any(lit != lit); if (bad) { lit = vec3f(0.0); } let row = ((id.y - u.more.y) * u.size.x + id.x) * u.more.x; film[row] += vec4f(lit, 1.0); film[row + 1u] += vec4f(albedo, open); film[row + 2u] += vec4f(normal, min(depth, 1e6)); if (bad) { return; }
+  if (u.more.z > 0u) { for (var i = 0u; i < 5u; i++) { film[row + u.more.z + i] += vec4f(part[i], 0.0); } }
+  if (u.more2.w > 0u) { for (var i = 0u; i < u.more3.y; i++) { film[row + u.more2.w + i] += vec4f(group[i], 0.0); } }
+  if (u.more.w > 0u) { film[row + u.more.w] += vec4f(let_, caught); film[row + u.more.w + 1u] += vec4f(all, 0.0); film[row + u.more.w + 2u] += vec4f(thrown, 0.0); }
+  let flat = dot(d0, normalize(u.ahead.xyz)); if (u.more2.x > 0u) { if (open < 0.5) { deep(row + u.more2.x, depth * flat, lit, 1.0); } else if (lum(lit) > 0.0 && glowAt > 0.0) { deep(row + u.more2.x, glowAt * flat, lit, 0.0); } }
+  if (u.more2.y > 0u && who != 0xffffffffu) { name(row + u.more2.y, data[u.more3.x + who * 16u]); }
+  if (u.more2.z > 0u && u.sample == 0u) {
+    // Where this place of the scene is on the next frame's picture.
+    var p = vec4f(o0 + d0 * 1e5, 1.0); if (who != 0xffffffffu) { let k = u.more3.x + who * 16u + 4u; let w = vec4f(where_, 1.0); p = vec4f(dot(d4(k), w), dot(d4(k + 4u), w), dot(d4(k + 8u), w), 1.0); } let n = u.after * p; let to = vec2f(n.x / n.w * 0.5 + 0.5, 0.5 - n.y / n.w * 0.5) * vec2f(u.size); film[row + u.more2.z] = vec4f(select(vec2f(0.0), to - g, n.w > 1e-6), depth * flat, 1.0);
+  }
 }
 
 // ---------------------------------------------------------------- photons from sun and lamps, kept where they land after being bent

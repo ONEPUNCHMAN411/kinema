@@ -1082,9 +1082,10 @@ export class Finisher {
   }
 
   /**
-   * Finish `input` (the sum of `count` linear-HDR samples) into `out` (null = the canvas).
+   * Finish `input` (the sum of `count` linear-HDR samples) into `out` (null = the canvas). With `own`, the picture itself is that one and
+   * `input` only gives the glow.
    */
-  render(input: THREE.Texture, count: number, s: FinishSettings, frame: number, out: THREE.WebGLRenderTarget | null = null, subjectMask: THREE.Texture | null = null): void {
+  render(input: THREE.Texture, count: number, s: FinishSettings, frame: number, out: THREE.WebGLRenderTarget | null = null, subjectMask: THREE.Texture | null = null, own: THREE.Texture | null = null): void {
     const wb = whiteBalanceGains(s.whiteBalance, s.tint);
     // 1. Glow pyramid (white balance applied, so glow takes the same colour as the image).
     const pu = this.prefilter.uniforms;
@@ -1170,7 +1171,7 @@ export class Finisher {
     const shift: [number, number] = [s.shake[0] + weave[0], s.shake[1] + weave[1]];
     const moving = shift[0] !== 0 || shift[1] !== 0 || s.roll !== 0;
     const margin = Math.abs(shift[0]) + Math.abs(shift[1]) + Math.abs(s.roll) * 6;
-    u.accum!.value = input;
+    u.accum!.value = own ?? input;
     u.bloom!.value = this.up[0]!.texture;
     u.halo!.value = s.halation > 0 ? this.up[Math.min(this.up.length - 1, Math.max(1, Math.round(s.halationLevel)))]!.texture : this.black;
     u.count!.value = count;

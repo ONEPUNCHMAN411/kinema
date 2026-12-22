@@ -53,5 +53,32 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "film-layers",
+  "title": "Traced pictures into footage, and in layers",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "compositing",
+   "shadow",
+   "exr",
+   "deep",
+   "film"
+  ],
+  "summary": "FilmCanvas can stand over real footage with only its shadows falling on it, and gives every light layer, name matte, movement and distance to kin comp.",
+  "trigger": "Something 3D has to be put into a shot, or a traced picture has to be changed after rendering.",
+  "procedure": [
+   "Over footage: <FilmCanvas background=\"none\" surroundings={hdri of the place}>, a plane where the floor is with userData.film = { catcher: true } and the floor's colour as its material. Sky and sun give shadows; lamps and fires of the scene add their light to the footage.",
+   "The camera of the shot: kin footage camera, then lens={() => ({ aperture: 0, focus: 1, bend: cam.k1 })} so straight lines curve as in the footage.",
+   "Layers: kc render ... --exr all writes diffuse, specular, through (glass), volume (smoke), emission, light_<group>, shadow, crypto, motion, depth and more; they add up to the picture. Group lamps with light.userData.kinemaGroup.",
+   "Depth: --exr deep writes deep/frame-*.exr. In kin comp the node deep takes such files and a flat `card` standing `at` so many metres: a title inside the smoke.",
+   "A picture larger than the card's memory is made in pieces by itself; memory={512} makes them smaller."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

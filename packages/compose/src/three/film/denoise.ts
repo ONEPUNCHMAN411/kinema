@@ -63,7 +63,7 @@ export class Denoiser {
   }
 
   /** The picture without its grain. `keep`: 0 fully cleaned, 1 as it was. */
-  async clean(p: FilmPicture, keep = 0): Promise<Float32Array> {
+  async clean(p: Omit<FilmPicture, 'layers'>, keep = 0): Promise<Float32Array> {
     const { width: W, height: H, light, albedo, normal } = p; let logs = 0; let some = 0; for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) { let s = 0; let c = 0; for (let j = y; j < Math.min(H, y + 16); j += 2) for (let i = x; i < Math.min(W, x + 16); i += 2) { const k = (j * W + i) * 4; s += 0.212671 * light[k]! + 0.71516 * light[k + 1]! + 0.072169 * light[k + 2]!; c++; } const l = s / c; if (l > 1e-8) { logs += Math.log2(l); some++; } } const scale = some ? 0.18 / 2 ** (logs / some) : 1;
     const out = new Float32Array(W * H * 4); const EDGE = 96; const MOST = 1024; const cut = (n: number) => { if (n <= MOST) return [[0, n]]; const parts: number[][] = []; const step = MOST - 2 * EDGE; for (let a = 0; a < n; a += step) parts.push([a, Math.min(n, a + step)]); return parts; };
     for (const [y0, y1] of cut(H) as Array<[number, number]>) for (const [x0, x1] of cut(W) as Array<[number, number]>) {

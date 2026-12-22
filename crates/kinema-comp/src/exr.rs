@@ -47,19 +47,19 @@ pub fn f32_to_half(v: f32) -> u16 {
     sign | (half + u16::from(rest > 0x1000 || (rest == 0x1000 && half & 1 == 1)))
 }
 
-struct In<'a>(&'a [u8], usize);
+pub(crate) struct In<'a>(pub(crate) &'a [u8], pub(crate) usize);
 
 impl<'a> In<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+    pub(crate) fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
         let end = self.1.checked_add(n).filter(|&e| e <= self.0.len()).ok_or("EXR file ends early")?;
         let s = &self.0[self.1..end];
         self.1 = end;
         Ok(s)
     }
-    fn i32(&mut self) -> Result<i32, String> {
+    pub(crate) fn i32(&mut self) -> Result<i32, String> {
         Ok(i32::from_le_bytes(self.take(4)?.try_into().expect("4 bytes")))
     }
-    fn text(&mut self) -> Result<String, String> {
+    pub(crate) fn text(&mut self) -> Result<String, String> {
         let len = self.0[self.1..].iter().take(256).position(|&b| b == 0).ok_or("EXR name is not terminated")?;
         let s = String::from_utf8_lossy(self.take(len)?).into_owned();
         self.1 += 1;
@@ -67,7 +67,7 @@ impl<'a> In<'a> {
     }
 }
 
-fn unfilter(z: &mut [u8]) -> Vec<u8> {
+pub(crate) fn unfilter(z: &mut [u8]) -> Vec<u8> {
     for i in 1..z.len() {
         z[i] = z[i].wrapping_add(z[i - 1]).wrapping_sub(128);
     }
@@ -75,7 +75,7 @@ fn unfilter(z: &mut [u8]) -> Vec<u8> {
     (0..z.len()).map(|i| if i & 1 == 0 { z[i / 2] } else { z[mid + i / 2] }).collect()
 }
 
-fn unrle(data: &[u8], size: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn unrle(data: &[u8], size: usize) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(size);
     let mut r = In(data, 0);
     while r.1 < data.len() && out.len() < size {
@@ -96,8 +96,11 @@ pub fn read(bytes: &[u8]) -> Result<Exr, String> {
         return Err("not an OpenEXR file".into());
     }
     let flags = r.i32()?;
-    if flags & 0x1a00 != 0 {
-        return Err("tiled, deep and multi-part EXR files are not supported; write a single-part scanline file".into());
+    if flags & 0x800 != 0 {
+        return Err("this EXR holds depth; read it with the `deep` node".into());
+    }
+    if flags & 0x1200 != 0 {
+        return Err("tiled and multi-part EXR files are not supported; write a single-part scanline file".into());
     }
     let mut out = Exr::default();
     let mut list: Vec<(String, i32)> = Vec::new();

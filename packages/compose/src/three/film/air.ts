@@ -4,6 +4,8 @@ import { SkyPass, type SkyState } from '../sky.ts';
 
 export class FilmAir {
   private pass = new SkyPass(); private quad: THREE.Mesh; private stage = new THREE.Scene(); private flat = new THREE.Camera(); private light: THREE.DataTexture; private depth: THREE.DataTexture; private one: THREE.WebGLRenderTarget; private sum: THREE.WebGLRenderTarget; private near: THREE.WebGLRenderTarget; private add: THREE.ShaderMaterial; private mix: THREE.ShaderMaterial; private out: THREE.WebGLRenderTarget; private open: THREE.DataTexture; private none: THREE.DataTexture;
+  /** The finished picture. */
+  get target() { return this.out; }
   constructor(private w: number, private h: number) {
     const tex = (n: number, f: THREE.PixelFormat) => { const t = new THREE.DataTexture(new Float32Array(w * h * n), w, h, f, THREE.FloatType); t.needsUpdate = true; return t; }; const rt = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false, colorSpace: THREE.NoColorSpace, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); const px = (v: number[]) => { const t = new THREE.DataTexture(new Float32Array(v), 1, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
     this.light = tex(4, THREE.RGBAFormat); this.depth = tex(4, THREE.RGBAFormat); this.one = rt(); this.sum = rt(); this.near = rt(); this.out = rt(); this.open = px([1, 1, 1, 1]); this.none = px([0, 0, 0, 0]); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.pass.material); this.quad.frustumCulled = false; this.stage.add(this.quad); const vertexShader = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

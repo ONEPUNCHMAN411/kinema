@@ -102,8 +102,8 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
 
   const api: KinemaPageApi = {
     configure(options) {
-      store.assetBase = options.assetBase;
-      store.assetServer = options.assetServer;
+      if (options.assetBase !== undefined) store.assetBase = options.assetBase;
+      if (options.assetServer !== undefined) store.assetServer = options.assetServer;
       if (options.preview !== undefined) store.preview = options.preview;
       if (options.aovs !== undefined) store.aovs = options.aovs;
       if (options.exr !== undefined) store.exr = options.exr;

@@ -24,6 +24,7 @@ const OPS: &[Op] = &[
     Op { name: "crypto", inputs: &[], params: &["path", "objects", "offset", "hold"], about: "a matte of named objects from a Cryptomatte EXR" },
     Op { name: "merge", inputs: &["a", "b", "mask?"], params: &["mode", "mix"], about: "a on top of b; mode is over, plus, multiply, screen, in, out, atop and more" },
     Op { name: "sum", inputs: &["in*"], params: &["gains"], about: "add light passes or light groups, each with its own gain (a number or [r, g, b])" },
+    Op { name: "deep", inputs: &["card?"], params: &["layers", "offset", "hold", "at", "near", "far"], about: "pictures with depth (kc render --exr deep) put into one another: `layers` is a list of files, or {path, push: metres away, gain, matte: true to only hide what is behind}; `card` is a flat picture standing `at` so many metres, inside smoke if it is there; near and far cut out a slice" },
     Op { name: "grade", inputs: &["in", "mask?"], params: &["exposure", "slope", "offset", "power", "saturation", "contrast", "pivot", "temperature", "tint", "cdl"], about: "exposure in stops, ASC CDL, contrast about a pivot, white balance" },
     Op { name: "qualify", inputs: &["in"], params: &["hue", "hue_width", "sat", "lum", "soft"], about: "a matte of the pixels in a hue, saturation and luminance range, for a secondary grade" },
     Op { name: "hue_curves", inputs: &["in", "mask?"], params: &["hue_hue", "hue_sat", "hue_lum", "lum_sat", "sat_sat"], about: "change one colour and leave the rest: curves as [[x, y], ...]. Hue 0-360 (0 red, 120 green, 240 blue) to degrees of turn, to times saturation, to stops; lum_sat and sat_sat 0-1 to times saturation" },
@@ -54,6 +55,7 @@ pub trait Source {
     fn picture(&self, path: &str) -> Result<Image, String>;
     fn exr(&self, path: &str) -> Result<Rc<Exr>, String>;
     fn text(&self, path: &str) -> Result<String, String>;
+    fn deep(&self, path: &str) -> Result<Rc<crate::deep::Deep>, String> { Err(format!("{path}: no deep pictures here")) }
 }
 
 struct Node {
@@ -223,7 +225,7 @@ impl Graph {
 
     /// Every file pattern the graph reads.
     pub fn files(&self) -> Vec<&str> {
-        self.order.iter().filter_map(|&i| self.nodes[i].params.get("path").and_then(Value::as_str)).collect()
+        self.order.iter().flat_map(|&i| { let p = &self.nodes[i].params; p.get("path").and_then(Value::as_str).into_iter().chain(p.get("layers").and_then(Value::as_array).into_iter().flatten().filter_map(|l| l.as_str().or(l["path"].as_str()))) }).collect()
     }
 
     /// Draw one frame. The result is premultiplied linear ACEScg.
@@ -391,6 +393,12 @@ impl Call<'_> {
                 let (w, h) = match get("like") { Some(l) => (l.w, l.h), None => self.canvas()? };
                 let shapes: Vec<roto::Shape> = self.p.get("shapes").and_then(Value::as_array).filter(|s| !s.is_empty()).ok_or("needs `shapes`")?.iter().map(|s| roto::Shape::load(s, &|p| self.src.text(p))).collect::<Result<_, _>>()?;
                 roto::draw(&shapes, w, h, self.frame, self.num("shutter", 0.0)?)
+            }
+            "deep" => {
+                let frame = if self.p.contains_key("hold") { self.num("hold", 0.0)? } else { self.frame + self.num("offset", 0.0)? }.round() as i64; let none = vec![]; let list = self.p.get("layers").and_then(Value::as_array).unwrap_or(&none);
+                let files = list.iter().map(|l| self.src.deep(&frame_path(l.as_str().or(l["path"].as_str()).ok_or("each of `layers` is a file or {path: ...}")?, frame)?)).collect::<Result<Vec<_>, String>>()?;
+                let parts = list.iter().zip(&files).map(|(l, d)| { let num = |k: &str, v: f64| l.get(k).map_or(Ok(v), |x| self.value(x, k)); let gain = match l.get("gain") { Some(Value::Array(a)) if a.len() == 3 => [self.value(&a[0], "gain")? as f32, self.value(&a[1], "gain")? as f32, self.value(&a[2], "gain")? as f32], _ => [num("gain", 1.0)? as f32; 3] }; Ok(crate::deep::Part { deep: d, push: num("push", 0.0)? as f32, gain, hold: l["matte"] == true }) }).collect::<Result<Vec<_>, String>>()?;
+                let card = get("card"); if parts.is_empty() && card.is_none() { return Err("needs `layers`".into()); } let at = self.num("at", 1.0)? as f32; crate::deep::flatten(&parts, card.as_deref().map(|c| (c, at)), self.num("near", 0.0)? as f32, self.num("far", 1e30)? as f32)?
             }
             "crypto" => self.crypto()?,
             "merge" => {

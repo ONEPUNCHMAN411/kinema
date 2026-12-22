@@ -7,6 +7,7 @@
 //! The graph is checked before anything is drawn: unknown operations and parameters, missing inputs,
 //! loops and unused nodes are named, with what is accepted instead.
 
+pub mod deep;
 pub mod exr;
 pub mod film;
 pub mod graph;

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 export const LIGHT_PASSES = ['diffuse', 'specular', 'emission'] as const;
 export const DATA_PASSES = ['depth', 'normal', 'position', 'albedo', 'motion'] as const;
-export const EXR_PASSES = ['beauty', ...LIGHT_PASSES, 'groups', 'crypto', ...DATA_PASSES] as const;
+export const EXR_PASSES = ['beauty', ...LIGHT_PASSES, 'groups', 'crypto', ...DATA_PASSES, 'deep'] as const;
 export type ExrPassName = (typeof EXR_PASSES)[number];
 export type DataPass = (typeof DATA_PASSES)[number];
 
@@ -32,6 +32,8 @@ export interface FloatFrame {
   height: number;
   layers: FloatLayer[];
   strings: Record<string, string>;
+  /** Light by distance, from <FilmCanvas>: places per pixel, then six floats each: nearest, farthest, cover, red, green, blue. */
+  deep?: { counts: string; samples: string };
 }
 
 const SPLIT = 'KINEMA_PASS';
@@ -391,6 +393,9 @@ export class Cryptomatte {
       }
     }
   }
+
+  /** Ranks counted elsewhere, by the film renderer: six ids a pixel with their share. */
+  take(ids: Float32Array, shares: Float32Array): void { this.ids.set(ids); for (let i = 0; i < shares.length; i++) this.counts[i] = Math.round(shares[i]! * 65535); this.samples = 65535; }
 
   layers(): { layers: FloatLayer[]; strings: Record<string, string> } {
     const R = Cryptomatte.RANKS;

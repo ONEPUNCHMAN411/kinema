@@ -8,7 +8,7 @@
  * bytes, and the manifest records which renderer that was (KINEMA_GL; unset means auto).
  */
 
-import { AP1_CHROMATICITIES, encodeExr } from './exr.ts';
+import { AP1_CHROMATICITIES, encodeDeepExr, encodeExr } from './exr.ts';
 import type { FloatFrame } from '../three/passes.ts';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -117,7 +117,7 @@ export function compositionFrameFor(file: number, handles: number, durationInFra
 }
 
 /** Passes `--exr` takes (the list in three/passes.ts, repeated so the CLI does not load three). */
-export const EXR_PASS_NAMES = ['beauty', 'diffuse', 'specular', 'emission', 'groups', 'crypto', 'depth', 'normal', 'position', 'albedo', 'motion'] as const;
+export const EXR_PASS_NAMES = ['beauty', 'diffuse', 'specular', 'emission', 'groups', 'crypto', 'depth', 'normal', 'position', 'albedo', 'motion', 'deep'] as const;
 
 export interface StillOptions {
   transparent?: boolean;
@@ -518,7 +518,7 @@ async function renderOne(session: Session, options: RenderOptions, index: number
       const f = (await session.page.evaluate(() => window.__kinema!.readExr?.() ?? null)) as FloatFrame | null;
       if (f === null) {
         throw new KinemaComposeError('NO_FLOAT_FRAME', `frame ${frame} has no 3D canvas to take float pixels from`, {
-          hint: '--exr reads CineCanvas shots; flat graphics are 8-bit, so render those without --exr',
+          hint: '--exr reads CineCanvas and FilmCanvas shots; flat graphics are 8-bit, so render those without --exr',
         });
       }
       const exr = await encodeExr({
@@ -528,6 +528,7 @@ async function renderOne(session: Session, options: RenderOptions, index: number
       });
       await mkdir(path.join(options.outDir, 'exr'), { recursive: true });
       await writeWhole(path.join(options.outDir, 'exr', file.replace(/\.png$/, '.exr')), exr);
+      if (f.deep) { await mkdir(path.join(options.outDir, 'deep'), { recursive: true }); const b = Buffer.from(f.deep.samples, 'base64'); await writeWhole(path.join(options.outDir, 'deep', file.replace(/\.png$/, '.exr')), await encodeDeepExr({ width: f.width, height: f.height, counts: Buffer.from(f.deep.counts, 'base64'), samples: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), chromaticities: AP1_CHROMATICITIES, strings: { colorSpace: 'acescg', software: `${TOOL_NAME} ${VERSION}` } })); }
     }
     out.record = { frame: index, file, sha256: sha256Hex(bytes), bytes: bytes.byteLength };
     return out;

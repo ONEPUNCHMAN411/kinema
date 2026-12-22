@@ -48,6 +48,7 @@ impl Source for Disk {
         self.kept.lock().expect("lock").insert(p.into(), Arc::clone(&e));
         Ok(e)
     }
+    fn deep(&self, p: &str) -> Result<Arc<kinema_comp::deep::Deep>, String> { kinema_comp::deep::read(&self.bytes(p)?).map(Arc::new).map_err(|e| format!("{p}: {e}")) }
     fn text(&self, p: &str) -> Result<String, String> {
         String::from_utf8(self.bytes(p)?).map_err(|_| format!("{p} is not text"))
     }

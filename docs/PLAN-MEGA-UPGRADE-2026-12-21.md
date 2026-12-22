@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 103 done, 3 partly, 5 dropped, 13 to go of 124.
+**Progress, 2026-12-22:** 104 done, 3 partly, 5 dropped, 12 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -34,7 +34,7 @@ check, and a skill that teaches an agent when and how to use it.**
 17. **DONE** Full light kit: textured area lights, IES profiles, gobos, light linking (deepen) [lightkit.ts]
 18. **DONE** Measured lenses: distortion, anamorphic squeeze, real bokeh shapes, per-lens flare (deepen) [glass.ts, six characters, Lensfun reader]
 19. **PARTLY** Film-scale scenes: virtual geometry and texture streaming (deepen; LOD exists) [surfaces cut to pixel size by distance, trees of large meshes grown on 8 cores, light stand-ins for leaves in shadows, plants of 3000 trees; no texture streaming yet]
-20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; tiles for 8 GB not]
+20. **PARTLY** Tiled, resumable rendering that fits 8 GB and survives a crash (new) [resume, self-healing and workers done; pictures made in pieces that fit the memory given, the same to the last bit; textures by need are left]
 
 ## C. Compositing
 21. **DONE** Node compositor in float (new; four fixed 8-bit operations today) [kin comp, 26 operations]
@@ -49,7 +49,7 @@ check, and a skill that teaches an agent when and how to use it.**
 30. **DONE** Grain analysis and matching (new) [grain node plus kin footage grain]
 31. **DONE** Clean plates and inpainting (new) [kin footage plate and remove (other frames first, then made up)]
 32. **DONE** Depth and surface normals from ordinary footage (new) [kin footage depth: Depth Anything V2 small worked out natively, metres with a solved camera, normals]
-33. Deep compositing for volumes (new)
+33. **DONE** Deep compositing for volumes (new) [FilmCanvas writes deep EXR (8 places a pixel, exact for surfaces, slabs for smoke), read by OpenEXR itself; kin comp joins any number of them, with a flat picture inside the smoke. With it: light layers, light groups, name mattes, movement, caught shadows, see-through backgrounds, bent lenses]
 34. **DONE** Upscaling (new) [kin footage larger: Real-ESRGAN compact worked out natively]
 
 ## D. Colour grading
