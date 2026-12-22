@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 82 done, 3 partly, 5 dropped, 34 to go of 124.
+**Progress, 2026-12-22:** 84 done, 3 partly, 5 dropped, 32 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -84,8 +84,8 @@ check, and a skill that teaches an agent when and how to use it.**
 59. **DONE** Hand and finger capture from video (new) [21 joints of each hand from video onto the fingers]
 60. **DONE** Lip sync (new) [kin audio lips: sounds found in the recording, mouth shapes with coarticulation, blinks and gestures]
 61. **DONE** Creature and four-legged locomotion (new) [legs found by shape on any rig; walk, trot, canter, gallop by speed; hooves stay put on slopes]
-62. Crowds and flocks that react (deepen)
-63. Automatic cloth and hair on any character (deepen)
+62. **DONE** Crowds and flocks that react (deepen) [walkers that anticipate each other, scares that spread, flocks of seven nearest with hunters]
+63. **DONE** Automatic cloth and hair on any character (deepen) [soften(): hair guides and clothes simulated on any made person over any motion]
 
 ## G. Simulation
 64. **DONE** Rigid bodies with 3D fracture and debris (new)

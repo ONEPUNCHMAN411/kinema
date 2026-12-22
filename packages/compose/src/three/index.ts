@@ -143,6 +143,9 @@ export { lightningBolt, strikeIntensity, strikeIndex, seededRandom, Lightning, E
 export { Plexus, type PlexusOptions } from './plexus.ts';
 export { applyToon, addOutlines, toonGradient } from './toon.ts';
 export { Figure, twoBoneIK, jointFolds, figureInventory, type ActionStrip, type FigureOptions, type FigureRecord } from './figure.ts';
+export { FourLegs, type Gait, type FourLegsOptions, type AlongOptions } from './fourlegs.ts';
+export { soften, type Soft, type SoftOptions } from './soft.ts';
+export { herd, flock, type Walker, type Scare, type Herd, type Flock } from './herd.ts';
 export { fall, weigh, floorAt, boxAt, type Solid as FallSolid, type FallOptions } from './ragdoll.ts';
 export { readMotions, packMotions, follow, route, type Path, type FollowOptions } from './library.ts';
 export { Motion, readBvh, fromFootage, readFilmed, filmedFace, filmedEyes, joined, layer, put, legOf, handTurns, bodyTurns, boneName, type Filmed, type Piece, type Moment } from './motion.ts';

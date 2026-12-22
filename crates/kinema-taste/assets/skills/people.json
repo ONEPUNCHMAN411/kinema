@@ -99,5 +99,31 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "crowds-and-cloth",
+  "title": "Crowds, flocks, moving hair and clothes",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "character",
+   "crowd",
+   "hair",
+   "cloth",
+   "animals"
+  ],
+  "summary": "People who make way for each other or run from a scare, birds and fish that move as one, hair and clothes that follow any motion.",
+  "trigger": "More than a few people or animals share a scene, or a person moves enough for hair and clothes to show it.",
+  "procedure": [
+   "herd({people: [{at, to}], seconds, walls, scares}) gives a path for each; follow(lib, c.paths[i], {leg: legOf(h)}) turns it into a real walk.",
+   "flock({count, seconds, home, hunters, kind: 'birds' | 'fish'}).at(t, instancedMesh) places them; stroke(i, t) drives wings or tails.",
+   "soften(hero, motion, {from, to, wind}) works hair and clothes out once; each frame: motion.pose, settle, soft.pose(t). Pass only the seconds the shot shows.",
+   "For crowds make people with detail 0, skin.size 1024 and 9000 strands of 0.25 mm, eight of them, and reuse."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]
