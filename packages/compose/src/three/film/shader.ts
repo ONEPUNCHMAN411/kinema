@@ -131,6 +131,13 @@ fn matAt(id: u32, uv0: vec2f) -> Mat {
   return m;
 }
 
+/// How wet a floor is here, 0 to 1, from the map a simulation keeps of where its water has been.
+fn wetAt(p: vec3f) -> f32 {
+  let k = u32(u.wide.y); if (k == 0u) { return 0.0; } let a = d4(k); let b = d4(k + 4u); if (abs(p.y - b.z) > b.w) { return 0.0; }
+  let g = (p.xz - a.xy) * a.zw - 0.5; if (g.x < 0.0 || g.y < 0.0 || g.x >= b.x - 1.0 || g.y >= b.y - 1.0) { return 0.0; } let i = vec2u(g); let f = fract(g); let n = u32(b.x); let at = k + 8u + i.y * n + i.x;
+  return mix(mix(data[at], data[at + 1u], f.x), mix(data[at + n], data[at + n + 1u], f.x), f.y);
+}
+
 fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
   let q = insts[h.inst]; var s: Spot; s.p = o + d * h.t; s.alpha = 1.0; s.light = 0.0;
   if (q.kind == 1u) {
@@ -146,6 +153,9 @@ fn spotAt(o: vec3f, d: vec3f, h: Hit) -> Spot {
     if (nmap >= 0.0) { let du = (t1 - t0) * uvs.xy; let dv = (t2 - t0) * uvs.xy; let det = du.x * dv.y - du.y * dv.x; if (abs(det) > 1e-12) { let tw = normalize(vec4f(a * dv.y - b * du.y, 0.0) * q.toWorld) * sign(det); let e = mapAt(nmap, s.uv * uvs.xy + uvs.zw).xyz * 2.0 - 1.0; let k2 = data[r + 30u]; let tt = normalize(tw - s.n * dot(tw, s.n)); let bt = cross(s.n, tt) * select(-1.0, 1.0, det > 0.0); s.n = normalize(tt * e.x * k2 + bt * e.y * k2 + s.n * e.z); } }
     let cutAt = data[r + 31u]; if (cutAt >= 0.0) { let c = data[r + 16u]; s.alpha = select(1.0, 0.0, c >= 0.0 && mapAt(c, s.uv * uvs.xy + uvs.zw).a < cutAt); }
   }
+  // Wet ground: light that would leave is thrown back into it by the water, so it is darker and deeper in
+  // colour; while water still stands on it, it shines.
+  if (u.wide.y > 0.0 && s.ng.y > 0.5 && s.m.glass == 0.0 && s.m.metal < 0.5) { let w = wetAt(s.p); if (w > 0.0) { let x = smoothstep(0.05, 0.6, w); s.m.base = mix(s.m.base, pow(s.m.base, vec3f(1.35)) * 0.78, x); let film = smoothstep(0.35, 0.95, w); s.m.coat = max(s.m.coat, film); s.m.coatRough = mix(0.3, 0.05, film); s.m.rough = mix(s.m.rough, s.m.rough * 0.8, x); } }
   s.inside = dot(d, s.ng) > 0.0; if (s.inside) { s.ng = -s.ng; s.n = -s.n; }
   // A smooth normal may lean away from the eye at the rim: bring it back to the edge.
   let c = dot(s.n, -d); if (c < 0.01) { s.n = normalize(s.n - d * (0.01 - c)); }

@@ -7,7 +7,7 @@
  * pass. Use it through <FilmCanvas>. Raster-only materials (ShaderMaterial) are left out, with a note.
  */
 import * as THREE from 'three';
-import { simCore } from '../sim.ts';
+import { simCore, type DampMap } from '../sim.ts';
 import type { GPU, GPUBindGroup, GPUBindGroupEntry, GPUBindGroupLayout, GPUBindGroupLayoutEntry, GPUBuffer, GPUBufferBindingType, GPUComputePipeline, GPUDevice, GPUTexture, GPUTextureFormat, GPUTextureSampleType } from './gpu.ts';
 import { FILM_WGSL } from './shader.ts';
 import { Denoiser } from './denoise.ts';
@@ -143,6 +143,7 @@ export class FilmTracer {
       matOf.set(key, id); return id;
     };
     const amb = { sky: new THREE.Color(0, 0, 0), ground: new THREE.Color(0, 0, 0) }; const place = new THREE.Vector3(); const aim = new THREE.Vector3(); const suns: number[][] = [];
+    const wets: DampMap[] = []; scene.traverseVisible((o) => { const wet = o.userData.damp as DampMap | undefined; if (wet) wets.push(wet); }); const damp = wets[0];
     scene.traverseVisible((o) => {
       if (o.userData.film === false) return; const mh = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.film as FilmHint | false | undefined; if (mh === false) return; const h = { ...mh, ...(o.userData.film as FilmHint | undefined) } as FilmHint; if (h.gas) { const g = h.gas(); if (g) { if (gases.length < 2) gases.push(g); else say('more than two gases at once: the others are left out'); } return; }
       if (h.drops) {
@@ -181,8 +182,8 @@ export class FilmTracer {
     const em: number[] = []; let sum = 0; const [v0, v1, v2] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; for (const { p, at } of emit) { I[at] = em.length / 16 + 1; const t = p.blas.tris; const g = p.mat * 32 + 8; for (let i = 0; i < p.blas.count; i++) { const k = i * 12; v0.set(t[k]!, t[k + 1]!, t[k + 2]!).applyMatrix4(p.matrix); v1.set(t[k]! + t[k + 4]!, t[k + 1]! + t[k + 5]!, t[k + 2]! + t[k + 6]!).applyMatrix4(p.matrix).sub(v0); v2.set(t[k]! + t[k + 8]!, t[k + 1]! + t[k + 9]!, t[k + 2]! + t[k + 10]!).applyMatrix4(p.matrix).sub(v0); const area = v1.clone().cross(v2).length() / 2; const w = Math.max(area * p.glow, 1e-12); em.push(v0.x, v0.y, v0.z, sum, v1.x, v1.y, v1.z, w, v2.x, v2.y, v2.z, mats[p.mat * 32 + 28] === 2 ? 1 : 0, mats[g]!, mats[g + 1]!, mats[g + 2]!, Math.max(area, 1e-12)); sum += w; } } for (let i = 0; i < em.length; i += 16) { em[i + 3] = em[i + 3]! / sum; em[i + 7] = em[i + 7]! / sum; } if (emit.length) this.put('insts', new Uint8Array(inst));
 
     const mk = `${textureSize}:${maps.map((m) => `${m.uuid}:${m.version}`).join()}`; if (mk !== this.mapKey) { this.mapKey = mk; this.setMaps(maps, maps.length ? textureSize : 1); }
-    const fires = this.gas(gases); const all = new Float32Array(mats.length + lights.length + em.length + this.envCdf.length + fires.length + 256 + 16); const at = { mats: 0, lights: mats.length, emit: mats.length + lights.length, env: mats.length + lights.length + em.length, fire: mats.length + lights.length + em.length + this.envCdf.length }; all.set(mats, 0); all.set(lights, at.lights); all.set(em, at.emit); all.set(this.envCdf, at.env); all.set(fires, at.fire); const keptAt = at.fire + fires.length; all.set(KEPT, keptAt); this.put('data', all);
-    const U = new Uint32Array(this.uniform); const G = new Float32Array(this.uniform); U.set([n, mats.length / 32, lights.length / 16, em.length / 16, at.mats, at.lights, at.emit, at.env], 24); G.set([this.envSize[0], this.envSize[1], 1, 0], 32); const ball = bends.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bends.getBoundingSphere(new THREE.Sphere()); G.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 40); U[44] = gases.length; U[45] = fires.length / 8; U[46] = at.fire; G[94] = keptAt; this.ambient = amb; this.canBend = ball.radius > 0 && lights.length > 0;
+    const fires = this.gas(gases); const all = new Float32Array(mats.length + lights.length + em.length + this.envCdf.length + fires.length + 256 + 16 + (damp ? damp.data.length + 8 : 0)); const at = { mats: 0, lights: mats.length, emit: mats.length + lights.length, env: mats.length + lights.length + em.length, fire: mats.length + lights.length + em.length + this.envCdf.length }; all.set(mats, 0); all.set(lights, at.lights); all.set(em, at.emit); all.set(this.envCdf, at.env); all.set(fires, at.fire); const keptAt = at.fire + fires.length; all.set(KEPT, keptAt); const wetAt = damp ? keptAt + 256 : 0; if (damp) { all.set([damp.low[0], damp.low[1], 1 / damp.cell, 1 / damp.cell, damp.cells[0], damp.cells[1], damp.at, damp.cell * 1.5], wetAt); for (let i = 0; i < damp.data.length; i++) all[wetAt + 8 + i] = damp.data[i]! / 255; } this.put('data', all);
+    const U = new Uint32Array(this.uniform); const G = new Float32Array(this.uniform); U.set([n, mats.length / 32, lights.length / 16, em.length / 16, at.mats, at.lights, at.emit, at.env], 24); G.set([this.envSize[0], this.envSize[1], 1, 0], 32); const ball = bends.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bends.getBoundingSphere(new THREE.Sphere()); G.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], 40); U[44] = gases.length; U[45] = fires.length / 8; U[46] = at.fire; G[94] = keptAt; G[95] = wetAt; this.ambient = amb; this.canBend = ball.radius > 0 && lights.length > 0;
   }
   /** Light the scene's hemisphere and ambient lights stand for; FilmCanvas adds it to the surroundings. */
   ambient = { sky: new THREE.Color(), ground: new THREE.Color() }; private canBend = false;

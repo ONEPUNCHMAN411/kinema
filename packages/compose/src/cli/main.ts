@@ -12,6 +12,7 @@ import { VERSION } from '../version.ts';
 import { startPreview } from '../preview/server.ts';
 import { writeTurntableEntry } from './turntable.ts';
 import { batch } from './batch.ts';
+import { writeStage } from './stage.ts';
 import * as path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { curveGraphSvg, curveSummary, curveTable, sampleCurve, tracksFromKeyFile, type KeyFile } from '../anim/graph.ts';
@@ -160,6 +161,12 @@ export async function main(argv: string[]): Promise<number> {
         const done = await batch(entry, flags);
         process.stdout.write(`${JSON.stringify(done, null, 2)}\n`);
         return done.ok ? 0 : 1;
+      }
+      case 'stage': {
+        const entry = positional[1];
+        if (entry === undefined) throw new KinemaComposeError('BAD_ARGS', 'kc stage needs an entry file');
+        process.stdout.write(`${JSON.stringify(await writeStage(entry, flags), null, 2)}\n`);
+        return 0;
       }
       case 'turntable': {
         const model = positional[1];

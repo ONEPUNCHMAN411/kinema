@@ -171,6 +171,10 @@ fn audio_search(argv: &[String], pos: &[String]) -> R {
             }
         })
     })?;
+    // A refused request is not an empty result.
+    if let (None, Some(why)) = (response.get("results"), response.get("detail").and_then(Value::as_str)) {
+        return Err(json!({"ok": false, "error": {"code": "audio-search-refused", "message": format!("the search service said no: {why}"), "hint": "wait as long as it says, use sounds already on disk (kin audio kit <folder>), or --from-file with an earlier answer", "fix_op": null, "doc": "docs/AUDIO-SOURCING.md"}}));
+    }
     let found = kinema_audio::import::candidates(&response);
     let accepted = found.iter().filter(|c| c.usage.accepted()).count();
     Ok(json!({

@@ -28,6 +28,7 @@ mod events;
 mod ref_cmd;
 mod retime;
 mod sim;
+mod sound;
 mod story_cmd;
 mod blender;
 mod ext;
@@ -2045,6 +2046,13 @@ fn cmd_audio(argv: &[String]) -> R {
         "cue" => return cmd_audio_cue(argv, &pos),
         "fit-music" => return cmd_audio_fit_music(argv, &pos),
         "audit" => return cmd_audio_audit(&pos),
+        "chain" => return sound::chain_cmd(argv),
+        "clean" => return sound::clean_cmd(argv),
+        "room" => return sound::room_cmd(argv),
+        "stage" => return sound::stage_cmd(argv),
+        "kit" => return sound::kit_cmd(argv),
+        "transcribe" => return sound::transcribe_cmd(argv),
+        "cut" => return sound::cut_cmd(argv),
         _ => return Err(not_implemented("audio")),
     }
     let Some(target) = pos.get(2) else {

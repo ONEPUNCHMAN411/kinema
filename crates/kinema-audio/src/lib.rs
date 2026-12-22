@@ -13,7 +13,10 @@
 // `as_chunks` needs Rust 1.88; the workspace MSRV is 1.80.
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 
+pub mod chain;
+pub mod clean;
 pub mod containers;
+pub mod convolve;
 pub mod dsp;
 pub mod musicfit;
 pub mod fingerprint;
@@ -25,7 +28,12 @@ pub mod pick;
 pub mod shape;
 pub mod spatial;
 pub mod unmask;
+pub mod room;
 pub mod sfx_lib;
+pub mod speech;
+pub mod textedit;
+pub mod stage;
+pub mod surround;
 pub mod synth;
 pub mod timeline;
 pub mod wavwrite;
@@ -310,6 +318,9 @@ fn channel_weights(channels: usize) -> (Vec<f64>, bool) {
     match channels {
         1..=3 => (vec![1.0; channels], false),
         6 => (vec![1.0, 1.0, 1.0, 0.0, 1.41, 1.41], false),
+        // Only speakers beside the listener weigh more; those behind and above do not (BS.1770-4, table 4).
+        8 => (vec![1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.41, 1.41], false),
+        12 => (vec![1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.41, 1.41, 1.0, 1.0, 1.0, 1.0], false),
         n => (vec![1.0; n], true),
     }
 }

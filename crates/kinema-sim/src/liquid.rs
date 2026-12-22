@@ -43,7 +43,13 @@ pub struct Liquid {
     #[serde(default = "three")] pub calm: usize,
     /// How far the skin reaches into walls, in cells, so no gap shows: 0 for walls that are not drawn.
     #[serde(default = "quarter")] pub seat: f32,
+    /// A floor that gets wet: height of the floor, and the seconds it takes to dry.
+    #[serde(default)] pub damp: Option<Damp>,
 }
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Damp { pub at: f32, #[serde(default = "minute")] pub dry: f32 }
+fn minute() -> f32 { 60.0 }
 fn lively() -> f32 { 0.92 }
 fn half() -> f32 { 0.5 }
 fn quarter() -> f32 { 0.25 }
@@ -65,7 +71,7 @@ pub(crate) struct Faces { pub d: Dim, pub v: Vec<f32>, pub ok: Vec<u8>, pub off:
 
 pub struct LiquidSim {
     pub spec: Liquid, d: Dim, drops: Vec<Drop>, first: Vec<u32>, faces: [Faces; 3], old: [Vec<f32>; 3], kind: Vec<u8>, phi: Vec<f32>, press: Pressure, q: Vec<f32>, wall: Vec<f32>, wall_t: f32, moving: bool,
-    pub t: f32, pub flecks: Vec<Fleck>, rnd: u32, born: u32, open: [bool; 6], pub steps: usize,
+    pub t: f32, pub flecks: Vec<Fleck>, rnd: u32, born: u32, open: [bool; 6], wet: Vec<f32>, pub steps: usize,
     /// Seconds spent in each part of a step.
     pub clock: [f64; 8],
 }
@@ -128,7 +134,7 @@ impl LiquidSim {
         let mut open = [false; 6];
         for o in &spec.open { let k = ["x-", "x+", "y-", "y+", "z-", "z+"].iter().position(|s| s == o).ok_or(format!("`open` has \"{o}\"; use x-, x+, y-, y+, z-, z+"))?; open[k] = true; }
         let moving = spec.solids.iter().any(Shape::moves);
-        let mut s = LiquidSim { d, drops: Vec::new(), first: vec![0; d.len() + 1], faces: [0, 1, 2].map(|a| Faces::new(d, a)), old: [vec![], vec![], vec![]], kind: vec![AIR; d.len()], phi: vec![0.0; d.len()], press: Pressure::new(d), q: vec![0.0; d.len()], wall: vec![1e9; d.len()], wall_t: -1.0, moving, t: 0.0, flecks: Vec::new(), rnd: spec.seed.wrapping_mul(7919) + 1, open, spec, born: 0, steps: 0, clock: [0.0; 8] };
+        let mut s = LiquidSim { d, drops: Vec::new(), first: vec![0; d.len() + 1], faces: [0, 1, 2].map(|a| Faces::new(d, a)), old: [vec![], vec![], vec![]], kind: vec![AIR; d.len()], phi: vec![0.0; d.len()], press: Pressure::new(d), q: vec![0.0; d.len()], wall: vec![1e9; d.len()], wall_t: -1.0, moving, t: 0.0, flecks: Vec::new(), rnd: spec.seed.wrapping_mul(7919) + 1, open, wet: if spec.damp.is_some() { vec![0.0; d.x * d.z] } else { vec![] }, spec, born: 0, steps: 0, clock: [0.0; 8] };
         s.walls();
         for p in s.spec.fill.clone() { s.pour(&p); }
         s.sort();
@@ -526,6 +532,19 @@ impl LiquidSim {
         self.flecks = all;
     }
 
+    /// The floor takes up what touches it: a drop wets its cell at once, a fleck of spray leaves a spot.
+    fn soak(&mut self, dt: f32) {
+        let Some(damp) = self.spec.damp else { return };
+        let (c, d) = (self.spec.cell, self.d);
+        let mut wet = std::mem::take(&mut self.wet);
+        let keep = (-dt / damp.dry.max(1e-3)).exp();
+        for w in &mut wet { *w *= keep; }
+        let spot = |p: V3| { let g = self.units(p); (g[0] >= 0.0 && g[2] >= 0.0 && (g[0] as usize) < d.x && (g[2] as usize) < d.z).then(|| g[2] as usize * d.x + g[0] as usize) };
+        for p in &self.drops { if (p.at[1] - damp.at).abs() < 0.9 * c { if let Some(i) = spot(p.at) { wet[i] = 1.0; } } }
+        for f in &self.flecks { if f.v[1] < 0.0 && f.at[1] - damp.at < 0.5 * c && f.at[1] - damp.at > -c { if let Some(i) = spot(f.at) { wet[i] = (wet[i] + 0.4).min(1.0); } } }
+        self.wet = wet;
+    }
+
     fn step(&mut self, dt: f32) {
         self.steps += 1;
         for p in self.spec.taps.clone() { if self.t >= p.from && self.t < p.to { self.pour(&p); } }
@@ -552,6 +571,7 @@ impl LiquidSim {
         for a in 0..3 { let f = &self.faces[a]; for (o, (v, k)) in self.old[a].iter_mut().zip(f.v.iter().zip(&f.ok)) { if *k == 2 { *o = *v; } } }
         lap(self, 5);
         if self.spec.foam > 0.0 { self.whiten(dt); }
+        self.soak(dt);
         lap(self, 6);
         self.move_drops(dt);
         self.t += dt;
@@ -652,6 +672,14 @@ impl crate::Sim for LiquidSim {
             // Radius where the size is known, else 0: the scene picks a size for foam and mist.
             f.coarse("fleck.radius", 1, &wide, own);
         }
+        if let Some(damp) = self.spec.damp {
+            // Water creeps a little way into what is around it: no hard steps from cell to cell.
+            let (x, z) = (self.d.x, self.d.z);
+            let at = |i: i64, k: i64| self.wet[k.clamp(0, z as i64 - 1) as usize * x + i.clamp(0, x as i64 - 1) as usize];
+            let soft: Vec<f32> = (0..z as i64).flat_map(|k| (0..x as i64).map(move |i| (i, k))).map(|(i, k)| { let mut s = 0.0; for (a, w) in [(-1, 0.25), (0, 0.5), (1, 0.25)] { for (b, v) in [(-1, 0.25), (0, 0.5), (1, 0.25)] { s += at(i + a, k + b) * w * v; } } s }).collect();
+            f.coarse("damp", 1, &soft, 1.0);
+            f.facts.insert("damp".into(), serde_json::json!({"at": damp.at, "low": [self.spec.low[0], self.spec.low[2]], "cell": self.spec.cell, "cells": [x, z]}));
+        }
         f.facts.insert("drops".into(), self.drops.len().into());
         f
     }
@@ -663,6 +691,20 @@ mod tests {
     use super::*;
     fn sim(j: &str) -> LiquidSim { LiquidSim::new(serde_json::from_str(j).unwrap()).unwrap() }
     fn height(s: &LiquidSim) -> f32 { let mut y: Vec<f32> = s.points().iter().map(|p| p[1]).collect(); y.sort_by(f32::total_cmp); y[y.len() * 99 / 100] }
+
+    #[test]
+    fn a_floor_gets_wet_where_water_was_and_dries() {
+        let mut s = sim(r#"{"low":[0,0,0],"size":[1,0.6,0.4],"cell":0.025,"open":["x+"],"damp":{"at":0,"dry":1},"fill":[{"shape":{"form":{"box":{"half":[0.1,0.15,0.2]}},"at":[0.1,0.15,0.2]}}]}"#);
+        s.advance(0.1);
+        let at = |s: &LiquidSim, x: usize| s.wet[8 * s.d.x + x];
+        assert!(at(&s, 2) > 0.9 && at(&s, 35) == 0.0, "{} {}", at(&s, 2), at(&s, 35));
+        s.advance(0.8);
+        assert!(at(&s, 30) > 0.5, "{}", at(&s, 30));
+        s.drops.clear(); s.flecks.clear();
+        let before = at(&s, 20);
+        s.advance(1.8);
+        assert!((at(&s, 20) / before - (-1.0f32).exp()).abs() < 0.02, "{} {}", at(&s, 20), before);
+    }
 
     #[test]
     fn still_water_stays_still() {

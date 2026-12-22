@@ -141,6 +141,31 @@ export function thinGlass(tint: THREE.ColorRepresentation = 0xe8f4f0, roughness 
   return m;
 }
 
+/** Where a floor is wet, 0 to 255 a cell, as the simulation saw it. */
+export interface DampMap { data: Uint8Array; at: number; low: [number, number]; cell: number; cells: [number, number] }
+
+/**
+ * Ground that gets wet where the water of `water` has been: darker, and glossy while water stands on it.
+ * Bake with `"damp": {"at": <height of the floor>}` in the spec. The film renderer does this by itself for
+ * every material; this is the same look for CineCanvas.
+ */
+export function dampGround<T extends THREE.MeshStandardMaterial>(m: T, water: { object: THREE.Object3D }): T {
+  const map = { value: new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat) as THREE.Texture }; const box = { value: new THREE.Vector4(0, 0, 1, 1) }; const at = { value: new THREE.Vector2(0, 0) }; let last: DampMap | null = null;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uDamp: map, uDampBox: box, uDampAt: at });
+    s.vertexShader = `varying vec3 vDampAt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDampAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = `uniform sampler2D uDamp; uniform vec4 uDampBox; uniform vec2 uDampAt; varying vec3 vDampAt;\n${s.fragmentShader}`
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        vec2 dampUv = (vDampAt.xz - uDampBox.xy) * uDampBox.zw; float damp = all(greaterThan(dampUv, vec2(0.0))) && all(lessThan(dampUv, vec2(1.0))) && abs(vDampAt.y - uDampAt.x) < uDampAt.y ? texture2D(uDamp, dampUv).r : 0.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(1.35)) * 0.78, smoothstep(0.05, 0.6, damp)); roughnessFactor = mix(roughnessFactor, 0.08, smoothstep(0.35, 0.95, damp));`);
+  };
+  m.onBeforeRender = () => {
+    const d = water.object.userData.damp as DampMap | undefined; if (!d || d === last) return; last = d; map.value.dispose(); const t = new THREE.DataTexture(d.data as Uint8Array<ArrayBuffer>, d.cells[0], d.cells[1], THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; map.value = t;
+    box.value.set(d.low[0], d.low[1], 1 / (d.cells[0] * d.cell), 1 / (d.cells[1] * d.cell)); at.value.set(d.at, d.cell * 1.5);
+  };
+  return m;
+}
+
 export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: THREE.Mesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
 
 const MOVE = { decl: 'attribute vec3 aVelocity; uniform float uAhead;\n', body: '\ntransformed += aVelocity * uAhead;' };
@@ -208,7 +233,7 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
     object, skin, flecks, prepare: (t) => src.prepare(t),
     set(t) {
       const { frame, index, ahead: a } = src.near(t); ahead.value = a; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
-      if (index === shown) return; shown = index; kept = frame; count++;
+      if (index === shown) return; shown = index; kept = frame; count++; const wet = frame.blocks.damp; object.userData.damp = wet ? { data: wet.data, ...(frame.facts.damp as object) } : undefined;
       skin.geometry.dispose(); const g = skin.geometry = new THREE.BufferGeometry(); const plain = (b: SimBlock) => new THREE.BufferAttribute(b.data, b.width);
       give(g, frame, 'skin.points', 'position', plain); give(g, frame, 'skin.normals', 'normal', (b) => new THREE.BufferAttribute(b.data, 3, true)); give(g, frame, 'skin.velocity', 'aVelocity', plain); give(g, frame, 'skin.depth', 'aDepth', plain);
       const faces = frame.blocks['skin.faces']; if (faces) g.setIndex(new THREE.BufferAttribute(faces.data, 1)); skin.visible = (faces?.data.length ?? 0) > 0;
