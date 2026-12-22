@@ -1,0 +1,29 @@
+[
+ {
+  "id": "photo-place",
+  "title": "A place from photographs",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "photogrammetry",
+   "scan",
+   "3d",
+   "photos",
+   "environment"
+  ],
+  "summary": "kin footage place turns 20 to 60 photographs, or a video of a walk around something, into one textured model, soft grains for leaves, and the cameras they were taken from.",
+  "trigger": "A real building, room, statue or object has to stand in a 3D scene.",
+  "procedure": [
+   "Take them walking around, 10 to 15 degrees apart, two thirds shared with the next, same zoom, nothing moving. Glass, water and plain walls cannot be measured.",
+   "kin footage place photos/ -o assets/statue --check depth.jpg --verbose; about 8 s a photo on 12 cores at --size 900. Read `placed`, `sure_share` and `judge`, and look at the check: black is what no other photo confirmed.",
+   "place.glb is the model (metres, floor at 0, y up; give --high when the first camera was not 1.6 m up). --faces 400000 --picture 8192 for a near view, --wide 6 keeps only the middle 6 m.",
+   "The light of the day is in its picture: put it in with MeshBasicMaterial, or keep the scene's sun where it stood.",
+   "place.ply holds the same as soft grains for createSplatMesh; cameras.json has where each photo was taken."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ }
+]

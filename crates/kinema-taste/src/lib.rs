@@ -144,10 +144,11 @@ pub struct Source {
     pub url: String,
 }
 
-const BUNDLED: [&str; 12] = [
+const BUNDLED: [&str; 13] = [
     include_str!("../assets/skills/core.json"),
     include_str!("../assets/skills/film.json"),
     include_str!("../assets/skills/worlds.json"),
+    include_str!("../assets/skills/real-footage.json"),
     include_str!("../assets/skills/editing.json"),
     include_str!("../assets/skills/people.json"),
     include_str!("../assets/skills/footage.json"),

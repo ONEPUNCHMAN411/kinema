@@ -17,7 +17,10 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub mod av1;
+pub mod ffv1;
 pub mod flac;
+pub mod j2k;
+pub mod lossless;
 pub mod mf;
 
 /// What the samples in the file mean, and how finely they are stored.

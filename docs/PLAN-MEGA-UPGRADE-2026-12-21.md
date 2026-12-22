@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 99 done, 4 partly, 5 dropped, 16 to go of 124.
+**Progress, 2026-12-22:** 100 done, 4 partly, 5 dropped, 15 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -108,7 +108,7 @@ check, and a skill that teaches an agent when and how to use it.**
 79. **DONE** City v2: street life, interiors behind windows, day and night (deepen) [town.ts and cars.ts: windows with frames and furnished rooms, shops, corner sides, balconies, four kinds of car, signalled traffic that never jumps a light, walkers, lamps by the hour; light meter in the film renderer]
 80. **DONE** Space kit: gas giants, rings, nebulae, asteroid fields, black holes (new)
 81. **DONE** Underwater: caustics, particles, light falloff (new) [sunlight followed through the waves to every depth (sum kept within 0.3%, focus where optics says), shafts, haze, surface from below, motes]
-82. Photos to 3D place (new; splats can only be displayed today)
+82. **DONE** Photos to 3D place (new; splats can only be displayed today) [kin footage place: own feature matching, cameras for photos in any order, depth for every pixel by patch match, one surface with its picture; 3 mm off on a 3 m test scene, 44 of 44 photos of a real building placed at 0.19 px]
 
 ## I. Modelling and materials
 83. **DONE** SDF modelling: smooth blends, carving, organic forms (new) [kin shape: twelve parts, soft joints, carving, repeats, bends, roughness; dual contouring keeps sharp edges]

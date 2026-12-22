@@ -3,14 +3,17 @@
 //! `kin master <frames/frame-%06d.exr|png> --frames a-b --fps 24 -o film.mp4 [--audio mix.wav]
 //!  [--format sdr8|sdr10|pq|hlg] [--view agx|aces2|plain, HDR: natural|aces2] [--space srgb] [--peak 1000] [--bitrate-kbps N]`
 //!
+//! `-o film.mkv` keeps every bit (FFV1, `--bits 8|10|12|16`), `-o film.mov` holds PNG pictures for editing programs, `-o clip.apng`
+//! plays on web pages, `-o out/frame-%06d.tif` (or .png) writes numbered pictures; all of these keep transparency with `--alpha`.
+//!
 //! EXR frames are scene light: SDR formats put them through the AgX view, HDR formats keep real
 //! highlights and roll them off at `--peak`. PNG frames are finished pictures in `--space` (sRGB);
 //! in an HDR file their white sits at 203 cd/m2, where BT.2408 puts it.
 
-use super::{get, io_err, positionals, usage, R};
+use super::{get, has, io_err, positionals, usage, R};
 use kinema_color::{hdr, space, Convert, SPACES};
 use kinema_comp::{exr, graph, image::working, Image};
-use kinema_encode::{AudioSpec, Backend, Format, VideoSpec};
+use kinema_encode::{lossless, AudioSpec, Backend, Format, VideoSpec};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -66,6 +69,10 @@ pub fn cmd(argv: &[String]) -> R {
         f => return Err(usage(&format!("--format is sdr8, sdr10, pq or hlg, not `{f}`"))),
     };
     let is_hdr = matches!(format, Format::Pq | Format::Hlg);
+    let plain = lossless::kind(Path::new(out)).is_some();
+    let bits: u32 = get(argv, "--bits").map_or(Ok(if get(argv, "--format").unwrap_or("sdr8") == "sdr8" { 8 } else { 16 }), str::parse).ok().filter(|b| matches!(b, 8 | 10 | 12 | 16)).ok_or_else(|| usage("--bits is 8, 10, 12 or 16"))?;
+    let alpha = has(argv, "--alpha");
+    if alpha && !plain { return Err(usage("--alpha needs a file that can hold it: .mkv (FFV1), .mov (PNG), .apng, or frame-%06d.tif / .png")); }
     let from_id = get(argv, "--space").unwrap_or("srgb");
     let from = space(from_id).ok_or_else(|| usage(&format!("no colour space `{from_id}`; use one of: {}", SPACES.iter().map(|s| s.id).collect::<Vec<_>>().join(", "))))?;
     let peak: f64 = get(argv, "--peak").unwrap_or("1000").parse().ok().filter(|p| (300.0..=10_000.0).contains(p)).ok_or_else(|| usage("--peak is 300 to 10000 cd/m2"))?;
@@ -98,15 +105,16 @@ pub fn cmd(argv: &[String]) -> R {
         let shown = if file.to_ascii_lowercase().ends_with(".exr") {
             let e = exr::read(&bytes).map_err(|e| usage(&format!("{file}: {e}")))?;
             graph::picture_of(&e, None).map_err(|e| usage(&format!("{file}: {e}")))?.map(|p| {
-                // Over black: premultiplied light is already that.
-                let v = [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])];
-                let o = show(v);
-                [o[0] as f32, o[1] as f32, o[2] as f32, 1.0]
+                // Over black: premultiplied light is already that. With transparency kept, the light is as if nothing were see-through.
+                let k = if alpha { if p[3] > 1e-5 { 1.0 / f64::from(p[3]) } else { 0.0 } } else { 1.0 };
+                let o = show([f64::from(p[0]) * k, f64::from(p[1]) * k, f64::from(p[2]) * k]);
+                [o[0] as f32, o[1] as f32, o[2] as f32, if alpha { p[3] } else { 1.0 }]
             })
         } else {
             picture(path, &bytes)?.map(|p| {
-                let o = picture_out.rgb([f64::from(p[0] * p[3]), f64::from(p[1] * p[3]), f64::from(p[2] * p[3])]);
-                [o[0] as f32, o[1] as f32, o[2] as f32, 1.0]
+                let k = if alpha { 1.0 } else { p[3] };
+                let o = picture_out.rgb([f64::from(p[0] * k), f64::from(p[1] * k), f64::from(p[2] * k)]);
+                [o[0] as f32, o[1] as f32, o[2] as f32, if alpha { p[3] } else { 1.0 }]
             })
         };
         if sink.is_none() {
@@ -116,7 +124,7 @@ pub fn cmd(argv: &[String]) -> R {
             if let Some(dir) = Path::new(out).parent().filter(|p| !p.as_os_str().is_empty()) {
                 fs::create_dir_all(dir).map_err(|e| io_err(dir, &e))?;
             }
-            sink = Some(kinema_encode::open(Path::new(out), &v, s.as_ref(), Backend::Auto).map_err(encode_err)?);
+            sink = Some(if plain { lossless::open(Path::new(out), &v, s.as_ref(), bits, alpha) } else { kinema_encode::open(Path::new(out), &v, s.as_ref(), Backend::Auto) }.map_err(encode_err)?);
         }
         if (shown.w, shown.h) != size {
             return Err(usage(&format!("{file} is {}x{}, but the first frame is {}x{}", shown.w, shown.h, size.0, size.1)));
