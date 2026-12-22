@@ -152,79 +152,6 @@
   ]
  },
  {
-  "id": "lottie-and-layers",
-  "title": "Lottie, Photoshop and SVG artwork",
-  "version": "1.0.0",
-  "licence": "MIT",
-  "phase": "C",
-  "tags": [
-   "motion",
-   "lottie",
-   "psd",
-   "svg",
-   "import",
-   "export"
-  ],
-  "summary": "Play Lottie files, write them, and move the layers of a .psd or .svg one by one.",
-  "trigger": "Someone hands over a Lottie, Photoshop, Illustrator or Figma file, or wants a small animation for an app.",
-  "procedure": [
-   "Lottie in: `lottieGaps(json)` first; tell the person what it cannot show. Then `<Lottie data />`.",
-   "Lottie out: `toLottie({ layers }, parsePath)`; anything may be a function of the frame.",
-   "Artwork: `<Layers src='hero.psd' width pose={(name) => ...} />`. Print the names once and ask for clear layer names.",
-   "Depth: far layers move 1 part, near ones 4 to 8 parts, and near ones grow a little."
-  ],
-  "tables": [
-   {
-    "title": "What is read",
-    "columns": [
-     "File",
-     "Read",
-     "Not read"
-    ],
-    "rows": [
-     [
-      "psd, psb",
-      "pixel layers, masks, groups, blend modes, opacity",
-      "effects, adjustment layers: flatten those"
-     ],
-     [
-      "svg",
-      "groups and shapes with a name",
-      "scripts, animations"
-     ],
-     [
-      "lottie",
-      "shapes, mattes, masks, text, images",
-      "effects, expressions beyond their baked value"
-     ]
-    ]
-   }
-  ],
-  "asserts": [
-   {
-    "check": "manual:lottie-and-layers",
-    "why": "Working on the designer's own layers keeps the design; redrawing it loses it."
-   }
-  ],
-  "anti_patterns": [
-   {
-    "tell": "Every layer drifting its own way",
-    "why": "no camera, no depth",
-    "instead": "one camera move shared by all, scaled by distance"
-   }
-  ],
-  "sources": [
-   {
-    "title": "Lottie animation format",
-    "url": "https://lottie.github.io/lottie-spec/"
-   },
-   {
-    "title": "Adobe Photoshop file format",
-    "url": "https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/"
-   }
-  ]
- },
- {
   "id": "charts-and-maps",
   "title": "3D charts, maps and globes from data",
   "version": "1.0.0",
@@ -460,6 +387,84 @@
    {
     "title": "W3C: Model for tabular data",
     "url": "https://www.w3.org/TR/tabular-data-model/"
+   }
+  ]
+ },
+ {
+  "id": "lottie-and-layers",
+  "title": "Lottie, Photoshop and SVG artwork",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "motion",
+   "lottie",
+   "psd",
+   "svg",
+   "import",
+   "export"
+  ],
+  "summary": "Play Lottie files, write them, and move the layers of a .psd or .svg one by one.",
+  "trigger": "Someone hands over a Lottie, Photoshop, Illustrator or Figma file, or wants a small animation for an app.",
+  "procedure": [
+   "Lottie in: `lottieGaps(json)` first; tell the person what it cannot show. Then `<Lottie data />`.",
+   "Lottie out: `toLottie({ layers }, parsePath)`; anything may be a function of the frame.",
+   "Artwork: `<Layers src='hero.psd' width pose={(name) => ...} />`. Print the names once and ask for clear layer names.",
+   "Depth: far layers move 1 part, near ones 4 to 8 parts, and near ones grow a little."
+  ],
+  "tables": [
+   {
+    "title": "What is read",
+    "columns": [
+     "File",
+     "Read",
+     "Not read"
+    ],
+    "rows": [
+     [
+      "psd, psb",
+      "pixel layers, masks, groups, blend modes, opacity",
+      "effects, adjustment layers: flatten those"
+     ],
+     [
+      "svg",
+      "groups and shapes with a name",
+      "scripts, animations"
+     ],
+     [
+      "lottie",
+      "shapes, mattes, masks, text, images",
+      "effects, expressions beyond their baked value"
+     ]
+    ]
+   }
+  ],
+  "asserts": [
+   {
+    "check": "manual:lottie-and-layers",
+    "why": "Working on the designer's own layers keeps the design; redrawing it loses it."
+   }
+  ],
+  "anti_patterns": [
+   {
+    "tell": "Every layer drifting its own way",
+    "why": "no camera, no depth",
+    "instead": "one camera move shared by all, scaled by distance"
+   },
+   {
+    "tell": "Playing a file without checking lottieGaps",
+    "why": "a missing glow or matte is noticed by the client first",
+    "instead": "say what is missing, or bake it to a picture sequence"
+   }
+  ],
+  "sources": [
+   {
+    "title": "Lottie animation format",
+    "url": "https://lottie.github.io/lottie-spec/"
+   },
+   {
+    "title": "Adobe Photoshop file format",
+    "url": "https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/"
    }
   ]
  }
