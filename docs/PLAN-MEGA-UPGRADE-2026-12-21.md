@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 114 done, 1 partly, 5 dropped, 4 to go of 124.
+**Progress, 2026-12-22:** 115 done, 1 partly, 5 dropped, 3 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -143,7 +143,7 @@ check, and a skill that teaches an agent when and how to use it.**
 106. **DONE** Side-by-side takes and branches (new) [takes of the keys as files, two takes side by side with one clock, renders by take]
 107. **DONE** USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK) [own USD writer and reader (text and binary, moving points, cameras, lights, copies, materials), own Alembic reader, FBX through three.js, MaterialX; each checked point by point against Blender]
 108. Every Kinema feature exposed as agent tools (verify first)
-109. Render scheduler across the laptop, the P100s and Kaggle (deepen)
+109. **DONE** Render scheduler across the laptop, the P100s and Kaggle (deepen) [kin farm: film pictures and any composition over this machine and others by ssh, work handed back by a failing machine, slow ones overtaken at the end; Kaggle folders for uploading by hand. Tried on one computer with a stand-in for ssh and a dead machine; Kaggle not tried]
 
 ## M. Agent intelligence (what nobody else has)
 110. Visual critic: compares frames with references and names what is wrong (deepen) [2026-12-22: only the measured half, frame against reference; judging is left to the model]

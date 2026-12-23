@@ -228,5 +228,30 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "render-farm",
+  "title": "Render on several machines",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "render",
+   "farm",
+   "ssh",
+   "kaggle"
+  ],
+  "summary": "kin farm shares pictures over this machine and others reached by ssh; a machine that fails hands its work back; Kaggle folders are made for uploading by hand.",
+  "trigger": "A long render and more than one computer.",
+  "procedure": [
+   "farm.json: {\"nodes\": [{\"name\": \"here\"}, {\"name\": \"tower\", \"ssh\": \"me@192.168.1.20\", \"key\": \"~/.ssh/id\", \"kin\": \"/home/me/kin\", \"kc\": \"/home/me/kinema/packages/compose/bin/kc.ts\", \"gpu\": \"0,1\", \"env\": \"KINEMA_ANGLE=vulkan\"}]}. kin farm nodes farm.json shows who answers.",
+   "Traced film pictures: kc pack, then kin farm trace scene/ --nodes farm.json, then kc render ... --traced scene/. The other machine only needs kin.",
+   "Anything else: kin farm render film.tsx --comp shot --frames 0-239 --out frames/ --nodes farm.json; the entry's folder is sent along. Run it again after a stop: finished frames stay.",
+   "Kaggle: kin farm kaggle scene/ --kin kin-linux --out kg/ --user name writes the folders and the commands to run by hand; kin farm collect takes the results back."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

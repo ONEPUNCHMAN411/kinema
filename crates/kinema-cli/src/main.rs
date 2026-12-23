@@ -31,6 +31,7 @@ mod sound;
 mod story_cmd;
 mod blender;
 mod ext;
+mod farm;
 mod film;
 mod footage;
 mod human;
@@ -196,6 +197,7 @@ fn dispatch(argv: &[String]) -> R {
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
         "film" => film::cmd(argv),
+        "farm" => farm::cmd(argv),
         "sim" => sim::cmd(argv),
         "footage" => footage::cmd(argv),
         "human" => human::cmd(argv),
