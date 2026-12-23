@@ -15,6 +15,7 @@ interface PreviewConfig {
   audio: boolean;
   project: boolean;
   phone?: boolean;
+  tune?: import('../three/tune.ts').Tune;
 }
 
 interface NoteBox {
@@ -1005,7 +1006,7 @@ async function boot(): Promise<void> {
     return;
   }
   api = k;
-  api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]!, take: params.get('take') ?? '' });
+  api.configure({ assetBase: `${location.origin}/assets/`, assetServer: `${location.origin}/assets/`, preview: quality === 'full' ? null : QUALITY[quality]!, take: params.get('take') ?? '', ...(cfg.tune && quality !== 'full' ? { tune: cfg.tune } : {}) });
   hands = createStage({ api, comp: compId, fps, total, W, H, take: params.get('take') ?? '', stageEl: stage, frameEl, frame: () => Math.max(0, shown), seek: (f) => { if (playing) pause(); seekFrame(f); }, pause: () => { if (playing) pause(); }, say: (t) => { hud.textContent = t; }, fit, redraw: async () => { while (busy) await new Promise((r) => setTimeout(r, 2)); await show(Math.max(0, shown)); draw(); } });
   document.getElementById('edit')!.addEventListener('click', () => void hands!.toggle());
   if (cfg.phone) {

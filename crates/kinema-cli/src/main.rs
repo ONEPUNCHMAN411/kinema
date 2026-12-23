@@ -59,6 +59,7 @@ mod comp;
 mod look_banding;
 mod master;
 mod strip;
+mod tools;
 mod transitions;
 mod video;
 
@@ -196,6 +197,8 @@ fn dispatch(argv: &[String]) -> R {
         "look-banding" => look_banding::cmd(argv),
         "color" | "colour" => color::cmd(argv),
         "comp" => comp::cmd(argv),
+        "tools" => tools::cmd(argv),
+        "mcp" => tools::serve(argv),
         "film" => film::cmd(argv),
         "farm" => farm::cmd(argv),
         "sim" => sim::cmd(argv),

@@ -13,12 +13,13 @@
  */
 
 import { videoFrame } from '../render/assetServer.ts';
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { bundleRuntime } from '../render/bundle.ts';
 import { keyFile, keyFiles, readKeys } from '../render/keys.ts';
 import { loadEntry } from '../render/entry.ts';
 import { propsDigest, sourceDigest } from '../render/digest.ts';
+import { tuneFile } from '../cli/tune.ts';
 import { openPhone } from './phone.ts';
 import { KinemaComposeError } from '../errors.ts';
 
@@ -313,7 +314,9 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   };
 
   const phone = options.phone ? await openPhone() : null;
+  const tune = existsSync(tuneFile(entry, options.comp)) ? (JSON.parse(readFileSync(tuneFile(entry, options.comp), 'utf8')) as object) : undefined;
   const config = {
+    tune,
     phone: phone !== null,
     comp: { id: comp.id, fps: comp.fps, durationInFrames: comp.durationInFrames, width: comp.width, height: comp.height },
     audio: audio !== null,

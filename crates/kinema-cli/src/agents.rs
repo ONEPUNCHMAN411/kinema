@@ -10,6 +10,7 @@ change. The engine is headless.
 ## Read once
 
 - `kin skills show owner-taste --markdown`: what the owner likes and has turned down.
+- `kin tools <words>`: finds commands, notes and scene functions for what you want to do.
 - `kin skills show make-a-film --markdown`: the commands, from an empty folder to delivery.
 
 Before you use one of Kinema's tools for the first time (the film renderer, water, fire, a

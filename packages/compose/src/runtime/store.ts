@@ -18,7 +18,7 @@ export interface AudioPlacement {
   volume: number | ((localFrame: number) => number);
 }
 
-export interface Stage { scene: import('three').Scene; camera: import('three').PerspectiveCamera; canvas: HTMLCanvasElement; /** The frame of the canvas's own time. */ frame: number; fps: number }
+export interface Stage { scene: import('three').Scene; camera: import('three').PerspectiveCamera; canvas: HTMLCanvasElement; /** The frame of the canvas's own time. */ frame: number; fps: number; /** Drawn by following light; samples a frame has. */ film?: boolean; samples?: number; cost?(): import('../three/tune.ts').SceneCost }
 
 export interface RuntimeStore {
   /** Compositions seen during the most recent render of the entry root. */
@@ -48,6 +48,8 @@ export interface RuntimeStore {
   /** Keys set by hand (edit/hands.ts), for each composition and take; the take in use, '' for the plain one. */
   keys?: Record<string, Record<string, import('../edit/hands.ts').KeysFile>>;
   take?: string;
+  /** Savings a scene is drawn with (three/tune.ts). */
+  tune?: import('../three/tune.ts').Tune;
   /** 3D canvases on the page, for tools that work on the scene itself. */
   stages: Set<Stage>;
   /** This frame's float passes, when a 3D canvas drew them. */

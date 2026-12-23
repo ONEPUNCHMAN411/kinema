@@ -253,5 +253,52 @@
   "asserts": [],
   "anti_patterns": [],
   "sources": []
+ },
+ {
+  "id": "find-kinema-tools",
+  "title": "Find what Kinema can do, from any agent",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "always",
+   "tools",
+   "mcp",
+   "agent"
+  ],
+  "summary": "kin tools <words> finds commands, notes and scene functions; kin mcp offers the same to an agent as five tools, with running commands and looking at pictures.",
+  "trigger": "The first step of anything new, or connecting an agent to Kinema.",
+  "procedure": [
+   "kin tools fire with smoke lists the commands, the notes to read and the functions scenes are written with.",
+   "For an agent that speaks the Model Context Protocol add a server with the command kin mcp. Its tools: kinema_find, kinema_note, kinema_run (long commands go on as a job), kinema_job, kinema_look (PNG, JPEG, EXR, or a moment of a film, with crop)."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
+ },
+ {
+  "id": "tune-a-scene",
+  "title": "Bring a scene inside the time a frame may take",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "phase": "C",
+  "tags": [
+   "performance",
+   "speed",
+   "preview",
+   "render"
+  ],
+  "summary": "kc tune measures what each saving brings and what it costs the eye and writes down the cheapest set.",
+  "trigger": "The preview stutters, or a render takes too long for the machine at hand.",
+  "procedure": [
+   "kc tune film.tsx --comp shot --budget-ms 40 --write; add --budget-mb for the card's memory, --worst 4 to allow less to show.",
+   "Read `lost` (below 2 hardly anyone sees it) and `scene.heaviest`: a thing with far more triangles than pixels is better mended at its source with kin shape tidy.",
+   "The preview uses the file by itself, renders with --tuned. Take the file away to draw everything again."
+  ],
+  "tables": [],
+  "asserts": [],
+  "anti_patterns": [],
+  "sources": []
  }
 ]

@@ -39,6 +39,8 @@ import { probeInk } from './inkProbe.ts';
 import { isAudioPass, store } from '../runtime/store.ts';
 import type { Stage } from '../runtime/store.ts';
 import { byHand, handLens } from '../edit/hands.ts';
+import { sceneCost, tuned } from './tune.ts';
+import { lodReady } from './lod.ts';
 
 /** The glitch amount for the motion manifest (only when on). */
 function glitchRecord(post: Partial<CinePost> | undefined): { finish?: { glitch: number } } {
@@ -174,7 +176,7 @@ function halton(i: number, base: number): number {
 
 interface Pipeline {
   /** Counts draws that waited for data. */
-  turn?: number; stage?: Stage;
+  turn?: number; stage?: Stage; untune?: () => void; tunedOnce?: boolean;
   spread?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   bend?: { mat: THREE.ShaderMaterial; target: THREE.WebGLRenderTarget };
   sky?: { pass: SkyPass; target: THREE.WebGLRenderTarget };
@@ -287,11 +289,11 @@ export function CineCanvas(props: CineCanvasProps) {
   useLayoutEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const p = build(width, height, element, store.preview?.scale ?? 1);
+    const p = build(width, height, element, (store.preview?.scale ?? 1) * (store.tune?.scale ?? 1));
     p.scene.background = new THREE.Color(latest.current.background);
     latest.current.setup(p.scene, p.renderer, p.camera);
     live.current = p;
-    p.stage = { scene: p.scene, camera: p.camera, canvas: p.renderer.domElement, frame, fps }; store.stages.add(p.stage);
+    p.stage = { scene: p.scene, camera: p.camera, canvas: p.renderer.domElement, frame, fps, samples: latest.current.samples ?? 16, cost: () => sceneCost(p.scene, p.camera, height) }; store.stages.add(p.stage);
     return () => {
       if (p.stage) store.stages.delete(p.stage);
       p.finisher.dispose();
@@ -301,7 +303,7 @@ export function CineCanvas(props: CineCanvasProps) {
       live.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [store.tune?.scale ?? 1]);
 
   useLayoutEffect(() => {
     const p = live.current;
@@ -309,7 +311,7 @@ export function CineCanvas(props: CineCanvasProps) {
     // The audio pass seeks every frame and captures none: draw nothing.
     if (isAudioPass()) return;
     const props = latest.current;
-    const ready = props.prepare?.(frame);
+    const ready = store.tune?.shape ? Promise.all([lodReady(), props.prepare?.(frame)]) : props.prepare?.(frame);
     if (ready) {
       const held = delayRender(`data for frame ${frame}`, { timeoutInMilliseconds: 180_000 }); const turn = (p.turn = (p.turn ?? 0) + 1);
       // A newer frame may have come while this one was loading.
@@ -320,11 +322,11 @@ export function CineCanvas(props: CineCanvasProps) {
   });
 
   const draw = (p: Pipeline, props: CineCanvasProps) => {
-    const n = Math.max(1, store.preview?.samples ?? props.samples ?? 16);
+    const n = Math.max(1, store.preview?.samples ?? store.tune?.samples ?? props.samples ?? 16);
     // In slow motion (TimeRemap) the shutter shrinks with the speed, as a high-speed camera's does.
     const shutter = ((props.shutter ?? 180) / 360) * speed;
     const { renderer, scene, camera } = p;
-    const posed = (c: CineContext) => { props.update(c); byHand(scene, camera, c.frame / fps); };
+    const posed = (c: CineContext) => { p.untune?.(); p.untune = undefined; props.update(c); byHand(scene, camera, c.frame / fps); const t = store.tune; if (t && (t.shadow || t.small || t.shape || t.textures || p.tunedOnce)) { p.tunedOnce = true; camera.updateMatrixWorld(); p.untune = tuned(scene, camera, t, p.sampleRT.height); } else if (p.tunedOnce) { p.tunedOnce = false; tuned(scene, camera, {}, p.sampleRT.height); } };
     if (p.stage) p.stage.frame = frame;
 
     // The pose this frame is drawn around (the shutter centre, before any lens offset) is what the

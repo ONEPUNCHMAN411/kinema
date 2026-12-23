@@ -38,7 +38,9 @@ export type CollectResult = { ok: true; audio: AudioSamples[] } | { ok: false; e
 
 export interface KinemaPageApi {
   /** `preview` is set only by the live preview player (`kc preview`); bakes never pass it. */
-  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[]; film?: 'pack' | 'traced'; take?: string }): void;
+  configure(options: { assetBase?: string; assetServer?: string; preview?: PreviewQuality | null; aovs?: string[]; exr?: string[]; film?: 'pack' | 'traced'; take?: string; tune?: import('../three/tune.ts').Tune }): void;
+  /** What is in the scene of the current frame, heaviest first (kc tune). */
+  sceneCost?(): import('../three/tune.ts').SceneCost | null;
   /** The 3D canvases of the current frame, and the keys set by hand: read them, or put others in their place (drawn at the next seek). */
   stages?(): import('./store.ts').Stage[];
   keys?(compositionId: string, take?: string): import('../edit/hands.ts').KeysFile | null;
@@ -114,6 +116,10 @@ export function mountRuntime(Root: ComponentType, container?: HTMLElement): Kine
       if (options.exr !== undefined) store.exr = options.exr;
       if (options.film !== undefined) store.film = options.film;
       if (options.take !== undefined) store.take = options.take;
+      if (options.tune !== undefined) store.tune = Object.keys(options.tune).length ? options.tune : undefined;
+    },
+    sceneCost() {
+      return [...store.stages][0]?.cost?.() ?? null;
     },
     stages() {
       return [...store.stages];

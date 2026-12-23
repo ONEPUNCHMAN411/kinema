@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 115 done, 1 partly, 5 dropped, 3 to go of 124.
+**Progress, 2026-12-22:** 117 done, 1 partly, 5 dropped, 1 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -142,7 +142,7 @@ check, and a skill that teaches an agent when and how to use it.**
 105. **DONE** Review with drawing on frames, versions and approvals (deepen; boxed notes today) [kc review: versions, playing frame by frame, one, two, wipe and difference, drawing on frames, notes with length, answers, approvals; a list agents read with a picture of every drawing]
 106. **DONE** Side-by-side takes and branches (new) [takes of the keys as files, two takes side by side with one clock, renders by take]
 107. **DONE** USD, MaterialX, Alembic and FBX exchange (new; USD licence needs the owner's OK) [own USD writer and reader (text and binary, moving points, cameras, lights, copies, materials), own Alembic reader, FBX through three.js, MaterialX; each checked point by point against Blender]
-108. Every Kinema feature exposed as agent tools (verify first)
+108. **DONE** Every Kinema feature exposed as agent tools (verify first) [kin tools and kin mcp: every command of kin and kc, every note and every scene function found by words; five tools for agents, with jobs and pictures; a test fails when a new command is not listed]
 109. **DONE** Render scheduler across the laptop, the P100s and Kaggle (deepen) [kin farm: film pictures and any composition over this machine and others by ssh, work handed back by a failing machine, slow ones overtaken at the end; Kaggle folders for uploading by hand. Tried on one computer with a stand-in for ssh and a dead machine; Kaggle not tried]
 
 ## M. Agent intelligence (what nobody else has)
@@ -150,7 +150,7 @@ check, and a skill that teaches an agent when and how to use it.**
 111. **DROPPED** Virtual cinematographer: lens, blocking and lighting recipes per emotion and genre (deepen) [owner, 2026-12-22: the model chooses lens, blocking and light itself]
 112. **DROPPED** Virtual lighting department: matches the light in a reference image (new) [owner, 2026-12-22: the model matches a reference by looking and changing the lights]
 113. **DROPPED** Self-repair loop: a check fails, the agent fixes it, re-renders only that patch, checks again (new) [owner, 2026-12-22: this is what an agent does anyway: check, fix, render the patch, check again]
-114. Performance autopilot: measures a scene and brings it inside the device's budget (new)
+114. **DONE** Performance autopilot: measures a scene and brings it inside the device's budget (new) [kc tune: measures time, memory and what each saving shows, goes down the cheapest rungs until a frame fits; 294 ms to 50 ms on a scene of 16 million triangles with 0.4 of 255 lost]
 115. **DROPPED** Feature finder: from a brief to the exact features and skills, with gaps logged automatically (deepen) [owner, 2026-12-22: `kin skills list` is short enough to read]
 116. **DROPPED** Reference teardown to a reusable style kit (deepen) [owner, 2026-12-22: the model describes a style itself; `kin ref` still measures one]
 117. **DONE** Benchmark: fixed test scenes scored on every change, so quality can only go up (new) [tools/dev/bench.ts]
