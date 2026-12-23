@@ -94,7 +94,7 @@ mod tests {
     fn sweep() -> Vec<f64> {
         let mut ph = 0.0;
         let mut s = 9u32;
-        (0..(12.0 * R) as usize).map(|i| { let t = i as f64 / R; let f = 30.0 + 130.0 * (std::f64::consts::PI * t / 12.0).sin().powi(2); ph += f / R; s = s.wrapping_mul(1664525).wrapping_add(1013904223); let p = ph.fract(); let thump = (-p * 9.0).exp() * (p * 40.0).sin() * (1.0 + 0.25 * f64::from((ph as u32) % 4 == 0)); 0.4 * thump + 0.03 * (f64::from(s) / f64::from(u32::MAX) - 0.5) }).collect()
+        (0..(12.0 * R) as usize).map(|i| { let t = i as f64 / R; let f = 30.0 + 130.0 * (std::f64::consts::PI * t / 12.0).sin().powi(2); ph += f / R; s = s.wrapping_mul(1664525).wrapping_add(1013904223); let p = ph.fract(); let thump = (-p * 9.0).exp() * (p * 40.0).sin() * (1.0 + 0.25 * f64::from((ph as u32).is_multiple_of(4))); 0.4 * thump + 0.03 * (f64::from(s) / f64::from(u32::MAX) - 0.5) }).collect()
     }
     #[test]
     fn follows_and_plays_any_speed() {

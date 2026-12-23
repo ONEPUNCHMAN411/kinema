@@ -66,7 +66,7 @@ impl Frame {
         let mut at = 0;
         let head: Vec<Value> = self.blocks.iter().map(|b| { let v = json!({"name": b.name, "type": b.kind, "width": b.width, "low": b.low, "high": b.high, "shape": b.shape, "at": at, "bytes": b.raw.len()}); at += b.raw.len().next_multiple_of(8); v }).collect();
         let mut h = json!({"blocks": head, "facts": self.facts}).to_string().into_bytes();
-        while (h.len() + 8) % 8 != 0 { h.push(b' '); }
+        while !(h.len() + 8).is_multiple_of(8) { h.push(b' '); }
         let mut out = Vec::with_capacity(at + h.len() + 8);
         out.extend(b"KSF1");
         out.extend((h.len() as u32).to_le_bytes());

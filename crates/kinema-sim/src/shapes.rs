@@ -65,7 +65,7 @@ fn to_triangle(p: V3, a: V3, b: V3, c: V3) -> f32 {
 impl Table {
     fn new(points: &[f32], faces: &[u32], step: f32) -> Result<Self, String> {
         let p = |i: u32| -> Result<V3, String> { let i = i as usize * 3; points.get(i..i + 3).map(|s| [s[0], s[1], s[2]]).ok_or_else(|| "a face of the mesh names a point that is not there".into()) };
-        let tris: Vec<[V3; 3]> = faces.chunks_exact(3).map(|f| Ok([p(f[0])?, p(f[1])?, p(f[2])?])).collect::<Result<_, String>>()?;
+        let tris: Vec<[V3; 3]> = faces.as_chunks::<3>().0.iter().map(|f| Ok([p(f[0])?, p(f[1])?, p(f[2])?])).collect::<Result<_, String>>()?;
         if tris.is_empty() { return Err("the mesh has no faces".into()); }
         let (mut low, mut high) = ([f32::MAX; 3], [f32::MIN; 3]);
         for t in &tris { for v in t { for k in 0..3 { low[k] = low[k].min(v[k]); high[k] = high[k].max(v[k]); } } }
@@ -168,7 +168,7 @@ impl Shape {
             Form::Box { half, .. } => (half.map(|v| -v), *half),
             Form::Sphere { r } => ([-r; 3], [*r; 3]),
             Form::Cylinder { r, half, .. } => ([-r, -half, -r], [*r, *half, *r]),
-            Form::Mesh { points, .. } => points.chunks_exact(3).fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), v| (std::array::from_fn(|k| a[k].min(v[k])), std::array::from_fn(|k| b[k].max(v[k])))),
+            Form::Mesh { points, .. } => points.as_chunks::<3>().0.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), v| (std::array::from_fn(|k| a[k].min(v[k])), std::array::from_fn(|k| b[k].max(v[k])))),
             _ => return None,
         };
         let c = (0..8).map(|k| add(at, turn(q, [if k & 1 == 0 { lo[0] } else { hi[0] }, if k & 2 == 0 { lo[1] } else { hi[1] }, if k & 4 == 0 { lo[2] } else { hi[2] }])));

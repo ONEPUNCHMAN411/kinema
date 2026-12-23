@@ -193,7 +193,7 @@ impl GasSim {
             let (f, d, q) = (fine(self.d, k), self.d, &self.q);
             let rows: Vec<([usize; 3], [usize; 3])> = par::map(d.z, |z| {
                 let (mut a, mut b) = ([usize::MAX; 3], [0; 3]);
-                for zz in z * k..(z + 1) * k { for y in 0..f.y { let r = f.at(0, y, zz); let row = &q[r..r + f.x]; if let Some(first) = row.iter().position(|v| there(v)) { let last = row.iter().rposition(|v| there(v)).unwrap_or(first); for (j, (p, e)) in [(first / k, last / k), (y / k, y / k), (z, z)].into_iter().enumerate() { a[j] = a[j].min(p); b[j] = b[j].max(e + 1); } } } }
+                for zz in z * k..(z + 1) * k { for y in 0..f.y { let r = f.at(0, y, zz); let row = &q[r..r + f.x]; if let Some(first) = row.iter().position(there) { let last = row.iter().rposition(there).unwrap_or(first); for (j, (p, e)) in [(first / k, last / k), (y / k, y / k), (z, z)].into_iter().enumerate() { a[j] = a[j].min(p); b[j] = b[j].max(e + 1); } } } }
                 (a, b)
             });
             for (a, b) in rows { for j in 0..3 { if a[j] < b[j] { lo[j] = lo[j].min(a[j] + self.at[j]); hi[j] = hi[j].max(b[j] + self.at[j]); } } }
@@ -437,7 +437,7 @@ impl GasSim {
                     (Some(l), Some(h)) => if me.kind[l] == WALL || me.kind[h] == WALL { let w = me.place([p[0] as f32 + off[0], p[1] as f32 + off[1], p[2] as f32 + off[2]]); *v = me.spec.solids.iter().map(|s| (s.distance(w, me.t), s)).min_by(|x, y| x.0.total_cmp(&y.0)).map_or(0.0, |(_, s)| s.velocity(w, me.t)[a]); },
                     // The rim of the box: shut where the space is, else as the air inside moves.
                     (None, Some(h)) => if me.kind[h] != AIR { *v = 0.0; },
-                    (Some(l), None) => if me.kind[l] != AIR { *v = 0.0; },
+                    (Some(l), None) if me.kind[l] != AIR => { *v = 0.0; },
                     _ => {}
                 }
             });

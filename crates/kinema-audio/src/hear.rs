@@ -769,6 +769,32 @@ fn stereo(chans: &[Vec<f64>]) -> (Value, Value) {
     (width, mono_compat)
 }
 
+/// Tempo, beat grid and bars (4/4 assumed) of the first 180 s, from the shape module's tracker.
+fn pulse_of(chans: &[Vec<f64>], rate: f64) -> Value {
+    let n = chans.first().map_or(0, Vec::len).min((180.0 * rate) as usize);
+    let mono: Vec<f64> = (0..n).map(|i| chans.iter().map(|c| c[i]).sum::<f64>() / chans.len().max(1) as f64).collect();
+    match crate::shape::pulse(&mono, rate) {
+        Some(p) => {
+            let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
+            json!({
+                "bpm": (p.bpm * 10.0).round() / 10.0,
+                "bar_s": r3(4.0 * 60.0 / p.bpm),
+                "confidence": (p.confidence * 100.0).round() / 100.0,
+                "beats": p.beats.len(),
+                "first_beats": p.beats.iter().take(8).map(|b| r3(*b)).collect::<Vec<_>>(),
+                "downbeats": p.downbeats.iter().map(|b| r3(*b)).collect::<Vec<_>>(),
+                "method": "spectral-flux onsets (1024/512) above a 0.5 s local mean, autocorrelation 60-190 BPM with a log prior at 120, grid phase by onset energy, bars by low-band (<200 Hz) energy, 4/4 assumed",
+                "trust": if p.confidence >= 4.0 { "measured" } else { "low: confirm against the score or a click before cutting to it" },
+                "known_limit": "orchestral and rubato cues are often read at a related tempo (2/3, 1/2, 3/2); measured on v7's Arctic cue (hand-measured 144.7 BPM) it is not reliable",
+            })
+        }
+        None => json!({
+            "bpm": null,
+            "reason": "no steady pulse: free time, a held pad, a riser or too short (needs 4 s)",
+        }),
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------------------------
@@ -1006,31 +1032,5 @@ mod tests {
         assert!(r["loudness_range_lu"].is_null());
         assert!(r["width"].is_null());
         assert_eq!(r["onsets"].as_array().unwrap().len(), 0);
-    }
-}
-
-/// Tempo, beat grid and bars (4/4 assumed) of the first 180 s, from the shape module's tracker.
-fn pulse_of(chans: &[Vec<f64>], rate: f64) -> Value {
-    let n = chans.first().map_or(0, Vec::len).min((180.0 * rate) as usize);
-    let mono: Vec<f64> = (0..n).map(|i| chans.iter().map(|c| c[i]).sum::<f64>() / chans.len().max(1) as f64).collect();
-    match crate::shape::pulse(&mono, rate) {
-        Some(p) => {
-            let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
-            json!({
-                "bpm": (p.bpm * 10.0).round() / 10.0,
-                "bar_s": r3(4.0 * 60.0 / p.bpm),
-                "confidence": (p.confidence * 100.0).round() / 100.0,
-                "beats": p.beats.len(),
-                "first_beats": p.beats.iter().take(8).map(|b| r3(*b)).collect::<Vec<_>>(),
-                "downbeats": p.downbeats.iter().map(|b| r3(*b)).collect::<Vec<_>>(),
-                "method": "spectral-flux onsets (1024/512) above a 0.5 s local mean, autocorrelation 60-190 BPM with a log prior at 120, grid phase by onset energy, bars by low-band (<200 Hz) energy, 4/4 assumed",
-                "trust": if p.confidence >= 4.0 { "measured" } else { "low: confirm against the score or a click before cutting to it" },
-                "known_limit": "orchestral and rubato cues are often read at a related tempo (2/3, 1/2, 3/2); measured on v7's Arctic cue (hand-measured 144.7 BPM) it is not reliable",
-            })
-        }
-        None => json!({
-            "bpm": null,
-            "reason": "no steady pulse: free time, a held pad, a riser or too short (needs 4 s)",
-        }),
     }
 }

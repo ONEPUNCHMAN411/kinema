@@ -92,14 +92,14 @@ impl Weights {
         let o: Vec<u64> = t["data_offsets"].as_array().ok_or_else(|| format!("{} has no {name}", self.name))?.iter().filter_map(Value::as_u64).collect();
         let mut b = vec![0u8; (o[1] - o[0]) as usize];
         self.f.seek(SeekFrom::Start(self.start + o[0])).and_then(|_| self.f.read_exact(&mut b)).map_err(|e| format!("{name}: {e}"))?;
-        let v: Vec<f32> = match t["dtype"].as_str() { Some("F32") => floats(&b), Some("F16") => b.chunks_exact(2).map(|c| half(u16::from_le_bytes([c[0], c[1]]))).collect(), d => return Err(format!("{name} is stored as {d:?}")) };
+        let v: Vec<f32> = match t["dtype"].as_str() { Some("F32") => floats(&b), Some("F16") => b.as_chunks::<2>().0.iter().map(|c| half(u16::from_le_bytes([c[0], c[1]]))).collect(), d => return Err(format!("{name} is stored as {d:?}")) };
         let r = t["shape"].as_array().and_then(|s| s.first()).and_then(Value::as_u64).map_or(1, |v| v as usize);
         Ok(Mat { r, c: v.len() / r.max(1), v })
     }
     pub fn lin(&mut self, p: &str) -> Result<Lin, String> { let b = format!("{p}.bias"); Ok(Lin { w: self.get(&format!("{p}.weight"))?, b: if self.has(&b) { self.get(&b)?.v } else { vec![] } }) }
     pub fn norm(&mut self, p: &str, least: f32) -> Result<Norm, String> { Ok(Norm { w: self.get(&format!("{p}.weight"))?.v, b: self.get(&format!("{p}.bias"))?.v, least }) }
 }
-fn floats(b: &[u8]) -> Vec<f32> { b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect() }
+fn floats(b: &[u8]) -> Vec<f32> { b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect() }
 
 /// The numbers in a PyTorch file, in the order they were saved, without running anything in it: such a file is a
 /// zip with one stored entry a list (`<name>/data/0`, `1`, ...).

@@ -240,7 +240,7 @@ impl Field {
         let mut depth = vec![0.0f32; m.points.len()];
         par::chunks(&mut depth, 2048, |k, o| for (j, v) in o.iter_mut().enumerate() { let (p, n) = (m.points[k * 2048 + j], m.normals[k * 2048 + j]); let mut t = 1.5 * h; while t < 96.0 * h && self.at(sub(p, mul(n, t))) < 0.0 { t += if t < 12.0 * h { h } else { 3.0 * h }; } *v = t; });
         // A smooth change of depth looks like liquid; jumps look like cracks.
-        for _ in 0..3 { let mut s: Vec<(f32, f32)> = depth.iter().map(|d| (*d, 1.0)).collect(); for f in m.faces.chunks_exact(3) { for k in 0..3 { let (a, b) = (f[k] as usize, f[(k + 1) % 3] as usize); s[a].0 += depth[b]; s[a].1 += 1.0; } } for (d, (v, n)) in depth.iter_mut().zip(s) { *d = v / n; } }
+        for _ in 0..3 { let mut s: Vec<(f32, f32)> = depth.iter().map(|d| (*d, 1.0)).collect(); for f in m.faces.as_chunks::<3>().0 { for k in 0..3 { let (a, b) = (f[k] as usize, f[(k + 1) % 3] as usize); s[a].0 += depth[b]; s[a].1 += 1.0; } } for (d, (v, n)) in depth.iter_mut().zip(s) { *d = v / n; } }
         m.depth = depth;
         // Surface nets leave a little wobble from the grid; two gentle passes take it out without shrinking.
         m.relax(self.calm.max(1), 8 * self.calm);
@@ -254,7 +254,7 @@ impl Mesh {
     /// Which way each point faces: the mean of the faces around it, by area.
     fn facing(&self) -> Vec<V3> {
         let mut n = vec![[0.0f32; 3]; self.points.len()];
-        for f in self.faces.chunks_exact(3) { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); let e = cross(sub(b, a), sub(c, a)); for i in f { n[*i as usize] = add(n[*i as usize], e); } }
+        for f in self.faces.as_chunks::<3>().0 { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); let e = cross(sub(b, a), sub(c, a)); for i in f { n[*i as usize] = add(n[*i as usize], e); } }
         n.into_iter().map(|v| if v == [0.0; 3] { [0.0, 1.0, 0.0] } else { unit(v) }).collect()
     }
     /// Takes out bumps without shrinking (Taubin 1995): `all` passes everywhere, `more` where the skin is nearly
@@ -267,7 +267,7 @@ impl Mesh {
         let mut next = first.clone();
         let mut near = vec![0u32; self.faces.len()];
         // Each face gives each of its points the one that follows: once round a closed skin that is all neighbours.
-        for f in self.faces.chunks_exact(3) { for k in 0..3 { let i = f[k] as usize; near[next[i] as usize] = f[(k + 1) % 3]; next[i] += 1; } }
+        for f in self.faces.as_chunks::<3>().0 { for k in 0..3 { let i = f[k] as usize; near[next[i] as usize] = f[(k + 1) % 3]; next[i] += 1; } }
         let mean = |v: &[V3], i: usize| -> V3 { let r = &near[first[i] as usize..first[i + 1] as usize]; if r.is_empty() { return v[i]; } mul(r.iter().fold([0.0; 3], |a, j| add(a, v[*j as usize])), 1.0 / r.len() as f32) };
         let pass = |p: &mut Vec<V3>, w: f32, calm: Option<&[f32]>| { let old = p.clone(); par::chunks(p, 8192, |k, o| for (j, v) in o.iter_mut().enumerate() { let i = k * 8192 + j; let w = w * calm.map_or(1.0, |c| c[i]); if w != 0.0 { *v = add(*v, mul(sub(mean(&old, i), *v), w)); } }); };
         let mut p = std::mem::take(&mut self.points);
@@ -286,7 +286,7 @@ impl Mesh {
         }
         self.points = p;
     }
-    pub fn volume(&self) -> f32 { self.faces.chunks_exact(3).map(|f| { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); (a[0] * cross(b, c)[0] + a[1] * cross(b, c)[1] + a[2] * cross(b, c)[2]) / 6.0 }).sum() }
+    pub fn volume(&self) -> f32 { self.faces.as_chunks::<3>().0.iter().map(|f| { let [a, b, c] = [f[0], f[1], f[2]].map(|i| self.points[i as usize]); (a[0] * cross(b, c)[0] + a[1] * cross(b, c)[1] + a[2] * cross(b, c)[2]) / 6.0 }).sum() }
 }
 
 #[cfg(test)]
@@ -322,7 +322,7 @@ mod tests {
         println!("volume {:.3} of {want:.3}, {} faces", m.volume(), m.faces.len() / 3);
         assert!((m.volume() / want - 1.0).abs() < 0.1);
         let mut edges = std::collections::HashMap::new();
-        for f in m.faces.chunks_exact(3) { for k in 0..3 { let (a, b) = (f[k], f[(k + 1) % 3]); *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1; } }
+        for f in m.faces.as_chunks::<3>().0 { for k in 0..3 { let (a, b) = (f[k], f[(k + 1) % 3]); *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1; } }
         assert!(edges.values().all(|n| *n == 2), "the skin has holes");
         for (q, n) in m.points.iter().zip(&m.normals) { assert!(q[0] * n[0] + q[1] * n[1] + q[2] * n[2] > 0.8); }
     }

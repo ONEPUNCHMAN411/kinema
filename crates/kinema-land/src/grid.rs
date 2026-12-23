@@ -53,7 +53,7 @@ pub fn flow(g: &Grid, out: impl Fn(usize) -> bool, seed: u32) -> Flow {
     let n = g.n; let m = n * n; let mut to = vec![u32::MAX; m]; let mut order = Vec::with_capacity(m); let mut full = g.v.clone(); let mut heap = BinaryHeap::with_capacity(n * 8); let mut pit = std::collections::VecDeque::new();
     let key = |h: f32, i: usize| { let b = h.to_bits(); let b = if b >> 31 == 1 { !b } else { b | 0x8000_0000 }; Reverse((u64::from(b) << 32) | i as u64) };
     for i in 0..m { if out(i) { to[i] = i as u32; heap.push(key(g.v[i], i)); } }
-    let mut lots = vec![(0usize, 0f32); 8];
+    let mut lots = [(0usize, 0f32); 8];
     loop {
         let i = match pit.pop_front() { Some(i) => i, None => match heap.pop() { Some(Reverse(k)) => (k & 0xFFFF_FFFF) as usize, None => break } };
         if full[i] <= g.v[i] && to[i] != i as u32 {

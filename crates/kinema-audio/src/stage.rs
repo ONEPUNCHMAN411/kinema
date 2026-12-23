@@ -296,7 +296,7 @@ pub fn render(s: &Stage, rate: f64, load: &mut Load) -> Result<Done, AudioError>
             let mut own = vec![0.0; n];
             let mut low = 0.0;
             for (i, o) in own.iter_mut().enumerate() { let (k, f) = (i / STEP, (i % STEP) as f64 / STEP as f64); let w = |m: &(Way, f64)| 1.0 / m.1.max(th.size * 0.5).max(0.25); let v = read(&x, i as f64 - (marks[k].0.delay * (1.0 - f) + marks[k + 1].0.delay * f) * rate, false); low += (v - low) * (1.0 - (-2.0 * std::f64::consts::PI * marks[k].0.dull / rate).exp()); *o = low * (w(&marks[k]) * (1.0 - f) + w(&marks[k + 1]) * f); }
-            let rows = (0..=(s.seconds * 10.0) as usize).map(|k| { let t = k as f64 / 10.0; let v = path.at(t); let (az, el, d) = heard(place.place(t), [v[0], v[1], v[2]], [v[3], v[4], v[5]]); [t, az, el, (d / 10.0).clamp(0.3, 1.0)] }).fold(Vec::<[f64; 4]>::new(), |mut v, r| { if v.last().map_or(true, |l| (l[1] - r[1]).abs() + (l[2] - r[2]).abs() > 1.0 || (l[3] - r[3]).abs() > 0.05) { v.push(r); } v });
+            let rows = (0..=(s.seconds * 10.0) as usize).map(|k| { let t = k as f64 / 10.0; let v = path.at(t); let (az, el, d) = heard(place.place(t), [v[0], v[1], v[2]], [v[3], v[4], v[5]]); [t, az, el, (d / 10.0).clamp(0.3, 1.0)] }).fold(Vec::<[f64; 4]>::new(), |mut v, r| { if v.last().is_none_or(|l| (l[1] - r[1]).abs() + (l[2] - r[2]).abs() > 1.0 || (l[3] - r[3]).abs() > 0.05) { v.push(r); } v });
             objects.push((Object { name: th.name.clone(), path: rows }, own));
         }
         let mut played = 0;

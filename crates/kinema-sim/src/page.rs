@@ -67,6 +67,6 @@ pub unsafe extern "C" fn tree_faces(p: *const f32, points: usize, f: *const u32,
 /// `p` holds `n * 6` floats.
 #[no_mangle]
 pub unsafe extern "C" fn tree_boxes(p: *const f32, n: usize, leaf: usize) -> usize {
-    let b: Vec<crate::bvh::Bounds> = std::slice::from_raw_parts(p, n * 6).chunks_exact(6).map(|q| crate::bvh::Bounds { lo: [q[0], q[1], q[2]], hi: [q[3], q[4], q[5]] }).collect();
+    let b: Vec<crate::bvh::Bounds> = std::slice::from_raw_parts(p, n * 6).as_chunks::<6>().0.iter().map(|q| crate::bvh::Bounds { lo: [q[0], q[1], q[2]], hi: [q[3], q[4], q[5]] }).collect();
     tell(&crate::bvh::build(&b, leaf))
 }

@@ -217,7 +217,7 @@ fn clashes(p: &[Part], all: &[Vec<Note>]) -> Vec<Value> {
 fn midi(p: &[Part], all: &[Vec<Note>], c: &Clock) -> Vec<u8> {
     const T: f64 = 480.0;
     let var = |v: u32, o: &mut Vec<u8>| { let mut b = vec![(v & 127) as u8]; let mut r = v >> 7; while r > 0 { b.push((r & 127) as u8 | 128); r >>= 7; } b.reverse(); o.extend(b); };
-    let track = |mut e: Vec<(u32, Vec<u8>)>| { e.sort_by(|a, b| a.0.cmp(&b.0)); let mut o = Vec::new(); let mut t = 0; for (at, d) in e { var(at - t, &mut o); t = at; o.extend(d); } o.extend([0, 0xFF, 0x2F, 0]); let mut r = b"MTrk".to_vec(); r.extend((o.len() as u32).to_be_bytes()); r.extend(o); r };
+    let track = |mut e: Vec<(u32, Vec<u8>)>| { e.sort_by_key(|a| a.0); let mut o = Vec::new(); let mut t = 0; for (at, d) in e { var(at - t, &mut o); t = at; o.extend(d); } o.extend([0, 0xFF, 0x2F, 0]); let mut r = b"MTrk".to_vec(); r.extend((o.len() as u32).to_be_bytes()); r.extend(o); r };
     let mut out = b"MThd\0\0\0\x06\0\x01".to_vec();
     out.extend((p.len() as u16 + 1).to_be_bytes());
     out.extend((T as u16).to_be_bytes());

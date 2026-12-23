@@ -59,7 +59,7 @@ impl Plane {
 #[derive(Clone, Debug, Default)]
 pub struct Colour { pub c: [Plane; 3] }
 impl Colour {
-    pub fn from_rgba(w: usize, h: usize, px: &[u8]) -> Colour { Colour { c: std::array::from_fn(|k| Plane { w, h, v: px.chunks_exact(4).map(|p| f32::from(p[k]) / 255.0).collect() }) } }
+    pub fn from_rgba(w: usize, h: usize, px: &[u8]) -> Colour { Colour { c: std::array::from_fn(|k| Plane { w, h, v: px.as_chunks::<4>().0.iter().map(|p| f32::from(p[k]) / 255.0).collect() }) } }
     pub fn w(&self) -> usize { self.c[0].w }
     pub fn h(&self) -> usize { self.c[0].h }
     pub fn grey(&self) -> Plane { Plane { w: self.w(), h: self.h(), v: (0..self.c[0].v.len()).map(|i| 0.299 * self.c[0].v[i] + 0.587 * self.c[1].v[i] + 0.114 * self.c[2].v[i]).collect() } }

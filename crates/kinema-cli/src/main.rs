@@ -300,6 +300,17 @@ fn not_implemented(verb: &str) -> Value {
 }
 
 fn capabilities() -> Value {
+    let mut all = listed();
+    if let Some(verbs) = all["verbs"].as_array_mut() {
+        for (name, what, how) in tools::KIN {
+            verbs.push(json!({"name": name, "summary": what, "args": [how.strip_prefix(&format!("kin {name}")).unwrap_or(how).trim()]}));
+        }
+    }
+    all
+}
+
+/// The commands written down here; `tools::KIN` holds the newer ones.
+fn listed() -> Value {
     json!({
         "ok": true,
         "kin": VERSION,
@@ -5223,7 +5234,7 @@ mod tests {
         assert_eq!(err["error"]["code"], "audio-not-wav");
 
         let err = cmd_audio(&["audio".to_string()]).unwrap_err();
-        assert_eq!(err["error"]["code"], "not-implemented");
+        assert_eq!(err["error"]["code"], "usage");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -5453,6 +5464,7 @@ mod tests {
                 continue;
             }
             let arm = &t[..t.find("=>").unwrap()];
+            let arm = arm.split(" if ").next().unwrap_or(arm);
             let aliases: Vec<&str> = arm.split('|').map(|a| a.trim().trim_matches('"')).collect();
             if aliases.iter().any(|a| a.starts_with('-') || *a == "help") {
                 continue;

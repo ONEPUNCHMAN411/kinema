@@ -186,7 +186,7 @@ impl GrainSim {
         let mut at = std::collections::HashMap::<[i32; 3], Vec<u32>>::new();
         let key = |p: V3| p.map(|v| (v / reach).floor() as i32);
         for i in &mine { at.entry(key(self.grains[*i as usize].at)).or_default().push(*i); }
-        let hold = points.chunks_exact(3).map(|p| {
+        let hold = points.as_chunks::<3>().0.iter().map(|p| {
             let p = h.shape.to_world([p[0], p[1], p[2]], 0.0);
             let q = key(p);
             let mut near: Vec<(f32, u32)> = Vec::new();
@@ -277,7 +277,7 @@ impl GrainSim {
 
     fn step(&mut self, dt: f32) {
         self.steps += 1;
-        for k in 0..self.spec.heaps.len() { let h = &self.spec.heaps[k]; if h.to > h.from && self.t >= h.from && self.t < h.to && (self.steps % 8 == 0 || h.from > self.t - dt) { self.pour(k); } }
+        for k in 0..self.spec.heaps.len() { let h = &self.spec.heaps[k]; if h.to > h.from && self.t >= h.from && self.t < h.to && (self.steps.is_multiple_of(8) || h.from > self.t - dt) { self.pour(k); } }
         if self.moves { self.walls(); }
         if self.steps % 4 == 1 || self.first.last().copied().unwrap_or(0) as usize != self.grains.len() { self.sort(); }
         let (d, c, slab) = (self.d, self.spec.cell, self.d.slab());
@@ -374,7 +374,7 @@ impl GrainSim {
 
     pub fn advance(&mut self, to: f32) {
         while self.t < to - 1e-7 {
-            let fast = if self.steps % 16 == 0 { let v = self.grains.iter().map(|p| dot(p.v, p.v)).fold(0.0f32, f32::max).sqrt(); self.dt = self.dt.min(0.4 * self.spec.cell / v.max(1e-3)); v } else { 0.0 };
+            let fast = if self.steps.is_multiple_of(16) { let v = self.grains.iter().map(|p| dot(p.v, p.v)).fold(0.0f32, f32::max).sqrt(); self.dt = self.dt.min(0.4 * self.spec.cell / v.max(1e-3)); v } else { 0.0 };
             let _ = fast;
             let left = to - self.t;
             let dt = if left < self.dt { left } else if left < 2.0 * self.dt { left * 0.5 } else { self.dt };

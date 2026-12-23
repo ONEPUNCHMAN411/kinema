@@ -226,7 +226,7 @@ impl Speech {
                 let words: Vec<usize> = r.0.iter().copied().filter(|t| *t < self.t.end).collect();
                 // Going round in circles, or guessing: once more with a little chance in it.
                 let fine = r.1 > -1.0 && !circles(&words);
-                if best.as_ref().map_or(true, |b| r.1 > b.1 || fine) { best = Some(r); }
+                if best.as_ref().is_none_or(|b| r.1 > b.1 || fine) { best = Some(r); }
                 if fine { break; }
             }
             let (tokens, sure, silent) = best.expect("at least one try");

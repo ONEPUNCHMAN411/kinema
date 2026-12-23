@@ -54,11 +54,11 @@ impl Depth {
             let n = b.n1.go(&x);
             let (k, v) = (b.a.k.go(&n), b.a.v.go(&n));
             let (y, _) = b.a.go(&n, &k, &v, None, false);
-            for (r, q) in x.v.chunks_exact_mut(384).zip(y.v.chunks_exact(384)) { for ((a, b), s) in r.iter_mut().zip(q).zip(&b.s1) { *a += b * s; } }
+            for (r, q) in x.v.as_chunks_mut::<384>().0.iter_mut().zip(y.v.chunks_exact(384)) { for ((a, b), s) in r.iter_mut().zip(q).zip(&b.s1) { *a += b * s; } }
             let mut m = b.up.go(&b.n2.go(&x));
             gelu(&mut m);
             let y = b.down.go(&m);
-            for (r, q) in x.v.chunks_exact_mut(384).zip(y.v.chunks_exact(384)) { for ((a, b), s) in r.iter_mut().zip(q).zip(&b.s2) { *a += b * s; } }
+            for (r, q) in x.v.as_chunks_mut::<384>().0.iter_mut().zip(y.v.chunks_exact(384)) { for ((a, b), s) in r.iter_mut().zip(q).zip(&b.s2) { *a += b * s; } }
             if self.taps.contains(&(i + 1)) { let n = self.end.go(&x); let mut o = Map::new(384, gh, gw); for t in 0..gw * gh { for (k, v) in n.row(t + 1).iter().enumerate() { o.v[k * gw * gh + t] = *v; } } taps.push(o); }
         }
         let side: Vec<Map> = taps.iter().enumerate().map(|(i, t)| { let s = self.shrink[i].go(t, false); let s = match (&self.size[i], i) { (Some(c), 3) => c.go(&s, false), (Some(c), _) => c.grow(&s), (None, _) => s }; self.same[i].go(&s, false) }).collect();
