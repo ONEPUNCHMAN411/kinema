@@ -63,7 +63,7 @@ pub const FOAM: u8 = 1;
 pub const BUBBLE: u8 = 2;
 
 #[derive(Clone, Copy)]
-struct Drop { at: V3, v: V3, c: [V3; 3], /** Stays the same for life, so what is drawn for it does too. */ id: u32 }
+struct Drop { at: V3, v: V3, c: [V3; 3], /** Stays the same for life, so what is drawn for it does too. */ id: u32, /** Air beaten into it, as a share of its volume: bubbles 4 mm wide, and 0.8 mm. */ air: [f32; 2] }
 
 /// One part of the motion, kept in the middle of the cells' faces.
 #[derive(Clone)]
@@ -170,7 +170,7 @@ impl LiquidSim {
             self.rnd = self.rnd.wrapping_add(3);
             let j = [hash(self.rnd), hash(self.rnd + 1), hash(self.rnd + 2)];
             let at = self.world((x as f32 + 0.2 + 0.6 * j[0]) * 0.5, (y as f32 + 0.2 + 0.6 * j[1]) * 0.5, (z as f32 + 0.2 + 0.6 * j[2]) * 0.5);
-            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.born += 1; self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3], id: self.born }); }
+            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.born += 1; self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3], id: self.born, air: [0.0; 2] }); }
         } } }
     }
 
@@ -179,7 +179,7 @@ impl LiquidSim {
     fn sort(&mut self) {
         const PART: usize = 32768;
         let (d, slab, n) = (self.d, self.d.slab(), self.drops.len());
-        let none = Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3], id: 0 };
+        let none = Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3], id: 0, air: [0.0; 2] };
         // First into layers: every part counts its own, so the parts can move their drops side by side.
         let me = &*self;
         let parts: Vec<(Vec<u32>, Vec<u32>)> = par::map(n.div_ceil(PART), |k| { let mut h = vec![0u32; d.z]; let c: Vec<u32> = me.drops[k * PART..((k + 1) * PART).min(n)].iter().map(|p| { let c = me.cell_of(p.at); h[c / slab] += 1; c as u32 }).collect(); (c, h) });
@@ -478,6 +478,107 @@ impl LiquidSim {
         for (p, m) in self.drops.iter_mut().zip(moves) { let l = len(m); p.at = add(p.at, if l > 0.15 * c { mul(m, 0.15 * c / l) } else { m }); }
     }
 
+    /// Air mixed into the water makes it white. It goes in where the surface churns harder than weight and surface tension can hold down (Hirt
+    /// 2003, "Modeling turbulent entrainment of air at a free surface"), is carried and stirred by the water, rises, and leaves at the top:
+    /// coarse bubbles within a second, fine ones after many.
+    fn aerate(&mut self, dt: f32) {
+        let (d, c) = (self.d, self.spec.cell);
+        // Of every cell: how many drops, their mean motion and its square, their mean air.
+        let mut sums = vec![[0.0f32; 7]; d.len()];
+        let (drops, first) = (&self.drops, &self.first);
+        par::chunks(&mut sums, d.slab(), |z, o| for (i, s) in o.iter_mut().enumerate() { let k = z * d.slab() + i; for p in &drops[first[k] as usize..first[k + 1] as usize] { s[0] += 1.0; for a in 0..3 { s[1 + a] += p.v[a]; } s[4] += dot(p.v, p.v); s[5] += p.air[0]; s[6] += p.air[1]; } });
+        let some = |x: i64, y: i64, z: i64| if x < 0 || y < 0 || z < 0 || x >= d.x as i64 || y >= d.y as i64 || z >= d.z as i64 { [0.0f32; 7] } else { sums[d.at(x as usize, y as usize, z as usize)] };
+        // Eddies of 5 mm, from those the grid can see: their energy goes with size to the power 2/3 (Kolmogorov).
+        // The cube root is worked out here: a machine's own differs in the last digit, and page and bake must agree.
+        let part = (0.005 / (1.5 * c)).min(1.0);
+        let root = (0..40).fold(1.0f32, |y, _| (2.0 * y + part / (y * y)) / 3.0);
+        let fine = root * root;
+        let hold = 9.81 * 0.005 + 2.0 * 0.072 / (1000.0 * 0.005);
+        let rate = 0.5 * self.spec.foam / (1.5 * c);
+        let rise = [0.24 * dt / c, 0.08 * dt / c].map(|v| v.min(0.5));
+        let stir = (0.002 * dt / (c * c)).min(0.12);
+        let phi = &self.phi;
+        // What happens to the air of every cell: new air (as a rate), and the change by rising and stirring.
+        let mut change = vec![[0.0f32; 5]; d.len()];
+        par::chunks(&mut change, d.slab(), |z, o| for (i, v) in o.iter_mut().enumerate() {
+            let s = sums[z * d.slab() + i];
+            if s[0] < 1.0 { continue; }
+            let (x, y, z) = ((i % d.x) as i64, (i / d.x) as i64, z as i64);
+            if phi[z as usize * d.slab() + i] > -1.5 * c {
+                let mut t = [0.0f32; 5];
+                for q in 0..27 { let e = some(x + q % 3 - 1, y + q / 3 % 3 - 1, z + q / 9 - 1); for (a, b) in t.iter_mut().zip(e) { *a += b; } }
+                let k = 0.5 * (t[4] / t[0] - (t[1] * t[1] + t[2] * t[2] + t[3] * t[3]) / (t[0] * t[0])).max(0.0) * fine;
+                if t[0] > 12.0 && k > hold { v[0] = rate * (2.0 * (k - hold)).sqrt(); }
+            }
+            let below = some(x, y - 1, z);
+            for a in 0..2 {
+                let mine = s[5 + a] / s[0];
+                v[1 + a] = rise[a] * (if below[0] > 0.0 { below[5 + a] / below[0] } else { 0.0 } - mine);
+                for (e, f, g) in [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)] { let n = some(x + e, y + f, z + g); if n[0] > 0.0 { v[1 + a] += stir * (n[5 + a] / n[0] - mine); } }
+                v[3 + a] = mine;
+            }
+        });
+        let blend = (1.5 * dt).min(1.0);
+        let mut drops = std::mem::take(&mut self.drops);
+        let me = &*self;
+        par::chunks(&mut drops, 4096, |_, o| for p in o {
+            let v = change[me.cell_of(p.at)];
+            let more = (v[0] * dt * (1.0 - (p.air[0] + p.air[1]) / 0.4).max(0.0)).min(0.2);
+            for a in 0..2 { p.air[a] = (p.air[a] + (v[3 + a] - p.air[a]) * blend + v[1 + a] + more * [0.88, 0.12][a]).clamp(0.0, 0.4); }
+        });
+        self.drops = drops;
+    }
+
+    /// How strongly air in the water, and spray above it, turn light aside per metre, as if it went on in any direction: `1.5 (1 - g) share / radius`.
+    /// Two places to a cell, only where there is any: the numbers, how many along each side, and the first place.
+    fn milk(&self) -> Option<(Vec<f32>, [usize; 3], [i64; 3])> {
+        let step = 0.5 * self.spec.cell;
+        let spray = 0.35 * self.spec.foam.min(1.0) * 0.15 * 1.5 / 0.0004;
+        // Every drop fills one place; a fleck of spray stands for a thirtieth of a drop, in droplets of 0.4 mm.
+        let parts = self.drops.iter().map(|p| (p.at, 112.0 * p.air[0] + 562.0 * p.air[1])).chain(self.flecks.iter().filter(|f| f.kind == SPRAY).map(|f| (f.at, spray * 0.033 * (f.life * 2.0).min(1.0)))).filter(|p| p.1 > 0.08);
+        let parts: Vec<(V3, f32)> = parts.map(|(at, s)| (std::array::from_fn(|a| (at[a] - self.spec.low[a]) / step - 0.5), s)).collect();
+        let (lo, hi) = parts.iter().fold(([i64::MAX; 3], [i64::MIN; 3]), |(a, b), (g, _)| (std::array::from_fn(|k| a[k].min(g[k].floor() as i64)), std::array::from_fn(|k| b[k].max(g[k].floor() as i64 + 2))));
+        if parts.is_empty() { return None; }
+        let n: [usize; 3] = std::array::from_fn(|k| (hi[k] - lo[k]) as usize);
+        if n[0] * n[1] * n[2] > 1 << 28 { return None; }
+        let mut o = vec![0.0f32; n[0] * n[1] * n[2]];
+        for (g, s) in &parts {
+            let i: [usize; 3] = std::array::from_fn(|a| (g[a].floor() as i64 - lo[a]) as usize);
+            let f: V3 = std::array::from_fn(|a| g[a] - g[a].floor());
+            for k in 0..8 {
+                let w: f32 = (0..3).map(|a| if k >> a & 1 == 1 { f[a] } else { 1.0 - f[a] }).product();
+                o[((i[2] + (k >> 2)) * n[1] + i[1] + (k >> 1 & 1)) * n[0] + i[0] + (k & 1)] += s * w;
+            }
+        }
+        Some((o, n, lo))
+    }
+
+    /// Water torn off and flying fast goes on breaking up, into droplets that spread around it.
+    fn atomise(&self, dt: f32) -> Vec<Fleck> {
+        let (d, c) = (self.d, self.spec.cell);
+        let born: Vec<Vec<Fleck>> = par::map(self.drops.len().div_ceil(4096), |k| {
+            let mut out = Vec::new();
+            for i in k * 4096..((k + 1) * 4096).min(self.drops.len()) {
+                let p = &self.drops[i];
+                let speed = len(p.v);
+                if speed < 1.2 || self.phi[self.cell_of(p.at)] < -0.9 * c { continue; }
+                let g = self.units(p.at).map(|v| v.max(0.0) as usize);
+                let mut n = 0;
+                for z in g[2].saturating_sub(1)..(g[2] + 2).min(d.z) { for y in g[1].saturating_sub(1)..(g[1] + 2).min(d.y) { let (a, b) = (d.at(g[0].saturating_sub(1).min(d.x - 1), y, z), d.at((g[0] + 1).min(d.x - 1), y, z)); n += self.first[b + 1] - self.first[a]; } }
+                let thin = 1.0 - n as f32 / 90.0;
+                if thin <= 0.0 { continue; }
+                let salt = p.id.wrapping_mul(2_654_435_761).wrapping_add((self.t * 9973.0) as u32);
+                let want = thin * (speed / 3.0).min(2.0) * 55.0 * dt * self.spec.foam;
+                for m in 0..((want + hash(salt)) as u32).min(8) {
+                    let h = |a: u32| hash(salt.wrapping_add(m * 7 + a)) - 0.5;
+                    out.push(Fleck { at: add(p.at, mul([h(1), h(2), h(3)], c)), v: add(p.v, mul([h(5), h(6), h(7)], 0.8 * speed)), life: 0.35 + 0.8 * (h(8) + 0.5), kind: SPRAY });
+                }
+            }
+            out
+        });
+        born.into_iter().flatten().collect()
+    }
+
     /// Air that is beaten into the liquid: born where drops collide and where crests curl, then it flies, floats or rises.
     fn whiten(&mut self, dt: f32) {
         let d = self.d;
@@ -570,7 +671,7 @@ impl LiquidSim {
         self.extend();
         for a in 0..3 { let f = &self.faces[a]; for (o, (v, k)) in self.old[a].iter_mut().zip(f.v.iter().zip(&f.ok)) { if *k == 2 { *o = *v; } } }
         lap(self, 5);
-        if self.spec.foam > 0.0 { self.whiten(dt); }
+        if self.spec.foam > 0.0 { self.aerate(dt); let more = self.atomise(dt); self.flecks.extend(more); self.whiten(dt); }
         self.soak(dt);
         lap(self, 6);
         self.move_drops(dt);
@@ -672,6 +773,15 @@ impl crate::Sim for LiquidSim {
             // Radius where the size is known, else 0: the scene picks a size for foam and mist.
             f.coarse("fleck.radius", 1, &wide, own);
         }
+        if self.spec.foam > 0.0 {
+            // Its square root is kept: thin haze needs the fine steps.
+            if let Some((milk, n, lo)) = self.milk() {
+                let milk: Vec<f32> = milk.into_iter().map(|v| v.min(80.0).sqrt()).collect();
+                let step = 0.5 * self.spec.cell;
+                let low: V3 = std::array::from_fn(|k| self.spec.low[k] + lo[k] as f32 * step);
+                f.volume("milk", n, low, std::array::from_fn(|k| low[k] + n[k] as f32 * step), &milk, 80f32.sqrt());
+            }
+        }
         if let Some(damp) = self.spec.damp {
             // Water creeps a little way into what is around it: no hard steps from cell to cell.
             let (x, z) = (self.d.x, self.d.z);
@@ -749,6 +859,22 @@ mod tests {
             println!("time {t}: front at {front:.2} a, measured {want}");
             assert!((front / want - 1.0).abs() < 0.18);
         }
+    }
+
+    #[test]
+    fn churned_water_turns_white_and_clears_again() {
+        let air = |s: &LiquidSim| { let n = s.drops.len() as f32; s.drops.iter().fold([0.0f32; 2], |a, p| [a[0] + p.air[0] / n, a[1] + p.air[1] / n]) };
+        let mut s = sim(r#"{"low":[0,0,0],"size":[1.6,1.0,0.4],"cell":0.04,"fill":[{"shape":{"form":{"box":{"half":[0.25,0.3,0.2]}},"at":[0.25,0.3,0.2]}}]}"#);
+        s.advance(1.2);
+        let (a, white) = (air(&s), s.milk().expect("white").0.into_iter().fold(0.0, f32::max));
+        s.advance(6.0);
+        let b = air(&s);
+        println!("air after the crash {a:?}, whitest {white:.0} a metre; at 6 s {b:?}");
+        assert!(a[0] > 0.01 && white > 10.0 && b[0] < 0.15 * a[0] && b[1] / a[1] > b[0] / a[0]);
+        // Water that only leans to and fro, and a tap no faster than a kitchen's, stay clear.
+        let mut s = sim(r#"{"low":[0,0,0],"size":[1.0,0.5,0.4],"cell":0.04,"gravity":[0.6,-9.8,0],"fill":[{"shape":{"form":{"box":{"half":[0.5,0.12,0.2]}},"at":[0.5,0.12,0.2]}}]}"#);
+        s.advance(1.5);
+        assert!(air(&s)[0] < 1e-4, "{:?}", air(&s));
     }
 
     #[test]

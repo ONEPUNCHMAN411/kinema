@@ -12,6 +12,7 @@
  * Between baked frames everything moves on at its own speed, so motion blur is right.
  */
 import * as THREE from 'three';
+import type { GasData } from './film/film.ts';
 import { SIMCORE } from './simcore.ts';
 import { assetUrl } from './studio.ts';
 
@@ -180,15 +181,27 @@ function drops(p: Float32Array, v: Float32Array, look: Uint8Array, grain: number
   return { centres, speeds: v, radii, kinds };
 }
 
+/** Bubbles in the way: look through the water behind this point and lay what a white wall would show here over it, as much as the bubbles hide. */
+const MILK = /* glsl */ `
+if (uMilkTop > 0.0) {
+  float far = 0.6 * max(uMilkSize.y, min(uMilkSize.x, uMilkSize.z)); vec3 way = refract(normalize(vMilkWay), normalize(cross(dFdx(vMilkAt), dFdy(vMilkAt)) * (gl_FrontFacing ? 1.0 : -1.0)), 0.75); if (dot(way, way) < 0.5) way = normalize(vMilkWay);
+  float turned = 0.0; float jog = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); for (int i = 0; i < 20; i++) { float f = (float(i) + jog) / 20.0; vec3 q = (vMilkAt + way * far * f * f - uMilkLow) / uMilkSize; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) break; float m = texture(uMilk, q).r * uMilkTop; turned += m * m * far * 2.0 * f / 20.0; }
+  float hides = 0.75 * turned / (1.0 + 0.75 * turned); totalDiffuse = mix(totalDiffuse, reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, hides);
+}
+`;
+let milks = 0;
+
 /** The skin of a liquid with its foam, spray and bubbles. Lit by the scene like any other object. */
 export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
   const color = new THREE.Color(look.color ?? 0x8fd0dc); const opaque = look.opaque ?? 0; const ahead = { value: 0 }; const seed = { value: 0 }; const share = { value: look.sample ?? 1 / 576 }; const grain = { value: look.grain ?? 0.01 };
   const mat = new THREE.MeshPhysicalMaterial({ color: opaque > 0 ? color.clone().lerp(new THREE.Color(1, 1, 1), 0) : 0xffffff, roughness: look.roughness ?? 0.02, metalness: 0, ior: look.ior ?? 1.333, transmission: 1 - opaque, thickness: 1, attenuationColor: color, attenuationDistance: look.clear ?? 2, specularIntensity: 1 });
+  // Air beaten into the water, where the bake found any: a box of numbers that says how strongly it turns light aside, per metre (its root).
+  const none = new THREE.Data3DTexture(new Uint8Array(1), 1, 1, 1); none.format = THREE.RedFormat; none.needsUpdate = true; const air = { uMilk: { value: none }, uMilkLow: { value: new THREE.Vector3() }, uMilkSize: { value: new THREE.Vector3(1, 1, 1) }, uMilkTop: { value: 0 } };
   // Light crosses as much liquid as lies behind each point, not one thickness for all.
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uAhead = ahead;
-    s.vertexShader = MOVE.decl + 'attribute float aDepth; varying float vDepth;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${MOVE.body}\nvDepth = aDepth;`);
-    s.fragmentShader = 'varying float vDepth;\n' + s.fragmentShader.replace('#include <transmission_fragment>', THREE.ShaderChunk.transmission_fragment.replace('material.thickness = thickness;', 'material.thickness = thickness * vDepth;'))
+    s.uniforms.uAhead = ahead; Object.assign(s.uniforms, air);
+    s.vertexShader = MOVE.decl + 'attribute float aDepth; varying float vDepth; varying vec3 vMilkAt, vMilkWay; uniform vec3 uMilkLow, uMilkSize;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${MOVE.body}\nvDepth = aDepth; vMilkAt = transformed; vMilkWay = transformed - (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;`);
+    s.fragmentShader = 'varying float vDepth; varying vec3 vMilkAt, vMilkWay; uniform highp sampler3D uMilk; uniform vec3 uMilkLow, uMilkSize; uniform float uMilkTop;\n' + s.fragmentShader.replace('#include <transmission_fragment>', THREE.ShaderChunk.transmission_fragment.replace('material.thickness = thickness;', 'material.thickness = thickness * vDepth;') + MILK)
       // Light bent past the edge of the picture: read back into it, or the rim would be drawn out in stripes.
       .replace('#include <transmission_pars_fragment>', THREE.ShaderChunk.transmission_pars_fragment.replaceAll('refractionCoords /= 2.0;', 'refractionCoords /= 2.0; refractionCoords = 1.0 - abs(1.0 - mod(refractionCoords + 2.0, 2.0));'));
   };
@@ -230,20 +243,27 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
   // For the film renderer: the skin moves with its own speed, and the flecks are real drops and bubbles.
   let kept: SimFrame | null = null; let count = 0; skin.userData.film = { velocity: 'aVelocity', ahead: () => ahead.value, rank: 1, scatter: look.cloud ?? opaque * 1500, milk: color };
   flecks.userData.water = mat; flecks.userData.film = { drops: () => { const [p, v, l, r] = ['fleck.points', 'fleck.velocity', 'fleck.look', 'fleck.radius'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { ...drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value, r), version: count } : null; } };
-  const object = new THREE.Group(); object.add(skin, flecks); let shown = -1;
+  // Light turned aside once in a while, but mostly onwards: what the bake gives counts turns to any side, hence 1.67.
+  const cloud = new THREE.Object3D(); cloud.name = 'air in the water'; let box: GasData | null = null; cloud.userData.film = { gas: () => box };
+  const object = new THREE.Group(); object.add(skin, flecks, cloud); let shown = -1;
+  const whiten = (f: SimFrame) => {
+    const m = f.blocks.milk; if (air.uMilk.value !== none) air.uMilk.value.dispose(); if (!m) { air.uMilk.value = none; air.uMilkTop.value = 0; box = null; return; }
+    const [low, high] = (f.facts['milk.box'] as [number[], number[]]).map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3]; const n = m.shape as [number, number, number]; const t = new THREE.Data3DTexture(m.data as Uint8Array, ...n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    air.uMilk.value = t; air.uMilkLow.value.copy(low); air.uMilkSize.value.copy(high).sub(low); air.uMilkTop.value = m.high[0]!; box = { version: 5e6 + ++milks, n, smoke: m.data as Uint8Array, fire: null, low, size: high.clone().sub(low), thick: 1.67, albedo: new THREE.Color(0.9995, 0.9995, 0.9995), glow: 0, hotter: 0, smokeTop: m.high[0]!, flameTop: 0 };
+  };
   const give = (g: THREE.BufferGeometry, f: SimFrame, name: string, as: string, make: (b: SimBlock) => THREE.BufferAttribute) => { const b = f.blocks[name]; if (b) g.setAttribute(as, make(b)); };
   return {
     object, skin, flecks, prepare: (t) => src.prepare(t),
     set(t) {
       const { frame, index, ahead: a } = src.near(t); ahead.value = a; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
-      if (index === shown) return; shown = index; kept = frame; count++; const wet = frame.blocks.damp; object.userData.damp = wet ? { data: wet.data, ...(frame.facts.damp as object) } : undefined;
+      if (index === shown) return; shown = index; kept = frame; count++; whiten(frame); const wet = frame.blocks.damp; object.userData.damp = wet ? { data: wet.data, ...(frame.facts.damp as object) } : undefined;
       skin.geometry.dispose(); const g = skin.geometry = new THREE.BufferGeometry(); const plain = (b: SimBlock) => new THREE.BufferAttribute(b.data, b.width);
       give(g, frame, 'skin.points', 'position', plain); give(g, frame, 'skin.normals', 'normal', (b) => new THREE.BufferAttribute(b.data, 3, true)); give(g, frame, 'skin.velocity', 'aVelocity', plain); give(g, frame, 'skin.depth', 'aDepth', plain);
       const faces = frame.blocks['skin.faces']; if (faces) g.setIndex(new THREE.BufferAttribute(faces.data, 1)); skin.visible = (faces?.data.length ?? 0) > 0;
       const p = frame.blocks['fleck.points']; const n = p ? p.data.length / 3 : 0; flecks.visible = n > 0; quad.instanceCount = n;
       if (n > 0) { const inst = (b: SimBlock, unit = false) => { const q = new THREE.InstancedBufferAttribute(b.data, b.width, unit); return q; }; quad.dispose(); quad.setAttribute('aAt', inst(p!)); quad.setAttribute('aVelocity', inst(frame.blocks['fleck.velocity']!)); quad.setAttribute('aLook', inst(frame.blocks['fleck.look']!, true)); }
     },
-    dispose() { skin.geometry.dispose(); quad.dispose(); mat.dispose(); white.dispose(); },
+    dispose() { skin.geometry.dispose(); quad.dispose(); mat.dispose(); white.dispose(); air.uMilk.value.dispose(); },
   };
 }
 

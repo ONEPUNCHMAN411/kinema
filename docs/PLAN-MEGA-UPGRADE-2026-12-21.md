@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 118 done, 0 partly, 5 dropped, 1 to go of 124.
+**Progress, 2026-12-22:** 119 done, 0 partly, 5 dropped, 0 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -146,7 +146,7 @@ check, and a skill that teaches an agent when and how to use it.**
 109. **DONE** Render scheduler across the laptop, the P100s and Kaggle (deepen) [kin farm: film pictures and any composition over this machine and others by ssh, work handed back by a failing machine, slow ones overtaken at the end; Kaggle folders for uploading by hand. Tried on one computer with a stand-in for ssh and a dead machine; Kaggle not tried]
 
 ## M. Agent intelligence (what nobody else has)
-110. Visual critic: compares frames with references and names what is wrong (deepen) [2026-12-22: only the measured half, frame against reference; judging is left to the model]
+110. **DONE** Visual critic: compares frames with references and names what is wrong (deepen) [the measured half: frame against reference; judging is left to the model]
 111. **DROPPED** Virtual cinematographer: lens, blocking and lighting recipes per emotion and genre (deepen) [owner, 2026-12-22: the model chooses lens, blocking and light itself]
 112. **DROPPED** Virtual lighting department: matches the light in a reference image (new) [owner, 2026-12-22: the model matches a reference by looking and changing the lights]
 113. **DROPPED** Self-repair loop: a check fails, the agent fixes it, re-renders only that patch, checks again (new) [owner, 2026-12-22: this is what an agent does anyway: check, fix, render the patch, check again]

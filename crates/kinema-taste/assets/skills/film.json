@@ -154,6 +154,7 @@
    "`kin sim check spec.json` tells particles and rough time. Aim for 40 cells across the thing that matters.",
    "`kin sim run spec.json --out cache/name`. The scene can show frames while the rest still bakes.",
    "`const water = liquid(await simCache('cache/name'), look)`, pass `prepare`, call `water.set(t)`.",
+   "Water that churns takes in air and turns white, flying water breaks into spray, and both clear again: this follows from the motion. `foam` in the spec scales it (0 for water without air). Heights, arrival times and the look are checked against a filmed experiment (examples/tank-film).",
    "Build glass and floors where the solids are; the skin reaches a little into them (seat), so no air shows.",
    "Check a calm frame and the busiest frame: calm water must look like glass, spray must have small and large drops."
   ],
