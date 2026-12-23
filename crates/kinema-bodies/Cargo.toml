@@ -1,0 +1,10 @@
+[package]
+name = "kinema-bodies"
+description = "Loops a page needs at once: rigid bodies that break, and the transforms of a sea. Small enough to load without waiting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]

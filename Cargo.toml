@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/kinema-sim",
+    "crates/kinema-bodies",
     "crates/kinema-footage",
     "crates/kinema-human",
     "crates/kinema-mesh",
@@ -47,6 +48,7 @@ kinema-mesh = { path = "crates/kinema-mesh" }
 kinema-surface = { path = "crates/kinema-surface" }
 kinema-land = { path = "crates/kinema-land" }
 kinema-sim = { path = "crates/kinema-sim" }
+kinema-bodies = { path = "crates/kinema-bodies" }
 kinema-comp = { path = "crates/kinema-comp" }
 kinema-time = { path = "crates/kinema-time" }
 kinema-expr = { path = "crates/kinema-expr" }
@@ -92,6 +94,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.kinema-footage]
+opt-level = 3
+
+[profile.dev.package.kinema-bodies]
 opt-level = 3
 
 [profile.dev.package.kinema-sim]

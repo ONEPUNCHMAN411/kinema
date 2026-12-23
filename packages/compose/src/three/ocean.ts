@@ -13,6 +13,7 @@
  * The transforms run on the CPU: every machine gets the same sea, and `heightAt` is exactly what is drawn.
  */
 import * as THREE from 'three';
+import { SeaCore } from './bodies.ts';
 import { SkyPass, skyLight, type SkyState } from './sky.ts';
 import type { DestroyBake, SimEvent } from './destruct.ts';
 
@@ -77,24 +78,14 @@ export function jonswap(w: number, wind: number, fetchM: number): number {
 
 interface Patch { size: number; idx: Int32Array; kx: Float32Array; kz: Float32Array; k: Float32Array; w: Float32Array; ar: Float32Array; ai: Float32Array; br: Float32Array; bi: Float32Array; slope: number; h: Float32Array; dx: Float32Array; dz: Float32Array }
 
-// In-place inverse FFT (no scaling) of a square complex field.
-const BIT = new Uint16Array(N); const LOG = Math.log2(N); for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < LOG; b++) if (i & (1 << b)) r |= 1 << (LOG - 1 - b); BIT[i] = r; }
-const COS = new Float32Array(N / 2); const SIN = new Float32Array(N / 2); for (let i = 0; i < N / 2; i++) { COS[i] = Math.cos((2 * Math.PI * i) / N); SIN[i] = Math.sin((2 * Math.PI * i) / N); }
-function lines(re: Float32Array, im: Float32Array): void {
-  for (let row = 0; row < N; row++) {
-    const o = row * N; for (let i = 0; i < N; i++) { const j = BIT[i]!; if (j > i) { let t = re[o + i]!; re[o + i] = re[o + j]!; re[o + j] = t; t = im[o + i]!; im[o + i] = im[o + j]!; im[o + j] = t; } }
-    for (let len = 2; len <= N; len <<= 1) { const half = len >> 1; const step = N / len; for (let s = 0; s < N; s += len) for (let k = 0; k < half; k++) { const c = COS[k * step]!; const d = SIN[k * step]!; const a = o + s + k; const b = a + half; const xr = re[b]! * c - im[b]! * d; const xi = re[b]! * d + im[b]! * c; re[b] = re[a]! - xr; im[b] = im[a]! - xi; re[a]! += xr; im[a]! += xi; } }
-  }
-}
-function flip(a: Float32Array): void { for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const t = a[i * N + j]!; a[i * N + j] = a[j * N + i]!; a[j * N + i] = t; } }
-export function inverseFft(re: Float32Array, im: Float32Array): void { lines(re, im); flip(re); flip(im); lines(re, im); flip(re); flip(im); }
+export { inverseFft } from './bodies.ts';
 
 /** The sea without any drawing: spectra, heights and foam. `ocean` draws one; use this alone for physics. */
 export class Sea {
   readonly patches: Patch[] = [];
   /** Average height of the highest third of waves, metres; length of the main waves, metres; share of water that breaks. */
   readonly stats: { significantHeight: number; peakLength: number; whitecaps: number };
-  readonly chop: number; time = Number.NaN; private readonly re = new Float32Array(N * N); private readonly im = new Float32Array(N * N);
+  readonly chop: number; time = Number.NaN; private readonly core: SeaCore;
   /** Trace of the squeeze that starts foam; found so the right share of the sea breaks. */
   readonly foamAt: number;
 
@@ -114,28 +105,18 @@ export class Sea {
       const set = new Set(keep); for (const at of [...keep]) { const x = at % N; const z = (at - x) / N; const m = ((N - z) % N) * N + ((N - x) % N); if (!set.has(m)) { set.add(m); keep.push(m); } } const M = keep.length; const p: Patch = { size: L, idx: new Int32Array(keep), kx: new Float32Array(M), kz: new Float32Array(M), k: new Float32Array(M), w: new Float32Array(M), ar: new Float32Array(M), ai: new Float32Array(M), br: new Float32Array(M), bi: new Float32Array(M), slope, h: new Float32Array(N * N), dx: new Float32Array(N * N), dz: new Float32Array(N * N) };
       keep.forEach((at, j) => { const x = at % N; const z = (at - x) / N; const m = ((N - z) % N) * N + ((N - x) % N); p.kx[j] = K(x); p.kz[j] = K(z); p.k[j] = Math.max(1e-6, Math.hypot(p.kx[j]!, p.kz[j]!)); p.w[j] = wave(p.k[j]!, depth); const f = Math.SQRT1_2; p.ar[j] = xr[at]! * amp[at]! * f; p.ai[j] = xi[at]! * amp[at]! * f; p.br[j] = xr[m]! * amp[m]! * f; p.bi[j] = -xi[m]! * amp[m]! * f; }); this.patches.push(p);
     });
+    this.core = new SeaCore(this.patches);
     // Share of the sea covered by breaking crests at this wind (Monahan and O'Muircheartaigh 1980).
     const white = Math.min(0.12, 3.84e-6 * U ** 3.41); this.stats = { significantHeight: 4 * Math.sqrt(m0), peakLength: Math.max(peak, swL), whitecaps: white };
     const [s0, s1] = [this.squeeze(0, 0), this.squeeze(1, 0)]; const all = new Float32Array(16384); for (let i = 0; i < all.length; i++) all[i] = s0[(i * 7919) % (N * N)]! + s1[(i * 104729) % (N * N)]!; all.sort(); this.foamAt = Math.min(-0.12, all[Math.floor(all.length * Math.max(0.0005, white * 0.8))]!);
   }
 
-  /** Fill one complex transform: the real part of the result is field A, the imaginary part field B. */
-  private transform(p: Patch, t: number, pick: (j: number, hr: number, hi: number, out: Float32Array) => void): void {
-    const { re, im } = this; re.fill(0); im.fill(0); const o = new Float32Array(4); const M = p.idx.length;
-    for (let j = 0; j < M; j++) { const c = Math.cos(p.w[j]! * t); const s = Math.sin(p.w[j]! * t); const hr = p.ar[j]! * c + p.ai[j]! * s + p.br[j]! * c - p.bi[j]! * s; const hi = p.ai[j]! * c - p.ar[j]! * s + p.bi[j]! * c + p.br[j]! * s; pick(j, hr, hi, o); re[p.idx[j]!] = o[0]! - o[3]!; im[p.idx[j]!] = o[1]! + o[2]!; }
-    inverseFft(re, im);
-  }
   /** How much the surface is squeezed together at one time: strongly negative where a crest folds. */
-  squeeze(patch: number, t: number): Float32Array { const p = this.patches[patch]!; const l = this.chop; this.transform(p, t, (j, hr, hi, o) => { const k = -p.k[j]! * l; o[0] = k * hr; o[1] = k * hi; o[2] = 0; o[3] = 0; }); return this.re.slice(); }
+  squeeze(patch: number, t: number): Float32Array { const n = N * N; const a = this.core.at(patch, t, this.chop, true); const out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = a[n * 3 + i * 4 + 2]! + a[n * 3 + i * 4 + 3]!; return out; }
   /** Move the sea to time t. `slopes` receives what drawing needs: slope x, slope z, squeeze x, squeeze z, per patch. */
   set(t: number, slopes?: Float32Array[]): void {
-    if (t === this.time && !slopes) return; this.time = t; const l = this.chop; const n = N * N;
-    this.patches.forEach((p, c) => {
-      this.transform(p, t, (j, hr, hi, o) => { const u = (l * p.kx[j]!) / p.k[j]!; o[0] = hr; o[1] = hi; o[2] = -u * hi; o[3] = u * hr; }); p.h.set(this.re); p.dx.set(this.im); const s = slopes?.[c];
-      this.transform(p, t, (j, hr, hi, o) => { const u = (l * p.kz[j]!) / p.k[j]!; const v = (-l * p.kx[j]! * p.kx[j]!) / p.k[j]!; o[0] = -u * hi; o[1] = u * hr; o[2] = v * hr; o[3] = v * hi; }); p.dz.set(this.re); if (!s) return; for (let i = 0; i < n; i++) s[i * 4 + 2] = this.im[i]!;
-      this.transform(p, t, (j, hr, hi, o) => { const [x, z] = [p.kx[j]!, p.kz[j]!]; o[0] = -x * hi; o[1] = x * hr; o[2] = -z * hi; o[3] = z * hr; }); for (let i = 0; i < n; i++) { s[i * 4] = this.re[i]!; s[i * 4 + 1] = this.im[i]!; }
-      this.transform(p, t, (j, hr, hi, o) => { const v = (-l * p.kz[j]! * p.kz[j]!) / p.k[j]!; o[0] = v * hr; o[1] = v * hi; o[2] = 0; o[3] = 0; }); for (let i = 0; i < n; i++) s[i * 4 + 3] = this.re[i]!;
-    });
+    if (t === this.time && !slopes) return; this.time = t; const n = N * N;
+    this.patches.forEach((p, c) => { const s = slopes?.[c]; const a = this.core.at(c, t, this.chop, !!s); p.h.set(a.subarray(0, n)); p.dx.set(a.subarray(n, n * 2)); p.dz.set(a.subarray(n * 2, n * 3)); s?.set(a.subarray(n * 3)); });
   }
   /** Where the water that rests at (x, z) is now: sideways shift and height. `min` skips waves shorter than it. */
   moved(x: number, z: number, min = 0): [number, number, number] {

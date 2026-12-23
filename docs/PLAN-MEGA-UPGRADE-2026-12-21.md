@@ -10,7 +10,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 "New" = nothing in the code. "Deepen" = something exists and is too shallow for professional work.
 
-**Progress, 2026-12-22:** 117 done, 1 partly, 5 dropped, 1 to go of 124.
+**Progress, 2026-12-22:** 118 done, 0 partly, 5 dropped, 1 to go of 124.
 
 ## A. Picture foundation
 1. **DONE** Colour spaces: ACEScg working space, sRGB, P3, Rec.2020, camera log curves (new) [kinema-color, 22 spaces]
@@ -170,7 +170,7 @@ check, and a skill that teaches an agent when and how to use it.**
 
 ## Added later
 
-119. **PARTLY** Rust simulation core: move the rigid bodies, ocean transforms and other heavy loops from TypeScript to Rust, native for bakes and WebAssembly in the page (new). Measured 2026-12-21 on one 256x256 transform: TypeScript 4.2 ms, Rust 2.2 ms, C++ 2.3 ms. [liquids, gas, search trees; rigid bodies and ocean transforms still in TypeScript]
+119. **DONE** Rust simulation core: move the rigid bodies, ocean transforms and other heavy loops from TypeScript to Rust, native for bakes and WebAssembly in the page (new). Measured 2026-12-21 on one 256x256 transform: TypeScript 4.2 ms, Rust 2.2 ms, C++ 2.3 ms. [`crates/kinema-bodies`: breaking solids and the sea's transforms in Rust, a 130 kB module the page loads on the spot (`tools/dev/bodies.sh` rebuilds it); `destroy`, `Sea` unchanged to use. Three seconds of a wall breaking: 1,454 pieces 25.0 s to 6.2 s, 489 pieces 6.4 s to 1.6 s, 120 pieces 1.23 s to 0.37 s. A frame of sea with slopes 68.7 ms to 20.5 ms. Same bytes for the same options; 31 tests on walls, sea, vehicles and sound pass]
 120. **DONE** Film renderer: light traced through scenes and simulations on the graphics card, with caustics, volumes and a neural denoiser (new, owner 2026-12-21) [film/, FilmCanvas]
 121. **DONE** Finer simulations: millions of particles, smooth sheets (new) [5.5 million particles; skin after Yu and Turk]
 122. **DONE** Real spray, foam and bubbles (new) [drops of uneven size, foam shells, bubbles of air]

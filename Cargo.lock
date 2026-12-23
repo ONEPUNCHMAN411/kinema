@@ -745,6 +745,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinema-bodies"
+version = "0.1.0"
+
+[[package]]
 name = "kinema-checks"
 version = "0.1.0"
 dependencies = [
