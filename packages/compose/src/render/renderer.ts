@@ -550,8 +550,9 @@ async function configurePasses(session: Session, options: RenderOptions): Promis
 }
 
 /** A dead browser or page, as opposed to an error in the composition: worth a fresh start. */
+/** Also a page that no longer answers at all: its frame is drawn again by a new one. */
 function browserDied(error: unknown): boolean {
-  return /target closed|session closed|connection closed|detached|crash|protocol error|disconnected|socket hang up/i.test(String((error as Error)?.message ?? error));
+  return /callFunctionOn timed out|target closed|session closed|connection closed|detached|crash|protocol error|disconnected|socket hang up/i.test(String((error as Error)?.message ?? error));
 }
 
 /**

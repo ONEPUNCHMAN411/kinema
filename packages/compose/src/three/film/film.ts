@@ -163,7 +163,7 @@ export class FilmTracer {
   /** Grows the trees of large meshes on all cores; `sync` with the same scene then finds them ready. */
   async warm(scene: THREE.Scene, shutter: number, textureSize?: number): Promise<void> {
     const jobs: NonNullable<typeof this.collect> = []; this.collect = jobs; try { this.sync(scene, shutter, textureSize); } finally { this.collect = null; } if (!jobs.length) return; const began = performance.now(); const g = await (this.growers ??= Growers.create()); if (!g) return;
-    this.grown.clear(); const once = new Map(jobs.map((j) => [j.key, j])); await Promise.all([...once.values()].map(async (j) => { this.grown.set(j.key, await g.grow(j.p, j.f)); })); this.spent.trees += performance.now() - began;
+    this.grown.clear(); const once = new Map(jobs.map((j) => [j.key, j])); /* What could not be grown there is grown here, by `sync`. */ await Promise.all([...once.values()].map(async (j) => { try { this.grown.set(j.key, await g.grow(j.p, j.f)); } catch { /* noted below */ } })); for (const n of g.notes.splice(0)) this.notes.add(n); this.spent.trees += performance.now() - began;
   }
   private grow(kind: 'faces' | 'boxes', a: Float32Array, faces?: Uint32Array, v?: Float32Array, time = 0, leaf = 4): Tree {
     const c = this.core as unknown as { sim_drop(p: number, n: number): void; tree_faces(p: number, n: number, f: number, m: number, v: number, t: number, leaf: number): number; tree_boxes(p: number, n: number, leaf: number): number; sim_out(): number }; const held: Array<[number, number]> = []; const h = (x: Float32Array | Uint32Array) => { const r = this.hold(x); held.push(r); return r[0]; };

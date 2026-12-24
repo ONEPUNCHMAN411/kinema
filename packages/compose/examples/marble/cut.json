@@ -1,0 +1,9 @@
+{
+  "note": "The cut. Each scene: first frame used, how many, and how many frames it melts into from the scene before (0: a straight cut).",
+  "fps": 24,
+  "fades": { "table": [18, 0], "home": [0, 14], "title": [8, 20] },
+  "scenes": [
+    ["table", 0, 150, 0], ["glass", 0, 130, 0], ["under", 0, 152, 10], ["storm", 0, 92, 4], ["burst", 44, 124, 0], ["street", 0, 148, 12],
+    ["ascend", 26, 166, 16], ["fleet", 0, 192, 14], ["attack", 0, 112, 0], ["smash", 0, 240, 0], ["home", 0, 158, 30], ["title", 0, 144, 0]
+  ]
+}
