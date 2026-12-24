@@ -42,7 +42,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc preview <entry.tsx> --comp <id> [--audio <file>] [--project <dir> [--asset <id>]] [--port <n>] [--props '{...}'] [--phone]
              plays the composition live in a browser; prints the URL and runs until stopped (Ctrl+C)
 
-frames: "a-b" is inclusive on both ends, "a" is one frame, "all" is the whole composition.
+frames: "a-b" is inclusive on both ends, "a" is one frame, "all" is the whole composition; "/2" after it takes every second one, for a quick look at movement.
 `;
 
 interface Parsed {
@@ -123,15 +123,17 @@ function parseTimeout(raw: string | undefined): number | undefined {
   return value;
 }
 
-/** Expand `a-b` (inclusive), `a`, or `all` against the composition length. */
+/** Expand `a-b` (inclusive), `a`, or `all` against the composition length; `/n` after it keeps every nth frame. */
 export function parseFrames(spec: string, durationInFrames: number): number[] {
+  const by = /^(.+)\/([1-9]\d*)$/.exec(spec);
+  if (by !== null) return parseFrames(by[1]!, durationInFrames).filter((_, i) => i % Number(by[2]) === 0);
   if (spec === 'all') {
     return Array.from({ length: durationInFrames }, (_, i) => i);
   }
   const match = /^(\d+)(?:-(\d+))?$/.exec(spec);
   if (match === null) {
     throw new KinemaComposeError('BAD_ARGS', `bad --frames "${spec}"`, {
-      hint: 'use "a-b" (inclusive), "a", or "all"',
+      hint: 'use "a-b" (inclusive), "a", or "all"; "/2" after it takes every second frame',
     });
   }
   const start = Number(match[1]);

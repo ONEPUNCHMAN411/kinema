@@ -129,7 +129,8 @@ export function gas(src: SimSource, look: GasLook = {}): GasObject {
     },
   };
   object.userData.kinemaVolume = layer; lamp.userData.film = false; cage.userData.film = false;
-  let data: GasData | null = null; object.userData.film = { gas: () => (empty ? null : data) };
+  let data: GasData | null = null; // The film renderer draws it where the object stands, at the size it is given (evenly; it is not turned).
+  object.userData.film = { gas: () => { if (empty || !data) return null; object.updateWorldMatrix(true, false); const at = new THREE.Vector3(); const k = new THREE.Vector3(); object.matrixWorld.decompose(at, new THREE.Quaternion(), k); return at.lengthSq() === 0 && k.x === 1 ? data : { ...data, low: data.low.clone().multiplyScalar(k.x).add(at), size: data.size.clone().multiplyScalar(k.x), thick: data.thick / k.x }; } };
   const free = () => { for (const k of ['tSmoke', 'tFire', 'tMotion']) { const t = shared[k]!.value as THREE.Texture; if (t !== nothing) t.dispose(); shared[k]!.value = nothing; } };
   const show = (f: SimFrame) => {
     free(); data = null; const s = f.blocks.smoke; empty = !s; layer.on = !empty; lamp.intensity = 0; cage.visible = !empty; if (!s) return;

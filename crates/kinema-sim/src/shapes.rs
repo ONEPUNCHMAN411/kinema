@@ -156,7 +156,7 @@ impl Shape {
     /// How fast the shape's own material moves at a point.
     pub fn velocity(&self, p: V3, t: f32) -> V3 {
         if !self.moves() { return [0.0; 3]; }
-        let h = 1.0 / 480.0;
+        let h = 1.0 / 2000.0;
         let (a, q) = self.pose(t);
         let (b, r) = self.pose(t + h);
         mul(sub(add(b, turn(r, turn(back(q), sub(p, a)))), p), 1.0 / h)

@@ -103,7 +103,33 @@ pub fn paint(d: &Data, s: &Spec, m: &Poly, normals: &[V3], marks: &Marks, hair: 
     let high = |x: i64, y: i64, or: usize| { let i = (y.clamp(0, n as i64 - 1) as usize) * n + x.clamp(0, n as i64 - 1) as usize; if spots[i].mm[0] > 0.0 { (spots[i].high + creases[i], i) } else { (spots[or].high + creases[or], or) } };
     let bumps = Pic { w: n, h: n, v: par::map(n * n, |i| { let s = spots[i]; if s.mm[0] == 0.0 { return [0.5, 0.5, 1.0, 1.0]; } let (x, y) = ((i % n) as i64, (i / n) as i64); let gx = (high(x + 1, y, i).0 - high(x - 1, y, i).0) / (2.0 * s.mm[0]); let gy = (high(x, y + 1, i).0 - high(x, y - 1, i).0) / (2.0 * s.mm[1]); let m = unit([-(gx * 1.5).clamp(-1.5, 1.5), (gy * 1.5).clamp(-1.5, 1.5), 1.0]); [m[0] * 0.5 + 0.5, m[1] * 0.5 + 0.5, m[2] * 0.5 + 0.5, 1.0] }) };
     let half = n / 2; let gloss = Pic { w: half, h: half, v: par::map(half * half, |i| { let j = (i / half) * 2 * n + (i % half) * 2; let g = spots[j].gloss; let h = hairy.at((i % half) as f32 / half as f32, (i / half) as f32 / half as f32)[0]; let g = if g == 0.0 { 0.55 } else { g * (1.0 - h) + 0.62 * h }; [1.0, g, 0.0, 1.0] }) };
+    // Past its outline the skin goes on: a picture read a little beside a seam, or at a smaller size, must not find black there.
+    let mut colour = colour;
+    let inside: Vec<bool> = par::map(n * n, |i| { let (x, y) = ((i % n) as i64, (i / n) as i64); [(0, 0), (4, 0), (-4, 0), (0, 4), (0, -4), (3, 3), (-3, 3), (3, -3), (-3, -3)].iter().all(|(a, b)| { let (c, e) = (x + a, y + b); c >= 0 && e >= 0 && c < n as i64 && e < n as i64 && spots[e as usize * n + c as usize].mm[0] > 0.0 }) });
+    grow(&mut colour, &inside);
     Ok(Maps { colour, bumps, gloss })
+}
+/// Fills what is not `inside` from what is: averages at half, a quarter ... of the size, read back from the finest that knows anything.
+fn grow(p: &mut Pic, inside: &[bool]) {
+    let mut levels: Vec<(usize, usize, Vec<[f32; 4]>)> = vec![(p.w, p.h, p.v.iter().zip(inside).map(|(c, i)| if *i { [c[0], c[1], c[2], 1.0] } else { [0.0; 4] }).collect())];
+    while let Some((w, h, v)) = levels.last().filter(|l| l.0 > 1 && l.1 > 1) {
+        let (a, b) = (w / 2, h / 2);
+        let next = par::map(a * b, |i| { let (x, y) = (i % a * 2, i / a * 2); let mut s = [0.0f32; 4]; for k in [y * w + x, y * w + x + 1, (y + 1) * w + x, (y + 1) * w + x + 1] { let q = v[k]; if q[3] > 0.0 { for c in 0..3 { s[c] += q[c]; } s[3] += 1.0; } } if s[3] > 0.0 { [s[0] / s[3], s[1] / s[3], s[2] / s[3], 1.0] } else { s } });
+        levels.push((a, b, next));
+    }
+    let n = p.w;
+    p.v = par::map(p.v.len(), |i| { if inside[i] { return p.v[i]; } let (x, y) = (i % n, i / n); for (k, (w, h, v)) in levels.iter().enumerate().skip(1) { let q = v[(y >> k).min(h - 1) * w + (x >> k).min(w - 1)]; if q[3] > 0.0 { return [q[0], q[1], q[2], 1.0]; } } p.v[i] });
+}
+#[cfg(test)]
+mod grown {
+    use super::*;
+    #[test]
+    fn colour_goes_on_past_an_outline() {
+        let n = 64; let inside: Vec<bool> = (0..n * n).map(|i| (20..40).contains(&(i % n)) && (20..40).contains(&(i / n))).collect();
+        let mut p = Pic { w: n, h: n, v: inside.iter().map(|i| if *i { [0.8, 0.5, 0.4, 1.0] } else { [0.0, 0.0, 0.0, 1.0] }).collect() };
+        grow(&mut p, &inside);
+        assert!(p.v.iter().all(|c| (c[0] - 0.8).abs() < 1e-4 && (c[2] - 0.4).abs() < 1e-4));
+    }
 }
 fn freckle(c: &mut Pic, laid: &Laid, m: &Marks, much: f32, n: usize) {
     let mut r = Dice::new(77); let total = laid.tris.len(); for _ in 0..(much * 5000.0) as usize { let (i, uv) = &laid.tris[(r.one() * total as f32) as usize % total]; let p = laid.points[i[0] as usize]; let near = step(0.09, 0.03, len(sub(p, m.nose))) + 0.12 * step(m.chin[1] - 0.5, m.chin[1], p[1]); if r.one() > near { continue; } let (a, b) = (r.one(), r.one()); let (a, b) = if a + b > 1.0 { (1.0 - a, 1.0 - b) } else { (a, b) }; let q: [f32; 2] = std::array::from_fn(|k| (uv[0][k] + (uv[1][k] - uv[0][k]) * a + (uv[2][k] - uv[0][k]) * b) * n as f32); let size = (0.6 + 1.6 * r.one() * r.one()) * n as f32 / 1024.0; let deep = 0.15 + 0.4 * r.one(); let k = size.ceil() as i64 + 1;

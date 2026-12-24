@@ -63,7 +63,7 @@ pub const FOAM: u8 = 1;
 pub const BUBBLE: u8 = 2;
 
 #[derive(Clone, Copy)]
-struct Drop { at: V3, v: V3, c: [V3; 3], /** Stays the same for life, so what is drawn for it does too. */ id: u32, /** Air beaten into it, as a share of its volume: bubbles 4 mm wide, and 0.8 mm. */ air: [f32; 2] }
+struct Drop { at: V3, v: V3, c: [V3; 3], /** Stays the same for life, so what is drawn for it does too. */ id: u32, /** Air beaten into it, as a share of its volume: bubbles 4 mm wide, and 0.8 mm. */ air: [f32; 2], /** How readily it takes in air, from where it began: lumps that the flow draws out into streaks. */ lump: f32 }
 
 /// One part of the motion, kept in the middle of the cells' faces.
 #[derive(Clone)]
@@ -122,6 +122,19 @@ impl Faces {
 
 const BLOCK: usize = 6;
 
+/// Uneven from place to place at three sizes, 0.05 to about 3, one on the whole.
+fn lumps(p: V3, cell: f32) -> f32 {
+    let one = |size: f32, seed: u32| {
+        let g = p.map(|v| v / size + 1000.0);
+        let i = g.map(|v| v.floor());
+        let f: V3 = std::array::from_fn(|k| { let t = g[k] - i[k]; t * t * (3.0 - 2.0 * t) });
+        (0..8u32).map(|k| { let q = [i[0] as u32 + (k & 1), i[1] as u32 + (k >> 1 & 1), i[2] as u32 + (k >> 2)]; hash(q[0].wrapping_mul(73_856_093) ^ q[1].wrapping_mul(19_349_663) ^ q[2].wrapping_mul(83_492_791) ^ seed) * (0..3).map(|a| if k >> a & 1 == 1 { f[a] } else { 1.0 - f[a] }).product::<f32>() }).sum::<f32>()
+    };
+    let n = 0.45 * one(9.0 * cell, 11) + 0.35 * one(4.0 * cell, 23) + 0.2 * one(1.8 * cell, 37);
+    let t = ((n - 0.3) / 0.4).clamp(0.0, 1.0);
+    0.05 + 2.6 * t * t * t
+}
+
 impl LiquidSim {
     pub fn new(mut spec: Liquid) -> Result<Self, String> {
         if !(spec.cell > 0.0) || spec.size.iter().any(|s| !(*s > spec.cell * 4.0)) { return Err("a liquid needs `size` of at least 4 cells each way, and a `cell` above 0".into()); }
@@ -170,7 +183,7 @@ impl LiquidSim {
             self.rnd = self.rnd.wrapping_add(3);
             let j = [hash(self.rnd), hash(self.rnd + 1), hash(self.rnd + 2)];
             let at = self.world((x as f32 + 0.2 + 0.6 * j[0]) * 0.5, (y as f32 + 0.2 + 0.6 * j[1]) * 0.5, (z as f32 + 0.2 + 0.6 * j[2]) * 0.5);
-            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.born += 1; self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3], id: self.born, air: [0.0; 2] }); }
+            if p.shape.distance(at, self.t) < 0.0 && self.solid(at, self.t) > 0.0 { self.born += 1; self.drops.push(Drop { at, v: p.velocity, c: [[0.0; 3]; 3], id: self.born, air: [0.0; 2], lump: lumps(at, c) }); }
         } } }
     }
 
@@ -179,7 +192,7 @@ impl LiquidSim {
     fn sort(&mut self) {
         const PART: usize = 32768;
         let (d, slab, n) = (self.d, self.d.slab(), self.drops.len());
-        let none = Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3], id: 0, air: [0.0; 2] };
+        let none = Drop { at: [0.0; 3], v: [0.0; 3], c: [[0.0; 3]; 3], id: 0, air: [0.0; 2], lump: 1.0 };
         // First into layers: every part counts its own, so the parts can move their drops side by side.
         let me = &*self;
         let parts: Vec<(Vec<u32>, Vec<u32>)> = par::map(n.div_ceil(PART), |k| { let mut h = vec![0u32; d.z]; let c: Vec<u32> = me.drops[k * PART..((k + 1) * PART).min(n)].iter().map(|p| { let c = me.cell_of(p.at); h[c / slab] += 1; c as u32 }).collect(); (c, h) });
@@ -535,7 +548,7 @@ impl LiquidSim {
         let step = 0.5 * self.spec.cell;
         let spray = 0.35 * self.spec.foam.min(1.0) * 0.15 * 1.5 / 0.0004;
         // Every drop fills one place; a fleck of spray stands for a thirtieth of a drop, in droplets of 0.4 mm.
-        let parts = self.drops.iter().map(|p| (p.at, 112.0 * p.air[0] + 562.0 * p.air[1])).chain(self.flecks.iter().filter(|f| f.kind == SPRAY).map(|f| (f.at, spray * 0.033 * (f.life * 2.0).min(1.0)))).filter(|p| p.1 > 0.08);
+        let parts = self.drops.iter().map(|p| (p.at, p.lump * (112.0 * p.air[0] + 562.0 * p.air[1]))).chain(self.flecks.iter().filter(|f| f.kind == SPRAY).map(|f| (f.at, spray * 0.033 * (f.life * 2.0).min(1.0)))).filter(|p| p.1 > 0.08);
         let parts: Vec<(V3, f32)> = parts.map(|(at, s)| (std::array::from_fn(|a| (at[a] - self.spec.low[a]) / step - 0.5), s)).collect();
         let (lo, hi) = parts.iter().fold(([i64::MAX; 3], [i64::MIN; 3]), |(a, b), (g, _)| (std::array::from_fn(|k| a[k].min(g[k].floor() as i64)), std::array::from_fn(|k| b[k].max(g[k].floor() as i64 + 2))));
         if parts.is_empty() { return None; }
@@ -570,8 +583,11 @@ impl LiquidSim {
                 let salt = p.id.wrapping_mul(2_654_435_761).wrapping_add((self.t * 9973.0) as u32);
                 let want = thin * (speed / 3.0).min(2.0) * 55.0 * dt * self.spec.foam;
                 for m in 0..((want + hash(salt)) as u32).min(8) {
-                    let h = |a: u32| hash(salt.wrapping_add(m * 7 + a)) - 0.5;
-                    out.push(Fleck { at: add(p.at, mul([h(1), h(2), h(3)], c)), v: add(p.v, mul([h(5), h(6), h(7)], 0.8 * speed)), life: 0.35 + 0.8 * (h(8) + 0.5), kind: SPRAY });
+                    let h = |a: u32| hash(salt.wrapping_add(m * 11 + a)) - 0.5;
+                    // Most droplets stay near the water they came from; a few are flung far to the side.
+                    let way = [h(5), h(6), h(7)];
+                    let far = { let u = h(9) + 0.5; 0.18 + 1.1 * u * u * u } * speed / len(way).max(0.05);
+                    out.push(Fleck { at: add(p.at, mul([h(1), h(2), h(3)], c)), v: add(p.v, mul(way, far)), life: 0.5 + 1.1 * (h(8) + 0.5), kind: SPRAY });
                 }
             }
             out
@@ -621,7 +637,8 @@ impl LiquidSim {
             f.kind = if n < 5 { SPRAY } else if n < 22 { FOAM } else { BUBBLE };
             let w = me.flow(f.at);
             match f.kind {
-                SPRAY => { f.v = add(f.v, mul(me.spec.gravity, dt)); f.v = mul(f.v, 1.0 - 0.35 * dt); f.at = add(f.at, mul(f.v, dt)); f.life -= dt * 0.35; }
+                // Air holds a droplet of a millimetre back by 0.45 v squared: it hangs, and falls at 4.7 m/s at most.
+                SPRAY => { f.v = add(f.v, mul(me.spec.gravity, dt)); f.v = mul(f.v, 1.0 / (1.0 + 0.45 * len(f.v) * dt)); f.at = add(f.at, mul(f.v, dt)); f.life -= dt * 0.35; }
                 FOAM => { f.v = w; f.at = add(f.at, mul(w, dt)); f.life -= dt; }
                 _ => { f.v = add(f.v, add(mul(me.spec.gravity, -1.6 * dt), mul(sub(w, f.v), (6.0 * dt).min(1.0)))); f.at = add(f.at, mul(f.v, dt)); }
             }
@@ -685,6 +702,9 @@ impl LiquidSim {
         while self.t < end - 1e-6 {
             let fast = self.drops.iter().map(|p| dot(p.v, p.v)).fold(0.0f32, f32::max).sqrt() + (2.0 * self.spec.cell * len(self.spec.gravity)).sqrt();
             let dt = (4.0 * self.spec.cell / fast.max(1e-3)).min(1.0 / 60.0).max(1.0 / 2400.0).min(end - self.t);
+            // Something solid may not jump past the water: a little over a cell at a time, or it leaves ridges behind it.
+            let solid = self.spec.solids.iter().filter(|s| s.moves()).map(|s| len(s.velocity(s.pose(self.t).0, self.t))).fold(0.0f32, f32::max);
+            let dt = if solid > 0.0 { dt.min((1.2 * self.spec.cell / solid).max(1.0 / 24_000.0)) } else { dt };
             // Two even steps end better than a long and a tiny one.
             let dt = if end - self.t > dt && end - self.t < 2.0 * dt { (end - self.t) * 0.5 } else { dt };
             self.step(dt);
@@ -718,6 +738,29 @@ impl LiquidSim {
         });
     }
 
+    /// Clear water is smooth; where it is full of air its skin is broken up, so there the bumps come back.
+    fn rough(&self, f: &mut crate::surface::Field, raw: &[f32]) {
+        let d = self.d;
+        // Counted afresh: drops have moved, and some have left, since they were last put in order.
+        let mut sums = vec![[0.0f32; 2]; d.len()];
+        for p in &self.drops { let s = &mut sums[self.cell_of(p.at)]; s[0] += p.lump * (112.0 * p.air[0] + 562.0 * p.air[1]); s[1] += 1.0; }
+        let air: Vec<f32> = sums.into_iter().map(|s| s[0] / s[1].max(1.0)).collect();
+        let (fd, low, step) = (f.d, f.low, f.step);
+        par::chunks(&mut f.v, fd.slab(), |z, o| for (i, v) in o.iter_mut().enumerate() {
+            let was = raw[z * fd.slab() + i];
+            if was == *v { continue; }
+            let g = self.units([low[0] + (i % fd.x) as f32 * step, low[1] + (i / fd.x) as f32 * step, low[2] + z as f32 * step]).map(|v| v - 0.5);
+            let q = g.map(|v| v.floor());
+            let mut a = 0.0;
+            for k in 0..8 {
+                let e = [q[0] as i64 + (k & 1), q[1] as i64 + (k >> 1 & 1), q[2] as i64 + (k >> 2)];
+                if e[0] < 0 || e[1] < 0 || e[2] < 0 || e[0] >= d.x as i64 || e[1] >= d.y as i64 || e[2] >= d.z as i64 { continue; }
+                a += air[d.at(e[0] as usize, e[1] as usize, e[2] as usize)] * (0..3).map(|x| if k >> x & 1 == 1 { g[x] - q[x] } else { 1.0 - g[x] + q[x] }).product::<f32>();
+            }
+            *v += (was - *v) * ((a - 3.0) / 15.0).clamp(0.0, 0.85);
+        });
+    }
+
     pub fn surface(&self) -> Mesh { self.look().0 }
     /// The skin, and which drops fly on their own.
     fn look(&self) -> (Mesh, Vec<bool>) {
@@ -730,7 +773,9 @@ impl LiquidSim {
         let low: V3 = std::array::from_fn(|k| self.spec.low[k] + (((lo[k] - self.spec.low[k]) / step).floor() - 6.0) * step);
         let deep: Vec<bool> = p.iter().map(|q| self.phi[self.cell_of(*q)] <= -c).collect();
         let (mut f, alone) = skin(&p, &deep, low, std::array::from_fn(|k| hi[k] + 5.0 * step), step, c * 0.5);
+        let raw = if self.spec.foam > 0.0 && self.drops.iter().any(|p| p.air[0] + p.air[1] > 0.02) { f.v.clone() } else { vec![] };
         for _ in 0..self.spec.calm { f.soften(); }
+        if !raw.is_empty() { self.rough(&mut f, &raw); }
         f.calm = self.spec.calm;
         self.seat(&mut f);
         let mut m = f.mesh();

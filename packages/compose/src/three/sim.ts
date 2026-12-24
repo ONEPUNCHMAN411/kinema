@@ -112,6 +112,10 @@ export async function simLive(spec: { kind: string; fps?: number; seconds?: numb
 // ------------------------------------------------------------------------------------------ liquids
 
 export interface LiquidLook {
+  /** Film renderer: how many fine droplets each drop of spray stands for, 6 to 12 for big water seen from afar. Default 0: every drop is one clear drop, right for a glass of water. */
+  mist?: number;
+  /** Share of light the bubbles in white water keep at each turn. Default 0.9995; 0.97 is a little greyer and renders several times faster. */
+  white?: number;
   /** What is left of white light after `clear` metres. Water: a pale blue-green over metres. */
   color?: THREE.ColorRepresentation;
   /** Distance over which light takes the colour, metres. Default 2 (water); honey 0.02, milk: see `opaque`. */
@@ -170,7 +174,7 @@ export function dampGround<T extends THREE.MeshStandardMaterial>(m: T, water: { 
   return m;
 }
 
-export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: THREE.Mesh; prepare(t: number): Promise<void>; set(t: number): void; dispose(): void }
+export interface LiquidObject { object: THREE.Group; skin: THREE.Mesh; flecks: THREE.Mesh; prepare(t: number): Promise<void>; /** `pace`: seconds of the simulation that pass in a second of the film, 0.1 for ten times slow motion. Blur follows it. */ set(t: number, pace?: number): void; dispose(): void }
 
 const MOVE = { decl: 'attribute vec3 aVelocity; uniform float uAhead;\n', body: '\ntransformed += aVelocity * uAhead;' };
 
@@ -179,6 +183,13 @@ function drops(p: Float32Array, v: Float32Array, look: Uint8Array, grain: number
   const n = p.length / 3; const centres = new Float32Array(n * 3); const radii = new Float32Array(n); const kinds = new Uint8Array(n);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) centres[i * 3 + k] = p[i * 3 + k]! + v[i * 3 + k]! * ahead; const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; const h = s - Math.floor(s); const kind = look[i * 3 + 1]!; kinds[i] = kind < 64 ? 0 : kind < 192 ? 1 : 2; radii[i] = grain * 0.22 * (1 + 3.2 * h * h * h * h) * Math.cbrt(look[i * 3]! / 255) * (kinds[i] === 0 ? 0.8 : 1.1); const known = own ? own.data[i]! : 0; if (known > 0) radii[i] = (known / 255) * own!.high[0]!; }
   return { centres, speeds: v, radii, kinds };
+}
+
+/** Spray too fine for the bake: each drop in the air stands for `many` smaller ones that fly close together. One clear bead shows the sea upside down and looks dark; a crowd of them throws light every way, which is why real spray is white. */
+function crowd(v: Float32Array, one: { centres: Float32Array; radii: Float32Array; kinds: Uint8Array }, many: number) {
+  let n = 0; for (const k of one.kinds) if (k === 0) n++; const centres = new Float32Array(n * many * 3); const speeds = new Float32Array(n * many * 3); const radii = new Float32Array(n * many); const odd = (a: number) => { const s = Math.sin(a) * 43758.5453; return s - Math.floor(s); }; let o = 0; const small = 0.85 / Math.cbrt(many);
+  for (let i = 0; i < one.kinds.length; i++) { if (one.kinds[i] !== 0) continue; const r = one.radii[i]!; const [x, y, z] = [v[i * 3]!, v[i * 3 + 1]!, v[i * 3 + 2]!]; const fast = Math.hypot(x, y, z) || 1; for (let j = 0; j < many; j++, o++) { const k = i * 7.13 + j * 91.7; const out = 3.4 * r * Math.cbrt(odd(k + 1.1)); const h = 2 * odd(k + 2.3) - 1; const a = 6.2831853 * odd(k + 3.7); const c = Math.sqrt(1 - h * h); const long = (6 * r * (odd(k + 5.9) - 0.5)) / fast; centres[o * 3] = one.centres[i * 3]! + out * c * Math.cos(a) + x * long; centres[o * 3 + 1] = one.centres[i * 3 + 1]! + out * h + y * long; centres[o * 3 + 2] = one.centres[i * 3 + 2]! + out * c * Math.sin(a) + z * long; speeds[o * 3] = x; speeds[o * 3 + 1] = y; speeds[o * 3 + 2] = z; radii[o] = r * small * (0.55 + 0.9 * odd(k + 7.7) ** 2); } }
+  return { centres, speeds, radii };
 }
 
 /** Bubbles in the way: look through the water behind this point and lay what a white wall would show here over it, as much as the bubbles hide. */
@@ -245,18 +256,23 @@ export function liquid(src: SimSource, look: LiquidLook = {}): LiquidObject {
   flecks.userData.water = mat; flecks.userData.film = { drops: () => { const [p, v, l, r] = ['fleck.points', 'fleck.velocity', 'fleck.look', 'fleck.radius'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { ...drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value, r), version: count } : null; } };
   // Light turned aside once in a while, but mostly onwards: what the bake gives counts turns to any side, hence 1.67.
   const cloud = new THREE.Object3D(); cloud.name = 'air in the water'; let box: GasData | null = null; cloud.userData.film = { gas: () => box };
-  const object = new THREE.Group(); object.add(skin, flecks, cloud); let shown = -1;
+  const many = Math.round(look.mist ?? 0); const mist = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xf4f7f8, roughness: 1 })); mist.name = 'mist'; mist.frustumCulled = false; const parts = () => { const [p, v, l, r] = ['fleck.points', 'fleck.velocity', 'fleck.look', 'fleck.radius'].map((k) => kept?.blocks[k]); return p && v && l && p.data.length ? { p: p.data as Float32Array, v: v.data as Float32Array, l: l.data as Uint8Array, all: drops(p.data as Float32Array, v.data as Float32Array, l.data as Uint8Array, grain.value, ahead.value, r) } : null; };
+  if (many > 0) { mist.userData.film = { balls: () => { const q = parts(); return q ? { ...crowd(q.v, q.all, many), tones: 0.02, version: count } : null; } }; flecks.userData.film = { drops: () => { const q = parts(); if (!q) return null; const keep = [...q.all.kinds.keys()].filter((i) => q.all.kinds[i] !== 0); const of = (a: Float32Array) => { const b = new Float32Array(keep.length * 3); keep.forEach((i, j) => { b[j * 3] = a[i * 3]!; b[j * 3 + 1] = a[i * 3 + 1]!; b[j * 3 + 2] = a[i * 3 + 2]!; }); return b; }; return { centres: of(q.all.centres), speeds: of(q.v), radii: Float32Array.from(keep, (i) => q.all.radii[i]!), kinds: Uint8Array.from(keep, (i) => q.all.kinds[i]!), version: count }; } }; }
+  const object = new THREE.Group(); object.add(skin, flecks, cloud); if (many > 0) object.add(mist); let shown = -1; let paced = 1;
   const whiten = (f: SimFrame) => {
     const m = f.blocks.milk; if (air.uMilk.value !== none) air.uMilk.value.dispose(); if (!m) { air.uMilk.value = none; air.uMilkTop.value = 0; box = null; return; }
     const [low, high] = (f.facts['milk.box'] as [number[], number[]]).map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3]; const n = m.shape as [number, number, number]; const t = new THREE.Data3DTexture(m.data as Uint8Array, ...n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-    air.uMilk.value = t; air.uMilkLow.value.copy(low); air.uMilkSize.value.copy(high).sub(low); air.uMilkTop.value = m.high[0]!; box = { version: 5e6 + ++milks, n, smoke: m.data as Uint8Array, fire: null, low, size: high.clone().sub(low), thick: 1.67, albedo: new THREE.Color(0.9995, 0.9995, 0.9995), glow: 0, hotter: 0, smokeTop: m.high[0]!, flameTop: 0 };
+    air.uMilk.value = t; air.uMilkLow.value.copy(low); air.uMilkSize.value.copy(high).sub(low); air.uMilkTop.value = m.high[0]!; box = { version: 5e6 + ++milks, n, smoke: m.data as Uint8Array, fire: null, low, size: high.clone().sub(low), thick: 1.67, albedo: new THREE.Color().setScalar(look.white ?? 0.9995), glow: 0, hotter: 0, smokeTop: m.high[0]!, flameTop: 0 };
   };
   const give = (g: THREE.BufferGeometry, f: SimFrame, name: string, as: string, make: (b: SimBlock) => THREE.BufferAttribute) => { const b = f.blocks[name]; if (b) g.setAttribute(as, make(b)); };
   return {
     object, skin, flecks, prepare: (t) => src.prepare(t),
-    set(t) {
-      const { frame, index, ahead: a } = src.near(t); ahead.value = a; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
-      if (index === shown) return; shown = index; kept = frame; count++; whiten(frame); const wet = frame.blocks.damp; object.userData.damp = wet ? { data: wet.data, ...(frame.facts.damp as object) } : undefined;
+    set(t, pace = 1) {
+      const { frame: found, index, ahead: a } = src.near(t); const slow = Math.max(1e-6, pace); ahead.value = a / slow; seed.value = (Math.abs(Math.sin(t * 9176.3 + 0.7)) * 9301) % 251;
+      if (index === shown && slow === paced) return; paced = slow;
+      // Slow motion: everything moves as much slower, and the step from the nearest frame is as much longer.
+      const eased = (b: SimBlock | undefined) => (b ? { ...b, data: (b.data as Float32Array).map((v) => v * slow) } : b); const frame: SimFrame = slow === 1 ? found : { ...found, blocks: Object.fromEntries(Object.entries(found.blocks).map(([n, b]) => [n, n === 'skin.velocity' || n === 'fleck.velocity' ? eased(b)! : b])) };
+      shown = index; kept = frame; count++; whiten(frame); const wet = frame.blocks.damp; object.userData.damp = wet ? { data: wet.data, ...(frame.facts.damp as object) } : undefined;
       skin.geometry.dispose(); const g = skin.geometry = new THREE.BufferGeometry(); const plain = (b: SimBlock) => new THREE.BufferAttribute(b.data, b.width);
       give(g, frame, 'skin.points', 'position', plain); give(g, frame, 'skin.normals', 'normal', (b) => new THREE.BufferAttribute(b.data, 3, true)); give(g, frame, 'skin.velocity', 'aVelocity', plain); give(g, frame, 'skin.depth', 'aDepth', plain);
       const faces = frame.blocks['skin.faces']; if (faces) g.setIndex(new THREE.BufferAttribute(faces.data, 1)); skin.visible = (faces?.data.length ?? 0) > 0;

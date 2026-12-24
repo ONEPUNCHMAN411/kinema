@@ -313,7 +313,7 @@ fn passes(o0: vec3f, d: vec3f, far: f32, straight: bool) -> vec3f {
   return T;
 }
 
-// Lights: 4 rows. kind(0 sun,1 lamp,2 cone) x x x; colour + size; place or direction to it + cone inner; aim + cone outer. Emitters: 5 rows: corner+rising share, edge, edge, light + area, x
+// Lights: 4 rows. kind(0 sun,1 lamp,2 cone), group, where its share begins, share; colour + size; place or direction to it + cone inner; aim + cone outer. Emitters: 5 rows: corner+rising share, edge, edge, light + area, x
 struct Light { d: vec3f, far: f32, L: vec3f, pdf: f32, point: bool }
 fn kinds() -> f32 { return f32(u32(u.env.x > 0.0) + u32(u.lights > 0u) + u32(u.emitters > 0u) + u32(u.fires > 0u)); }
 fn cone(ax: vec3f, cosm: f32, r: vec2f) -> vec3f { let c = 1.0 - r.x * (1.0 - cosm); let s = sqrt(max(0.0, 1.0 - c * c)); let p = 2.0 * PI * r.y; return frame(ax) * vec3f(s * cos(p), s * sin(p), c); }
@@ -331,7 +331,7 @@ fn sunIn(p: vec3f, absorb: vec3f) -> vec3f {
 fn pickLight(p: vec3f) -> Light {
   var l: Light; let n = kinds(); if (n < 0.5) { l.pdf = 0.0; return l; } var k = min(u32(rnd() * n), u32(n) - 1u); let r = rnd2();
   if (u.env.x > 0.0) { if (k == 0u) { lamp = 0u; fresh = false; l.d = envPick(r); l.far = 1e29; l.L = envAt(l.d); l.pdf = envPdf(l.d) / n; return l; } k -= 1u; }
-  if (u.lights > 0u) { if (k == 0u) { let i = min(u32(rnd() * f32(u.lights)), u.lights - 1u); if (submerged && data[u.atLights + i * 16u] < 0.5) { l.pdf = 0.0; return l; } l = lampAt(i, p, r); lamp = u32(data[u.atLights + i * 16u + 1u]); fresh = data[u.atLights + i * 16u] > 0.5; l.pdf /= f32(u.lights) * n; return l; } k -= 1u; }
+  if (u.lights > 0u) { if (k == 0u) { let x = rnd(); var i = 0u; var e = u.lights; while (i + 1u < e) { let m = (i + e) / 2u; if (data[u.atLights + m * 16u + 2u] <= x) { i = m; } else { e = m; } } if (submerged && data[u.atLights + i * 16u] < 0.5) { l.pdf = 0.0; return l; } l = lampAt(i, p, r); lamp = u32(data[u.atLights + i * 16u + 1u]); fresh = data[u.atLights + i * 16u] > 0.5; l.pdf *= data[u.atLights + i * 16u + 3u] / n; return l; } k -= 1u; }
   if (u.emitters > 0u) { if (k == 0u) { lamp = 1u; fresh = true;
     let x = rnd(); var a = 0u; var b = u.emitters; while (a + 1u < b) { let m = (a + b) / 2u; if (data[u.atEmit + m * 16u + 3u] <= x) { a = m; } else { b = m; } } let e = u.atEmit + a * 16u; let c = d4(e); let e1 = d4(e + 4u); let e2 = d4(e + 8u); let g = d4(e + 12u);
     let s = sqrt(r.x); let at = c.xyz + e1.xyz * (s * (1.0 - r.y)) + e2.xyz * (s * r.y); let v = at - p; let dist = length(v); l.d = v / dist; l.far = dist * 0.9999; let nn = normalize(cross(e1.xyz, e2.xyz)); let co = dot(-l.d, nn); if (co <= 1e-4 && e2.w < 0.5) { l.pdf = 0.0; return l; } l.L = g.xyz; l.pdf = e1.w / g.w * dist * dist / max(abs(co), 1e-4) / n; return l; } }
@@ -441,7 +441,7 @@ fn name(at: u32, id: f32) { for (var i = 0u; i < 6u; i++) { let r = at + i / 2u;
       // Open sky for the camera itself is drawn later, sharp, by the sky pass.
       if (u.air.w > 0.0 && u.back.w < 0.5 && !seen && bounce == 0u) { guide = true; albedo = vec3f(1.0); depth = 0.0; open = 1.0; break; }
       if (u.back.w > 0.5 && !rough && seg < 12u) { add(T * u.back.xyz); } else if (u.env.x > 0.0) { let w = select(power(pdf, envPdf(d) / nk), 1.0, pdf < 0.0); add(min(T * envAt(d) * w, vec3f(cap))); }
-      for (var i = 0u; i < u.lights; i++) { let k = u.atLights + i * 16u; let cs = data[k + 7u]; if (data[k] < 0.5 && cs < 0.9999999 && dot(d, vec3f(data[k + 8u], data[k + 9u], data[k + 10u])) > cs) { let sa = 2.0 * PI * (1.0 - cs); lamp = u32(data[k + 1u]); if (pdf < 0.0) { if (!(rough && u.photons > 0u)) { add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa, vec3f(select(cap, 400.0, !rough)))); } } else { let q2 = 1.0 / (sa * nk * f32(u.lights)); add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa * power(pdf, q2), vec3f(cap))); } } }
+      for (var i = 0u; i < u.lights; i++) { let k = u.atLights + i * 16u; let cs = data[k + 7u]; if (data[k] < 0.5 && cs < 0.9999999 && dot(d, vec3f(data[k + 8u], data[k + 9u], data[k + 10u])) > cs) { let sa = 2.0 * PI * (1.0 - cs); lamp = u32(data[k + 1u]); if (pdf < 0.0) { if (!(rough && u.photons > 0u)) { add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa, vec3f(select(cap, 400.0, !rough)))); } } else { let q2 = data[k + 3u] / (sa * nk); add(min(T * vec3f(data[k + 4u], data[k + 5u], data[k + 6u]) / sa * power(pdf, q2), vec3f(cap))); } } }
       if (!guide) { guide = true; albedo = vec3f(1.0); if (!seen) { depth = select(1e6, 0.0, open > 0.5); } } break;
     }
     if (insts[h.inst].kind == 2u) {

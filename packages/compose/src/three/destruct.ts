@@ -244,7 +244,7 @@ export function destroy(o: DestroyOptions): DestroyBake {
   const [mp, mq] = [V(), new THREE.Quaternion()]; for (let s = 0; s < rows; s++) for (const m of movers) { mp.set(0, 0, 0); mq.identity(); m.pose(s / perSec / rate, mp, mq); put(mp.x, mp.y, mp.z, mq.x, mq.y, mq.z, mq.w); }
   const out = runBodies(row, bonds.length); const events: SimEvent[] = []; for (let i = 0; i < out.events.length; i += 9) { const e = out.events; events.push({ t: e[i]!, kind: e[i + 1] ? 'hit' : 'break', at: [e[i + 2]!, e[i + 3]!, e[i + 4]!], velocity: [e[i + 5]!, e[i + 6]!, e[i + 7]!], size: e[i + 8]! }); }
   bonds.forEach((b, i) => { freed[b.a]!.set(b.b - b.base, out.until[i]!); freed[b.b]!.set(b.a - b.base, out.until[i]!); });
-  return { frames: o.frames, fps, pieces: pieces.slice(0, own), solidOf: new Int32Array(solidOf.slice(0, own)), poses: out.poses, events, ground, freed, stats: { bodies: out.counts[2]!, brokenBonds: out.counts[1]!, bonds: bonds.length, deepest: out.counts[3]!, ms: performance.now() - began } };
+  return { frames: o.frames, fps, pieces: pieces.slice(0, own), solidOf: new Int32Array(solidOf.slice(0, own)), poses: out.poses.slice(), events, ground, freed, stats: { bodies: out.counts[2]!, brokenBonds: out.counts[1]!, bonds: bonds.length, deepest: out.counts[3]!, ms: performance.now() - began } };
 }
 
 // ---------------------------------------------------------------------------------------------- view

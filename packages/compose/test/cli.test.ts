@@ -12,6 +12,11 @@ describe('frame specs', () => {
   test('all covers the whole composition', () => {
     expect(parseFrames('all', 4)).toEqual([0, 1, 2, 3]);
   });
+  test('/n keeps every nth frame', () => {
+    expect(parseFrames('all/2', 5)).toEqual([0, 2, 4]);
+    expect(parseFrames('3-9/3', 60)).toEqual([3, 6, 9]);
+    expect(() => parseFrames('all/0', 60)).toThrow(KinemaComposeError);
+  });
   test('an end past the length is FRAME_OUT_OF_RANGE', () => {
     try {
       parseFrames('0-60', 60);
