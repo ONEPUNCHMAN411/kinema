@@ -5,7 +5,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { useLoaded } from '../../src/index.ts';
 import { FilmCanvas } from '../../src/three/index.ts';
 import { aroundPicture, earth, earthMaps, RADIUS, type Earth, type EarthMaps } from './earth.ts';
-import { clamp, dice, ease, glide, lerp, marble, V } from './kit.ts';
+import { clamp, dice, ease, glide, lerp, marble, part, shine, V } from './kit.ts';
+import { hold, JOINS, views } from './rig.ts';
 
 /** Three kinds of ship, our own: masks of blocks, mirrored left to right. o: a block, *: a block that glows. */
 export const MASKS = [
@@ -47,7 +48,9 @@ export function motherCubes(): Bit[] {
   return l;
 }
 
-const HULL = 7.5; export const EARTH = V(-40, -RADIUS - 34, -90); const MOTHER_AT = V(10, 46, -62); const TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, -0.62, 0.06, 'YXZ'));
+const HULL = 7.5; /** From where the Earth is last seen, how it is turned, and where its sun stands: the marble on the bench shows the very same. */
+export const LEAVES_FROM = V(0.16, 0.3, 1).normalize(); export const TURNED = new THREE.Euler(0.55, 2.2, 0.25); export const SUN = V(-0.86, 0.36, 0.12).normalize();
+export const EARTH = V(-40, -RADIUS - 34, -90); const MOTHER_AT = V(10, 46, -62); const TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, -0.62, 0.06, 'YXZ'));
 export interface Ship { at: THREE.Vector3; size: number; turn: THREE.Quaternion; kind: number; dive: number; drift: THREE.Vector3 }
 /** One huge ship and what flies with it: loose wedges that keep their own distance and heading, small ones ahead, heavy ones close in, some already on their way down. */
 export function armada(mother: THREE.Vector3): Ship[] {
@@ -74,25 +77,28 @@ interface Part { l: Piece[]; f: Fate[]; mesh: THREE.InstancedMesh }
 interface State { earth: Earth; host: Host; ball: THREE.Group; sparks: THREE.InstancedMesh; glow: THREE.PointLight[] }
 let s: State;
 /** The marble's road: from beside the camera, in at the near end of the mothership and along its whole length; at `T` it is in the middle. */
-const T = 5; const BALL = 28; const PACE = 44; const AHEAD = V(-1, 0, 0).applyQuaternion(TURN); const RUSH = AHEAD.clone().multiplyScalar(PACE); const THROUGH = MOTHER_AT.clone().addScaledVector(V(0, -0.35, 1).applyQuaternion(TURN), 13); export const road = (t: number) => THROUGH.clone().addScaledVector(RUSH, t - T);
+const T = 5; const BALL = 28; const PACE = 44; const AHEAD = V(-1, 0, 0).applyQuaternion(TURN); const RUSH = AHEAD.clone().multiplyScalar(PACE); const THROUGH = MOTHER_AT.clone().addScaledVector(V(0, -0.35, 1).applyQuaternion(TURN), 13); /** It comes from the Earth in a long bend, and is on its line just before it strikes. */ const BEND = V(3.2, -8.6, 7.4); export const road = (t: number) => THROUGH.clone().addScaledVector(RUSH, t - T).addScaledVector(BEND, Math.max(0, 1.75 - t) ** 2);
 /** When and how each cube comes loose. What the marble strikes is thrown ahead and aside; the rest of a struck ship breaks up after it. The mothership goes in great lumps. */
 interface Fate { t: number; v: THREE.Vector3; axis: THREE.Vector3; spin: number; mid: THREE.Vector3 }
 function fates(l: Piece[], ships: Ship[]): Fate[] {
   /** When the marble is abreast of a point, and how far off it passes. */
   const pass = (p: THREE.Vector3): [number, number] => { const d = p.clone().sub(THROUGH); const x = d.dot(AHEAD); return [T + x / PACE, Math.sqrt(Math.max(0, d.lengthSq() - x * x))]; };
-  const met = ships.map((s) => { if (s.kind === 3) return T - (13.5 * HULL + BALL) / PACE; const [t, off] = pass(s.at); const r = BALL + 5.5 * s.size; return off < r ? t - Math.sqrt(r * r - off * off) / PACE : Infinity; }); const p = V();
+  const met = ships.map((s) => { if (s.kind === 3) return T - (13.5 * HULL + BALL) / PACE; const r = BALL + 5.5 * s.size; for (let t = -3.2; t < 12; t += 0.02) if (road(t).distanceToSquared(s.at) < r * r) return t; return Infinity; }); const p = V();
   return l.map((c, i) => {
     const ship = ships[c.ship]!; const big = ship.kind === 3; const t0 = met[c.ship]!; const lump = big ? 1.5 : 1; const cell = V(Math.round(c.at.x / lump) * lump, Math.round(c.at.y / lump) * lump, big ? Math.round(c.at.z / 2.5) * 2.5 : 0); const id = c.ship * 131 + (Math.round(cell.x * 3) + 60) * 17 + (Math.round(cell.y * 3) + 30) * 3 + Math.round(cell.z) * 7; const whole = dice(id, 9) > (big ? 0.3 : 0.42); const mid = p.copy(whole ? cell : c.at).multiplyScalar(ship.size).applyQuaternion(ship.turn).add(ship.at).clone(); if (t0 === Infinity) return { t: Infinity, v: V(), axis: V(0, 1, 0), spin: 0, mid };
-    const [by, off] = pass(mid); const R = BALL + 0.4; const struck = off < R; const k = whole ? id : i + 5000; const jolt = V(dice(k, 1) - 0.5, dice(k, 2) - 0.5, dice(k, 3) - 0.5); const t = struck ? Math.max(t0, by - Math.sqrt(R * R - off * off) / PACE) : big ? by + 0.1 + (off - R) / 40 + 0.35 * dice(id, 4) : t0 + 0.12 + (off - R) / 160 + 0.25 * dice(id, 4);
-    const n = mid.clone().sub(road(struck ? t : by)).normalize(); const v = struck ? n.multiplyScalar(22 + 30 * dice(k, 5) ** 2).addScaledVector(RUSH, 0.45 + 0.35 * dice(k, 6)).addScaledVector(jolt, 16) : n.multiplyScalar((big ? 3 : 5) + 8 * dice(k, 5)).addScaledVector(RUSH, 0.14 * dice(k, 6)).addScaledVector(jolt, big ? 5 : 9);
+    const [by, off] = pass(mid); const R = BALL + 0.4; const struck = big ? off < R : dice(id, 14) > 0.35; const k = whole ? id : i + 5000; const jolt = V(dice(k, 1) - 0.5, dice(k, 2) - 0.5, dice(k, 3) - 0.5); const t = struck ? (big ? Math.max(t0, by - Math.sqrt(R * R - off * off) / PACE) : t0 + 0.06 * dice(k, 15)) : big ? by + 0.1 + (off - R) / 40 + 0.35 * dice(id, 4) : t0 + 0.1 + 0.25 * dice(id, 4);
+    const n = mid.clone().sub(road(struck || !big ? t : by)).normalize(); const v = struck ? n.multiplyScalar(22 + 30 * dice(k, 5) ** 2).addScaledVector(RUSH, 0.45 + 0.35 * dice(k, 6)).addScaledVector(jolt, 16) : n.multiplyScalar((big ? 3 : 5) + 8 * dice(k, 5)).addScaledVector(RUSH, 0.14 * dice(k, 6)).addScaledVector(jolt, big ? 5 : 9);
     return { t, v, axis: V(dice(k, 7) - 0.5, dice(k, 8) - 0.5, dice(k, 10) - 0.5).normalize(), spin: (struck ? 5 : big ? 0.7 : 2) * (0.3 + dice(k, 11)), mid };
   });
 }
 
+/** Seconds it takes to come up to the ship; when we have seen enough and turn to the Earth; and the end, when it is as small as the world in a marble. */
+export const NEARS = 2.3; export const TURNS = NEARS + 8.9; export const SMALL = TURNS + 3.4; /** Radius of the Earth in the last picture, in half heights. */ export const WORLD = 0.4; export const LAST = 30;
+const COMES = views([{ t: 0, ...JOINS.sky, az: 0.95, el: -0.06, fov: 46 }, { t: 0.9, x: 0.12, y: -0.14, size: 0.23, az: 0.72, el: -0.02 }, { t: 2.3, x: 0.6, y: -0.02, size: 0.3, az: 0.35, el: 0.04, fov: 50 }, { t: 3.6, x: 0.95, y: 0.02, size: 0.36, az: 0.1, el: 0.02, fov: 50 }]);
 /** The smash plays slowly from the first touch, and lets go again at the end. */
-export const slowed = (t: number) => { const a = 1.6; if (t < a) return t * 1.35 + 0.1; const u = t - a; const base = a * 1.35 + 0.1; return base + 0.4 * u + 1.05 * 0.35 * (1 - Math.exp(-u / 0.35)) * 0.6 + 0.35 * Math.max(0, u - 5.2) ** 2; };
+export const slowed = (real: number) => { const t = real - NEARS; const a = 1.6; if (t < a) return t * 1.35 + 0.1; const u = t - a; const base = a * 1.35 + 0.1; return base + 0.4 * u + 1.05 * 0.35 * (1 - Math.exp(-u / 0.35)) * 0.6 + 0.35 * Math.max(0, u - 5.2) ** 2; };
 export const plateColour = (tone: number, into: THREE.Color) => into.setRGB(0.05 + 0.13 * tone * tone, 0.055 + 0.135 * tone * tone, 0.066 + 0.145 * tone * tone);
-export interface Host { object: THREE.Group; ships: Ship[]; parts: Part[]; set(t: number, sailing?: boolean): void }
+export interface Host { /** Where the swarm and the beams come out, in the fleet's units. */ mouth: THREE.Vector3; object: THREE.Group; ships: Ship[]; parts: Part[]; set(t: number, sailing?: boolean): void }
 /** All of them, in the fleet's own units, for whichever scene they come down on: the mothership, its escorts, the swarm. `light`: how bright what burns in them is. */
 export function host({ light = 1, spill = 1, scale = 1, doomed = false, escorts = true, burning = true }: { /** Whether the swarm glows where it meets the air. */ burning?: boolean; light?: number; /** how much of it falls on the hull */ spill?: number; scale?: number; doomed?: boolean; escorts?: boolean } = {}): Host {
   const object = new THREE.Group(); object.scale.setScalar(scale); const cast = light * spill * scale * scale; const hull = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.42 }); const lit = (c: number, k: number) => new THREE.MeshStandardMaterial({ color: 0x020202, emissive: c, emissiveIntensity: k * light }); const [fire, lamps] = [lit(0xff1a05, 3.2), lit(0xffb26a, 16)];
@@ -105,21 +111,23 @@ export function host({ light = 1, spill = 1, scale = 1, doomed = false, escorts 
   // What burns behind the grilles, thrown on the plates around them.
   const throws = [[-6.5, 0.6, 1], [0, -0.4, 0.8], [6.5, 0.6, 1], [0, -6.4, 0.3]].map(([x, y, k]) => { const l = new THREE.PointLight(0xff2408, 2600 * k! * cast, 0, 2); l.userData.film = { radius: 4 * scale }; l.userData.at = V(x!, y!, k! > 0.5 ? 6.4 : 2.4); object.add(l); return l; });
   const [m, q, p, k3, o] = [new THREE.Matrix4(), new THREE.Quaternion(), V(), V(), V()];
-  return { object, ships, parts, set(t, sailing = true) {
+  const mouth = V(); return { mouth, object, ships, parts, set(t, sailing = true) {
     const spots = ships.map((x, i) => (sailing ? sail(x, i, t, V()) : x.at)); for (const l of throws) { l.position.copy(l.userData.at).multiplyScalar(HULL).applyQuaternion(TURN).add(spots[0]!); if (doomed) l.intensity = l.position.clone().sub(road(t)).dot(AHEAD) > BALL ? 2600 * cast : 0; }
     for (const { l, f, mesh } of parts) { for (let i = 0; i < l.length; i++) { const c = l[i]!; const ship = ships[c.ship]!; const e = f[i]; k3.setScalar(c.size * ship.size); p.copy(c.at).multiplyScalar(ship.size).applyQuaternion(ship.turn).add(spots[c.ship]!); if (e && t > e.t) { const d = t - e.t; q.setFromAxisAngle(e.axis, e.spin * d); p.sub(e.mid).applyQuaternion(q).add(e.mid).addScaledVector(e.v, d); q.multiply(ship.turn); m.compose(p, q, k3); } else m.compose(p, ship.turn, k3); mesh.setMatrixAt(i, m); } mesh.instanceMatrix.needsUpdate = true; }
-    const mouth = V(0, -5.9, 0).multiplyScalar(HULL).applyQuaternion(TURN).add(spots[0]!); for (let i = 0; i < SWARM; i++) { const { size, burn } = swarm(i, t, mouth, o, q); for (const { l, mesh } of flock) for (let j = 0; j < l.length; j++) { k3.setScalar(Math.max(1e-5, l[j]!.size * size)); p.copy(l[j]!.at).multiplyScalar(size).applyQuaternion(q).add(o); m.compose(p, q, k3); mesh.setMatrixAt(i * l.length + j, m); } const w = Math.max(1e-5, size * 5 * burn); m.compose(o, q, k3.set(w, w, w * (9 + 8 * dice(i, 82)))); trails.setMatrixAt(i, m); } for (const { mesh } of flock) mesh.instanceMatrix.needsUpdate = true; trails.instanceMatrix.needsUpdate = true;
+    mouth.set(0, -5.9, 0).multiplyScalar(HULL).applyQuaternion(TURN).add(spots[0]!); for (let i = 0; i < SWARM; i++) { const { size, burn } = swarm(i, t, mouth, o, q); for (const { l, mesh } of flock) for (let j = 0; j < l.length; j++) { k3.setScalar(Math.max(1e-5, l[j]!.size * size)); p.copy(l[j]!.at).multiplyScalar(size).applyQuaternion(q).add(o); m.compose(p, q, k3); mesh.setMatrixAt(i * l.length + j, m); } const w = Math.max(1e-5, size * 5 * burn); m.compose(o, q, k3.set(w, w, w * (9 + 8 * dice(i, 82)))); trails.setMatrixAt(i, m); } for (const { mesh } of flock) mesh.instanceMatrix.needsUpdate = true; trails.instanceMatrix.needsUpdate = true;
   } };
 }
 export function Fleet({ samples = 32, shot = 'march', from = 0 }: { samples?: number; shot?: 'march' | 'smash'; from?: number }) {
-  const maps = useLoaded<EarthMaps>('earth', earthMaps, []); const sun = useMemo(() => V(-0.86, 0.36, 0.12).normalize(), []); const around = useMemo(aroundPicture, []); if (!maps) return null; const smash = shot === 'smash';
-  const pose = (camera: THREE.PerspectiveCamera, t: number) => { if (!smash) { /* Close along the flank first, so that its size is felt; then away and down, until the Earth is there. */ const u = glide(t / 8.2); const by = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(TURN).add(MOTHER_AT); const [a, b, c] = [by(118, -14, 44), by(18, -46, 84), V(-24, -13, 100)]; camera.fov = lerp(60, 50, u); camera.position.copy(a.multiplyScalar((1 - u) ** 2).addScaledVector(b, 2 * u * (1 - u)).addScaledVector(c, u * u)); const w = ease(clamp((u - 0.08) / 0.8)); camera.lookAt(by(-30, 2, 22).lerp(V(6, 14, -50), w)); } else { const u = glide(t / 10); camera.fov = 50; camera.position.set(lerp(-52, -36, u), lerp(-4, 0, u), lerp(116, 90, u)); camera.lookAt(lerp(26, -14, u), 22, -50); } camera.near = 0.5; camera.far = 60000; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
+  const maps = useLoaded<EarthMaps>('earth', earthMaps, []); const sun = SUN; const around = useMemo(aroundPicture, []); if (!maps) return null; const smash = shot === 'smash';
+  const pose = (camera: THREE.PerspectiveCamera, t: number) => { if (!smash) { /* Close along the flank first, so that its size is felt; then away and down, until the Earth is there. */ const u = glide(t / 8.2); const by = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(TURN).add(MOTHER_AT); const [a, b, c] = [by(118, -14, 44), by(18, -46, 84), V(-24, -13, 100)]; camera.fov = lerp(60, 50, u); camera.position.copy(a.multiplyScalar((1 - u) ** 2).addScaledVector(b, 2 * u * (1 - u)).addScaledVector(c, u * u)); const w = ease(clamp((u - 0.08) / 0.8)); camera.lookAt(by(-30, 2, 22).lerp(V(6, 14, -50), w)); } else { t -= NEARS; const u = glide(Math.max(0, t) / 10); camera.fov = 50; camera.position.set(lerp(-52, -36, u), lerp(-4, 0, u), lerp(116, 90, u)); camera.lookAt(lerp(26, -14, u), 22, -50); } if (smash) { const real = t + NEARS; const w = ease((real - 1.5) / 2.1); if (w < 1) { camera.updateMatrixWorld(); const [p1, q1, f1] = [camera.position.clone(), camera.quaternion.clone(), camera.fov]; hold(camera, road(slowed(real)), BALL, COMES(real)); camera.position.lerp(p1, w); camera.quaternion.slerp(q1, w); camera.fov = lerp(camera.fov, f1, w); }
+      // Back from it all: the wreck is left behind, the Earth shrinks to a ball in the dark.
+      const back = clamp((real - TURNS) / (SMALL - TURNS)); if (back > 0) { const away = RADIUS / Math.sin(Math.atan(WORLD * Math.tan((LAST * Math.PI) / 360))); const from = camera.position.clone(); const out = from.clone().sub(EARTH); const near = out.length(); const to = LEAVES_FROM; const u2 = back * back * (3 - 2 * back); const dist = near * (away / near) ** u2; const way = out.normalize().lerp(to, u2).normalize(); const was = camera.quaternion.clone(); camera.position.copy(EARTH).addScaledVector(way, dist); camera.up.set(0, 1, 0); camera.lookAt(EARTH); camera.quaternion.slerpQuaternions(was, camera.quaternion.clone(), ease(back / 0.55)); camera.fov = lerp(camera.fov, LAST, u2); } } camera.near = 0.5; camera.far = 60000; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
   return <FilmCanvas samples={samples} moments={smash ? 24 : 8} bounces={6} photons={0} clamp={12} strength={1} surroundings={around} setup={(scene, renderer, camera) => {
-    pose(camera, from); const e = earth(renderer, maps, { centre: EARTH, sun, turn: new THREE.Euler(0.55, 2.2, 0.25), around });
+    pose(camera, from); const e = earth(renderer, maps, { centre: EARTH, sun, turn: TURNED, around });
     const lamp = new THREE.DirectionalLight(0xfff4e6, 26); lamp.position.copy(sun).multiplyScalar(1000); lamp.userData.film = { radius: 0.00465 }; scene.add(lamp);
     /* What the Earth sends up. A lamp, not a wide sun: a sun's disc would be seen in the glass. */ const shine = new THREE.PointLight(0x8fb4ff, 4.5 * 830000, 0, 2); shine.position.set(-300, -700, 500); shine.userData.film = { radius: 270 }; scene.add(shine);
     const h = host({ doomed: smash }); scene.add(h.object); console.info(`fleet: ${h.parts.map((x) => x.l.length)} pieces`);
-    const ball = marble(BALL, { deep: 8, glow: 0.5 }); if (smash) scene.add(ball); // The light it carries, falling on what it is about to hit.
+    const ball = marble(BALL, { deep: 8, glow: 0.5 }); void part; void shine; if (smash) scene.add(ball); // The light it carries, falling on what it is about to hit.
     const glow = smash ? Array.from({ length: 12 }, () => { const l = new THREE.PointLight(0xff6a2a, 24000, 0, 2); l.userData.film = { radius: 5 }; scene.add(l); return l; }) : [];
     // Sparks: bits too small to see but for their heat.
     const sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xffa04a, emissiveIntensity: 60 }), 5000); sparks.frustumCulled = false; if (smash) scene.add(sparks);

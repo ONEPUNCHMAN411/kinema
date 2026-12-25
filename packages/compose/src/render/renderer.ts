@@ -586,6 +586,10 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   let restarts = 0;
   const everyProblem: Session[] = [first];
   let failure: unknown;
+  // Told to stop: the browsers go down with the signal, and must not be mistaken for ones that died.
+  const stop = (signal: string) => { failure ??= new Error(`stopped by ${signal}`); };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
   const open = async () => {
     const s = await openSession(options.entry, options.compositionId, options.props, options.timeoutMs, options.transparent ?? false);
     await configurePasses(s, options);
@@ -604,7 +608,7 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
             done.set(index, one);
             break;
           } catch (error) {
-            if (attempt >= 3 || !browserDied(error)) throw error;
+            if (failure !== undefined || attempt >= 3 || !browserDied(error)) throw error;
             restarts++;
             if (session !== null && session !== first) await closeSession(session).catch(() => undefined);
             session = null;
@@ -619,6 +623,8 @@ async function renderAll(first: Session, options: RenderOptions): Promise<{ done
   };
   const extra = Math.max(0, Math.min(options.workers ?? 1, queue.length) - 1);
   await Promise.all([worker(first), ...Array.from({ length: extra }, () => worker(null))]);
+  process.off('SIGTERM', stop);
+  process.off('SIGINT', stop);
   if (failure !== undefined) throw failure;
   return { done: options.frames.map((f) => done.get(f)!), reused, restarts, problems: [...new Set(everyProblem.flatMap((s) => s.problems ?? []))].slice(0, 20) };
 }

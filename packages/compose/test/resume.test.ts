@@ -37,3 +37,16 @@ test.skipIf(process.platform === 'win32')('a browser that dies is replaced and t
   expect((await run).frames.length).toBe(20);
   expect(restarts).toBe(1);
 }, 90_000);
+
+test.skipIf(process.platform === 'win32')('a render told to stop stops, and does not raise new browsers', async () => {
+  const outDir = await fresh();
+  const p = Bun.spawn(['bun', path.join(import.meta.dir, '../bin/kc.ts'), 'render', base.entry, '--comp', base.compositionId, '--frames', '0-23', '--workers', '2', '--out', outDir, '--props', '{"samples":1}'], { stdout: 'ignore', stderr: 'ignore' });
+  while (!existsSync(path.join(outDir, 'frame-000002.png'))) await Bun.sleep(5);
+  p.kill('SIGTERM');
+  const ended = await Promise.race([p.exited, Bun.sleep(15_000).then(() => 'still running')]);
+  if (ended === 'still running') p.kill('SIGKILL');
+  expect(ended).not.toBe(0);
+  expect(ended).not.toBe('still running');
+  const n = readdirSync(outDir).filter((f) => f.startsWith('frame-')).length;
+  expect(n).toBeLessThan(24);
+}, 60_000);

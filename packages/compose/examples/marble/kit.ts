@@ -50,5 +50,7 @@ export function marble(size: number, o: { deep?: number; bubbles?: number; /** H
   for (let i = 0; i < (o.bubbles ?? 7); i++) { const r = 0.012 + 0.03 * dice(i, 3) ** 2; const a = dice(i, 1) * 6.283; const h = dice(i, 2) * 1.2 - 0.6; const q = 0.72 * Math.sqrt(1 - h * h); const b = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshPhysicalMaterial({ transmission: 1, thickness: 0.1, roughness: 0, ior: 1.0003 })); b.position.set(Math.cos(a) * q, h, Math.sin(a) * q); b.userData.film = { rank: 60 }; it.add(b); }
   return it;
 }
+/** Set how strongly the ribbons of a marble shine: it wakes, it flares. */
+export function shine(ball: THREE.Object3D, glow: number): void { let k = 0; ball.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (m?.emissiveMap) m.emissiveIntensity = glow * [1, 1, 0.7][k++ % 3]!; }); }
 /** Roll something without slipping: `way` metres gone in direction (x, z), radius `r`, from a turn it had. */
 export function roll(o: THREE.Object3D, dir: THREE.Vector3, way: number, r: number, from = new THREE.Quaternion()): void { o.quaternion.setFromAxisAngle(V(dir.z, 0, -dir.x).normalize(), way / r).multiply(from); }
