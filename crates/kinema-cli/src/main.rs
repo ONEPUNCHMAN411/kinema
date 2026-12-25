@@ -481,7 +481,7 @@ fn listed() -> Value {
             "model": "2.5D: flat layers at Transform.z, a comp camera with position, focal, focus_z and aperture; layers face the lens (no per-layer rotation)",
             "verbs": ["kin camera create <comp> [--focal <px>] [-o ops.json]", "kin camera push <comp> --from-z <z> --to-z <z> --at <s> --duration <s> [--ease <e>] [-o ops.json]", "kin camera explode <comp> --spread <px> [--at <s> --duration <s> --ease <e>] [-o ops.json]"],
             "ops": ["set-camera", "set-prop comp:<id>/camera.<field>", "set-prop comp:<id>/layer:<id>/transform.z"],
-            "doc": "README.md#25d-camera",
+            "doc": "docs/REFERENCE.md#25d-camera",
         },
         "transitions": {
             "count": kinema_moves::transition::transitions().len(),
@@ -510,7 +510,7 @@ fn listed() -> Value {
             "emits": "set-prop ops for media.time (a keyframed source-seconds track, layer-local), plus set-prop media when the layer has none and the layer duration for a freeze; keys are absolute and read from the layer as it is now",
             "times": "--at is comp seconds; a ramp's --ease shapes its speed change; a freeze inserts its duration and the rest of the clip plays after it",
             "limits": ["video layers only: an image has no time to remap", "a ramp's sound is not retimed; kin check reports RETIME-AUDIO when the clip has sound"],
-            "doc": "README.md#retime",
+            "doc": "docs/REFERENCE.md#retiming-video-mediatime",
         },
         "compose": {
             "verbs": ["kin compose list <entry.tsx>", "kin compose bake --project <dir> <asset-id> [--force]", "kin compose add <entry.tsx> --comp <id> [--props '{...}'] [--as <asset-id>] [--into <comp> --layer <id> --at <seconds>] [-o ops.json]"],

@@ -44,8 +44,7 @@ These were said explicitly and shape every session:
 5. **Commit footer, verbatim:**
 
    ```
-   🤖 Generated with Codebuff
-   Co-Authored-By: Codebuff <noreply@codebuff.com>
+   Co-Authored-By: Claude <noreply@anthropic.com>
    ```
 
    Word commit messages so they contain no backticks: the message goes through a shell
