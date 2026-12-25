@@ -19,6 +19,8 @@ pub struct Spec {
     pub features: BTreeMap<String, f32>,
     pub skin: Skin, pub eyes: Eyes, pub hair: Option<crate::hair::Style>, pub beard: Option<crate::hair::Beard>, pub brows: Option<String>, pub brow_colour: Option<String>,
     pub clothes: Vec<Wear>,
+    /// Keeps the body whole beneath the clothes, for cutting other clothes to its shape.
+    pub whole: bool,
     /// Times the mesh is made finer: 1 for film, 0 for a crowd.
     pub detail: u32,
 }
@@ -35,7 +37,7 @@ impl Default for Eyes { fn default() -> Self { Eyes { colour: "brown".into(), pu
 pub enum Wear { Name(String), Full { name: String, #[serde(default)] tint: Option<[f32; 3]> } }
 impl Wear { pub fn name(&self) -> &str { match self { Wear::Name(n) | Wear::Full { name: n, .. } => n } } pub fn tint(&self) -> Option<[f32; 3]> { match self { Wear::Full { tint, .. } => *tint, Wear::Name(_) => None } } }
 impl Default for Spec {
-    fn default() -> Self { Spec { gender: 0.5, age: 30.0, height: None, muscle: 0.5, weight: 0.5, proportions: 0.6, chest: 0.5, from: BTreeMap::new(), face: None, variety: 1.0, features: BTreeMap::new(), skin: Skin::default(), eyes: Eyes::default(), hair: None, beard: None, brows: None, brow_colour: None, clothes: vec![], detail: 1 } }
+    fn default() -> Self { Spec { gender: 0.5, age: 30.0, height: None, muscle: 0.5, weight: 0.5, proportions: 0.6, chest: 0.5, from: BTreeMap::new(), face: None, variety: 1.0, features: BTreeMap::new(), skin: Skin::default(), eyes: Eyes::default(), hair: None, beard: None, brows: None, brow_colour: None, clothes: vec![], whole: false, detail: 1 } }
 }
 pub const PEOPLE: [&str; 3] = ["african", "asian", "european"];
 impl Spec {
