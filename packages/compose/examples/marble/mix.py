@@ -30,7 +30,7 @@ def lay(f, t, db, start=0.0, dur=None, rate=1.0, fin=0.005, fout=0.05, pan=0.0, 
 def dice(i, k=0): v = np.sin(i * 127.1 + k * 311.7 + 74.7) * 43758.5453; return v - np.floor(v)
 
 # ---- music: Brahms. The Third's slow tune at the bench and at home; between them one long climb, the opening of the First over its drum, into its Allegro
-BEAT = 0.727; up = when('storm', 0.17); touch = when('smash', 3.76); last = when('title', 1.5); wall = when('city', 0.21); found = when('city', 9.1); splash = when('bench', 8.146)
+BEAT = 0.727; up = when('storm', 0.17); touch = when('smash', 3.76); last = when('title', 1.5); wall = when('city', 2.85); found = when('city', 11.62); splash = when('bench', 8.146)
 lay('b3-3.flac', when('bench', 0.5), 10, 0.1, splash - when('bench', 0.5) + 0.15, fin=0.4, fout=0.5, to=music)
 lay('b3-3.flac', splash - 0.3, 10, 0.1 + splash - 0.3 - when('bench', 0.5), up - splash + 0.2, fin=0.6, fout=0.5, high=520, to=music)  # the same, heard from under the water
 beats = round((touch - up) / BEAT); lay('b1-1.flac', touch - beats * BEAT, 2, 0.27, beats * BEAT + 0.03, fin=0.004, fout=0.03, to=music)
@@ -53,24 +53,24 @@ lay('wavesplash.wav', up - 2.0, -9, 2.9, 2.0, rate=0.7, back=True, fin=1.5, fout
 # ---- out of the sea, and through the air to the town: all the air is back
 s = when('storm', 0.0); air = wall - s; lay('atlantic.wav', s, -3, 17.0, air, fin=0.05, fout=0.05, low=60); lay('bigwaves.wav', s, -5, 40, LONG['storm'] + 1.5, fin=0.05, fout=1.5)
 lay('bigsplash.wav', up - 0.04, 0, 0.0, 1.75 / 0.62, rate=0.62, fin=0.002, fout=0.6, room=0.15); lay('wavesplash.wav', up, -3, 2.95, 4.6, rate=0.85, fin=0.01, fout=1.2, pan=-0.2, room=0.1); lay('Explosion-LS100155.wav', up - 0.02, -9, 0.6, 1.4, rate=0.6, fin=0.002, fout=0.6, high=260)
-f = when('flight', 0.0); lay('atlantic.wav', f - 0.8, 3, 70, wall - f + 0.75, rate=1.5, fin=1.6, fout=0.02, low=350, high=5200); lay('Explosions-LS100150.wav', f + 0.75, -13, 0.33, 2.0, rate=0.7, fin=0.002, fout=0.4, high=900, pan=0.4, room=0.4); lay('blast1.wav', wall - 1.3, -5, 0, 1.3, rate=0.7, back=True, fin=0.9, fout=0.01, high=260)
+f = when('city', 0.3); lay('atlantic.wav', f - 1.0, 3, 70, wall - f + 0.95, rate=1.5, fin=1.9, fout=0.05, low=350, high=5200); lay('Explosions-LS100150.wav', f + 0.75, -13, 0.33, 2.0, rate=0.7, fin=0.002, fout=0.4, high=900, pan=0.4, room=0.4); lay('blast1.wav', wall - 1.3, -5, 0, 1.3, rate=0.7, back=True, fin=0.9, fout=0.01, high=260)
 # ---- the wall, slower than life, then back to its speed
 b = wall; lay('Explosion-LS100155.wav', b - 0.01, -2, 0.58, 1.9, rate=0.5, fin=0.002, fout=0.9, high=1800, room=0.2); lay('blast1.wav', b, 0, 0, 5, rate=0.75, fin=0.002, fout=2.5, high=700, room=0.15); lay('bricks.wav', b + 0.05, 2, BR := 17.0, 4.0, rate=0.7, fin=0.01, fout=1.2, room=0.15)
 for i in range(30): lay('impactMining_00%d.ogg' % (i % 5), b + 0.02 + 3.0 * dice(i, 11) ** 1.4, -8 - 12 * dice(i, 12), rate=0.42 + 0.45 * dice(i, 13), fin=0.001, fout=0.08, pan=1.7 * dice(i, 14) - 0.85, room=0.25)
 # ---- the street: they run, it rolls between them
-w = when('city', 2.4); long = found - w; lay('night.wav', w - 1.5, 9, 60, long + 4, fin=1.5, fout=1.2); lay('rollby.wav', w, -4, 0.4, 5.4, rate=0.75, fin=0.6, fout=0.3, high=1200, room=0.15); lay('roll2.wav', w, -10, 0.0, long, rate=0.62, fin=0.8, fout=0.25, high=2600, room=0.2)
+w = when('city', 5.0); long = found - w; lay('night.wav', w - 1.5, 9, 60, long + 4, fin=1.5, fout=1.2); lay('rollby.wav', w, -4, 0.4, 5.4, rate=0.75, fin=0.6, fout=0.3, high=1200, room=0.15); lay('roll2.wav', w, -10, 0.0, long, rate=0.62, fin=0.8, fout=0.25, high=2600, room=0.2)
 for i in range(64): lay('footstep_concrete_00%d.ogg' % (i % 5), w + 0.1 + (long + 0.6) * (i + dice(i, 41)) / 64, -13 - 9 * dice(i, 42), rate=1.0 + 0.25 * dice(i, 43), pan=1.8 * dice(i, 44) - 0.9, room=0.25)
-k = when('city', 3.0)
+k = when('city', 5.42)
 for t, far, side in ((0.5, 116, 0.3), (1.9, 30, -0.45), (3.3, 72, -0.4), (4.5, 40, 0.5), (5.3, 84, -0.1)):
     near = far < 35; g = -20 * np.log10(far / 34) * 0.75; src, st = (('Explosion-LS100155.wav', 0.6), ('Explosions-LS100150.wav', 0.33), ('Explosions-LS100152.wav', 0.58))[int(far) % 3]; lay('Explosion-LS100155.wav' if near else src, k + t + 0.03, (0 if near else -4) + g, 0.6 if near else st, 1.0 if near else 0.95, rate=0.8 if near else 0.7, fin=0.001, fout=0.5, pan=side, high=None if near else 1600, room=0.3)
     if near: lay('blast1.wav', k + t, 2, 0, 4.6, fin=0.001, fout=2.0, room=0.1, pan=side * 0.5); lay('bricks.wav', k + t + 0.25, 2, BR + 86.2, 4.4, fin=0.1, fout=1.2, pan=side * 0.6); [lay('impactGlass_heavy_00%d.ogg' % (i % 5), k + t + 0.06 + 1.1 * dice(i, 31) ** 2, -9 - 9 * dice(i, 32), rate=0.8 + 0.5 * dice(i, 33), pan=2 * dice(i, 34) - 1, room=0.3) for i in range(16)]
 # ---- the beam: it strikes, the glass rings, and up it goes
-lay('Explosion-LS100155.wav', found, -2, 0.6, 1.3, rate=0.7, fin=0.001, fout=0.6, high=2400, room=0.3); lay('blast1.wav', found, -1, 0, 4, rate=0.6, fin=0.002, fout=2.0, high=300); a = when('ascend', 26 / 24); out = START['smash'] + 0.4
+lay('Explosion-LS100155.wav', found, -2, 0.6, 1.3, rate=0.7, fin=0.001, fout=0.6, high=2400, room=0.3); lay('blast1.wav', found, -1, 0, 4, rate=0.6, fin=0.002, fout=2.0, high=300); a = when('ascend', FIRST['ascend']); out = START['smash'] + 0.6
 for i in range(5): lay('impactBell_heavy_00%d.ogg' % i, found + 0.02 + 0.09 * i, -20, rate=0.30 + 0.05 * i, fin=0.01, fout=1.2, room=0.8, pan=0.5 * (-1) ** i)
 lay('atlantic.wav', found + 0.5, 3, 40, out - found - 0.5, rate=0.8, fin=1.8, fout=1.8, low=250, high=2600); lay('deep.wav', found + 0.3, 2, 20, out - found, rate=0.55, fin=1.2, fout=1.5, high=230)
 # ---- space: no air, so no sound but what comes through the glass
 lay('deep.wav', out - 0.8, -4, 60, touch - out + 0.8, rate=0.5, fin=0.8, fout=0.01, high=200); lay('Explosion-LS100155.wav', touch, -2, 0.6, 4.0, rate=0.22, fin=0.004, fout=2.0, high=130); lay('blast1.wav', touch, 0, 0, 9, rate=0.35, fin=0.01, fout=4, high=95)
-for i in range(26): lay(('impactMetal_heavy_00%d.ogg' if i % 3 else 'impactPlate_heavy_00%d.ogg') % (i % 5), touch + 0.4 + 7.4 * dice(i, 51), -13 - 8 * dice(i, 52), rate=0.13 + 0.16 * dice(i, 53), fin=0.01, fout=0.4, high=300, pan=1.4 * dice(i, 54) - 0.7, room=0.7)
+for i in range(26): lay(('impactMetal_heavy_00%d.ogg' if i % 3 else 'impactPlate_heavy_00%d.ogg') % (i % 5), touch + 0.4 + 7.0 * dice(i, 51), -13 - 8 * dice(i, 52), rate=0.13 + 0.16 * dice(i, 53), fin=0.01, fout=0.4, high=300, pan=1.4 * dice(i, 54) - 0.7, room=0.7)
 # ---- home: the last of the rattle dies away; the morning; a hand
 h = when('home', 0.0); lay('night.wav', h + 0.6, 2, 120, LONG['home'] - 0.6, fin=1.5, fout=0.6, high=900); lay('deep.wav', h + 0.3, -3, 30, 2.8, rate=0.6, fin=0.5, fout=2.0, high=170); t = 0.5; i = 200
 while t < 2.6: k = max(0.03, 0.42 * (1 - (t - 0.5) / 2.1) ** 1.5); f, g, r, pan = TOOLS[int(5 * dice(i, 71))]; lay(f % (i % 5), h + t, g + 20 * np.log10(k), rate=r, fin=0.002, fout=0.06, pan=pan, room=0.15); t += (0.05 + 0.07 * dice(i, 74)) / max(0.3, k * 1.6); i += 1

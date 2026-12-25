@@ -21,6 +21,8 @@ export interface Tune {
   textures?: number;
   /** Film renderer: times a path may turn. */
   bounces?: number;
+  /** Film renderer: plain shading instead of light, to judge movement by: a frame costs little more than posing the scene. */
+  draft?: boolean;
 }
 const LEVELS = [0.5, 0.25, 0.12, 0.05]; const less = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>(); const first = new WeakMap<THREE.Light, THREE.Vector2>(); const big = new WeakMap<THREE.Texture, { image: unknown; by: number }>();
 const level = (g: THREE.BufferGeometry, i: number): THREE.BufferGeometry => { let l = less.get(g); if (!l) less.set(g, (l = [])); return (l[i] ??= simplifyGeometry(g, LEVELS[i]!, 0.004 * 2 ** i)); };
@@ -49,7 +51,7 @@ export function sceneCost(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
 }
 
 /** Each saving, from none to most. */
-export const LADDERS: { [K in keyof Omit<Tune, 'schema'>]-?: number[] } = { samples: [24, 16, 12, 8, 6, 4, 3, 2, 1], scale: [0.85, 0.75, 0.6, 0.5], shadow: [2, 4], small: [2, 4, 8], shape: [4, 2, 1, 0.5], textures: [2048, 1024, 512], bounces: [6, 4, 3] };
+export const LADDERS: { [K in keyof Omit<Tune, 'schema' | 'draft'>]-?: number[] } = { samples: [24, 16, 12, 8, 6, 4, 3, 2, 1], scale: [0.85, 0.75, 0.6, 0.5], shadow: [2, 4], small: [2, 4, 8], shape: [4, 2, 1, 0.5], textures: [2048, 1024, 512], bounces: [6, 4, 3] };
 export interface Measured { ms: number; loss: number; mb: number }
 export interface Step { saving: string; ms: number; loss: number; mb: number }
 /** Goes down the ladders one rung at a time, always where a millisecond costs the eye least, until a frame fits. */

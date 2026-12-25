@@ -9,18 +9,15 @@ import { OVER, world } from './clock.ts';
 import { EARLY, GLASS, HITS, R, track, WAKES } from './drop.ts';
 import { shipCubes } from './fleet.tsx';
 import { clamp, dice, ease, hdr, lerp, marble, part, roll, skin, stand, thing, V, type Skin } from './kit.ts';
-import { audit, hold, JOINS, reach, views } from './rig.ts';
+import { audit, hold, reach } from './rig.ts';
+import { LEAN, LETS_GO, look, spin } from './path.ts';
 import { workshop, type Room } from './table.tsx';
 
 interface Kit { sky: THREE.Texture; wood: Skin; things: Record<string, THREE.Object3D>; src: SimSource }
 const baked = (t: number) => world(t) - HITS + EARLY;
 /** How hard the bench shakes: it comes, is worst as the thing goes over, and does not quite stop. */
 const shake = (t: number) => part(t, 0.7, 1.7) * (1 - 0.72 * part(t, 2.5, 4.2)) * (0.75 + 0.25 * Math.sin(t * 7.3) * Math.sin(t * 3.1));
-const LOOK = views([
-  { t: 0, x: -0.42, y: -0.56, size: 0.15, az: 0.42, el: 0.045, fov: 40, roll: 0 }, { t: 2.1, x: -0.34, y: -0.5, size: 0.175, az: 0.46, el: 0.055, fov: 39 }, { t: 4.4, x: -0.12, y: -0.24, size: 0.235, az: 0.56, el: 0.13, fov: 34 }, { t: 6.1, x: 0, y: -0.04, size: 0.25, az: 0.5, el: 0.27 },
-  { t: 6.95, x: 0.02, y: 0.12, size: 0.17, az: 0.3, el: 0.24, fov: 31 }, { t: 7.7, x: 0, y: 0.16, size: 0.15, az: -0.12, el: 0.06, fov: 28 }, { t: 9.0, x: 0, y: 0.1, size: 0.2, az: -0.3, el: 0.02, fov: 24 }, { t: OVER, ...JOINS.glass, az: -0.26, el: 0, fov: 22, roll: 0 },
-]);
-let water: LiquidObject; let ball: THREE.Group; let room: Room; let loose: THREE.Object3D[] = []; let home: THREE.Matrix4[] = []; let rest: Float32Array; let red: THREE.PointLight; let thingGoing: THREE.Group; let away = 0.2; let open = 0.0016; const lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0.2, 1.1));
+let water: LiquidObject; let ball: THREE.Group; let room: Room; let loose: THREE.Object3D[] = []; let home: THREE.Matrix4[] = []; let rest: Float32Array; let red: THREE.PointLight; let thingGoing: THREE.Group; let away = 0.2; let open = 0.0016;
 export function Bench({ samples = 48, from = 0, check = false }: { samples?: number; from?: number; check?: boolean }) {
   const kit = useLoaded<Kit>('bench', async () => { const names = ['wooden_hammer_01', 'hand_plane_no4', 'Lantern_01', 'vintage_hand_drill', 'metal_tool_chest', 'handsaw_wood', 'wooden_stool_01']; const [sky, wood, src, ...l] = await Promise.all([hdr('workshop'), skin('wood_table_worn', 1, 'wood_table_worn_8k'), simCache('cache/glass'), ...names.map(thing)]); return { sky, wood, src, things: Object.fromEntries(names.map((n, i) => [n, l[i]!])) } as Kit; }, []);
   if (!kit) return null;
@@ -35,14 +32,14 @@ export function Bench({ samples = 48, from = 0, check = false }: { samples?: num
   }} update={({ camera, frame }) => {
     const t = from + frame / 24; const w = world(t); const q = Math.max(0, baked(t)); water.set(q, Math.max(0.004, (world(t + 0.02) - world(t - 0.02)) / 0.04)); const p = track(w); const a = shake(Math.min(w, 6.2));
     // The marble trembles before it goes.
-    const shy = a * 0.00035 * (1 - part(w, WAKES, WAKES + 1.2)); ball.position.set(p.x + shy * Math.sin(w * 131), p.y + Math.abs(shy * Math.sin(w * 97)) * 0.6, p.z + shy * Math.sin(w * 113)); roll(ball, V(1, 0, 0), p.way + shy * 4 * Math.sin(w * 131), R, lean);
+    const shy = a * 0.00035 * (1 - part(w, WAKES, WAKES + 1.2)); ball.position.set(p.x + shy * Math.sin(w * 131), p.y + Math.abs(shy * Math.sin(w * 97)) * 0.6, p.z + shy * Math.sin(w * 113)); roll(ball, V(1, 0, 0), p.way + shy * 4 * Math.sin(w * 131), R, LEAN); if (t > LETS_GO) ball.quaternion.copy(spin('bench', t));
     // Everything loose rattles, each thing at its own pitch, and the shavings hop.
     loose.forEach((o, i) => { const f = 61 + 17 * dice(i, 1); const s = a * (0.0007 + 0.0006 * dice(i, 2)); const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(s * 5 * Math.sin(w * f + i), 0, s * 6 * Math.sin(w * f * 0.83 + 2 * i))); const at = new THREE.Vector3().setFromMatrixPosition(home[i]!); o.matrixAutoUpdate = false; o.matrix.makeTranslation(at.x, at.y + s * Math.abs(Math.sin(w * f)), at.z).multiply(turn).multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z)).multiply(home[i]!); o.matrixWorldNeedsUpdate = true; });
     { const l = room.chips.instanceMatrix.array as Float32Array; for (let i = 0; i < room.chips.count; i++) { const f = 34 + 30 * dice(i, 7); l[i * 16 + 13] = rest[i * 16 + 13]! + a * (0.0006 + 0.0022 * dice(i, 8) ** 3) * Math.abs(Math.sin(w * f + i)); } room.chips.instanceMatrix.needsUpdate = true; }
     const go = clamp((w - 0.7) / 2.7); const x = lerp(-3.1, 1.9, go); red.position.set(x, 1.75 + 0.2 * Math.sin(go * 3), -2.62); red.intensity = 150 * Math.sin(Math.PI * go) ** 1.5; thingGoing.position.set(x * 0.9 - 0.2, 0.92 + 0.1 * Math.sin(go * 5), -3.2); thingGoing.rotation.set(0.2, 0.3, 0.1 * Math.sin(w * 2)); thingGoing.visible = go > 0.01 && go < 0.99;
     // At the end the light of the morning goes over into the light of deep water.
     const deep = ease((t - OVER + 1.5) / 1.5); room.sun.intensity = 26 * (1 - 0.75 * deep); const day = room.day.material as THREE.MeshStandardMaterial; day.emissive.setRGB(1 - 0.93 * deep, 1 - 0.55 * deep, 1 - 0.42 * deep); day.emissiveIntensity = 5 * (1 - 0.55 * deep); if (room.door) { room.door.emissive.setHex(0xffbe7c).lerp(new THREE.Color(0.03, 0.34, 0.42), deep); room.door.emissiveIntensity = 3.4 * (1 - 0.55 * deep); } open = lerp(0.0016, 0.0085, deep);
-    const v = LOOK(t); const jar = 0.004 * a; v.x += jar * Math.sin(w * 47); v.y += jar * Math.sin(w * 59); away = hold(camera, V(p.x, p.y, p.z), R, v);
+    const v = look('bench', t); const jar = 0.0022 * a; v.x += jar * Math.sin(w * 47); v.y += jar * Math.sin(w * 59); away = hold(camera, V(p.x, p.y, p.z), R, v);
   }} lens={() => ({ aperture: open, focus: away - R * 0.4, glass: { blades: 9, round: 0.8, catEye: 0.4 } })} post={(f) => ({ toneCurve: 'aces2', exposure: lerp(1.0, 1.5, ease((from + f / 24 - 6.2) / 1.6)), bloomStrength: 0.06, bloomThreshold: 2, grain: 0.012, vignette: 0.13, chromaticAberration: 0 })} />;
 }
 void reach;

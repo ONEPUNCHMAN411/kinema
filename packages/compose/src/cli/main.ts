@@ -30,7 +30,7 @@ export const USAGE = `kc: Kinema composition runtime
   kc batch  <entry.tsx> --comp <id> --data <rows.csv|json> --out "out/{column}" [--still <n>] [--frames all] [--at-once 2] [--only 3,7]   (one clip or picture a row; columns are props)
   kc turntable <model.glb> --out <dir> [--frames 8] [--hdr <file.hdr>]   (studio and night lighting)
   kc still  <entry.tsx> --comp <id> --frame <n> --out <file.png> [--props '{...}'] [--timeout <ms>]
-  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--take <name>] [--tuned] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
+  kc render <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--props '{...}'] [--timeout <ms>] [--transparent] [--text-manifest] [--handles N] [--resume] [--workers N] [--take <name>] [--tuned] [--draft] [--exr all|beauty,diffuse,...] [--aovs depth,normal,id,albedo]
   kc tune   <entry.tsx> --comp <id> --budget-ms 40 [--budget-mb 2000] [--frames 0,40,80] [--worst 12] [--write]   (finds the savings that show least; used by the preview and by render --tuned)
   kc pack   <entry.tsx> --comp <id> --frames <a-b|a|all> --out <dir> [--exr ...]   (film scenes for \`kin film trace <dir>\`: no browser, any machine, several cards; then kc render ... --traced <dir>)
   kc info   <entry.tsx> --comp <id> [--props '{...}']
@@ -51,7 +51,7 @@ interface Parsed {
 }
 
 /** Flags that take no value: `--transparent` never swallows the next token. */
-const BOOLEAN_FLAGS = new Set(['write', 'tuned', 'done', 'phone', 'resume', 'transparent', 'help', 'text-manifest']);
+const BOOLEAN_FLAGS = new Set(['write', 'draft', 'tuned', 'done', 'phone', 'resume', 'transparent', 'help', 'text-manifest']);
 
 export function parseArgs(argv: string[]): Parsed {
   const positional: string[] = [];
@@ -289,6 +289,7 @@ export async function main(argv: string[]): Promise<number> {
           resume: flags.has('resume'),
           ...(flags.get('traced') ? { traced: flags.get('traced')! } : {}),
           ...(flags.get('take') ? { take: flags.get('take')! } : {}),
+          ...(flags.has('draft') ? { tune: { draft: true } as Tune } : {}),
           ...(flags.has('tuned') ? { tune: JSON.parse(readFileSync(tuneFile(entry, compositionId), 'utf8')) as Tune } : {}),
           workers: parseWorkers(flags.get('workers')),
           onProgress: ({ problems, ...p }) => { progress = { ...p, ...(problems.length ? { page_errors: problems } : {}) }; },

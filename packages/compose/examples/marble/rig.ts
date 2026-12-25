@@ -36,3 +36,6 @@ export function audit(scene: THREE.Object3D, o: { from: number; to: number; step
   const seen = new Map<string, { deep: number; from: number; to: number }>(); for (let t = o.from; t <= o.to; t += o.step ?? 1 / 12) { const p = o.pose(t); for (const c of contacts(scene, { at: p.at, r: p.r, skip: o.skip, above: o.above, slack: o.slack })) { const n = `${c.name}${c.copy === undefined ? '' : ` ${c.copy}`}`; const s = seen.get(n); if (!s) seen.set(n, { deep: c.deep, from: t, to: t }); else { s.deep = Math.max(s.deep, c.deep); s.to = t; } } }
   console.info(`film: contacts ${JSON.stringify([...seen].map(([n, s]) => [n, +s.deep.toPrecision(2), +s.from.toFixed(1), +s.to.toFixed(1)]))}`);
 }
+
+/** Never below `floor`, and without a corner where it comes near: it eases over `soft` metres. */
+export const least = (x: number, floor: number, soft: number) => (x - floor > 30 * soft ? x : floor + soft * Math.log(1 + Math.exp((x - floor) / soft)));

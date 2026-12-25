@@ -8,7 +8,8 @@ import { loadLand, type Land } from '../../src/three/land.ts';
 import { OVER, world } from './clock.ts';
 import { R as SMALL, track } from './drop.ts';
 import { dice, ease, lerp, marble, part, roll, shine, skin, surface, V, type Skin } from './kit.ts';
-import { hold, JOINS, views } from './rig.ts';
+import { hold, least } from './rig.ts';
+import { look, spin } from './path.ts';
 
 const BIG = 1.5; const FISH = 900; const BENDS = 8;
 /** A small silver fish, looking along +z, bent as in one moment of its stroke. */
@@ -31,7 +32,7 @@ const high = (t: number) => 3.1 + 7.6 * Math.exp(-0.62 * t) + leap(t);
 /** The surface is reached here, and the next scene begins. */
 export const BREAKS = 5.4;
 /** Out of the glass the walls fall away and it is a sea; from below we see what goes over; then up. */
-const LOOK = views([{ t: 0, ...JOINS.glass, az: 0.35, el: 0, fov: 40 }, { t: 0.5, x: 0, y: 0, size: 0.44, az: 0.35, el: -0.02 }, { t: 1.7, x: 0.08, y: 0.08, size: 0.28, az: 0.2, el: -0.16, fov: 52 }, { t: 3.2, x: 0.05, y: -0.04, size: 0.29, az: 0.04, el: -0.27, fov: 58 }, { t: 4.3, x: 0, y: -0.06, size: 0.33, az: -0.06, el: -0.3 }, { t: BREAKS, ...JOINS.surface, az: -0.1, el: -0.62, fov: 56 }]);
+
 let reds: THREE.PointLight[] = []; const AIR = 5200;
 export function Under({ samples = 32, from = 0 }: { samples?: number; from?: number }) {
   const kit = useLoaded<Kit>('sea', async () => { const [land, rock, sand] = await Promise.all([loadLand(assetUrl('people/land/coast')), skin('rock_boulder_dry', 2), skin('coast_sand_01', 1)]); return { land, rock, sand }; }, []); if (!kit) return null;
@@ -47,13 +48,13 @@ export function Under({ samples = 32, from = 0 }: { samples?: number; from?: num
     s = { water, ball, shoal, fish: list, spot, way, bubbles }; camera.near = 0.05; camera.far = 20000;
   }} update={({ camera, frame }) => {
     const t = from + frame / 24; s.water.update(20 + t); const p = s.way(t); s.ball.position.copy(p); // It turns on from how it lay in the glass.
-    roll(s.ball, V(1, 0, 0), track(world(OVER)).way, SMALL, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0.2, 1.1))); s.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0.3, 1, 0.2).normalize(), 0.9 * t + 0.28 * leap(t)));
+    s.ball.quaternion.copy(spin('under', t));
     // Asleep in the glass; the red light that goes over wakes it.
     const awake = part(t, 2.3, 4.2); shine(s.ball, 0.2 + 1.3 * part(t, 0, 1.4) + 2.4 * awake); s.ball.children.forEach((o) => { const l = o as THREE.PointLight; if (l.isPointLight) l.intensity = 1.4 * part(t, 0.3, 1.5) + 9 * awake; });
     reds.forEach((l, i) => { const g = (t - 1.5 - 0.55 * i) / 2.2; l.position.set(s.spot.x + lerp(-13, 13, g) + 2 * i, -0.9, s.spot.z - 3 + 4 * (i - 1)); l.intensity = g > 0 && g < 1 ? 210 * Math.sin(Math.PI * g) ** 1.4 : 0; });
     const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const counts = new Array<number>(BENDS).fill(0); const z = V(0, 0, 1); for (let i = 0; i < FISH; i++) { const f = s.shoal.one(i, t); const k = Math.floor(((s.shoal.stroke(i, t) % 1) + 1) * BENDS) % BENDS; const v = f.v.clone().normalize(); q.setFromRotationMatrix(new THREE.Matrix4().lookAt(v, V(), V(0, 1, 0))); const size = 0.26 * (0.8 + 0.45 * dice(i, 8)); m.compose(f.p, q, V(size, size, size)); s.fish[k]!.setMatrixAt(counts[k]!++, m); void z; } s.fish.forEach((x, k) => { x.count = counts[k]!; x.instanceMatrix.needsUpdate = true; });
     // Air it brought down with it goes back up, wobbling.
     for (let i = 0; i < AIR; i++) { const kind = dice(i, 7); /* most of it with the plunge, some all the way down, and a tail behind the leap */ const born = kind < 0.46 ? -0.55 + 1.15 * dice(i, 1) : kind < 0.72 ? 3.9 * dice(i, 1) ** 1.3 : TURNS + 0.25 + 1.1 * dice(i, 1); const age = t - born; const b = s.way(Math.max(0, born)); const a = dice(i, 2) * 6.283; const r = BIG * (0.15 + 0.95 * dice(i, 3)) * (1 + 0.12 * Math.max(0, age)); const size = age > 0 ? (0.011 + 0.085 * dice(i, 4) ** 4) * Math.min(1, age * 12) : 0.0001; const rise = 0.32 + 0.25 * dice(i, 5); m.compose(V(b.x + Math.cos(a) * r + 0.05 * Math.sin(age * 9 + i), Math.min(-0.15, b.y + (kind < 0.72 ? BIG * (0.2 + 0.9 * dice(i, 9)) : -BIG * (0.6 + 0.8 * dice(i, 9))) + rise * Math.max(0, age)), b.z + Math.sin(a) * r + 0.05 * Math.cos(age * 8 + i)), q.identity(), V(size, size * 0.72, size)); s.bubbles.setMatrixAt(i, m); } s.bubbles.instanceMatrix.needsUpdate = true;
-    hold(camera, p, BIG, LOOK(t)); const floor = s.spot.y + 0.7; if (camera.position.y < floor) { camera.position.y = floor; camera.updateMatrixWorld(); }
+    hold(camera, p, BIG, look('under', t)); camera.position.y = least(camera.position.y, s.spot.y + 0.7, 0.5); camera.updateMatrixWorld();
   }} post={(f) => ({ toneCurve: 'aces2', exposure: skyLight(state).exposure * lerp(5.2, 7.6, ease((from + f / 24) / 1.8)), bloomStrength: 0.06, bloomThreshold: 2, grain: 0.012, vignette: 0.12, chromaticAberration: 0 })} />;
 }
